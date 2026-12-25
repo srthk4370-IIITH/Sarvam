@@ -1,0 +1,23 @@
+// The page's calls to server.mjs: window.hk.json(method, url, body).
+(() => {
+  const FORMS = ['/year-end-hackathon/api/submit', '/year-end-hackathon/api/post'];
+  async function api(method, url, body, raw) {
+    const headers = {};
+    const form = method === 'POST' && FORMS.includes(url);
+    // Public forms carry a Cloudflare Turnstile token when the site has it switched on (see addons.js).
+    if (form && window.hkHuman) {
+      const t = await window.hkHuman(url);
+      if (t) headers['x-turnstile-token'] = t;
+    }
+    if (body !== undefined && !raw) headers['content-type'] = 'application/json';
+    if (raw && body && body.type) headers['content-type'] = body.type;
+    const r = await fetch(url, { method, headers, cache: 'no-cache', body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
+    if (form && window.hkHumanReset) window.hkHumanReset(url);
+    if (!r.ok) {
+      let m = ''; try { m = (await r.json()).error; } catch {}
+      throw Object.assign(new Error(m || 'Request failed (' + r.status + ')'), { status: r.status });
+    }
+    return r;
+  }
+  window.hk = { api, json: async (...a) => (await api(...a)).json() };
+})();
