@@ -11,9 +11,22 @@ from dataclasses import dataclass, field
 from io import BytesIO
 
 CHAPTER_RE = re.compile(
-    r"^\s*(chapter|chap\.|part|book|adhyay|अध्याय|letter)\s+([0-9ivxlcdm]+|[a-z-]+)\b.*$",
+    r"^\s*(chapter|chap\.|part|book|adhyay|अध्याय|letter|act|scene|section|canto|stave|sarga|kanda|kand|पाठ|भाग)"
+    r"\s+([0-9ivxlcdm]+|[a-z-]+)\b.*$",
     re.IGNORECASE,
 )
+# "THE FIRST BOOK", "BOOK THE SECOND", "THE SECOND PART"
+ORDINAL_RE = re.compile(
+    r"^\s*(the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+"
+    r"(book|part|chapter|act)\.?\s*$|^\s*(book|part|chapter)\s+the\s+\w+\.?\s*$",
+    re.IGNORECASE,
+)
+# Bare numbered headings ("XIV.", "12", "IV") — only used when a book has many of them (poems, numbered sections).
+BARE_NUM_RE = re.compile(r"^\s*([0-9]{1,3}|[IVXLCDM]{1,7})\.?\s*$")
+
+
+def _is_heading(p: str) -> bool:
+    return len(p) < 80 and bool(CHAPTER_RE.match(p) or ORDINAL_RE.match(p))
 SENTENCE_RE = re.compile(r"(?<=[.!?।”\"])\s+(?=[A-Z“\"'\u0900-\u0DFF])")
 PAGE_CHARS = 1400  # target characters per reader page
 
@@ -42,10 +55,13 @@ def _paragraphs(text: str) -> list[str]:
 
 
 def _split_by_headings(paragraphs: list[str], default_title: str) -> list[RawChapter]:
+    is_heading = _is_heading
+    if sum(1 for p in paragraphs if _is_heading(p)) < 2 and sum(1 for p in paragraphs if BARE_NUM_RE.match(p)) >= 3:
+        is_heading = lambda p: bool(BARE_NUM_RE.match(p))  # noqa: E731  (numbered poems or sections)
     chapters: list[RawChapter] = []
     current = RawChapter(default_title)
     for p in paragraphs:
-        if len(p) < 80 and CHAPTER_RE.match(p):
+        if is_heading(p):
             if current.paragraphs:
                 chapters.append(current)
             current = RawChapter(p.strip())
@@ -56,8 +72,39 @@ def _split_by_headings(paragraphs: list[str], default_title: str) -> list[RawCha
     return chapters
 
 
+def decode_text(data: bytes) -> str:
+    """UTF-8 first; fall back to Windows-1252 (common in older Gutenberg files) so quotes don't become '�'."""
+    for enc in ("utf-8-sig", "cp1252"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+GUTENBERG_START = re.compile(r"\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\*\*\*", re.IGNORECASE)
+GUTENBERG_END = re.compile(r"\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG", re.IGNORECASE)
+
+
+def gutenberg_meta(text: str) -> tuple[str, str | None, str | None]:
+    """Strip the Project Gutenberg header and licence; return (body, title, author) from the header."""
+    title = author = None
+    m = GUTENBERG_START.search(text)
+    if m:
+        head = text[: m.start()]
+        if t := re.search(r"^Title:\s*(.+)$", head, re.MULTILINE):
+            title = t.group(1).strip()
+        if a := re.search(r"^Author:\s*(.+)$", head, re.MULTILINE):
+            author = a.group(1).strip()
+        text = text[m.end():]
+    e = GUTENBERG_END.search(text)
+    if e:
+        text = text[: e.start()]
+    return text, title, author
+
+
 def parse_txt(data: bytes, title: str) -> list[RawChapter]:
-    text = data.decode("utf-8", errors="replace")
+    text, _, _ = gutenberg_meta(decode_text(data))
     return _split_by_headings(_paragraphs(text), title)
 
 
@@ -205,7 +252,9 @@ def ingest(filename: str, data: bytes, language: str = "en-IN") -> dict:
         title = meta_title or base_title
     elif ext in ("txt", "md"):
         raw = parse_txt(data, base_title)
-        title = base_title
+        _, g_title, g_author = gutenberg_meta(decode_text(data))
+        title = g_title or base_title
+        author = author or g_author
     else:
         raise ValueError("Unsupported file type. Upload a PDF, EPUB, TXT or page photos (JPG/PNG, or a ZIP of them).")
     raw = [c for c in raw if c.paragraphs]
