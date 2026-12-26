@@ -236,3 +236,46 @@ def transcribe(audio: bytes, filename: str, language: str = "unknown") -> dict:
         return {"text": resp.transcript, "language": getattr(resp, "language_code", None) or language}
 
     return _with_retry(call)
+
+
+def parse_document(data: bytes, filename: str, language: str = "en-IN", timeout_s: int = 240) -> str:
+    """Sarvam Vision (Document AI Parse): scanned PDFs and page photos → Markdown text.
+
+    Async job: submit, poll status, download the result ZIP, join the Markdown files in order.
+    """
+    import io
+    import urllib.request
+    import zipfile
+
+    digest = hashlib.sha256(data).hexdigest()
+    payload = {"sha": digest, "lang": language, "model": models.VISION}
+
+    def call() -> str:
+        c = _get_client()
+        job = c.doc_ai.parse(file=[(filename, data)], language=language, output_format="md")
+        start = time.time()
+        while True:
+            st = c.doc_ai.get_status(job.job_id)
+            status = (st.status or "").lower()
+            if status in ("completed", "partially_completed", "succeeded"):
+                break
+            if status in ("failed", "rejected", "error"):
+                raise SarvamError(f"Sarvam Vision could not read this file ({status}): {st.error}")
+            if time.time() - start > timeout_s:
+                raise SarvamError("Sarvam Vision is taking too long. Try fewer pages.")
+            time.sleep(3)
+        dl = c.doc_ai.get_download_url(job.job_id)
+        req = urllib.request.Request(dl.url, headers=dict(dl.headers or {}), method=dl.method or "GET")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            blob = r.read()
+        texts = []
+        try:
+            with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                for name in sorted(z.namelist()):
+                    if name.lower().endswith((".md", ".markdown", ".txt")):
+                        texts.append(z.read(name).decode("utf-8", errors="replace"))
+        except zipfile.BadZipFile:
+            texts.append(blob.decode("utf-8", errors="replace"))
+        return "\n\n".join(texts)
+
+    return _cached("vision", payload, call)

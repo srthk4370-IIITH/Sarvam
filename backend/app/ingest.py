@@ -164,15 +164,42 @@ def build_book(raw: list[RawChapter]) -> dict:
     return {"chapters": chapters, "total_positions": position}
 
 
-def ingest(filename: str, data: bytes) -> dict:
+def _markdown_to_paragraphs(md: str) -> list[str]:
+    """Vision returns Markdown: headings become chapter titles, images/tables are dropped."""
+    out = []
+    for block in re.split(r"\n\s*\n", md):
+        b = block.strip()
+        if not b or b.startswith(("![", "|", "<")):
+            continue
+        b = re.sub(r"^#{1,6}\s*", "", b)
+        b = re.sub(r"[*_`]{1,2}", "", b)
+        out.append(re.sub(r"\s*\n\s*", " ", b))
+    return out
+
+
+def ingest(filename: str, data: bytes, language: str = "en-IN") -> dict:
     name = filename.rsplit("/", 1)[-1]
     base_title = re.sub(r"[_-]+", " ", name.rsplit(".", 1)[0]).strip().title() or "Untitled"
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     author = None
     image_pages: list[int] = []
-    if ext == "pdf":
+    if ext in ("jpg", "jpeg", "png", "tif", "tiff", "zip"):
+        from app.sarvam import client as sarvam
+
+        md = sarvam.parse_document(data, name, language)
+        raw = _split_by_headings(_markdown_to_paragraphs(md), base_title)
+        title = base_title
+    elif ext == "pdf":
         raw, image_pages = parse_pdf(data, base_title)
         title = base_title
+        total_text = sum(len(" ".join(c.paragraphs)) for c in raw)
+        if image_pages and total_text < 200 * max(1, len(image_pages)):
+            # Scanned PDF: no usable text layer, so read it with Sarvam Vision (PRD 1.1).
+            from app.sarvam import client as sarvam
+
+            md = sarvam.parse_document(data, name, language)
+            raw = _split_by_headings(_markdown_to_paragraphs(md), base_title)
+            image_pages = []
     elif ext == "epub":
         raw, meta_title, author = parse_epub(data, base_title)
         title = meta_title or base_title
@@ -180,10 +207,10 @@ def ingest(filename: str, data: bytes) -> dict:
         raw = parse_txt(data, base_title)
         title = base_title
     else:
-        raise ValueError("Unsupported file type. Upload a PDF, EPUB or TXT file.")
+        raise ValueError("Unsupported file type. Upload a PDF, EPUB, TXT or page photos (JPG/PNG, or a ZIP of them).")
     raw = [c for c in raw if c.paragraphs]
     if not raw:
-        raise ValueError("No readable text found. Scanned pages need Sarvam Vision (coming next).")
+        raise ValueError("No readable text found in this file.")
     book = build_book(raw)
     book.update({"title": title, "author": author, "format": ext, "image_pages": image_pages})
     return book

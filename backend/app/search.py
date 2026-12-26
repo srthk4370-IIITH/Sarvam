@@ -63,3 +63,24 @@ def locate(book: dict, position: int) -> dict:
                     return {"chapter": ch["index"], "page": page_idx}
             return {"chapter": ch["index"], "page": len(ch["pages"]) - 1}
     return {"chapter": 0, "page": 0}
+
+
+def match_page(book: dict, page_text: str) -> dict | None:
+    """Find where a photographed page is in the book: the passage window with the most shared words."""
+    words = set(_tokens(page_text))
+    if len(words) < 5:
+        return None
+    best, best_score = None, 0.0
+    for ch in book["chapters"]:
+        for page_idx, page in enumerate(ch["pages"]):
+            text = " ".join(" ".join(ch["passages"][i]["sentences"]) for i in page)
+            t = set(_tokens(text))
+            if not t:
+                continue
+            score = len(words & t) / len(words)
+            if score > best_score:
+                last = ch["passages"][page[-1]]
+                best_score = score
+                best = {"chapter": ch["index"], "page": page_idx, "chapter_title": ch["title"],
+                        "position": last["start"] + len(last["sentences"]) - 1, "confidence": round(score, 2)}
+    return best if best_score >= 0.3 else None

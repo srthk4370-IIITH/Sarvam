@@ -71,7 +71,7 @@ async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN"
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File is larger than 100 MB.")
     try:
-        book = ingest_mod.ingest(file.filename or "book.txt", data)
+        book = ingest_mod.ingest(file.filename or "book.txt", data, language)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:  # corrupt files and parser failures
@@ -290,3 +290,31 @@ async def stt(audio: UploadFile = File(...), language: str = Form("unknown")) ->
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(413, "Recording too long.")
     return sarvam.transcribe(data, audio.filename or "speech.webm", language)
+
+
+@app.post("/books/{book_id}/position-from-photo")
+async def position_from_photo(book_id: str, photo: UploadFile = File(...)) -> dict:
+    """Companion mode (PRD 1.4): snap the paper page you're on; Sarvam Vision reads it and we find it in the book."""
+    from app import search
+
+    b = store.get_book(book_id)
+    if b is None:
+        raise HTTPException(404, "Book not found.")
+    data = await photo.read()
+    text = sarvam.parse_document(data, photo.filename or "page.jpg", b.get("language", "en-IN"))
+    match = search.match_page(b, text)
+    if match is None:
+        raise HTTPException(422, "Couldn't find this page in the book. Try a clearer photo of the full page.")
+    return match
+
+
+# ---------- Feature routers built in parallel (each lives in app/routes_<name>.py) ----------
+import importlib
+import logging
+
+for _name in ("routes_cast", "routes_traits", "routes_export"):
+    try:
+        app.include_router(importlib.import_module(f"app.{_name}").router)
+    except ModuleNotFoundError as _e:
+        if _e.name != f"app.{_name}":
+            logging.exception("Router %s failed to import", _name)
