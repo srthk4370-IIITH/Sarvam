@@ -128,7 +128,7 @@ def _build(book_id: str, upto_chapter: int) -> dict:
             if th.get("question"):
                 brain["threads"].append({"question": th["question"], "pos": ch["end"], "chapter": ch["index"], "resolved_pos": None})
         brain["chapters_done"].append(ch["index"])
-        store.save_book(book)
+        store.update_key(book_id, "brain", brain)
         try:  # semantic index for ask/rewind (embeddinggemma-2), built as the Brain advances
             from app import search as search_mod
             search_mod.index_chapter(book, ch["index"])
@@ -166,3 +166,62 @@ def view(book_id: str, position: int) -> dict:
             for t in brain["threads"] if t["pos"] <= position
         ],
     }
+
+
+# ---------- Ahead of the reader (PRD 1.2) ----------
+# The Brain is built in the background a few chapters ahead of the furthest page the reader has opened,
+# so asks, echoes and envelopes never wait. Built ahead, served behind: view() still filters by position.
+AHEAD = 2
+_ahead_threads: dict[str, threading.Thread] = {}
+_status: dict[str, dict] = {}
+
+
+def status(book_id: str) -> dict:
+    """Build progress for the UI (waking Brain): chapters done, counts found so far, and whether it's working."""
+    book = store.get_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    br = book.get("brain", {})
+    t = _ahead_threads.get(book_id)
+    return {
+        "chapters_done": len(br.get("chapters_done", [])),
+        "chapters_total": len(book["chapters"]),
+        "people": len(br.get("people", {})),
+        "places": len(br.get("places", {})),
+        "threads": len(br.get("threads", [])),
+        "events": len(br.get("events", [])),
+        "working": bool(t and t.is_alive()),
+        "target_chapter": _status.get(book_id, {}).get("target"),
+        "error": _status.get(book_id, {}).get("error"),
+    }
+
+
+def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
+    """Start (or extend) a background build up to chapter + ahead. Never blocks the request."""
+    book = store.get_book(book_id)
+    if book is None:
+        return
+    target = min(chapter + ahead, len(book["chapters"]) - 1)
+    st = _status.setdefault(book_id, {})
+    st["target"] = max(st.get("target") or 0, target)
+    t = _ahead_threads.get(book_id)
+    if t and t.is_alive():
+        return  # the running thread re-reads the target when it finishes a chapter
+
+    def run() -> None:
+        try:
+            while True:
+                goal = _status[book_id]["target"]
+                done = set(store.get_book(book_id).get("brain", {}).get("chapters_done", []))
+                if all(i in done for i in range(_first_story_chapter(store.get_book(book_id)), goal + 1)):
+                    break
+                build(book_id, goal)
+            _status[book_id]["error"] = None
+        except sarvam.CreditsExhausted:
+            _status[book_id]["error"] = "Sarvam credits have run out."
+        except Exception as e:  # keep the reader working; ask/echo will retry on demand
+            _status[book_id]["error"] = f"Brain build paused: {e}"
+
+    t = threading.Thread(target=run, name=f"brain-ahead-{book_id}", daemon=True)
+    _ahead_threads[book_id] = t
+    t.start()

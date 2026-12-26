@@ -78,6 +78,8 @@ async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN"
         raise HTTPException(400, f"Couldn't read this file: {e}")
     book["language"] = language
     store.save_book(book)
+    from app import brain as brain_mod
+    brain_mod.ensure_ahead(book["id"], 0)  # PRD 1.2: chapter 1 readable now, Brain builds ahead in the background
     return store.summary(book)
 
 
@@ -112,6 +114,8 @@ def book_page(book_id: str, chapter: int, page: int) -> dict:
     if not 0 <= page < len(ch["pages"]):
         raise HTTPException(404, "Page not found.")
     passages = [ch["passages"][i] for i in ch["pages"][page]]
+    from app import brain as brain_mod
+    brain_mod.ensure_ahead(book_id, chapter)  # keep the Brain a couple of chapters ahead of the reader
     return {
         "book_id": book_id,
         "chapter": chapter,
@@ -139,6 +143,13 @@ def build_brain(book_id: str, upto_chapter: int = 0) -> dict:
     except sarvam.SarvamError as e:
         raise HTTPException(502, str(e))
     return {"built_chapters": sorted(b["chapters_done"])}
+
+
+@app.get("/books/{book_id}/brain/status")
+def brain_status(book_id: str) -> dict:
+    """PRD 1.8 waking Brain: background build progress and counts found so far."""
+    from app import brain as brain_mod
+    return brain_mod.status(book_id)
 
 
 @app.get("/books/{book_id}/brain")

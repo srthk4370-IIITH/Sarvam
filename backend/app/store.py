@@ -7,6 +7,8 @@ Development store: JSON files in backend/data/. MongoDB replaces this in roadmap
 from __future__ import annotations
 
 import json
+import os
+import threading
 import uuid
 from pathlib import Path
 
@@ -14,11 +16,33 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "books"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+_write_lock = threading.RLock()
+
+
+def _write(book: dict) -> None:
+    """Atomic write: readers never see a half-written file."""
+    path = DATA_DIR / f"{book['id']}.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def save_book(book: dict) -> str:
     book_id = book.get("id") or uuid.uuid4().hex[:12]
     book["id"] = book_id
-    (DATA_DIR / f"{book_id}.json").write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
+    with _write_lock:
+        _write(book)
     return book_id
+
+
+def update_key(book_id: str, key: str, value) -> None:
+    """Set one top-level key on the stored book without clobbering keys other modules wrote meanwhile."""
+    with _write_lock:
+        fresh = get_book(book_id)
+        if fresh is None:
+            return
+        fresh[key] = value
+        _write(fresh)
 
 
 def get_book(book_id: str) -> dict | None:

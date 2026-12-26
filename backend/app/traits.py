@@ -156,8 +156,7 @@ def _save_key(book_id: str, key: str, update) -> None:
         fresh = store.get_book(book_id)
         if fresh is None:
             return
-        fresh[key] = update(fresh.get(key))
-        store.save_book(fresh)
+        store.update_key(book_id, key, update(fresh.get(key)))
 
 
 def _text(ch: dict) -> str:
