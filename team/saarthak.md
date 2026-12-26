@@ -411,6 +411,13 @@ Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, 
 - [ ] Minors: we keep daily minute totals only; stats still show pages/books from reading position. OK under DPDP reading? [OK] (for: Saarthak)
 - [ ] UI translation: move all components' strings into en.json + a glossary override file? [yes] (for: Saarthak)
 - [ ] App icons (PWA 192/512) and product name still needed. (for: everyone)
+**New UI (2026-12-27)**
+- [ ] Reader header shows both "15 min to a pause" (bite meter) and "4 pages to the chapter's end". Keep one? [keep pages only] (for: Saarthak)
+- [ ] Pulled book question: auto-open the Brain questions panel? [yes] (for: Saarthak)
+- [ ] Today warm-up: full "Previously in" screen or inline recap? [inline] (for: Saarthak)
+- [ ] Day paper auto 7:00-18:00, or always night ink and remember? [auto, remember override] (for: Saarthak)
+- [ ] Spines: generated colours or TypeCover artwork? [generated] (for: Saarthak)
+- [ ] Not done yet: echo arcs on the fore-edge (needs stored echo page pairs), fold not applied on the page, "Listen instead" needs a tap. (for: Claude)
 **Deploy**
 - [ ] Install Fly CLI + `fly auth login`, create Vercel account; then I deploy. (for: Saarthak)
 - [ ] Magic word in the browser: always-on listening is fragile (mic permission, battery, privacy, background tabs). Check feasibility early; hold-to-talk stays the fallback (for: everyone)

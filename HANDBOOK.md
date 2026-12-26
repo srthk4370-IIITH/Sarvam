@@ -79,3 +79,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak: build all features properly; improve the engine.
 - **Result:** Backend endpoints tested by each agent against real Sarvam; spoiler eval 0/16 leaks; semantic search finds the Darcy insult for "who insulted Elizabeth at the dance". Components typecheck but are NOT yet mounted or seen in a browser; the UI redesign agent is wiring them. Dev servers were killed by low memory; agents now start/stop servers only while testing.
 - **Next:** UI agent mounts blocks; browser pass; deploy once Saarthak logs in to Fly and Vercel; answer open questions in team/saarthak.md.
+
+## 2026-12-27 04:35 IST | Saarthak | New UI merged and checked; engine fixes
+- **Did:** Merged the frontend redesign (Farsight texture; Sutra threads on fore-edge, library spines, Today sitting line, knots; Today = "your next sitting"; cinematic ingest; glass Brain panels; / command bar; day paper / night ink; BlockHost mounts 44 feature blocks; onboarding, i18n, PWA). Brain entity resolution (no duplicate people), Windows-safe atomic writes, recall questions about meaning (not trivia), thread positions so pulled threads open at the right page.
+- **Why:** Saarthak's UI direction (6.3) and the 4.2a guardrails.
+- **Result:** Checked in Chrome: Today asks 5/15/30 min and composes the sitting (recall → read → end on a high) with a meaning question; Library shows spines with loose threads; reader shows the fore-edge. tsc passes (only stale .next errors). Pride and Prejudice Brain: 18 distinct people, correct.
+- **Next:** Saarthak's answers to "To discuss"; deploy; record demo.
