@@ -30,7 +30,7 @@ def get_book(book_id: str) -> dict | None:
 
 def list_books() -> list[dict]:
     books = []
-    for path in sorted(DATA_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for path in sorted((p for p in DATA_DIR.glob("*.json") if p.name.count(".") == 1), key=lambda p: p.stat().st_mtime, reverse=True):
         b = json.loads(path.read_text(encoding="utf-8"))
         books.append(summary(b))
     return books

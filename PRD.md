@@ -223,7 +223,7 @@ Bottom tabs on phone, side rail on desktop:
 | **Export** | PDF or EPUB, original or translated language |
 
 ### 6.3 Look and feel
-- A book, not a dashboard: warm paper tones, serif reading type, generous margins; dark mode for night reading.
+- A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). Mood music is generated in the browser (Web Audio), off by default.
 - Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
 - Every prompt is small, at the margin or a breath mark, and dismissible.
 - Accessibility: large-text mode, full voice navigation, screen-reader labels, colour-blind-safe lenses.
@@ -559,3 +559,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | --- | --- | --- | --- | --- |
 | 2026-12-26 | Saarthak (Claude) | Dev store + front matter rule | Checkpoint 2 due tonight; Mongo not set up yet. Prefaces discuss the whole plot and leaked characters into the Brain | JSON file store behind the `store` interface until step 3; the Brain skips front matter when the book has chapter headings |
 | 2026-12-26 | Saarthak (Claude) | First PRD draft | No PRD existed; ideas spread across `team/*.md`, `psychology.md`, `features.md` | Compiled all three teammates' ideas, the psychology spine, Sid's traits and blocks (fold/filter always expandable), tiers, architecture and a Claude-built roadmap |
+| 2026-12-26 | Saarthak | Look and feel: dark by default, summon-on-demand tools, browser-generated mood music | Saarthak found the light UI poor and wanted nothing shown before it is needed | Dark night-reading theme; panels open only on button, shortcut or chapter break; Web Audio mood music off by default |

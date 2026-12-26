@@ -61,3 +61,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** PRD P0 path; Saarthak asked for agentic 105B, a better UI and parallel work for Checkpoint 2.
 - **Result:** All backend endpoints tested with curl on Pride and Prejudice: companion photo matched chapter II at 94%; ask pointed to the right passage; "does Elizabeth marry Darcy?" became a pin; Mrs. Bennet refused a spoiler in character. Agents still running.
 - **Next:** Merge agent work, Today episode, deploy, record Checkpoint 2.
+
+## 2026-12-26 23:33 IST | Saarthak | New dark UI, full cast, traits, export, Today merged
+- **Did:** Merged parallel agent work: full UI rebuild (frontend/: dark night-reading theme, summon-on-demand Ask/Brain/Talk/Envelopes/Pins/Previously, chapter-end interlude, Web Audio mood music, Today card, snap page, export menu); full cast voices (backend/app/cast.py); genre blend + chapter traits + block decisions with Prism (traits.py); translated EPUB/PDF export jobs (export.py); Today episode + spaced recall (today.py). Fixed GET /books crashing on sidecar .cast/.state JSON files. PRD 6.3 look-and-feel updated (change log). DEMO.md written. Two Sarvam issues logged.
+- **Why:** Saarthak asked for a better UI and parallel features for Checkpoint 2.
+- **Result:** Works: tsc passes; agent verified reader end to end in browser (ask, brain, talk refusal with audio, envelope, pin, music, recap, cast audio); cast correct on 23/23 quotes; Tamil EPUB export opens. Not verified: browser mic STT, Today card in UI, real phone photo, envelope reveal/pin chime. Known: Tamil PDF text not copyable (MuPDF), far-sight.space unreachable so design is our own.
+- **Next:** Record Checkpoint 2 clip, submit form, merge to main after review.

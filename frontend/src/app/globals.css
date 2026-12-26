@@ -1,26 +1,142 @@
 @import "tailwindcss";
 
+/*
+ * Night-sky reading room: near-black ink with a cool tint, candle-warm accent,
+ * hairline borders, serif for the book, sans for controls, mono for small labels.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #05060a;
+  --ink-2: #0a0c12;
+  --surface: rgba(255, 255, 255, 0.035);
+  --surface-2: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --text: #e9e6df;
+  --text-2: #a7a5ad;
+  --text-3: #6f6e78;
+  --glow: #e8c88f;
+  --glow-2: #f3dcae;
+  --sky: #9fb3ff;
+  --seal: #b5473a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-glow: var(--glow);
+  --color-glow-2: var(--glow-2);
+  --color-sky: var(--sky);
+  --color-seal: var(--seal);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-newsreader);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  min-height: 100%;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(159, 179, 255, 0.07), transparent 60%),
+    radial-gradient(900px 600px at 100% 110%, rgba(232, 200, 143, 0.05), transparent 60%),
+    var(--ink);
+  background-attachment: fixed;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(232, 200, 143, 0.28);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--glow);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* Text fields show focus with their own border colour. */
+input[type="text"]:focus-visible,
+input:not([type]):focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* Small uppercase mono labels, the "instrument panel" voice. */
+.label {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Book text. */
+.prose-book {
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-size: clamp(1.12rem, 0.95rem + 0.5vw, 1.32rem);
+  line-height: 1.78;
+  color: #ddd9d0;
+  font-optical-sizing: auto;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+.prose-book p + p {
+  text-indent: 1.6em;
+  margin-top: 0.35em;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+input[type="range"] {
+  accent-color: var(--glow);
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.breathe {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
