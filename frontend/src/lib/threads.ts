@@ -17,7 +17,7 @@ export type LooseThread = {
   closed: boolean;
 };
 
-export function threadsFrom(pins: Pin[], envelopes: Envelope[], brainThreads: { question: string; chapter: number; resolved: boolean }[], book?: BookContents | null): LooseThread[] {
+export function threadsFrom(pins: Pin[], envelopes: Envelope[], brainThreads: { question: string; chapter: number; position?: number; resolved: boolean }[], book?: BookContents | null): LooseThread[] {
   const out: LooseThread[] = [];
   for (const p of pins)
     out.push({ id: `pin:${p.id}`, kind: "pin", text: p.question, position: p.position ?? null, closed: p.answered });
