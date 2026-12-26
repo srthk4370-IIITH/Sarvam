@@ -140,3 +140,34 @@ def speak(text: str, language: str, pace: float = 1.0) -> list[str]:
 
         clips.append(_cached("tts", payload, call))
     return clips
+
+
+def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = True) -> dict:
+    """Ask sarvam-105b for a JSON object. Cached by prompt during development."""
+    payload = {"system": system, "user": user, "model": models.LLM, "max_tokens": max_tokens}
+
+    def call() -> dict:
+        resp = _get_client().chat.completions_v2(
+            model=models.LLM,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_format={"type": "json_object"},
+            reasoning_effort="low",
+            max_tokens=max_tokens,
+            temperature=0.2,
+        )
+        content = resp.choices[0].message.content or "{}"
+        content = content.strip()
+        if content.startswith("```"):
+            content = content.strip("`").removeprefix("json").strip()
+        start, end = content.find("{"), content.rfind("}")
+        return json.loads(content[start : end + 1]) if start >= 0 else {}
+
+    def call_with_repair() -> dict:
+        for _ in range(2):  # the model occasionally returns cut-off or malformed JSON
+            try:
+                return call()
+            except json.JSONDecodeError:
+                continue
+        raise SarvamError("sarvam-105b returned malformed JSON twice.")
+
+    return _cached("chat", payload, call_with_repair) if cache else _with_retry(call_with_repair)

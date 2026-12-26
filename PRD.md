@@ -436,7 +436,7 @@ Rules: back off and retry on 429/503; never retry 402 (credits out: tell the use
 | Back end | Python 3.11, FastAPI, Pydantic, `sarvamai` SDK, PyMuPDF (PDF text layer), ebooklib (EPUB); uv |
 | Worker | Same codebase as the API, separate process; pulls jobs from MongoDB |
 | Auth | Firebase Auth (Google sign-in); backend verifies ID tokens with `firebase-admin` |
-| Documents | MongoDB Atlas (books, passages, Brain items, envelopes, pins, cards, memory queue, jobs, caches); Atlas Vector Search for embeddings (to confirm) |
+| Documents | MongoDB Atlas (books, passages, Brain items, envelopes, pins, cards, memory queue, jobs, caches); Atlas Vector Search for embeddings (to confirm). Until Mongo is connected (roadmap step 3), books and Brains are stored as JSON files in `backend/data/` behind the same `store` interface |
 | Graph | Neo4j AuraDB (people, relations with start/end positions, events, places); projected from the Brain in Mongo |
 | Files | Firebase Storage (audio, scans, covers, exports) |
 | Hosting | Vercel (frontend), Railway or Render (backend API + worker) |
@@ -557,4 +557,5 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 ## 16. Change log
 | Date | Who | Change | Reason | Solution |
 | --- | --- | --- | --- | --- |
+| 2026-12-26 | Saarthak (Claude) | Dev store + front matter rule | Checkpoint 2 due tonight; Mongo not set up yet. Prefaces discuss the whole plot and leaked characters into the Brain | JSON file store behind the `store` interface until step 3; the Brain skips front matter when the book has chapter headings |
 | 2026-12-26 | Saarthak (Claude) | First PRD draft | No PRD existed; ideas spread across `team/*.md`, `psychology.md`, `features.md` | Compiled all three teammates' ideas, the psychology spine, Sid's traits and blocks (fold/filter always expandable), tiers, architecture and a Claude-built roadmap |

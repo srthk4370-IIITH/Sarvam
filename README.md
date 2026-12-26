@@ -3,7 +3,9 @@
 Bring any book and read or listen to it in your language with a spoiler-free companion. Built on Sarvam AI. What we're building: [`PRD.md`](PRD.md).
 
 ## What works now
-- **Read aloud in your language:** paste a passage, pick a language (9 Indian languages + English); Sarvam Translate (`sarvam-translate:v1`) translates it and Bulbul (`bulbul:v4-flash`) reads it aloud with a narration voice for that language.
+- **Ingest (PRD 1.1):** upload a PDF (text layer), EPUB or TXT; it is split into chapters → passages → sentences with stable positions, and paginated. Try `samples/pride-and-prejudice.txt`.
+- **Reader with listen-in-your-language (PRD 2.4, 2.7):** paginated pages; "Listen" translates the page with Sarvam Translate and reads it aloud with Bulbul in any of 9 Indian languages + English, original and translation side by side, speed control.
+- **Book Brain + spoiler wall (PRD 5.1, 5.2 layer 1):** `sarvam-105b` builds people, places, events and open questions chapter by chapter, up to the reader's chapter only (front matter skipped); the side panel shows only what is known at the reader's page.
 
 ## Setup
 
@@ -33,3 +35,4 @@ Optional: set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the backend isn'
 | --- | --- | --- |
 | `sarvam-translate:v1` | Translate book text | `backend/app/sarvam/client.py` (`translate`) |
 | `bulbul:v4-flash` | Read aloud with a narrator voice per language | `backend/app/sarvam/client.py` (`speak`) |
+| `sarvam-105b` | Book Brain extraction (JSON) | `backend/app/sarvam/client.py` (`chat_json`), `backend/app/brain.py` |
