@@ -38,6 +38,20 @@ Keep it short: at most 8 people, 5 places, 6 events, 4 threads."""
 MAX_CHAPTER_CHARS = 24000
 
 
+def _first_mention(ch: dict, names: list[str]) -> int:
+    """Position of the first sentence in the chapter that mentions any of the names.
+
+    Falls back to the chapter end, so an unmatched name never appears early (spoiler-safe).
+    """
+    keys = [n.lower() for n in names if n and len(n) > 2]
+    for p in ch["passages"]:
+        for i, s in enumerate(p["sentences"]):
+            low = s.lower()
+            if any(k in low for k in keys):
+                return p["start"] + i
+    return max(ch["end"] - 1, ch["start"])
+
+
 def _chapter_text(ch: dict) -> str:
     text = "\n\n".join(" ".join(p["sentences"]) for p in ch["passages"])
     return text[:MAX_CHAPTER_CHARS]
@@ -75,32 +89,37 @@ def _build(book_id: str, upto_chapter: int) -> dict:
         open_threads = [t["question"] for t in brain["threads"] if t.get("resolved_pos") is None]
         user = f"Chapter title: {ch['title']}\n\nEarlier open threads: {open_threads}\n\nChapter text:\n{_chapter_text(ch)}"
         data = sarvam.chat_json(SYSTEM, user)
-        pos = ch["start"]
+        end_pos = max(ch["end"] - 1, ch["start"])
         for p in _items(data, "people", "name"):
             name = (p.get("name") or "").strip()
             if not name:
                 continue
+            aliases = p.get("aliases") or []
+            if isinstance(aliases, str):
+                aliases = [aliases]
+            short = [w for w in name.replace("Mr. ", "").replace("Mrs. ", "").replace("Miss ", "").split() if len(w) > 2]
+            pos = _first_mention(ch, [name, *aliases, *short[-1:]])
             key = name.lower()
             entry = brain["people"].get(key)
             if entry is None:
                 brain["people"][key] = {
                     "name": name,
-                    "aliases": p.get("aliases", []),
+                    "aliases": aliases,
                     "first_pos": pos,
                     "first_chapter": ch["index"],
                     "notes": [{"pos": pos, "chapter": ch["index"], "text": p.get("description", "")}],
                 }
             else:
-                entry["notes"].append({"pos": pos, "chapter": ch["index"], "text": p.get("description", "")})
+                entry["notes"].append({"pos": end_pos, "chapter": ch["index"], "text": p.get("description", "")})
         for pl in _items(data, "places", "name"):
             name = (pl.get("name") or "").strip()
             if name and name.lower() not in brain["places"]:
                 brain["places"][name.lower()] = {
-                    "name": name, "description": pl.get("description", ""), "first_pos": pos, "first_chapter": ch["index"],
+                    "name": name, "description": pl.get("description", ""), "first_pos": _first_mention(ch, [name]), "first_chapter": ch["index"],
                 }
         for ev in _items(data, "events", "summary"):
             if ev.get("summary"):
-                brain["events"].append({"summary": ev["summary"], "pos": pos, "chapter": ch["index"]})
+                brain["events"].append({"summary": ev["summary"], "pos": end_pos, "chapter": ch["index"]})
         resolved = {r.strip().lower() for r in data.get("resolved", []) if isinstance(r, str)}
         for t in brain["threads"]:
             if t.get("resolved_pos") is None and t["question"].strip().lower() in resolved:
@@ -110,6 +129,11 @@ def _build(book_id: str, upto_chapter: int) -> dict:
                 brain["threads"].append({"question": th["question"], "pos": ch["end"], "chapter": ch["index"], "resolved_pos": None})
         brain["chapters_done"].append(ch["index"])
         store.save_book(book)
+        try:  # hmm pins answered by this chapter (PRD 2.11)
+            from app import moments
+            moments.resolve_pins(book_id, ch["index"], ch["end"], _chapter_text(ch))
+        except Exception:
+            pass
     return brain
 
 

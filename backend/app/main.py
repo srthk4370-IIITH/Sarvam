@@ -150,3 +150,143 @@ def get_brain(book_id: str, position: int) -> dict:
         return brain.view(book_id, position)
     except KeyError:
         raise HTTPException(404, "Book not found.")
+
+
+# ---------- Companion, hooks and voice (PRD 2.9-2.12, T1-T3, F2) ----------
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+
+@app.exception_handler(KeyError)
+async def _not_found(_: Request, exc: KeyError):
+    return JSONResponse(status_code=404, content={"detail": "Book not found."})
+
+
+@app.exception_handler(sarvam.CreditsExhausted)
+async def _credits(_: Request, exc: Exception):
+    return JSONResponse(status_code=402, content={"detail": "Sarvam credits have run out."})
+
+
+@app.exception_handler(sarvam.SarvamError)
+async def _sarvam_error(_: Request, exc: Exception):
+    return JSONResponse(status_code=502, content={"detail": f"Sarvam is having trouble right now: {exc}"})
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    position: int = Field(ge=0)
+    help_level: str = "companion"
+    language: str = "en-IN"
+
+
+@app.post("/books/{book_id}/ask")
+def ask(book_id: str, req: AskRequest) -> dict:
+    from app import companion
+    return companion.ask(book_id, req.question, req.position, req.help_level, req.language)
+
+
+class TalkRequest(BaseModel):
+    character: str
+    message: str = Field(min_length=1, max_length=1000)
+    position: int = Field(ge=0)
+    history: list[dict] = []
+    language: str = "en-IN"
+
+
+@app.post("/books/{book_id}/talk")
+def talk(book_id: str, req: TalkRequest) -> dict:
+    from app import companion
+    return companion.talk(book_id, req.character, req.message, req.position, req.history, req.language)
+
+
+class EnvelopeRequest(BaseModel):
+    question: str
+    guess: str = Field(min_length=1, max_length=1000)
+    confidence: float = 0.5
+    position: int = Field(ge=0)
+
+
+@app.get("/books/{book_id}/envelopes/suggest")
+def envelope_suggest(book_id: str, chapter: int) -> dict:
+    from app import moments
+    return moments.suggest_prediction(book_id, chapter)
+
+
+@app.get("/books/{book_id}/envelopes")
+def envelopes(book_id: str, position: int) -> list[dict]:
+    from app import moments
+    return moments.list_envelopes(book_id, position)
+
+
+@app.post("/books/{book_id}/envelopes")
+def envelope_create(book_id: str, req: EnvelopeRequest) -> dict:
+    from app import moments
+    return moments.create_envelope(book_id, req.question, req.guess, req.confidence, req.position)
+
+
+class PinRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    position: int = Field(ge=0)
+
+
+@app.get("/books/{book_id}/pins")
+def pins(book_id: str, position: int) -> list[dict]:
+    from app import moments
+    return moments.list_pins(book_id, position)
+
+
+@app.post("/books/{book_id}/pins")
+def pin_create(book_id: str, req: PinRequest) -> dict:
+    from app import moments
+    return moments.create_pin(book_id, req.question, req.position)
+
+
+@app.get("/books/{book_id}/echo")
+def echo(book_id: str, chapter: int) -> dict:
+    from app import moments
+    return moments.echo(book_id, chapter)
+
+
+class EchoAnswer(BaseModel):
+    chapter: int
+    answer: str = Field(min_length=1, max_length=2000)
+    position: int = 0
+
+
+@app.post("/books/{book_id}/echo/answer")
+def echo_answer(book_id: str, req: EchoAnswer) -> dict:
+    from app import moments
+    return moments.echo_answer(book_id, req.chapter, req.answer)
+
+
+@app.get("/books/{book_id}/recap")
+def recap(book_id: str, position: int, language: str = "en-IN") -> dict:
+    from app import moments
+    return moments.recap(book_id, position, language)
+
+
+class RecapCheck(BaseModel):
+    said: str = Field(min_length=1, max_length=3000)
+    position: int = Field(ge=0)
+
+
+@app.post("/books/{book_id}/recap/check")
+def recap_check(book_id: str, req: RecapCheck) -> dict:
+    from app import moments
+    return moments.recap_check(book_id, req.said, req.position)
+
+
+@app.get("/books/{book_id}/mood")
+def mood(book_id: str, chapter: int, page: int = 0) -> dict:
+    from app import moments
+    return moments.mood(book_id, chapter, page)
+
+
+@app.post("/stt")
+async def stt(audio: UploadFile = File(...), language: str = Form("unknown")) -> dict:
+    """Hold-to-talk: Saaras speech-to-text (codemix)."""
+    data = await audio.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "Recording too long.")
+    return sarvam.transcribe(data, audio.filename or "speech.webm", language)

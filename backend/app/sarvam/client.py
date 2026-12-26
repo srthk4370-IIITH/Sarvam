@@ -171,3 +171,68 @@ def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = Tru
         raise SarvamError("sarvam-105b returned malformed JSON twice.")
 
     return _cached("chat", payload, call_with_repair) if cache else _with_retry(call_with_repair)
+
+
+def chat(messages: list[dict], model: str = models.LLM, tools: list[dict] | None = None,
+         max_tokens: int = 4000, json_mode: bool = False, temperature: float = 0.3) -> Any:
+    """One chat turn. Returns the assistant message (content + tool_calls). Not cached."""
+    kwargs: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+    if tools:
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = "auto"
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+    if model == models.LLM:
+        kwargs["reasoning_effort"] = "low"
+
+    def call() -> Any:
+        return _get_client().chat.completions_v2(**kwargs).choices[0].message
+
+    return _with_retry(call)
+
+
+def parse_json(content: str | None) -> dict:
+    content = (content or "").strip()
+    start, end = content.find("{"), content.rfind("}")
+    if start < 0:
+        return {}
+    try:
+        return json.loads(content[start : end + 1])
+    except json.JSONDecodeError:
+        return {}
+
+
+def decide(state: Any, questions: dict[str, dict]) -> dict:
+    """Sarvam Prism: calibrated probabilities for yes/no (noul), choice and score questions."""
+    payload = {"state": state, "questions": questions}
+
+    def call() -> dict:
+        resp = _get_client().decisions.create(model=models.DECISIONS, state=state, questions=questions)
+        out = {}
+        for qid, ans in resp.answers.items():
+            out[qid] = ans.dict() if hasattr(ans, "dict") else dict(ans)
+        return out
+
+    return _cached("prism", payload, call)
+
+
+def is_yes(state: Any, instructions: str, threshold: float = 0.5) -> tuple[bool, float]:
+    ans = decide(state, {"q": {"type": "noul", "instructions": instructions}})["q"]
+    p = float(ans.get("noul", 0.0))
+    return p >= threshold, p
+
+
+def choose(state: Any, instructions: str, options: dict[str, str]) -> tuple[str, dict]:
+    ans = decide(state, {"q": {"type": "choice", "instructions": instructions, "criteria": options}})["q"]
+    return ans.get("choice") or max(ans.get("probabilities", {"": 0}), key=lambda k: ans["probabilities"][k]), ans
+
+
+def transcribe(audio: bytes, filename: str, language: str = "unknown") -> dict:
+    """Saaras speech-to-text, codemix mode so Hinglish and mixed speech come out naturally."""
+    def call() -> dict:
+        resp = _get_client().speech_to_text.transcribe(
+            file=(filename, audio), model=models.STT, mode="codemix", language_code=language,
+        )
+        return {"text": resp.transcript, "language": getattr(resp, "language_code", None) or language}
+
+    return _with_retry(call)
