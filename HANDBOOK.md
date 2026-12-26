@@ -67,3 +67,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak asked for a better UI and parallel features for Checkpoint 2.
 - **Result:** Works: tsc passes; agent verified reader end to end in browser (ask, brain, talk refusal with audio, envelope, pin, music, recap, cast audio); cast correct on 23/23 quotes; Tamil EPUB export opens. Not verified: browser mic STT, Today card in UI, real phone photo, envelope reveal/pin chime. Known: Tamil PDF text not copyable (MuPDF), far-sight.space unreachable so design is our own.
 - **Next:** Record Checkpoint 2 clip, submit form, merge to main after review.
+
+## 2026-12-26 23:44 IST | Saarthak | Checkpoint 2 answers and merge to main
+- **Did:** Wrote checkpoint2.md (form answers + Drive link to the demo video); merged saarthak/ideas into main.
+- **Why:** Checkpoint 2 due 26 Dec 23:59 IST; Saarthak asked to record answers and push to main.
+- **Result:** Pushed. Video: full-cast Tamil listen in the reader.
+- **Next:** Submit the form; continue PRD roadmap.
