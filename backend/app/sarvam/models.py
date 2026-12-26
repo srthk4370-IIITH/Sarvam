@@ -12,6 +12,7 @@ TRANSLATE = "sarvam-translate:v1"
 TRANSLATE_COLLOQUIAL = "mayura:v1"
 VISION = "sarvam-vision-v1"
 EMBEDDINGS = "embeddinggemma-2"
+DICTATE = "dictate-v1"
 
 # Narration voice per language for read-aloud (bulbul:v4-flash persona voices).
 NARRATOR_VOICES: dict[str, str] = {

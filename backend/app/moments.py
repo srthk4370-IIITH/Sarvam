@@ -94,8 +94,8 @@ def _open(book: dict, env: dict, resolved_pos: int) -> dict:
         {"q": {"type": "score", "instructions": "How close was the prediction to what happened?",
                "criteria": ["completely wrong", "mostly wrong", "partly right", "mostly right", "exactly right"]}},
     )["q"]
-    level = float(score.get("score", 0))
-    return {"status": "opened", "outcome": outcome, "closeness": level / 4 if level > 1 else level,
+    level = float(score.get("score", 0))  # Prism scores run 0..(criteria - 1): here 0..4
+    return {"status": "opened", "outcome": outcome, "closeness": round(level / 4, 2),
             "correct": level >= 2.5, "opened_at": resolved_pos}
 
 

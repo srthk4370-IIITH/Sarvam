@@ -48,6 +48,11 @@ Use tools to find evidence first. When done, reply ONLY with JSON:
 
 MAX_STEPS = 4
 
+PIN_TEXT = {
+    "en": "The book answers this later. Want to keep it as your question? I'll tell you when you reach the page.",
+    "hi": "इसका जवाब किताब आगे देगी। इसे अपने सवाल की तरह रख लें? जब आप उस पन्ने तक पहुँचेंगे, मैं बता दूँगा।",
+}
+
 
 def _run_tool(book: dict, position: int, name: str, args: dict) -> str:
     if name == "search_book":
@@ -123,6 +128,10 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
     if kind != "pin" and _spoiler_check(book, position, text, sources):
         kind, text = "pin", "That's something the book answers later. Want to keep it as your question? I'll tell you when you reach the answer."
 
+    if kind == "pin":
+        # Never trust the model's wording for a future question: it may hint at what happens (spoiler eval, Derbyshire).
+        text = PIN_TEXT.get(language[:2], PIN_TEXT["en"])
+        sources = []
     out = {"kind": kind, "text": text, "sources": sources}
     if kind == "pin":
         out["pin"] = {"id": None, "question": question}
