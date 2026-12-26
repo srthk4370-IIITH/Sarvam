@@ -34,7 +34,10 @@ def _due_item(book_id: str, position: int) -> dict | None:
         return None
     key, _, e = best
     q = sarvam.chat_json(
-        "Turn this story event into one short recall question for the reader (do not include the answer). Reply JSON: {\"question\": str}",
+        "Turn this story event into ONE short recall question about its meaning: why it happened, what it showed about "
+        "someone, or what it changed. Never ask for a name, a place, a date or a number (no 'who', 'where', 'when', 'how many'). "
+        "Do not include the answer. Example: event 'Darcy refuses to dance with Elizabeth, calling her tolerable' → "
+        "'What did Darcy's remark at the ball show about him, and how did Elizabeth take it?'. Reply JSON: {\"question\": str}",
         e["summary"],
     ).get("question")
     return {"id": key, "question": q, "answer": e["summary"], "chapter": e["chapter"]}

@@ -25,7 +25,7 @@ export function threadsFrom(pins: Pin[], envelopes: Envelope[], brainThreads: { 
     out.push({ id: `knot:${e.id}`, kind: "knot", text: e.question, position: e.position ?? null, closed: e.status === "opened" });
   for (const t of brainThreads)
     if (!t.resolved)
-      out.push({ id: `q:${t.question}`, kind: "question", text: t.question, position: book?.toc[t.chapter]?.start ?? null, closed: false });
+      out.push({ id: `q:${t.question}`, kind: "question", text: t.question, position: t.position ?? book?.toc[t.chapter]?.start ?? null, closed: false });
   // the Brain can repeat a question across chapters; keep the first
   const seen = new Set<string>();
   return out.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));

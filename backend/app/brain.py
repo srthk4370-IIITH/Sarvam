@@ -249,7 +249,7 @@ def view(book_id: str, position: int) -> dict:
         "places": [pl for pl in brain["places"].values() if pl["first_pos"] <= position],
         "events": [e for e in brain["events"] if e["pos"] <= position],
         "threads": [
-            {"question": t["question"], "chapter": t["chapter"], "resolved": t["resolved_pos"] is not None and t["resolved_pos"] <= position}
+            {"question": t["question"], "chapter": t["chapter"], "position": t["pos"], "resolved": t["resolved_pos"] is not None and t["resolved_pos"] <= position}
             for t in brain["threads"] if t["pos"] <= position
         ],
     }
