@@ -91,6 +91,18 @@ Also served: students with set texts in their mother tongue; parents reading to 
 
 ## 4. Design principles (the psychological spine)
 
+### 4.0 Baseline: four drop-off pillars and one loop
+Features are derived from **why people quit books**, not from a list of principles. Every feature belongs to exactly one pillar; psychology explains why the pillar works.
+
+| Why readers drop a book | Pillar | What we do | Sarvam | Core features |
+| --- | --- | --- | --- | --- |
+| Can't get in: format, language, tired eyes, no time | **Reach** | Any book, any language, eyes or ears | Vision, Translate, Bulbul, Saaras | 1.1 any input, 1.4 companion snap, 2.4 listen, 2.7 translation, F1 full cast |
+| Get lost: who's who, dense or old text | **Follow** | Understanding on request, never past your page | 105B, Prism | 5.1 Book Brain, 2.12 ask + help dial, 5.2 spoiler wall, F7 who's in this scene |
+| Lose the pull | **Pull** | Questions the reader owns, which only the book closes | 105B, Prism | 2.11 hmm pins, 2.10 sealed envelopes, 2.9 echo hooks, T1 talk to a character |
+| Forget after a break | **Keep** | The book comes back to you | 105B, Bulbul, Prism | 2.20 previously in, G1 Today, G2 one queue |
+
+**One loop:** *Question → Read → Answer → Remember.* Every hook is a question the reader owns, and **the book is always the answer**: pins, envelopes and echoes are open loops that only reading closes; Today brings the closed loops back. Genre features are the same pillars tuned by traits (section 5.3); in the pitch they appear as "the system adapts", not as a list.
+
 Every feature must reinforce at least one principle, and its presentation (UI, voice, timing) must reinforce the same one. Evidence and sources: `psychology.md`.
 
 ### 4.1 Five feelings the app keeps returning to
@@ -116,6 +128,13 @@ Every feature must reinforce at least one principle, and its presentation (UI, v
 10. **Forgive.** Streak freezes; a lapse becomes a fresh start and a recap. *(Lally; fresh start effect)*
 11. **Hand them the controls.** Pace, rewind, help level, language. *(Pace control and comprehension)*
 12. **Grow a reader identity.** Show who they're becoming. *(Identity-based motivation)*
+
+### 4.2a Guardrails from the psychology review (2026-12-27)
+- **One prompt per breath mark.** At a chapter end at most one moment shows, in priority order: envelope reveal > echo hook > prediction > wrap-up. The others wait or go to Today. *(Prompt fatigue, transportation)*
+- **Meaning over trivia.** Recall items ask why and what it meant, not names and dates; never graded as a score. *(Overjustification; testing effects were shown on facts, not stories)*
+- **The text comes first.** Music and cast duck under narration; talk to a character is offered after reading a scene, never instead of it. *(Seductive details, displacement)*
+- **Streak is opt-in** and the nudge is one per day at most, off by default for minors. *(Rule 6 vs G3/G4 conflict)*
+- **Principle tags are honest.** IKEA effect only where the reader actually makes something (names, rules, notes), not for confirming a suggestion.
 
 ### 4.3 Dark patterns we never use
 Nagging (max one push a day), obstruction (one-tap off, export your notes), forced action (no content behind quizzes), confirmshaming, fake urgency (forgiving streak), endless feed (natural stops). Under-18 profiles use declared choices only, no behavioural tracking (India's DPDP rules).
@@ -223,6 +242,7 @@ Bottom tabs on phone, side rail on desktop:
 | **Export** | PDF or EPUB, original or translated language |
 
 ### 6.3 Look and feel
+- **Book as a world** (feel inspired by tryfarsight.space, design our own): home is a living, spoiler-safe constellation of the book (people, places, open questions light up only once met); ingest is a cinematic "waking the Brain" sequence with a tick progress line and silhouettes appearing; Brain layers live in floating glass panels at the screen edges with toggles; a `/` command bar ("Ask or jump to…"); small mono readouts ("23 people met · 7 open questions · 2 sealed"); near-black with one warm accent and data colours only where there is data; ambient motion. The reading page stays calm, with the same precise instrument chrome.
 - A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). Mood music is generated in the browser (Web Audio), off by default.
 - Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
 - Every prompt is small, at the margin or a breath mark, and dismissible.
@@ -232,7 +252,7 @@ Bottom tabs on phone, side rail on desktop:
 
 ## 7. Features
 
-Tiers: **P0** must ship (engine + demo path) · **P1** genre depth · **P2** if time allows. Type: R = Read better, L = Learn better. IDs match `features.md`, which holds fuller descriptions.
+Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + demo path · **P1** genre depth · **P2** last. Type: R = Read better, L = Learn better. Pillar per section: 7.1 Reach · 7.2 mixed (see 4.0) · 7.3-7.8 genre tuning of Follow and Pull · 7.9 Follow · 7.10 Pull · 7.11 Reach · 7.12 Keep. IDs match `features.md`, which holds fuller descriptions.
 
 ### 7.1 Ingest
 | ID | Feature | Tier | Type | What it does | Principle |
@@ -439,7 +459,7 @@ Rules: back off and retry on 429/503; never retry 402 (credits out: tell the use
 | Documents | MongoDB Atlas (books, passages, Brain items, envelopes, pins, cards, memory queue, jobs, caches); Atlas Vector Search for embeddings (to confirm). Until Mongo is connected (roadmap step 3), books and Brains are stored as JSON files in `backend/data/` behind the same `store` interface |
 | Graph | Neo4j AuraDB (people, relations with start/end positions, events, places); projected from the Brain in Mongo |
 | Files | Firebase Storage (audio, scans, covers, exports) |
-| Hosting | Vercel (frontend), Railway or Render (backend API + worker) |
+| Hosting | Vercel (frontend), Fly.io Mumbai (backend API + worker); see 9.5a |
 | Formatting | Prettier + ESLint (frontend), Ruff (backend) |
 
 ### 9.2 Components
@@ -465,6 +485,17 @@ Browser (Next.js PWA) ──HTTPS──▶ FastAPI ──▶ sarvam module ─�
 
 ### 9.5 API (first cut)
 `POST /books` (upload) · `POST /books/scan` · `POST /books/{id}/position-from-photo` · `GET /books/{id}/passages?from=&to=` · `GET /books/{id}/brain?upto=` · `GET /books/{id}/lenses/{lens}?upto=` · `POST /ask` · `POST /talk` · `POST /tts` (stream) · `POST /stt` · `POST /translate` · `POST /envelopes` · `POST /pins` · `GET /today` · `POST /memory/{id}/answer` · `GET /jobs/{id}` · `POST /export`.
+
+### 9.5a Deployment
+| Part | Where | Why |
+| --- | --- | --- |
+| Frontend | **Vercel** | Native Next.js 16 hosting, preview deploys per branch |
+| Backend API + worker | **Fly.io, Mumbai region (`bom`)**, one machine kept running (no auto-stop), Docker image | Near Sarvam and Indian readers; long jobs (Brain builds, exports) need a persistent process, not serverless |
+| Book data and caches | Fly volume mounted at `backend/data` and `backend/.cache` until MongoDB + Firebase Storage take over | JSON store and Sarvam cache survive restarts |
+| Secrets | `fly secrets set SARVAM_API_KEY=...`; Vercel env `NEXT_PUBLIC_API_URL` | Key never reaches the browser |
+| Warm start | Free classics pre-ingested and their Brains, cast audio and translations pre-built before the demo | A judge gets instant answers |
+
+Rejected: Render free (sleeps ~50 s), Cloud Run (ephemeral disk, background threads stop), Railway (fine, but no India region).
 
 ### 9.6 Non-functional targets
 - First audio within ~1.5 s (streaming); first chapter readable within ~60 s of upload.
@@ -496,7 +527,7 @@ All code is written by Claude sessions; the team directs, tests, gathers content
 | **3. Brain + spoiler wall** | 27 Dec | Brain in reading order, Neo4j projection, embeddings, five-layer spoiler wall, ask anything + help dial, hold-to-talk, translation (rolling + parallel) | Try to break the spoiler wall on famous books | Ask by voice in Tamil, answer spoiler-free |
 | **4. Traits + blocks** | 28 Dec | Genre blend, chapter traits, block registry, fold/filter (always expandable), lens panel | Review which blocks fire per demo book | Each demo book shows the right blocks |
 | **5. Hooks + voices** | 28 Dec | Sealed envelopes, hmm pins, echo hooks, breath marks, full cast, talk to a character (+ spoilers refused in character), decision points, "previously in" | Play through the demo path daily | The P0 demo path works on `main` |
-| **6. Today + accounts + deploy** | 28-29 Dec | Today queue + audio episode, voice onboarding, Firebase sign-in, free classics shelf, companion mode, deploy (Vercel + Railway) | Record a first demo clip; "Send update" form | Live link works for a stranger |
+| **6. Today + accounts + deploy** | 28-29 Dec | Today queue + audio episode, voice onboarding, Firebase sign-in, free classics shelf, companion mode, deploy (Vercel + Fly.io Mumbai) | Record a first demo clip; "Send update" form | Live link works for a stranger |
 | **7. Genre depth (P1)** | 29 Dec | Fiction, mystery, biography, self-help, academic, ideas, classics, children's, poetry P1 features; streak, nudge, stats, sharing take card, UI languages, accessibility | Test each genre with its demo book; daily posts | Each genre has its P1 set |
 | **8. Polish + submit** | 30 Dec | Bug fixes, loading/error states, motion, README with setup, DEMO.md, P2 stretch | Final demo video, Sarvam feedback form, submission | Submitted before the deadline |
 
@@ -560,3 +591,7 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-26 | Saarthak (Claude) | Dev store + front matter rule | Checkpoint 2 due tonight; Mongo not set up yet. Prefaces discuss the whole plot and leaked characters into the Brain | JSON file store behind the `store` interface until step 3; the Brain skips front matter when the book has chapter headings |
 | 2026-12-26 | Saarthak (Claude) | First PRD draft | No PRD existed; ideas spread across `team/*.md`, `psychology.md`, `features.md` | Compiled all three teammates' ideas, the psychology spine, Sid's traits and blocks (fold/filter always expandable), tiers, architecture and a Claude-built roadmap |
 | 2026-12-26 | Saarthak | Look and feel: dark by default, summon-on-demand tools, browser-generated mood music | Saarthak found the light UI poor and wanted nothing shown before it is needed | Dark night-reading theme; panels open only on button, shortcut or chapter break; Web Audio mood music off by default |
+| 2026-12-27 | Saarthak | Baseline: four drop-off pillars (Reach, Follow, Pull, Keep) and one loop | Psychology review found the feature list principle-tagged after the fact, with no single model of the reader a judge could repeat | Section 4.0: features derive from why people quit books; one loop Question → Read → Answer → Remember; guardrails 4.2a (one prompt per breath mark, meaning over trivia, text first, opt-in streak, honest tags) |
+| 2026-12-27 | Saarthak | Deployment: Vercel + Fly.io Mumbai | Backend has long jobs and disk state; Render free sleeps; judges need a live link | Section 9.5a: Fly machine in `bom` with a volume, always on; Vercel frontend; pre-warmed free classics |
+| 2026-12-27 | Saarthak | Look and feel: book as a world | Saarthak found the UI poor; wants the feel of tryfarsight.space | Section 6.3: living constellation home, cinematic ingest, glass edge panels, `/` command bar, mono readouts; calm reader |
+| 2026-12-27 | Saarthak | Scope: build every feature properly (all tiers) | Saarthak wants all ~110 features built deep, since Claude builds fast | Tiers now set build order only; pitch still shows the four pillars and lets genre features appear through traits |
