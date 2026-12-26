@@ -26,7 +26,7 @@ These let one mechanism serve every genre, which also matches Sid's building-blo
 
 | Pattern | What it is | Concepts |
 | --- | --- | --- |
-| **P1 Recall ladder** | All help climbs the same steps: *you try* → *point to the passage* → *hint* → *answer*. The reader decides how far to climb; the help dial sets the starting step | Guide don't tell (Bastani 2025), retrieval |
+| **P1 Recall ladder** ✅ via help dial | All help climbs the same steps: *you try* → *point to the passage* → *hint* → *answer*. The reader decides how far to climb; the help dial sets the starting step | Guide don't tell (Bastani 2025), retrieval |
 | **P2 Sealed envelope** | Every guess becomes a wax-sealed card with a one-tap confidence rating; it cracks open when the book resolves it | Pretesting, hypercorrection, variable reward |
 | **P3 Hmm pin** | A question the reader owns, which the book answers later; it chimes when the answer is passed | Information gap, Ovsiankina |
 | **P4 Reader-signed Brain** | The app suggests an entry (character, place, rule); the reader confirms, names or places it | IKEA effect, investment |
@@ -40,67 +40,81 @@ These let one mechanism serve every genre, which also matches Sid's building-blo
 
 ---
 
-## 1. Ingest
+## 1. Ingest (getting the book in)
+
+Discussed 2026-12-26. First-open features (narrator audition, Threshold, home time, head-start progress) moved to section 2.
 
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1.1 | **Any input** | Sa | ✅ | R | Upload a PDF (text layer read directly), EPUB/TXT, or snap pages; image pages go to Sarvam Vision | Low friction = ability (Fogg) | M |
 | 1.2 | **Read instantly, Brain builds ahead** | Sa | ✅ | R | Chapter 1 opens in about a minute; the Brain always stays ahead of the reader's page | No wait = no drop-off | M |
-| 1.3 | **Waking Brain** | Ag | 💬 | R | The import wait shows a dark constellation gaining unnamed silhouettes ("You'll meet 3 people tonight"); chapter 1's star is already lit | Anticipation, endowed progress | S |
-| 1.4 | **Companion mode** | Sa | ✅ | R | Reading a paper book: snap the page you're on and it becomes your position for every feature | Autonomy (keep your paper book) | M |
-| 1.5 | **Digitise mode + Scan and Listen** | Sa / Ag | ✅ / 💬 | R | Batch-snap pages into an e-book; page 1 starts playing as soon as it's parsed while you keep snapping; a spine strip fills up | Goal gradient, transportation from minute one | M |
-| 1.6 | **Pick up where you stopped** | Ag | 💬 | R+L | "Started this before?" Snap your old bookmark page; the book opens at e.g. 38%; you choose how much catch-up (last scene / chapter / all), done with the re-entry ramp (2.6) | Endowed progress, fresh start, resumption urge; aimed squarely at lapsed readers | M |
-| 1.7 | **Genre blend** | Sa | ✅ | R | Prism scores categories; the top one sets the session loop, the second adds its lenses; user can edit | Personal relevance (SDT) | S |
-| 1.8 | **Narrator audition** | Ag | 💬 | R | Three Bulbul voices each read the opening line; you pick your narrator, who then speaks your nudges and Today | Autonomy on minute one, parasocial bond | S |
-| 1.9 | **The Threshold** | Ag | 💬 | L | Before chapter 1: the narrator reads the first line, then asks one question from the title ("A book called *Godaan*: what's being given away?"). Your answer becomes the book's first sealed envelope, opened on the last page | Pretesting, curiosity gap, peak-end bookend | S |
-| 1.10 | **The book's home time** | Ag / Ps | 💬 | R | One voice question: "When will this book live in your day?" ("metro, 8:40"); a small clock on the cover; nudges arrive then | Implementation intentions (d=0.65) | S |
-| 1.11 | **Bite sessions** | Sa | ✅ | R | Book split into ~10-20 minute sessions at natural breaks | Spacing, binge vs daily (Horvath 2017) | S |
-| 1.12 | **Head-start progress** | Ps | 💬 | R | A book never shows 0%; progress per chapter so the next goal looks close | Endowed progress, goal gradient | S |
-| 1.13 | **Export as .epub** | Sa | 💬 | R | Keep a real e-book of what you scanned | Ownership | S |
-
----
+| 1.3 | **Smart capture** | Cl | ✅ | R | Camera auto-detects page edges, crops, flattens curl, splits two-page spreads; a blurry page gets an instant "retake?" before upload | Fewer failures = less frustration (ability) | M |
+| 1.4 | **Companion mode / snap-to-position** | Sa | ✅ | R | Reading a paper book: snap the page you're on; it's matched to the text and becomes your position | Autonomy (keep your paper book) | M |
+| 1.5 | **Digitise mode** | Sa | ✅ | R | Batch-snap pages into a full e-book | Ownership | M |
+| 1.6 | **Mixed-language pages** | Cl | ✅ | R | Language detected per page/paragraph (a Hindi book with English quotes) and each part parsed correctly | Ability; India angle | S |
+| 1.7 | **Auto title, author, cover** | Cl | ✅ | R | Vision + 105B read the title page; you confirm with one tap; the cover becomes the shelf card | Confirming makes it yours (IKEA-lite) | S |
+| 1.8 | **Waking Brain progress** | Ag | ✅ | R | Brain-building shown as a constellation gaining unnamed silhouettes ("You'll meet 3 people tonight"); chapter 1 already lit and readable | Anticipation, endowed progress, honest progress | S |
+| 1.9 | **Already on the shelf?** | Cl | ✅ | R | If it's a public-domain classic we've processed, the ready version opens instantly (cast audio, translations) | Low friction | S |
+| 1.10 | **Page check report** | Cl | ✅ | R | Lists pages it couldn't read ("p.47 blurry, retake?") with a one-tap fix | Visible, honest failure handling | S |
+| 1.11 | **Genre blend** | Sa | ✅ | R | Prism scores categories; the top one sets the session loop, the second adds lenses; user can edit | Personal relevance (SDT) | S |
+| 1.12 | **Bite sessions** | Sa | ✅ | R | Book split into ~10-20 minute sessions at natural breaks | Spacing, daily beats binge (Horvath 2017) | S |
+| 1.13 | **Export as PDF / EPUB, in any language** | Sa | ✅ | R | Download the digitised book as PDF or EPUB, in the original or translated into any supported language (a scanned Hindi book → Tamil EPUB). For uploads, private use only; public-domain books can be shared | Ownership; strong India angle (digitise a book in several languages) | M |
+| 1.14 | **Pick up where you stopped + "Previously in <title>"** | Ag / Sa | ✅ | R+L | "Started this before?" Snap or scrub to your old page; the book opens there (e.g. 38%) with a "Previously in *Godaan*" card. You choose: "Tell me what you remember first" (it fills only the gaps) or "Just play the recap", and how deep (last scene / chapter / everything) | Endowed progress, fresh start, retrieval first but by choice | M |
+| — | ~~Scan and Listen~~ | Ag | ❌ | | Not picked | | |
 
 ## 2. General (every book)
+
+Discussed 2026-12-26.
+
+### First open
+| # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2.1 | **Opening card: three silhouettes + "why this book?"** (Threshold v2) | Ag / Sa | ✅ | R+L | The opening card shows 3 shadowed things from chapter 1 (an object, a name, a place), unexplained; each lights up when you meet it. An optional voice line: "Why did you pick this book?"; on the last page it plays back: "You started this because…" | Curiosity gap (nothing asked of you), self-reference, identity, peak-end bookend | S |
+| 2.2 | **Narrator audition** | Ag | ✅ single-POV books only | R | For memoirs, autobiographies and other one-voice books: three Bulbul voices read the opening line, you pick the narrator. Fiction and multi-POV books use the full cast instead | Autonomy, parasocial bond | S |
+| 2.3 | **Head-start progress** | Ps | ✅ | R | A book never shows 0%; progress per chapter so the next goal looks close | Endowed progress, goal gradient | S |
+| — | ~~Book's home time~~ | Ag | ❌ | | Not picked | | |
 
 ### Reading and listening
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2.1 | **Read aloud, synced** | Sa | ✅ | R | Listen and read with a shared position; current sentence highlighted; paginated, not scrolled | Transportation; paging beats scrolling (Delgado 2018) | M |
-| 2.2 | **Pace-safe listening** | Ps | 💬 | R | Speed control, 10-second rewind, tap a sentence to jump, text alongside | Pace control improves inference (fMRI 2024) | S |
-| 2.3 | **Voices by genre** | Sa | ✅ | R | Full cast with emotion for fiction/plays/children; author voice + quoted voices for memoir; single narrator otherwise | Transportation, parasocial bonds | L |
-| 2.4 | **Translation: rolling + parallel** | Sa | ✅ | R | Translated just ahead of your page; toggle translated-only or side by side; tap a sentence to flip | Autonomy, personal relevance | M |
-| 2.5 | **Code-switch dial** | Ag | 💬 | R+L | For a weaker language: at 20% only dialogue is translated into it, at 60% paragraphs, at 100% the whole book. Tapped words go to the word bank. "You read 40% Tamil this week" | Flow (challenge matches skill), competence, identity; strong India angle | M |
+| 2.4 | **Read aloud, synced** | Sa | ✅ | R | Listen and read with a shared position; current sentence highlighted; paginated, not scrolled | Transportation; paging beats scrolling (Delgado 2018) | M |
+| 2.5 | **Pace controls** | Ps | ✅ | R | Speed, 10-second rewind, tap a sentence to jump | Pace control improves understanding (fMRI 2024) | S |
+| 2.6 | **Voices by genre** | Sa | ✅ | R | Full cast for fiction/plays/children; author voice + quoted voices for memoir; single narrator otherwise | Transportation, parasocial bonds | L |
+| 2.7 | **Translation: rolling + parallel** | Sa | ✅ | R | Translated just ahead of your page; translated-only or side by side; tap a sentence to flip | Autonomy, relevance | M |
+| 2.8 | **Code-switch dial** | Ag | ✅ | R+L | For a weaker language: 20% = only dialogue in it, 60% = paragraphs, 100% = whole book. Tapped words go to the word bank. "You read 40% Tamil this week" | Flow, competence, identity; India angle | M |
 
-### Asking and remembering what's happened
+### The three hooks (shared by every genre)
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2.6 | **Re-entry ramp ("you tell me first")** | Ag | 💬 replaces "previously on" (Sa ✅) | L | Coming back, the narrator asks "Before I remind you, where were we?" You say what you remember; it fills in only what you missed: "You've got the wedding. One thing slipped: the letter." | Retrieval before restudy, guide don't tell, competence | M |
-| 2.7 | **Ask anything** | Sa | ✅ | R | Typed or spoken, spoiler-free, with the source passage shown; answers climb the recall ladder (P1) | Guide don't tell | M |
-| 2.8 | **Read in one language, discuss in another** | Sa | ✅ | R | Read English, ask in Telugu or Hinglish | Personal relevance | S (via 2.7) |
-| 2.9 | **Margin ghosts (the new "who is this?")** | Sa / Ag | 💬 | L | When a person, object or term returns after a long gap, a faint ghost mark appears; tapping asks "Where did you last see Hari?" before showing anything | Retrieval timed by the author's own spacing | S |
-| 2.10 | **Rewind to the moment** | Ag | 💬 | R | "Go back to when she found the letter": jumps there (only pages read), with a "back to where I was" chip | Agency | S-M |
-| 2.11 | **Echo hooks** | Sa + Ag | 💬 | L | At a chapter break: a soft bell, "Something from chapter 2 is about to matter. Do you remember what happened at the well?" You answer or climb the ladder. When the payoff comes, an echo mark glows and plays your earlier answer back | Retrieval, spacing, curiosity gap, prediction-error reward. Risk: mild foreshadowing, so it gets a strength setting | M |
-| 2.12 | **Sealed envelopes** | Ag (+ Sa predict the twist) | 💬 | L | Any guess (whodunit, outcome, next step of a proof) becomes a wax-seal card with a confidence tap, kept in a drawer; the seal cracks with a sound when you pass the resolving page | Pretesting, hypercorrection, variable reward | M |
-| 2.13 | **Hmm pins + "wait for the book"** | Ag | 💬 | R+L | Tap "hmm" to mark curiosity. Ask something the book answers later and it says "The book answers this. Keep it as your question?"; the pin chimes on the answer page | Information gap kept, never filled for you; resumption urge | S-M |
-| 2.14 | **Spoilers by choice** | Ps | 💬 | R | Wall on by default; you can unlock one answer yourself, with a warning | Mixed spoiler research, autonomy | S |
+| 2.9 | **Echo hooks** | Sa + Ag | ✅ | L | At a chapter break: a soft bell, "Something from chapter 2 is about to matter. Do you remember what happened at the well?" You answer by voice. When the payoff comes, an echo mark glows and plays your earlier answer back. Strength setting (off / light / full) | Retrieval, spacing, curiosity gap, prediction-error reward | M |
+| 2.10 | **Sealed envelopes** | Ag + Sa | ✅ | L | Any guess (whodunit, outcome, next step of a proof) becomes a wax-seal card with a confidence tap, kept in a drawer; the seal cracks with a sound when you pass the resolving page. Confident wrong guesses come back in Today | Pretesting, hypercorrection, variable reward | M |
+| 2.11 | **Hmm pins + "wait for the book"** | Ag | ✅ | R+L | Tap "hmm" to mark curiosity. Ask something the book answers later: "The book answers this. Keep it as your question?" The pin chimes on the answer page | Information gap kept, resumption urge | S-M |
+
+### Asking
+| # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2.12 | **Ask anything (help dial decides)** | Sa / Ag / Ps | ✅ | R | Typed or spoken, spoiler-free, in any language. How it answers depends on the help dial: *Companion* (default) points to the passage first with "just tell me" right there; *Explorer* starts with hints ("what do you think?"); *Guide* answers straight. Always shows the source passage | Guide don't tell (Bastani 2025), autonomy, flow | M |
+| 2.13 | **Read in one language, discuss in another** | Sa | ✅ | R | Read English, ask in Telugu or Hinglish | Relevance | S |
+| 2.14 | **Rewind to the moment** | Ag | ✅ | R | "Go back to when she found the letter": jumps there (pages read only) with a "back to where I was" chip | Agency | S-M |
+| 2.15 | **Spoilers by choice** | Ps | ✅ | R | Wall on by default; you can unlock one answer yourself, with a warning | Autonomy | S |
+| — | ~~Margin ghosts~~ | Ag | ❌ | | Not picked ("who is this?" stays a normal question) | | |
 
 ### Building it yourself
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2.15 | **Reader-signed cards** | Ag | 💬 | L | New characters arrive as unsigned cards; you confirm and can nickname them ("the grumpy uncle"); the nickname works everywhere, including voice | IKEA effect, self-reference | M |
-| 2.16 | **Lenses: side panel + Book Brain page** | Sa | ✅ | R | 2-3 genre lenses beside the text; full Brain page for exploring | Competence (clarity) | M |
-| 2.17 | **Fold / filter** | Si | 💬 | R | Skip long descriptions; "just the arguments"; "just the ideas". Optional only | Autonomy; risk: works against deep reading if pushed | S |
-| 2.18 | **Book journal** | Sa | ✅ | L | Voice notes while reading (Dictate), turned into your summary at the end | IKEA, self-reference | S |
+| 2.16 | **Reader-signed cards** | Ag | ✅ | L | New characters arrive as unsigned cards; you confirm and can nickname them ("the grumpy uncle"); the nickname works everywhere, including voice | IKEA effect, self-reference | M |
+| 2.17 | **Lenses: side panel + Book Brain page** | Sa | ✅ | R | 2-3 genre lenses beside the text; full Brain page for exploring | Competence | M |
+| 2.18 | **Fold / filter** | Si | 💬 | R | Skip long descriptions; "just the arguments"; "just the ideas". Optional only | Autonomy; risk: works against deep reading if pushed | S |
+| 2.19 | **Book journal** | Sa | ✅ | L | Voice notes while reading (Dictate), turned into your summary at the end | IKEA, self-reference | S |
 
-### Session moments (the loop)
+### Session moments
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2.19 | **Session wrap-up** | Sa | ✅ | L | 60-90 seconds, skippable, one genre-specific moment | Retrieval, peak-end | S |
-| 2.20 | **Session heartbeat** | Ag | 💬 | R | The wrap-up shows a small tension line of today's pages with the peak marked; tap the peak to replay that line in the cast voice | Peak-end, informational feedback | S |
-| 2.21 | **Stop at a cliff / "one more scene?"** | Ps | 💬 | R | At natural stops: stop here, or one more scene by choice; it suggests stopping just after tension | Resumption urge, respectful alternative to autoplay | S |
-| 2.22 | **Library brain** | Sa / Su | ✅ | L | Links to your other books and interests, shown as a small optional note | Elaboration, self-reference | M |
-
----
+| 2.20 | **Returning: "Previously in <title>"** | Sa / Ag | ✅ | L | Same choice as 1.14 on every return: "tell me what you remember first" or "just play the recap" | Retrieval by choice | M |
+| 2.21 | **Session wrap-up** | Sa | ✅ | L | 60-90 seconds, skippable, one genre-specific moment | Retrieval, peak-end | S |
+| 2.22 | **Stop at a cliff / "one more scene?"** | Ps | ✅ | R | At natural stops: stop here, or one more scene by choice; suggests stopping just after tension | Resumption urge, respectful alternative to autoplay | S |
+| 2.23 | **Session heartbeat** | Ag | ✅ optional in PRD | R | Wrap-up shows a tiny tension line of today's pages with the peak marked; tap to replay that line in the cast voice | Peak-end | S |
+| 2.24 | **Library brain** | Sa / Su | ✅ | L | Links to your other books and interests, as a small optional note | Elaboration, self-reference | M |
 
 ## 3. By genre
 
@@ -230,7 +244,7 @@ Copyright rule: share the reader's own words and reactions, never the book's pag
 | PE1 | **Voice onboarding** | Sa | ✅ | R | In your language: reading language, talk language, daily goal | Autonomy | M |
 | PE2 | **Reader profile** | Su | 💬 | R | Languages, goal, interests, books finished, words looked up, quiz results | Self-reference | M |
 | PE3 | **Age bands** | Su | 💬 | R | Under 13 / 13-17 / 18+: explanation depth, features, mature content; under-18 profiles built from declared choices (DPDP) | Flow, safety | M |
-| PE4 | **Help dial** | Ps / Ag | 💬 | R | Explorer (starts at "you try") / Companion / Guide (starts at the answer); per book, change any time | Guide don't tell, flow, autonomy | S |
+| PE4 | **Help dial** | Ps / Ag | ✅ | R | Explorer (starts at "you try") / Companion / Guide (starts at the answer); per book, change any time | Guide don't tell, flow, autonomy | S |
 | PE5 | **Your-world analogies** | Su / Ag | 💬 | R | Explanations use your declared city, job or interests ("like a run chase") | Self-reference | S |
 | PE6 | **Curiosity fingerprint** | Ag | 💬 | R | "You tap people most, so the cast lens is first. [Undo]" (adults only) | Autonomy with transparency | S |
 | PE7 | **UI in 11 languages** | Sa | ✅ | R | Interface follows your language | Personal relevance | S |
