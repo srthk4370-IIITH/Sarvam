@@ -4,6 +4,7 @@
 - Shaping the product idea before `PRD.md` is written (no code yet). Everything discussed so far is below under "Ideas".
 
 ## Done
+- 2026-12-26: Wrote `psychology.md` (research on hooks, control, curiosity and memory; design principles for the PRD).
 - 2026-12-26: Read the hackathon page, checked the Sarvam docs, compiled the team's raw ideas, and decided the first product questions with Claude (see "Decisions so far").
 
 ## Ideas
@@ -69,6 +70,69 @@ Bring any book (photo, scan, PDF or e-book). The app turns it into a clean e-boo
 **Voices by genre.** Fiction, plays and children's books get a full cast with emotion. Memoir and biography get one "author" voice plus distinct voices for quoted people. Other non-fiction gets a single narrator.
 
 **Interrupting while listening:** hold-to-talk button, plus a magic (wake) word. Commands: "who is this", "go back", "explain that", "translate", plus any question.
+
+**Session wrap-up:** 60-90 seconds and skippable. One moment picked for the genre, plus an optional voice journal note. Anything skipped still goes to the Today queue.
+
+**Today = a daily mini audio episode.** A 3-5 minute "daily podcast" across your books: recap, questions you answer by voice (Saaras, graded by Prism), and one era card or rulebook item. Spaced repetition decides what goes in.
+
+**Added features:**
+- Offline commute pack: the PWA downloads the next session's text and audio (cast, translation) so it plays with no signal.
+- Free classics shelf: public-domain books (English and Indian-language) already processed. Instant first use, instant demo, legal.
+- Share a moment: turn a quote, a prediction or a chapter recap into a card or audio clip to share. Growth loop, and it feeds our daily social posts.
+- Accessibility mode: large text, full voice navigation, screen-reader friendly. An audio-first app already serves low-vision and low-literacy readers.
+
+**Nudges:** PWA push + in-app, at most one a day, with a spoken preview on tap.
+
+**UI language:** the interface comes in all 11 Bulbul languages (strings translated once with Sarvam Translate at build time), following the onboarding choice.
+
+**Accounts:** try first, sign in to save. Anyone (judges too) can open the live link and read a free classic straight away. Google sign-in through Firebase Auth only when uploading a book or saving progress.
+
+**Copyright:** uploaded books are private to the uploader. Public sharing is skipped for the hackathon (kept as an idea below).
+
+### Architecture (discussed 2026-12-26)
+
+| Part | Choice |
+| --- | --- |
+| Front end | Next.js PWA (offline, push, camera) on Vercel |
+| Backend | Python FastAPI on Railway or Render, `sarvamai` Python SDK, PyMuPDF (PDF text layer), ebooklib (EPUB). All Sarvam calls in one module |
+| Auth | Firebase Auth (Google sign-in) |
+| Documents | MongoDB (Atlas): books, chapters, sentences with positions, Brain entities, memory queue, jobs, cached translations |
+| Graph | Neo4j (AuraDB free tier): characters, relationships, events as a graph, each edge with start/end position for the spoiler wall and time scrub |
+| Files | Audio, scans and covers in Firebase Storage |
+| Embeddings | `embeddinggemma-2` through Token Factory; vector search in Atlas (to confirm) |
+| Long jobs | A worker process pulls from a jobs collection, works in reading order, backs off on 429/503, stops and tells the user on 402 |
+
+Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, project the graph into Neo4j from it.
+
+**Slow moments:** stream and prefetch. Bulbul audio streams so playback starts in about a second; the next pages' audio and translation are prefetched; replies stream text while the voice is generated; progress messages are honest, with retry on failure.
+
+### Book Brain contents (all genres)
+- **People and relations:** characters/people with aliases, gender, age and assigned voice; relationships with start/end position. Feeds full cast, "who is this", relationship web, people map, interview, talk to a character.
+- **Places, events, time:** places; events with dates or era; cause-and-effect links. Feeds timelines, maps, era mind-mashup, decision points.
+- **Threads and clues:** open questions, promises, clues, the reader's predictions, the position where each resolves. Feeds open threads, clue board, predict the twist.
+- **Ideas and terms:** key ideas, arguments, principles, formulas, hard or old words. Feeds rulebook, debate, argument map, word bank, flashcards.
+- Every item has a first-seen position (and a resolved/ended position where it applies), so the spoiler wall works the same way everywhere.
+
+### Which model does what (Claude's proposal, easy to change)
+
+| Job | Model |
+| --- | --- |
+| Scanned and photographed pages | Document AI (`sarvam-vision-v1`) |
+| Genre blend, scene mood, spoiler check, grading spoken answers and predictions | Prism (`sarvam-prism`) |
+| Brain extraction, dialogue attribution, recaps, era cards, quizzes, Today episode script | `sarvam-105b` (JSON schema output) |
+| Live talk: ask, character, interview, debate, book club | `sarvam-105b-conversations` (fast); `sarvam-105b` when a deeper answer is needed |
+| Voice input, onboarding, magic-word commands | Saaras (`saaras:v4`, streaming, codemix) |
+| Journal notes, experiment check-ins | Dictate |
+| All speech output | Bulbul (`bulbul:v4-flash`, streaming) |
+| Book and UI translation | Sarvam Translate (23 languages); Mayura for colloquial / code-mixed talk |
+| Passage search, library brain | `embeddinggemma-2` through Token Factory |
+
+**Pitch framing:** it's a hackathon submission, so no business model in the pitch. Name: decide later.
+
+### Demo (discussed 2026-12-26)
+- **Lead flow, "paper book to Tamil talk":** snap a page of a paper novel → companion mode picks up the position → full-cast audio with mood music → hold-to-talk in Tamil, "why did he do that?" → the character answers by voice → session wrap-up → next morning's Today audio episode. Shows Vision, Prism, Bulbul, Saaras, 105B and Translate in one flow.
+- **Demo books (public domain):** an Indian classic (Premchand or Tagore), Gandhi's *The Story of My Experiments with Truth*, an English classic (Sherlock Holmes or Pride and Prejudice), a self-help classic (*As a Man Thinketh* or Franklin's autobiography).
+- **Team split:** to decide with Suhaan and Sid.
 
 ---
 
@@ -317,10 +381,14 @@ Bring any book (photo, scan, PDF or e-book). The app turns it into a clean e-boo
 
 ## To discuss
 - [ ] Magic word in the browser: always-on listening is fragile (mic permission, battery, privacy, background tabs). Check feasibility early; hold-to-talk stays the fallback (for: everyone)
-- [ ] Still to cover: session wrap-up length, Today review style, offline, sharing, accessibility, nudge channel, architecture, accounts, copyright, UI languages, demo, team split (for: Saarthak, next round)
+- [ ] Team split for 26-30 Dec (Claude suggested by layer: 1 ingest + Brain + workers + data; 2 reader/listener PWA, voices, translation, offline; 3 talk features, memory, lenses) (for: Suhaan, Sid)
+- [ ] Mongo + Neo4j: Saarthak chose both over Mongo-only. Confirm someone owns the sync (for: everyone)
+- [ ] Idea parked: public sharing. Safest form is sharing the Book Brain, notes and lenses, not the book text; friends read with their own copy (for: later)
+- [ ] Product name: decide later (for: everyone)
+- [ ] Day-by-day plan 26-30 Dec, once the team split is agreed (for: everyone)
 - [ ] Memory palace: liked as a concept, but its normal form doesn't fit. Find the right form for fiction (for: everyone)
 - [ ] Learn-better ideas for children's stories, poetry and plays: nothing picked yet (for: everyone)
 - [ ] "All categories deep" in four days: agree which features each person owns, and which genre carries the demo (for: Suhaan, Sid)
-- [ ] Tech stack, product name, demo books and demo languages: not decided (for: everyone)
+- [x] Tech stack, demo books, demo language: settled (see Architecture and Demo; Tamil leads the demo). Name moved to its own item (for: everyone)
 - [ ] Set up the public GitHub repo today so commit days count; the folder is not a git repo yet (for: everyone)
 - [ ] Final submission requirements: check Discord (for: everyone)

@@ -14,8 +14,26 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** Decisions logged, no code.
 - **Next:** Round 4 (memory, habit, gaps), then architecture, demo, team split, then PRD draft.
 
+## 2026-12-26 04:52 IST | Saarthak | Memory, extras, architecture, demo decided (rounds 4-6)
+- **Did:** Decided: 60-90 s skippable wrap-up; Today as a daily audio episode; offline commute pack, free classics shelf, share a moment, accessibility mode; PWA push nudges; UI in 11 languages; try first, sign in to save; private uploads. Architecture: Next.js PWA (Vercel) + FastAPI (Railway/Render), Firebase Auth + Storage, MongoDB + Neo4j, worker + jobs collection. Demo: "paper book to Tamil talk" with four public-domain books. All in `team/saarthak.md`.
+- **Why:** Building the product one part at a time before the PRD.
+- **Result:** Decisions logged, no code. Team split left to a team call.
+- **Next:** Book Brain schema, which model does what, slow/failed-call UX, name, business model, day plan, then PRD draft.
+
+## 2026-12-26 04:53 IST | Saarthak | Brain schema, model routing, latency UX
+- **Did:** Agreed the Book Brain contents (people and relations; places, events, time; threads and clues; ideas and terms, each with positions), stream + prefetch for slow calls, no business model (hackathon pitch), name later. Claude proposed a model-per-job table. All in `team/saarthak.md`.
+- **Why:** Last product parts before the PRD.
+- **Result:** Logged, no code.
+- **Next:** Team split and day plan with Suhaan and Sid, public repo, then draft `PRD.md`.
+
 ## 2026-12-26 14:49 IST | Sid | System proposal: traits + building blocks
 - **Did:** Added `team/sid.md`: a rough proposal to build features from one system (Understand → Detect traits per chapter → Decide which features run → Protect with the spoiler wall) and about five shared building blocks (reminder, claim check, voice cast, fold/filter, recall) reused across genres. Also: where each Sarvam model fits, fit with Saarthak's plan, and keeping the README easy for judges to verify.
 - **Why:** Makes "all categories deep" buildable in four days; pre-PRD idea round.
 - **Result:** Ideas only, no code. Marked as rough and still being explored.
 - **Next:** Discuss with Saarthak and Suhaan (see "To discuss" in `team/sid.md`); test 105B speaker labelling on one real chapter.
+
+## 2026-12-26 21:04 IST | Saarthak | Psychology research for the PRD
+- **Did:** Pulled Sid's and Suhaan's ideas (local analysis notes only, to discuss with Saarthak). Researched ~40 topics (social-media hooks, self-determination theory, reactance, curiosity, spoilers, binge vs spaced, transportation, testing/pretesting/hypercorrection, IKEA effect, streaks, fresh start, peak-end, overjustification, AI over-reliance, dark patterns) and wrote `psychology.md`: findings with evidence strength, 12 design principles for the PRD, and new feature ideas (help dial, guess first, confidence tap, stop at a cliff, fog-of-war world, reading plan by voice).
+- **Why:** Saarthak wants the PRD built on how people actually get hooked and remember, with the reader in control and never spoon-fed.
+- **Result:** Done; sources linked. Several popular claims didn't hold up (Zeigarnik memory effect, choice overload, spoilers-improve-enjoyment, Duolingo numbers), marked as weak.
+- **Next:** Discuss with Saarthak, merge the three teammates' ideas, then draft `PRD.md`.
