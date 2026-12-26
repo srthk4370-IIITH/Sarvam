@@ -45,3 +45,21 @@ Optional: set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the backend isn'
 | `sarvam-prism` | Spoiler check, scene mood, prediction closeness, echo grading, pin resolution | `backend/app/companion.py`, `backend/app/moments.py` |
 | `saaras:v4` | Hold-to-talk speech-to-text (codemix) | `backend/app/sarvam/client.py` (`transcribe`) |
 | `sarvam-vision-v1` (Document AI) | Scanned PDFs, page photos, companion mode | `backend/app/sarvam/client.py` (`parse_document`), `backend/app/ingest.py`, `backend/app/search.py` |
+
+## Deploy (PRD 9.5a)
+Backend on **Fly.io, Mumbai** (always on, one volume for book data and the Sarvam cache); frontend on **Vercel**.
+
+```bash
+# Backend (one time): install flyctl, then from backend/
+fly auth login
+fly launch --no-deploy --copy-config          # keeps fly.toml (region bom); change `app` if taken
+fly volumes create rc_data --region bom --size 3
+fly secrets set SARVAM_API_KEY=...            # never commit it
+fly deploy
+# After the frontend is live:
+fly secrets set CORS_ORIGINS=https://<your-vercel-app>.vercel.app,http://localhost:3000
+
+# Frontend: import the repo in Vercel, root directory `frontend`,
+# env NEXT_PUBLIC_API_URL=https://reading-companion-api.fly.dev
+```
+
