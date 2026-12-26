@@ -381,6 +381,38 @@ Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, 
 - Winning the judges: one unforgettable two-minute demo, an India angle (scan an Indian-language book, discuss an English classic in your own language), Sarvam models chained in one flow, a visible "remember" half, and polish (fast first audio, visible loading and error states, cached demo book).
 
 ## To discuss
+
+### Open questions from the full feature build (2026-12-27; my recommendation in brackets)
+**Spoilers and honesty**
+- [ ] Book club "theorist" voice is dropped by the grounding check on famous books. Keep strict (often 2 voices) or loosen? [keep strict] (for: Saarthak)
+- [ ] Cliff suggestion peeks at the next page's tension (only a message is shown, never content). Allowed? [yes, message only] (for: Saarthak)
+- [ ] Spoilers by choice: offer "turn this into a pin" after unlocking? [yes] (for: Saarthak)
+- [ ] S2 research behind it: keep "general evidence statements, labelled model knowledge, no citations", or build a curated source list later? [keep for hackathon] (for: Saarthak)
+- [ ] Decision points (biography): only the subject's own choices? Setup may show one page early (never the outcome) — OK or chapter breaks only? [subject only; OK] (for: Saarthak)
+**Psychology / UX**
+- [ ] Today warm-up: "tell me first" recall instead of a recap by default? (retrieval > re-reading) [yes] (for: Saarthak)
+- [ ] Kids read-along gives 1-3 stars: does that break "no scores"? Words lighting up only? [words only] (for: Saarthak)
+- [ ] Mind-shift "before" statement: reader writes it (IKEA, honest) vs generated from page 1? [reader writes it] (for: Saarthak)
+- [ ] Pin chime sits right after envelope reveal in the one-prompt order (4.2a doesn't mention pins). Keep? [yes] (for: Saarthak)
+- [ ] Wrap-up only after ≥5 min sessions. Right threshold? [yes] (for: Saarthak)
+- [ ] Farewell cards: permanent exits only, or temporary ones (Bingley to London) too? [permanent only] (for: Saarthak)
+- [ ] Streak freezes: 1 per 3 goal days, max 2; a day counts at min(goal, 5 min). OK? [OK] (for: Saarthak)
+- [ ] Daily nudge: what time, and triggered by a scheduled job or on session close? [scheduled, 8 pm IST] (for: Saarthak)
+**Quality vs credits**
+- [ ] True word-timed highlighting (STT alignment of our own TTS) vs estimated timing? [estimated for now] (for: Saarthak)
+- [ ] Fiction relationship/map/old-words do a 3-pass read per chapter on first request (~45-60 s for 6 chapters). Pre-build on import or on demand? [pre-build for free classics only] (for: Saarthak)
+- [ ] Warm the other 4 classics before the demo (credits: ~1 Brain call per chapter + cast audio per page)? [yes, chapters 1-3 each] (for: Saarthak)
+- [ ] Translate era cards/takeaways into the reader's language (more Translate calls)? [yes when reader language ≠ book] (for: Saarthak)
+- [ ] Map: real map source for real places, or list-only when confidence is low? [list when unsure] (for: Saarthak)
+- [ ] Digitise: build curl flattening/edge crop, or skip (Vision copes)? [skip] (for: Saarthak)
+**Accounts and sharing**
+- [ ] Duels/voice notes/recommendations: require Google sign-in once Firebase exists? [yes] (for: Saarthak)
+- [ ] Card links: a public /card/[code] page with the clip? [yes, small] (for: Saarthak)
+- [ ] Minors: we keep daily minute totals only; stats still show pages/books from reading position. OK under DPDP reading? [OK] (for: Saarthak)
+- [ ] UI translation: move all components' strings into en.json + a glossary override file? [yes] (for: Saarthak)
+- [ ] App icons (PWA 192/512) and product name still needed. (for: everyone)
+**Deploy**
+- [ ] Install Fly CLI + `fly auth login`, create Vercel account; then I deploy. (for: Saarthak)
 - [ ] Magic word in the browser: always-on listening is fragile (mic permission, battery, privacy, background tabs). Check feasibility early; hold-to-talk stays the fallback (for: everyone)
 - [ ] Team split for 26-30 Dec (Claude suggested by layer: 1 ingest + Brain + workers + data; 2 reader/listener PWA, voices, translation, offline; 3 talk features, memory, lenses) (for: Suhaan, Sid)
 - [ ] Mongo + Neo4j: Saarthak chose both over Mongo-only. Confirm someone owns the sync (for: everyone)
