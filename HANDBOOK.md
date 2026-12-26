@@ -73,3 +73,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Checkpoint 2 due 26 Dec 23:59 IST; Saarthak asked to record answers and push to main.
 - **Result:** Pushed. Video: full-cast Tamil listen in the reader.
 - **Next:** Submit the form; continue PRD roadmap.
+
+## 2026-12-27 04:15 IST | Saarthak | All PRD features built (backend + components), engine upgrades
+- **Did:** Five agents built every remaining PRD feature in 7.1-7.12 (backend routes + React components in frontend/src/components/blocks/*): reading tools, fiction, biography/self-help, academic/ideas/poetry, you/sharing/PWA. Engine (me): semantic search with embeddinggemma-2 (hybrid, persistent per-book index), Brain builds in the background 2 chapters ahead with /brain/status, atomic store writes + per-key updates, paragraph translation moved into the Sarvam module, ingest handles plays/poems/ordinal headings + Gutenberg header/licence + author + cp1252, 25 new traits feature ids, spoiler eval script (0 leaks / 16 probes after making pin replies fixed wording), Prism score scaling fix. Fly.io deploy config. Six Sarvam feedback entries.
+- **Why:** Saarthak: build all features properly; improve the engine.
+- **Result:** Backend endpoints tested by each agent against real Sarvam; spoiler eval 0/16 leaks; semantic search finds the Darcy insult for "who insulted Elizabeth at the dance". Components typecheck but are NOT yet mounted or seen in a browser; the UI redesign agent is wiring them. Dev servers were killed by low memory; agents now start/stop servers only while testing.
+- **Next:** UI agent mounts blocks; browser pass; deploy once Saarthak logs in to Fly and Vercel; answer open questions in team/saarthak.md.
