@@ -404,17 +404,14 @@ def suggest_meta(book_id: str) -> dict:
 
 
 def confirm_meta(book_id: str, title: str, author: str | None) -> dict:
-    """One-tap confirm: written to the book under the Brain's lock so a build never overwrites it."""
-    from app import brain as brain_mod
-
+    """One-tap confirm (store.update_key, so a Brain build in progress never overwrites it)."""
     title = title.strip()
     if not title:
         raise ValueError("Title can't be empty.")
-    lock = brain_mod._locks.setdefault(book_id, threading.Lock())
-    with lock:
-        b = rd.book(book_id)
-        b["title"], b["author"] = title, (author or "").strip() or None
-        store.save_book(b)
+    rd.book(book_id)
+    store.update_key(book_id, "title", title)
+    store.update_key(book_id, "author", (author or "").strip() or None)
+    b = rd.book(book_id)
     rd.update(book_id, lambda s: s.update(meta_confirmed=True))
     return store.summary(b)
 
@@ -564,65 +561,48 @@ def smart_upload(filename: str, data: bytes, language: str) -> dict:
 
 # ---------- 1.8 Waking Brain progress ----------
 
-_wake: dict[str, dict] = {}
-
-
 def wake_brain(book_id: str, upto_chapter: int | None = None) -> dict:
-    """Build the Brain in the background, chapter by chapter, so the UI can show it waking up."""
+    """Ask the engine's background builder (brain.ensure_ahead) to read ahead, then report progress."""
     from app import brain as brain_mod
 
     b = rd.book(book_id)
     first = rd.story_start_chapter(b)
-    upto = min(upto_chapter if upto_chapter is not None else first + 2, len(b["chapters"]) - 1)
-    job = _wake.get(book_id)
-    if job and job["status"] == "building":
-        job["upto"] = max(job["upto"], upto)
-        return brain_progress(book_id)
-    job = {"status": "building", "upto": upto, "first": first, "error": None, "started": time.time(), "current": None}
-    _wake[book_id] = job
-
-    def run() -> None:
-        try:
-            ch = first
-            while ch <= job["upto"]:
-                job["current"] = ch
-                brain_mod.build(book_id, ch)
-                ch += 1
-            job["status"] = "done"
-        except sarvam.CreditsExhausted:
-            job.update(status="error", error="Sarvam credits have run out.")
-        except Exception as e:
-            job.update(status="error", error=f"The Brain stopped: {e}")
-        job["current"] = None
-
-    threading.Thread(target=run, daemon=True).start()
+    if upto_chapter is None:
+        brain_mod.ensure_ahead(book_id, first)
+    else:
+        brain_mod.ensure_ahead(book_id, min(upto_chapter, len(b["chapters"]) - 1), ahead=0)
     return brain_progress(book_id)
 
 
 def brain_progress(book_id: str) -> dict:
-    """Counts found so far and unnamed silhouettes for the constellation (no names: nothing to spoil)."""
+    """brain.status counts plus unnamed silhouettes (kind + chapter only: nothing to spoil) for the thread view."""
+    from app import brain as brain_mod
+
     b = rd.book(book_id)
+    st = brain_mod.status(book_id)
     brain = b.get("brain") or {"chapters_done": [], "people": {}, "places": {}, "events": [], "threads": []}
-    job = _wake.get(book_id)
     first = rd.story_start_chapter(b)
-    upto = job["upto"] if job else (max(brain["chapters_done"]) if brain["chapters_done"] else first)
+    target = st.get("target_chapter")
+    done = sorted(brain["chapters_done"])
+    upto = max(target if target is not None else first, max(done) if done else first)
     total = max(upto - first + 1, 1)
-    done = sorted(c for c in brain["chapters_done"] if first <= c <= upto)
+    done_n = sum(1 for c in done if first <= c <= upto)
     silhouettes = (
         [{"kind": "person", "chapter": p["first_chapter"]} for p in brain["people"].values()]
         + [{"kind": "place", "chapter": p["first_chapter"]} for p in brain["places"].values()]
         + [{"kind": "question", "chapter": t["chapter"]} for t in brain["threads"]]
     )
     silhouettes.sort(key=lambda s: s["chapter"])
+    status = "error" if st.get("error") else "building" if st.get("working") else ("done" if done else "idle")
     return {
-        "status": job["status"] if job else ("done" if done else "idle"),
-        "error": job["error"] if job else None,
+        "status": status,
+        "error": st.get("error"),
         "chapters_total": total,
-        "chapters_done": len(done),
-        "current_chapter": job["current"] if job else None,
-        "fraction": round(len(done) / total, 3),
-        "counts": {"people": len(brain["people"]), "places": len(brain["places"]),
-                   "events": len(brain["events"]), "threads": len(brain["threads"])},
+        "chapters_done": done_n,
+        "current_chapter": None,
+        "fraction": round(done_n / total, 3),
+        "counts": {"people": st["people"], "places": st["places"], "events": st.get("events", len(brain["events"])),
+                   "threads": st["threads"]},
         "silhouettes": silhouettes,
         "readable": True,  # chapter 1 is readable while the Brain builds ahead (PRD 1.2)
     }
