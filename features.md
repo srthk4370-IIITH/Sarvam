@@ -1,9 +1,9 @@
 # Features
 
-Every feature the team has proposed, each tied to the psychology behind it (`psychology.md`). This is the input for `PRD.md`; nothing here is final until we discuss it.
+Every feature the team proposed, each tied to the psychology behind it (`psychology.md`), as walked through by Saarthak on 2026-12-26. This is the input for `PRD.md`.
 
-**Source:** Sa = Saarthak, Si = Sid, Su = Suhaan, Ps = psychology research, Ag = creative agent (2026-12-26), Cl = Claude.
-**Status:** ✅ decided in discussion · 💬 to discuss · ❌ dropped.
+**Source:** Sa = Saarthak, Si = Sid, Su = Suhaan, Ps = psychology research, Ag = creative agent, Cl = Claude.
+**Status:** ✅ decided · 💬 still open · ❌ dropped (listed in section 9).
 **Type:** R = Read better, L = Learn better (remember).
 **Effort** (4-day hackathon): S = under half a day, M = 1-2 days, L = 3+ days.
 
@@ -11,32 +11,32 @@ Every feature the team has proposed, each tied to the psychology behind it (`psy
 
 ## 0. The design spine
 
-Every feature must reinforce at least one concept from `psychology.md`. How it is presented (UI, voice, timing) must reinforce the same concept. The app keeps coming back to five feelings:
+Every feature must reinforce at least one concept from `psychology.md`, and its presentation (UI, voice, timing) must reinforce the same concept. The app keeps coming back to five feelings:
 
 | Feeling | Concepts | Where it shows |
 | --- | --- | --- |
-| **"I'm in charge"** | SDT autonomy, reactance, sense of agency | Help dial, every feature optional, "why this appeared" chips, the reader picks when to stop |
-| **"I need to know"** | Information gap, curiosity → memory, resumption urge (Ovsiankina) | Hmm pins, echo hooks, open threads, stop at a cliff, character-voice nudge |
-| **"I called it"** | Pretesting, hypercorrection, competence | Sealed envelopes, decision points, guess-first fork, suspicion replay |
-| **"I'm there"** | Narrative transportation, parasocial bonds, music | Full cast, whisper aside, scene light, talk to a character, breath marks |
-| **"This is mine"** | IKEA effect, investment, identity, self-reference | Reader-signed cards, book palace, my edition, line that hit you, earned titles |
+| **"I'm in charge"** | SDT autonomy, reactance, sense of agency | Help dial, every feature optional, the reader picks when to stop, "who's in the scene" only on request, spoilers by choice |
+| **"I need to know"** | Information gap, curiosity → memory, resumption urge (Ovsiankina) | Opening silhouettes, hmm pins, echo hooks, open threads, lore codex, stop at a cliff, cliffhanger nudge |
+| **"I called it"** | Pretesting, hypercorrection, competence | Sealed envelopes, reveal reactions, suspicion replay, decision points, guess-first fork, guess the next step |
+| **"I'm there"** | Narrative transportation, parasocial bonds, music | Full cast, mood music, ambient soundscape, scene light, talk to a character, breath marks, farewell card |
+| **"This is mine"** | IKEA effect, investment, identity, self-reference | Reader-signed cards, name your chapter, world rules notebook, my edition, line that hit you, library constellation |
 
-### Five patterns everything is built from (Ag, 💬)
-These let one mechanism serve every genre, which also matches Sid's building-blocks idea.
+### Five patterns everything is built from (Ag)
+One mechanism serves every genre, which also matches Sid's building-blocks idea.
 
-| Pattern | What it is | Concepts |
-| --- | --- | --- |
-| **P1 Recall ladder** ✅ via help dial | All help climbs the same steps: *you try* → *point to the passage* → *hint* → *answer*. The reader decides how far to climb; the help dial sets the starting step | Guide don't tell (Bastani 2025), retrieval |
-| **P2 Sealed envelope** | Every guess becomes a wax-sealed card with a one-tap confidence rating; it cracks open when the book resolves it | Pretesting, hypercorrection, variable reward |
-| **P3 Hmm pin** | A question the reader owns, which the book answers later; it chimes when the answer is passed | Information gap, Ovsiankina |
-| **P4 Reader-signed Brain** | The app suggests an entry (character, place, rule); the reader confirms, names or places it | IKEA effect, investment |
-| **P5 Breath marks** | Prompts appear only at scene breaks, never mid-scene | Transportation |
+| Pattern | Status | What it is | Concepts |
+| --- | --- | --- | --- |
+| **P1 Recall ladder** | ✅ via help dial | All help climbs the same steps: *you try* → *point to the passage* → *hint* → *answer*. The help dial sets the starting step; the reader can always jump to the answer | Guide don't tell (Bastani 2025), retrieval |
+| **P2 Sealed envelope** | ✅ | Every guess becomes a wax-sealed card with a one-tap confidence rating; it cracks open when the book resolves it | Pretesting, hypercorrection, variable reward |
+| **P3 Hmm pin** | ✅ | A question the reader owns, which the book answers later; it chimes when the answer is passed | Information gap, Ovsiankina |
+| **P4 Reader-signed Brain** | ✅ | The app suggests an entry (character, rule, clue); the reader confirms, names or pins it | IKEA effect, investment |
+| **P5 Breath marks** | ✅ | Prompts appear only at scene breaks, never mid-scene | Transportation |
 
-### Engine (✅ all agreed)
-- **Book Brain** (Sa): people and relations, places/events/time, threads and clues, ideas and terms, each with a first-seen position.
-- **Spoiler wall** (Sa) with **five layers** (Su): filter before search; cross-book links only to read parts; prompt rule "only from given passages" (models know famous books); Prism final check; future questions become hmm pins (P3, Ag) instead of "keep reading".
-- **Traits and building blocks** (Si, 💬): Prism detects traits per chapter (dialogue, concepts, arguments); features declare what they need; the system picks, caps and explains why. Blocks: reminder, claim check, voice cast, fold/filter, recall (+ converse, lens, moment suggested by Cl).
-- **Session loop + palette** (Sa ✅): Before → During → After → Between, and every tool is also in a menu.
+### Engine
+- **Book Brain** (Sa ✅): people and relations, places/events/time, threads and clues, ideas and terms, each with a first-seen position.
+- **Spoiler wall** (Sa ✅) with **five layers** (Su ✅): filter before search; cross-book links only to read parts; prompt rule "only from given passages" (models know famous books); Prism final check; future questions become hmm pins (P3) or, in talk mode, are refused in character.
+- **Traits and building blocks** (Si, 💬 to settle with Sid): Prism detects traits per chapter; features declare what they need; the system picks, caps and explains why. Blocks: reminder, claim check, voice cast, fold/filter, recall (+ converse, lens, moment suggested by Cl).
+- **Session loop + palette** (Sa ✅): Before → During → After → Between; every tool is also in a menu.
 
 ---
 
@@ -104,7 +104,7 @@ Discussed 2026-12-26.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2.16 | **Reader-signed cards** | Ag | ✅ | L | New characters arrive as unsigned cards; you confirm and can nickname them ("the grumpy uncle"); the nickname works everywhere, including voice | IKEA effect, self-reference | M |
 | 2.17 | **Lenses: side panel + Book Brain page** | Sa | ✅ | R | 2-3 genre lenses beside the text; full Brain page for exploring | Competence | M |
-| 2.18 | **Fold / filter** | Si | 💬 | R | Skip long descriptions; "just the arguments"; "just the ideas". Optional only | Autonomy; risk: works against deep reading if pushed | S |
+| 2.18 | **Fold / filter** | Si | 💬 not picked by Saarthak; settle with Sid | R | Skip long descriptions; "just the arguments"; "just the ideas". Optional only | Autonomy; risk: works against deep reading if pushed | S |
 | 2.19 | **Book journal** | Sa | ✅ | L | Voice notes while reading (Dictate), turned into your summary at the end | IKEA, self-reference | S |
 
 ### Session moments
@@ -118,93 +118,117 @@ Discussed 2026-12-26.
 
 ## 3. By genre
 
-Each genre lists Read better first, then Learn better. Shared fiction tools (full cast, mood music, talk to a character, open threads, relationship web, AI book club) apply to every fiction sub-genre.
+Shared fiction tools apply to every fiction sub-genre.
 
 ### 3.1 Fiction (shared)
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F1 | **Full cast** | Sa | ✅ | R | Each character a distinct voice, emotion follows the scene | Transportation, parasocial | L |
-| F2 | **Mood music** | Sa | ✅ | R | Prism mood score picks royalty-free tracks; subtle, switch-off | Music shapes emotion and memory | M |
-| F3 | **Scene light** | Ag | 💬 | R | Background tint drifts slowly with the mood (dawn, dusk, storm) | Transportation | S |
-| F4 | **Talk to a character** | Sa | ✅ | R | Ask why they did it; they answer in their voice, knowing only your page | Parasocial bond | M |
-| F5 | **Open threads board** | Sa | ✅ | L | Every open mystery/promise at your page, ticked off when resolved; hmm pins (2.13) live here | Resumption urge (Ovsiankina), not the unreplicated Zeigarnik memory effect | M |
-| F6 | **Time-scrub relationship web** | Sa | ✅ | L | Who loves/hates whom, with a slider through time | Visual memory | M |
-| F7 | **AI book club** | Sa | ✅ | L | After a part or the end: a voice discussion with the fan, the critic and the theorist | Relatedness, elaboration | M |
+| F2 | **Mood music** | Sa | ✅ | R | Prism mood score picks royalty-free tracks; subtle, can be switched off | Music shapes emotion and memory | M |
+| F3 | **Ambient soundscape** | Cl | ✅ | R | Rain, crowd, temple bells, battle (royalty-free) cued by the scene; same switch as music | Transportation | M |
+| F4 | **Scene light** | Ag | ✅ | R | Background tint drifts slowly with the scene's mood (dawn, dusk, storm) | Transportation | S |
+| F5 | **Breath marks rule** | Ag | ✅ | R | Envelopes, echoes and decision points appear only at scene breaks, never mid-scene | Protects transportation | S |
+| F6 | **Cliff bookmark** | Ag | ✅ | R | Stop audio mid-scene (metro stop) and next session starts one beat earlier: "You were right here," replaying the tense line | Resumption urge | S |
+| F7 | **Who's in this scene (on request)** | Cl | ✅ button only | R | A button shows the 2-4 characters present now, with your nicknames. Never shown unless tapped (no spoon-feeding) | Reduces load of big casts, autonomy | S |
+| F8 | **Name your chapter** | Cl | ✅ | L | At chapter end you give it your own title (voice or type); the contents page shows your titles, a memory index you built | Generation effect, IKEA | S |
+| F9 | **Open threads board** | Sa | ✅ | L | Every open mystery/promise at your page, ticked off when resolved; hmm pins live here | Resumption urge | M |
+| F10 | **Time-scrub relationship web** | Sa | ✅ | L | Who loves/hates whom, with a slider through time | Visual memory | M |
+| F11 | **AI book club** | Sa | ✅ | L | After a part or the end: voice discussion with the fan, the critic and the theorist | Relatedness, elaboration | M |
+
+#### Talk to a character (Sa ✅), made deeper
+All answers are grounded only in pages read. Saarthak: "these are momentous"; keep adding dynamic moments like these.
+
+| # | Feature | Src | Status | What the reader experiences | Psychology | Effort |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | **Talk to a character** | Sa | ✅ | Ask why they did it; they answer in their voice, knowing only your page | Parasocial bond | M |
+| T2 | **Spoilers refused in character** | Cl | ✅ | Ask about the future and they dodge in their own voice ("You'll see soon enough, my friend") instead of a system message | Spoiler wall becomes part of the story; transportation | S |
+| T3 | **Characters remember you** | Cl | ✅ | Across sessions they recall your chats ("Last week you asked me about the letter. Still suspicious?") | Parasocial bond, relatedness | S-M |
+| T4 | **Two-character hot seat** | Cl | ✅ | Ask two characters the same question; they answer in their voices and disagree from their own viewpoints | Elaboration | M |
+| T5 | **Reveal reactions** | Cl | ✅ dynamic | Fires only in the moment, and only if you'd pegged them: at the reveal, the character comments on your earlier guess or suspicion ("You had me pegged in chapter 4!") | Hypercorrection, peak-end, links envelopes and suspicion replay | S |
+| T6 | **Farewell card** | Cl | ✅ dynamic | When a character you talked to a lot dies or leaves the story, a quiet card after the scene: their last line in their voice + snippets of your chats | Parasocial closure (research on "breakups" with fictional characters) | S |
 
 ### 3.2 Fantasy / sci-fi
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| FS1 | **World glossary** | Sa | ✅ | R | Spoiler-safe terms, reader-signed (P4) | Competence | S |
-| FS2 | **Book palace** (answers the open memory-palace question) | Ag | 💬 | L | Fog-of-war map: places appear as fog patches when first mentioned; you drag each to where you picture it; each place collects the scenes that happened there; Today asks "Walk to the Glass Tower. What happened here?" | Method of loci, IKEA, discovery as variable reward | M (node map) / L |
-| FS3 | **World rules notebook** | Ag | 💬 | L | You note rules as you discover them ("magic costs memory"); when the story seems to bend one, a margin mark asks "Did that break a rule you wrote?" | IKEA, elaboration, prediction error | M |
+| FS1 | **World glossary + lore codex unlocks** | Sa / Cl | ✅ | R+L | Entries appear as locked silhouettes when a term is first mentioned unexplained, and fill in only when the book explains them; reader-signed | Information gap mirrors the author's world-building; discovery reward | S-M |
+| FS2 | **Places and factions map + journey line** | Sa / Cl | ✅ | R | The heroes' route draws itself across the map as you read, with distance left to the destination as known so far | Goal gradient through the story | M |
+| FS3 | **World rules notebook** | Ag | ✅ | L | You note rules as you discover them ("magic costs memory"); when the story seems to bend one, a mark at the next break asks "Did that break a rule you wrote?" | IKEA, elaboration, prediction error | M |
+| — | More fantasy depth | Sa | 💬 | | Saarthak: "a lot of fiction could be done in fantasy"; all shared fiction tools apply, more ideas welcome | | |
 
 ### 3.3 Mystery / thriller
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M1 | **Clue tracker** | Sa | ✅ | R | Clues you pin (P4) | IKEA | S |
-| M2 | **Suspect board + suspicion replay** | Sa / Ag | ✅ / 💬 | L | A suspicion slider per suspect; at the reveal, an animation replays how your suspicion moved: "You suspected the butler most in chapter 4" | Hypercorrection, pretesting, peak-end | M |
-| M3 | **Fair-play check** | Ag | 💬 | L | After the reveal: "The author left 3 clues pointing here. You pinned 2," highlighted on a timeline | Competence, identity ("clue-catcher") | S |
+| M2 | **Suspect board + suspicion replay** | Sa / Ag | ✅ | L | A suspicion slider per suspect; at the reveal, an animation replays how your suspicion moved ("You suspected the butler most in chapter 4") | Hypercorrection, pretesting, peak-end | M |
+| M3 | **Predict the twist** | Sa | ✅ | L | Whodunit as a sealed envelope | Pretesting | S |
+| M4 | **Fair-play check** | Ag | ✅ | L | After the reveal: "The author left 3 clues pointing here. You pinned 2," highlighted on a timeline | Competence, identity | S |
 
 ### 3.4 Romance / drama
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RD1 | **Relationship weather** | Ag | 💬 | R+L | Each link in the web shows weather at your page (sun, cloud, storm); forecast "will this storm clear?" as an envelope | Parasocial, pretesting | S-M |
+| RD1 | **Relationship map** | Sa | ✅ | R | As planned (uses F10) | Visual memory | S |
+| RD2 | **Relationship weather** | Ag | ✅ | R+L | Each link shows weather at your page (sun, cloud, storm); forecast "will this storm clear by Part 2?" as an envelope | Parasocial, pretesting | S-M |
 
 ### 3.5 Classics
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C1 | **Old words explained inline** | Sa | ✅ | R | Tap an old word for its meaning | Flow (removes friction) | S |
-| C2 | **Then-and-now converter** | Ag | 💬 | R | "Four annas" → "about ₹X today, a day's wage", spoken, labelled "outside the book" | Self-reference, elaboration | S |
-| C3 | **Historical background** | Sa | ✅ | R | Era context, labelled "outside the book" | Elaboration | S |
-| C4 | **Word bank** | Sa | ✅ | L | Tapped words become a spaced-repetition deck in your language | Spacing, retrieval | S |
+| C1 | **Old words explained inline** | Sa | ✅ | R | Tap an old word for its meaning | Flow | S |
+| C2 | **Historical background** | Sa | ✅ | R | Era context, labelled "outside the book" | Elaboration | S |
+| C3 | **Then-and-now converter** | Ag | ✅ | R | Tap "four annas": spoken modern meaning in your language ("about ₹X today, a day's wage"), labelled "outside the book" | Self-reference, elaboration | S |
+| C4 | **Author's world card** | Cl | ✅ | R | When relevant, a card on the author's own world when writing this (Premchand under the Raj, Austen's England), labelled "outside the book" | Elaboration | S |
+| C5 | **Then vs your city** | Cl | ✅ | R | Places and customs mapped to your declared city or life ("this ball is like a big wedding sangeet") | Self-reference | S |
+| C6 | **Word bank** | Sa | ✅ | L | Tapped words become a spaced-repetition deck in your language | Spacing, retrieval | S |
 
 ### 3.6 Children's stories
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | K1 | **Expressive narration, picture-word meanings, fun questions** | Sa | ✅ | R | As planned | Transportation | M |
-| K2 | **Your turn, storyteller** | Ag | 💬 | L | At a fork: "What will the crow do?" The child answers aloud; the narrator reacts warmly; next day one recall question, and each recalled character's voice joins the child's **sound shelf** | Pretesting, retrieval, a collection instead of points | M |
-| K3 | **Dinner-table questions** | Ag | 💬 | L | The parent gets a 30-second recap in Hindi/Bhojpuri plus 2 questions to ask at dinner | Relatedness, spaced retrieval; DPDP-safe (declared choices) | S |
+| K2 | **Your turn, storyteller** | Ag | ✅ | L | At a story fork: "What will the crow do?" The child answers aloud; the narrator reacts warmly; next day one recall question, and each remembered character's voice joins the child's sound shelf | Pretesting, retrieval, a collection instead of points | M |
+| K3 | **Read-along stars** | Cl | ✅ | R+L | The child reads a line aloud; Saaras follows and words light up as they're read correctly (no scores, no red marks). Any Indian language | Competence, literacy practice | M |
+| K4 | **Sound-effect taps** | Cl | ✅ | R | Tap the cow, the drum, the rain in the text to hear it | Delight, transportation | S |
 
 ### 3.7 Biography / memoir / history
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | B1 | **Life timeline, people map, "what was happening then"** | Sa | ✅ | R | As planned, outside-the-book context labelled | Elaboration | M |
-| B2 | **Era mind-mashup** | Sa | ✅ | L | "What the world felt like" card per period: events, prices, technology, mood of the times | Elaboration, self-reference | S |
-| B3 | **Decision points + agreement ledger** | Sa / Ag | ✅ / 💬 | L | "What would you do?" before big choices; the tally adds up: "You and Gandhi chose alike 6 of 11 times"; Today replays the biggest disagreement | Pretesting, self-reference, identity | S |
-| B4 | **Interview them at that age** | Sa | ✅ | R | Talk to the person as they were at your page | Parasocial bond | M |
-| B5 | **Letters across time** | Ag | 💬 | L | At a decision point, dictate a one-line letter to them ("Mohan, 24: don't get on that ship"); on the final page, the older person answers it by voice | Parasocial, resumption urge (a letter waiting for a reply), peak-end | M |
-| B6 | **Cause jigsaw (history)** | Sa / Ag | 💬 | L | Before an event, drag cause cards (from pages read) onto it and predict the outcome; the reading confirms or corrects | IKEA, pretesting | M |
+| B2 | **Era mind-mashup** | Sa | ✅ | L | "What the world felt like" card per period: events, prices, technology, mood of the times | Elaboration | S |
+| B3 | **Mind in its time** | Sa | ✅ new | R+L | For key moments, the person's psychological state (as shown in the book) set against the social and psychological climate of that time: why someone in that era would feel or act this way. Book-grounded state + labelled outside-the-book context | Elaboration, empathy, self-reference | M |
+| B4 | **Decision points + agreement ledger** | Sa / Ag | ✅ | L | "What would you do?" before big choices; the tally adds up ("You and Gandhi chose alike 6 of 11 times"); Today replays the biggest disagreement | Pretesting, self-reference, identity | S |
+| B5 | **Interview them at that age** | Sa | ✅ | R | Talk to the person as they were at your page | Parasocial bond | M |
+| B6 | **Letters across time** | Ag | ✅ | L | At a decision point, dictate a one-line letter to them ("Mohan, 24: don't get on that ship"); on the final page, the older person replies by voice | Parasocial, resumption urge, peak-end | M |
+| B7 | **Where it happened** | Cl | ✅ | R | Real places on a real map with what they are today ("Pietermaritzburg station, now"); tap to hear the passage | Place memory, elaboration | M |
 
 ### 3.8 Self-help
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S1 | **Key takeaways, checklist, worked examples with your numbers, reflection questions** | Sa | ✅ | R | As planned | Self-reference | M |
-| S2 | **Evidence label** | Si | 💬 | R | Each claim tagged study / story / opinion (Prism) | Autonomy (the reader judges) | S |
-| S3 | **Try-it experiments + when-then chip** | Sa / Ag | ✅ / 💬 | L | Each idea becomes a 1-day experiment; "Make it a plan" chip: "When I sit at my desk, I'll…"; the nudge quotes your own words back | Implementation intentions, self-reference | S |
-| S4 | **My rulebook → My edition** | Sa / Ag | ✅ / 💬 | L | Your verdict on each tested principle (worked / sort of / didn't); at the end a one-page "My edition of *As a Man Thinketh*" in your words and language | IKEA, autonomy, identity | M |
+| S2 | **Research behind it** | Sa | ✅ new, 💬 how | R | At key claims, what research says (supports / mixed / contradicts). Risk: the model can invent citations; settle the source in the PRD (curated list, or "general evidence" without fake citations) | Critical reading, autonomy | M |
+| S3 | **Try-it experiments + when-then chip** | Sa / Ag | ✅ | L | Each idea becomes a 1-day experiment; "Make it a plan": "When I sit at my desk, I'll…"; the nudge quotes your own words back | Implementation intentions, self-reference | S |
+| S4 | **My rulebook → My edition** | Sa / Ag | ✅ | L | Your verdict on each tested principle (worked / sort of / didn't); at the end a one-page "My edition of *As a Man Thinketh*" in your words and language | IKEA, autonomy, identity | M |
 
 ### 3.9 Academic
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A1 | **Formula sheet, step-by-step, code explained, compare concepts, flashcards, practice tasks** | Sa | ✅ | R+L | As planned | Retrieval, spacing | M |
-| A2 | **Guess the next step** | Ag | 💬 | L | The next line of a worked example is blurred; predict it, Prism scores how close you are, then it unblurs (tap to skip any time) | Pretesting, generation effect | S-M |
-| A3 | **Teach the curious kid** | Ag | 💬 | L | A persona you pick (a curious 12-year-old, a dadi in Tamil) asks you to explain a concept; it asks one follow-up on what you missed, never lectures | Self-explanation / protégé effect, roles reversed (no spoon-feeding) | M |
+| A1 | **Formula sheet, step-by-step, code explained, compare concepts, flashcards, practice tasks, quizzes** | Sa | ✅ | R+L | As planned | Retrieval, spacing | M |
+| A2 | **Guess the next step** | Ag | ✅ | L | The next line of a worked example is blurred; predict it, Prism scores how close, then it unblurs (tap to skip any time) | Pretesting, generation effect | S-M |
+| A3 | **Teach the curious kid** | Ag | ✅ | L | A persona you pick (a curious 12-year-old, a dadi in Tamil) asks you to explain a concept; one follow-up on what you missed; never lectures | Self-explanation, roles reversed | M |
+| A4 | **Confusion pin** | Cl | ✅ | L | Tap "??" on a paragraph you didn't get; not explained right away unless you ask; it comes back after the next section or in Today, often resolved by then | Desirable difficulty, autonomy | S |
+| A5 | **Exam mode** | Cl | ✅ | L | Set a test date; Today shifts to more recall from that book, spacing planned backward from the date | Spacing | S |
 
-### 3.10 Ideas / philosophy
+### 3.10 Ideas / philosophy / essays
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | I1 | **Argument map, counterpoints, analogies, jargon explainer** | Sa | ✅ | R | As planned | Elaboration | M |
-| I2 | **Claim check** | Si | 💬 | R | "Does the author really say this?" (Prism) | Autonomy | S |
-| I3 | **Debate the author + mind-shift meter** | Sa / Ag | ✅ / 💬 | L | Rate agreement 0-10 before and after a debate; a line shows how your view moved over the book | Self-reference, competence | S |
-| I4 | **Thinkers' table** | Ag | 💬 | L | Invite a thinker from another book you've read to answer this author; each argues only from pages you've read; you moderate | Elaboration, relatedness | M |
+| I2 | **Debate the author + mind-shift meter** | Sa / Ag | ✅ | L | Rate agreement 0-10 before and after a debate; a line shows how your view moved across the book | Self-reference, competence | S |
+| I3 | **Steelman me** | Cl | ✅ | L | You state your view; the AI makes the strongest version of the author's opposite case using only the book; you rebut | Elaboration | S |
+| I4 | **Thinkers' table** | Ag | ✅ | L | Invite a thinker from another book you've read to answer this author; each argues only from pages you've read; you moderate by voice | Elaboration, relatedness | M |
 
 ### 3.11 Poetry and plays
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | P1 | **Line-by-line meaning, expressive recital, voice per role, read one role yourself** | Sa | ✅ | R | As planned | Transportation | M |
-| P2 | **The line that hit you** | Ag | 💬 | L | Tap the line that landed and say why; your anthology keeps line + recital + your voice; Today plays one "morning line" pausing before the last word | Self-reference, IKEA, light retrieval | S |
-| P3 | **Three-tongue recital** | Ag | 💬 | R | The poem in the original, then your language; pick which version of each line sings better, building your own blended translation | Autonomy, IKEA | S-M |
-| P4 | **Director's chair (plays)** | Ag | 💬 | R+L | Before a key line, choose how it's delivered (tender / mocking / furious); Bulbul performs it; later lines show if your reading held up. Risk: check Bulbul's emotion control | Autonomy, pretesting, transportation | M |
+| P2 | **Many readings of a line** | Sa | ✅ new | R | For a rich line, several interpretations side by side (literal, emotional, historical, the poet's life); you pick the one that rings true, or add your own | Autonomy, elaboration | S |
+| P3 | **The line that hit you** | Ag | ✅ | L | Tap the line that landed and say why; your anthology keeps line + recital + your voice; Today plays one "morning line" pausing before the last word | Self-reference, IKEA, light retrieval | S |
 
 ---
 
@@ -213,27 +237,22 @@ Each genre lists Read better first, then Learn better. Shared fiction tools (ful
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | D1 | **Hold-to-talk + magic word** | Sa | ✅ | R | Commands and questions any time; magic word to be tested in the browser | Agency | M |
-| D2 | **Whisper aside** | Ag | 💬 | R | Answers come in a low aside voice while the cast narration ducks under it instead of stopping; let go and the scene fades back | Protects transportation | S |
-| D3 | **Guess-first fork** | Ag / Ps | 💬 | L | "Why did she do that?" → chips: "Let me guess first" / "Just tell me" | Pretesting, autonomy | S |
-| D4 | **Energy check** | Ag | 💬 | R | On open, one tap: tired / normal / sharp. Tired = listen mode with fewer prompts; sharp = more envelopes and echoes | Flow, autonomy | S |
-| D5 | **Cliff bookmark** | Ag | 💬 | R | Stop audio mid-scene and the next session starts one beat earlier: "You were right here," replaying the tense line | Resumption urge, transportation | S |
-| D6 | **Why-this-appeared chip** | Si / Ag | 💬 | R | Every prompt carries a tiny "why" ("You've passed 3 clues since your last guess"), with "less of this" one tap away | Agency, reactance prevention | S |
-| D7 | **Inline moments** | Sa | ✅ | L | Predict the twist, decision points, old words: shown only at breath marks (P5) | Pretesting, transportation | S |
+| D2 | **Inline moments** | Sa | ✅ | L | Predict the twist, decision points, old words: only at breath marks | Pretesting, transportation | S |
+| D3 | **Guess-first fork** | Ag / Ps | ✅ | L | Asking a "why" question: chips "Let me guess first" / "Just tell me"; guessing makes a mini envelope | Pretesting, autonomy | S |
+| D4 | **Dynamic moments** | Cl | ✅ | L | Reveal reactions (T5), farewell card (T6), echo payoffs (2.9), seals cracking (2.10), pins chiming (2.11): all fire only when something the reader did meets the story | Prediction-error reward, parasocial bonds | (in each feature) |
 
 ---
 
 ## 5. Sharing
 
-Copyright rule: share the reader's own words and reactions, never the book's pages. Uploaded books stay private (✅). Public sharing of whole books is parked (💬, Sa).
+Copyright rule: share the reader's own words and reactions, never the book's pages. Uploaded books stay private.
 
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SH1 | **Share a moment / take card** | Sa / Ag | ✅ / 💬 | R | A short quote (capped) in your language, a 10-second clip in the cast voice, and your one-line take shown large | Identity, relatedness; feeds our daily posts | S |
-| SH2 | **Guess duel** | Ag | 💬 | L | Send a sealed prediction to a friend reading the same book; both seals open only when each passes the resolving page | Relatedness, pretesting, spoiler-safe suspense | M (free classics only) |
-| SH3 | **Page-locked voice notes** | Ag | 💬 | R | Leave a voice note on a page for a friend; it stays a blurred envelope in their margin until they reach it ("Amma left you something on page 88"), translated into their language | Curiosity gap, resumption urge, relatedness | M-L (free classics only) |
-| SH4 | **Spoiler-aware reading pair** | Ag | 💬 | R | Two people read the same book in their own languages; shared chat greys out anything past the slower reader | Relatedness | L |
-| SH5 | **My edition / anthology share** | Ag | 💬 | L | Share your self-help edition or poetry anthology: your words and voice, no book text | Identity, IKEA showcase | S |
-| SH6 | **Share the Brain, not the text** | Cl | 💬 parked | R | Friends get your notes and lenses and read with their own copy | Relatedness | M |
+| SH1 | **Take card** | Sa / Ag | ✅ | R | A short capped quote in your language, a 10-second clip in the cast voice, your one-line take shown large. Feeds our daily social posts | Identity, relatedness | S |
+| SH2 | **Guess duel** | Ag | ✅ | L | Send a sealed prediction to a friend reading the same book; both seals open only when each passes the resolving page | Relatedness, pretesting | M (free classics only) |
+| SH3 | **Page-locked voice notes** | Ag | ✅ | R | Leave a voice note on a page for a friend; a blurred envelope in their margin until they reach it ("Amma left you something on page 88"), translated into their language | Curiosity gap, relatedness | M-L (free classics only) |
+| SH4 | **Recommend with a sealed hook** | Cl | ✅ | R | Recommend a book with a sealed question ("Tell me who you suspect by chapter 5"); it opens when the friend gets there | Curiosity as the pitch | S |
 
 ---
 
@@ -242,13 +261,12 @@ Copyright rule: share the reader's own words and reactions, never the book's pag
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PE1 | **Voice onboarding** | Sa | ✅ | R | In your language: reading language, talk language, daily goal | Autonomy | M |
-| PE2 | **Reader profile** | Su | 💬 | R | Languages, goal, interests, books finished, words looked up, quiz results | Self-reference | M |
-| PE3 | **Age bands** | Su | 💬 | R | Under 13 / 13-17 / 18+: explanation depth, features, mature content; under-18 profiles built from declared choices (DPDP) | Flow, safety | M |
-| PE4 | **Help dial** | Ps / Ag | ✅ | R | Explorer (starts at "you try") / Companion / Guide (starts at the answer); per book, change any time | Guide don't tell, flow, autonomy | S |
-| PE5 | **Your-world analogies** | Su / Ag | 💬 | R | Explanations use your declared city, job or interests ("like a run chase") | Self-reference | S |
-| PE6 | **Curiosity fingerprint** | Ag | 💬 | R | "You tap people most, so the cast lens is first. [Undo]" (adults only) | Autonomy with transparency | S |
-| PE7 | **UI in 11 languages** | Sa | ✅ | R | Interface follows your language | Personal relevance | S |
-| PE8 | **Accessibility mode** | Sa | ✅ | R | Large text, full voice navigation, screen-reader friendly | Ability (Fogg), inclusion | M |
+| PE2 | **Help dial** | Ps / Ag | ✅ | R | Explorer (hints first) / Companion (passage first, default) / Guide (straight answers); per book | Guide don't tell, flow, autonomy | S |
+| PE3 | **Reader profile** | Su | ✅ | R | Languages, goal, interests, books finished, words looked up, quiz results | Self-reference | M |
+| PE4 | **Age bands** | Su | ✅ | R | Under 13 / 13-17 / 18+: explanation depth, features, mature content; under-18 profiles from declared choices (DPDP) | Flow, safety | M |
+| PE5 | **Your-world analogies** | Su / Ag | ✅ | R | Explanations use your declared city, job or interests ("like a run chase") | Self-reference | S |
+| PE6 | **UI in 11 languages** | Sa | ✅ | R | Interface follows your language | Relevance | S |
+| PE7 | **Accessibility mode** | Sa | ✅ | R | Large text, full voice navigation, screen-reader friendly | Ability, inclusion | M |
 
 ---
 
@@ -256,38 +274,43 @@ Copyright rule: share the reader's own words and reactions, never the book's pag
 
 | # | Feature | Src | Status | Type | What the reader experiences | Psychology | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| G1 | **Today: daily audio episode** | Sa / Ag | ✅ / 💬 upgrade | L | 3-5 minutes. Opens cold on yesterday's cliffhanger line in the cast voice, plays *your* clip ("Yesterday you said: 'I don't trust Wickham'"), one recall question, one envelope reveal, ends on a tease | Spacing, self-reference, peak-end, resumption urge | M |
-| G2 | **One Today queue** | Sa | ✅ | L | All memory items from all books, spaced repetition | Spacing (d≈0.5-0.85) | M |
-| G3 | **Character-voice nudge** | Sa / Ag | ✅ / 💬 | R | The one daily push: 5 seconds in the voice of the last character you saw, using a line you've already read, at your home time | Resumption urge, parasocial, no guilt | S |
-| G4 | **Week rings (forgiving streak)** | Sa / Ps / Ag | ✅ / 💬 | R | "4 of 5 reading days this week"; rest days are soft dots, not gaps | Forgiveness (Lally), slack in goals | S |
-| G5 | **Fresh-start moments** | Ps | 💬 | R | Mondays, the 1st, New Year ("new year, new book"); a lapse becomes a fresh start | Fresh start effect | S |
-| G6 | **Comeback shelf** | Ag | 💬 | R | Photograph your shelf of unfinished books; each becomes a comeback card ("New week. Pick up *Godaan* at chapter 6?"). Risk: reading spines with Vision; typed titles as fallback | Fresh start, identity, endowed progress | M |
-| G7 | **Reader identity + earned titles** | Ps / Ag | 💬 | R | "3 books this year, 41 characters met, 6 twists called"; titles with the evidence behind them ("Clue-catcher: spotted 4 before the detective") | Identity-based motivation, competence; no points | S |
-| G8 | **Library constellation** | Ag | 💬 | L | Every person and idea you've met across books is a star in your sky; stars from different books link | Identity, investment | M |
-| G9 | **Curtain call (end of book)** | Ag | 💬 | L | The cast takes a bow, each with one real line in their voice; the Threshold envelope opens; prediction accuracy, suspicion replay or agreement ledger, replies to letters across time; three "next book" doors | Peak-end, parasocial closure, identity | M |
-| G10 | **Reading stats** | Sa | ✅ | R | Minutes, pages, books, words learned | Competence | S |
-| G11 | **Offline commute pack** | Sa | ✅ | R | Next session's text and audio downloaded | Ability | M |
-| G12 | **Free classics shelf** | Sa | ✅ | R | Public-domain books ready to read | Low friction | S |
+| G1 | **Today: daily audio episode** | Sa / Ag | ✅ upgraded | L | 3-5 minutes. Opens cold on yesterday's cliffhanger line in the cast voice, plays *your* clip ("Yesterday you said: 'I don't trust Wickham'"), one recall question, one envelope reveal, ends on a tease | Spacing, self-reference, peak-end, resumption urge | M |
+| G2 | **One Today queue** | Sa | ✅ | L | All memory items from all books, spaced repetition | Spacing | M |
+| G3 | **Daily streak + freezes** | Sa / Ps | ✅ | R | Day count with 1-2 rest-day freezes a week earned by reading; a lost streak shows a fresh start, not a red zero | Loss aversion, softened (Lally: one miss doesn't break a habit) | S |
+| G4 | **Cliffhanger nudge** | Sa | ✅ | R | One PWA push a day, spoiler-free tease of where you stopped | Resumption urge | S |
+| G5 | **Library brain** | Sa / Su | ✅ must-have | L | Links to your other books and interests, as a small optional note | Elaboration, self-reference | M |
+| G6 | **Library constellation** | Ag | ✅ | L | Every person and idea you've met across books is a star in your sky; stars from different books link up (the visual face of the library brain) | Identity, investment | M |
+| G7 | **Reading stats** | Sa | ✅ | R | Minutes, pages, books, words learned | Competence | S |
+| G8 | **Offline commute pack** | Sa | ✅ | R | Next session's text and audio downloaded | Ability | M |
+| G9 | **Free classics shelf** | Sa | ✅ | R | Public-domain books ready to read | Low friction | S |
+| G10 | **End of a book** | Sa | ✅ no special screen | L | No curtain call. Payoffs still happen on the last page: "why I started" plays back (2.1), open envelopes crack, letters across time are answered | Peak-end (light) | — |
 
 ---
 
-## 8. Signature moments for the demo (Ag, 💬)
-
-1. **"You tell me first" in Tamil:** snap a half-read paper Premchand page → "Before I remind you, where were we?" → the judge answers → the app adds only what they missed → full cast picks up mid-scene. (Vision, Saaras, Prism, 105B, Bulbul)
-2. **Wait for the book:** "Does Hori get his cow?" → "The book answers this. Keep it as your question?" → a hmm pin drops → jump ahead → the pin chimes "answered on page 112".
-3. **Echo hook:** a chapter-end bell, "Do you remember what happened at the well?" → voice answer → two pages later the echo mark plays the judge's own answer.
-4. **Seal cracks:** a confident wrong prediction opens with a sound; next morning's Today opens on it in the reader's own voice.
-5. **Curtain call:** the cast bows on the last page; the minute-one Threshold envelope opens.
+## 8. Demo moments (to finalise in DEMO.md)
+1. **"Previously in *Godaan*", you tell me first, in Tamil:** snap a half-read paper page → "tell me what you remember first" → the app fills only the gaps → full cast picks up mid-scene. (Vision, Saaras, Prism, 105B, Bulbul)
+2. **Wait for the book:** "Does Hori get his cow?" → "The book answers this. Keep it as your question?" → a hmm pin drops → later it chimes on the answer page.
+3. **Echo hook:** chapter-end bell, "Do you remember what happened at the well?" → voice answer → the echo mark plays it back at the payoff.
+4. **Talk to a character:** ask about the future; the character dodges in voice ("You'll see soon enough"). Later, a reveal reaction: "You had me pegged in chapter 4!"
+5. **Seal cracks:** a confident wrong prediction opens with a sound; next morning's Today opens on it in the reader's own voice.
 
 ---
 
-## 9. Dropped (don't re-propose without a new angle) ❌
-Character diary, retell to a friend, chapter trailers, "has this happened to you?" prompts in fiction, character leitmotifs, the other side (other-POV retell), step into the scene, "who said it?" quiz, age mirror, scenario recall quizzes, memorise a poem by progressive hiding, kids' story replay game, read with family / parent voice clone, separate merged companion (talk features stay separate).
+## 9. Dropped ❌
+- **Earlier rounds:** character diary, retell to a friend, chapter trailers, "has this happened to you?" in fiction, character leitmotifs, other-POV retell, step into the scene, "who said it?" quiz, age mirror, scenario recall quizzes, progressive-hiding poems, kids' story replay game, read with family / parent voice clone, merged companion.
+- **2026-12-26 walkthrough:** scan and listen, book's home time, margin ghosts, Threshold v1 (replaced by silhouettes + "why this book?"), emotion tap, pick a side, say the name, book palace (memory palace still unsolved), whisper aside, energy check, why-this-appeared chip, evidence label, fold to the ideas (self-help), claim check, three-tongue recital, director's chair, meter and sound, dinner-table questions, cause jigsaw, welcome back in character, your words echoed, theory wobble, my edition / anthology share, reading pair, curtain-call card, share the Brain, curiosity fingerprint, character-voice nudge, week rings, fresh-start moments, curtain call, earned titles, comeback shelf.
 
-## 10. Open risks
-- **Scope:** about 100 features. The PRD must choose a build order; the five patterns (P1-P5) are what make "all deep" possible.
-- **Echo hooks** hint that something matters (mild foreshadowing); needs a strength setting and tests on famous books.
-- **Bulbul emotion control** may be limited (director's chair, full cast emotion): check the docs.
-- **Shared positions** for guess duel and page-locked notes: free classics only for the hackathon.
-- **Comeback shelf:** Vision on book spines is untested.
-- **Children:** declared choices only; no curiosity fingerprint for minors (DPDP).
+## 10. Still open 💬
+- Traits + building blocks and fold/filter: settle with Sid.
+- Research behind self-help claims: source without invented citations.
+- Memory palace: no form chosen yet.
+- More fantasy depth.
+- Scope: ~110 decided features. The PRD needs a build order: engine + five patterns first, then the demo path, then genres.
+
+## 11. Risks
+- Echo hooks hint that something matters (mild foreshadowing): strength setting, test on famous books.
+- Bulbul emotion range for the full cast: check the docs.
+- Guess duel and page-locked notes need shared positions: free classics only.
+- Talk features (memory across sessions, hot seat) multiply 105B calls: watch the 60 req/min limit.
+- Children: declared choices only (DPDP); read-along needs careful, kind speech matching.
+- "Outside the book" content (era cards, author's world, research, mind in its time) must be clearly labelled and never presented as the book's text.

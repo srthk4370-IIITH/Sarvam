@@ -43,3 +43,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak wants every feature and its presentation to reinforce a psychological concept, so the app feels designed, not assembled.
 - **Result:** About 100 features compiled; new ones marked "to discuss". Nothing built.
 - **Next:** Walk through features.md section by section with Saarthak (starting with ingest), pick what stays, then draft `PRD.md`.
+
+## 2026-12-26 22:34 IST | Saarthak | Feature walkthrough done, features.md compiled
+- **Did:** Walked through every section of `features.md` with Saarthak (ingest → general → each genre → in the moment → sharing → personalisation → app-wide). Added Claude's new ideas where asked (deeper talk-to-a-character: spoilers refused in character, characters remember you, two-character hot seat, dynamic reveal reactions, farewell card; name your chapter; ambient soundscape; lore codex; journey line; read-along stars; confusion pin; exam mode; steelman me; and more). Saarthak added: export as PDF/EPUB in any language, "previously in <title>" with retrieval-first choice, "mind in its time" for biographies, research behind self-help claims, many readings of a poetry line. Final file has decisions, dropped list, open items and risks.
+- **Why:** Every feature must reinforce a psychological concept and fit one designed experience, with the reader in control.
+- **Result:** About 110 features decided; ~35 dropped; open: Sid's traits/blocks and fold/filter, research source for self-help, memory palace, more fantasy depth, build order.
+- **Next:** Share with Suhaan and Sid, settle the open items, then draft `PRD.md` with a build order (engine + five patterns → demo path → genres).
