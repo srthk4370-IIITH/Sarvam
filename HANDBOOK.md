@@ -37,3 +37,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak wants the PRD built on how people actually get hooked and remember, with the reader in control and never spoon-fed.
 - **Result:** Done; sources linked. Several popular claims didn't hold up (Zeigarnik memory effect, choice overload, spoilers-improve-enjoyment, Duolingo numbers), marked as weak.
 - **Next:** Discuss with Saarthak, merge the three teammates' ideas, then draft `PRD.md`.
+
+## 2026-12-26 21:17 IST | Saarthak | features.md: every feature mapped to psychology
+- **Did:** Launched a creative agent with the goal, `psychology.md` principles and all three team files; it returned 56 new ideas built on five patterns (recall ladder, sealed envelope, hmm pin, reader-signed Brain, breath marks), including answers to open gaps (book palace for the memory palace, ideas for children's books, poetry and plays) and Saarthak's end-of-chapter echo hook turned into a system. Compiled `features.md`: design spine (five feelings), patterns, engine, then ingest → general → each genre → in-the-moment → sharing → personalisation → app-wide, each feature with source, status, type, experience, psychology and effort, plus demo moments, dropped list and risks.
+- **Why:** Saarthak wants every feature and its presentation to reinforce a psychological concept, so the app feels designed, not assembled.
+- **Result:** About 100 features compiled; new ones marked "to discuss". Nothing built.
+- **Next:** Walk through features.md section by section with Saarthak (starting with ingest), pick what stays, then draft `PRD.md`.
