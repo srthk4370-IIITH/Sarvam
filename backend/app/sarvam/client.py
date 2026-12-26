@@ -279,3 +279,61 @@ def parse_document(data: bytes, filename: str, language: str = "en-IN", timeout_
         return "\n\n".join(texts)
 
     return _cached("vision", payload, call)
+
+
+# ---------- Embeddings (Token Factory: embeddinggemma-2) ----------
+# The sarvamai SDK has no embeddings method yet, so this calls the documented REST endpoint directly.
+EMBED_URL = "https://api.sarvam.ai/v2/embeddings"
+EMBED_DOC_PREFIX = "title: none | text: "
+EMBED_QUERY_PREFIX = "task: search result | query: "
+
+
+def _embed_request(texts: list[str]) -> list[list[float]]:
+    import urllib.error
+    import urllib.request
+
+    key = os.getenv("SARVAM_API_KEY")
+    if not key:
+        raise SarvamError("SARVAM_API_KEY is not set on the server.")
+    body = json.dumps({"model": models.EMBEDDINGS, "input": texts}).encode("utf-8")
+    req = urllib.request.Request(EMBED_URL, data=body, method="POST",
+                                 headers={"api-subscription-key": key, "Content-Type": "application/json"})
+    delay = 1.0
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.loads(r.read())
+            return [d["embedding"] for d in sorted(data["data"], key=lambda d: d["index"])]
+        except urllib.error.HTTPError as e:
+            if e.code == 402:
+                raise CreditsExhausted("Sarvam credits have run out.", 402) from e
+            if e.code in (429, 503) and attempt < 3:
+                time.sleep(delay)
+                delay *= 2
+                continue
+            raise SarvamError(f"Sarvam embeddings error {e.code}: {e.read()[:300]!r}", e.code) from e
+    raise SarvamError("Sarvam embeddings kept failing after retries.")
+
+
+def embed(texts: list[str], query: bool = False, batch: int = 32) -> list[list[float]]:
+    """768-d unit vectors (dot product = cosine). Documents and queries get the model's task prefixes.
+
+    Each text is cached on disk, so re-embedding a book costs nothing.
+    """
+    prefix = EMBED_QUERY_PREFIX if query else EMBED_DOC_PREFIX
+    out: list[list[float] | None] = [None] * len(texts)
+    todo: list[int] = []
+    for i, t in enumerate(texts):
+        path = CACHE_DIR / f"embed-{hashlib.sha256((prefix + t).encode('utf-8')).hexdigest()}.json"
+        if path.exists():
+            out[i] = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            todo.append(i)
+    for s in range(0, len(todo), batch):
+        idxs = todo[s : s + batch]
+        vecs = _embed_request([prefix + texts[i][:20000] for i in idxs])
+        for i, v in zip(idxs, vecs):
+            out[i] = v
+            path = CACHE_DIR / f"embed-{hashlib.sha256((prefix + texts[i]).encode('utf-8')).hexdigest()}.json"
+            path.write_text(json.dumps(v), encoding="utf-8")
+    return out  # type: ignore[return-value]

@@ -32,7 +32,109 @@ def passages_upto(book: dict, position: int) -> list[dict]:
     return out
 
 
+_VECS: dict[str, dict[int, list[float]]] = {}  # book_id -> passage start -> embedding (in memory)
+
+
+def _vec_path(book_id: str):
+    from app.store import DATA_DIR
+
+    return DATA_DIR / f"{book_id}.vec.json"
+
+
+def _load_vecs(book_id: str) -> dict[int, list[float]]:
+    import base64
+    import json
+    from array import array
+
+    if book_id in _VECS:
+        return _VECS[book_id]
+    vecs: dict[int, list[float]] = {}
+    p = _vec_path(book_id)
+    if p.exists():
+        for pos, b64 in json.loads(p.read_text(encoding="utf-8")).items():
+            a = array("f")
+            a.frombytes(base64.b64decode(b64))
+            vecs[int(pos)] = a.tolist()
+    _VECS[book_id] = vecs
+    return vecs
+
+
+def _save_vecs(book_id: str) -> None:
+    import base64
+    import json
+    from array import array
+
+    vecs = _VECS.get(book_id, {})
+    data = {str(pos): base64.b64encode(array("f", v).tobytes()).decode("ascii") for pos, v in vecs.items()}
+    _vec_path(book_id).write_text(json.dumps(data), encoding="utf-8")
+
+
+def _vectors(book: dict, docs: list[dict]) -> dict[int, list[float]]:
+    """Embed passages the reader has reached (never ahead: spoiler wall layer 1). Persisted per book."""
+    from app.sarvam import client as sarvam
+
+    vecs = _load_vecs(book["id"])
+    missing = [d for d in docs if d["position"] not in vecs]
+    if missing:
+        for d, v in zip(missing, sarvam.embed([d["text"] for d in missing])):
+            vecs[d["position"]] = v
+        _save_vecs(book["id"])
+    return vecs
+
+
+def index_chapter(book: dict, chapter_index: int) -> None:
+    """Embed one chapter's passages ahead of time (called by the Brain after each chapter). Stored, never served early:
+    search still filters by the reader's position."""
+    ch = book["chapters"][chapter_index]
+    end = max(ch["end"] - 1, ch["start"])
+    docs = [d for d in passages_upto(book, end) if d["chapter"] == chapter_index]
+    if docs:
+        _vectors(book, docs)
+
+
 def search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
+    """Hybrid search over passages at or before `position`: meaning (embeddinggemma-2) + keywords.
+
+    Falls back to keywords alone if embeddings fail, so a Sarvam outage never breaks ask.
+    """
+    docs = passages_upto(book, position)
+    if not docs or not query.strip():
+        return docs[-k:]
+    kw = _keyword_scores(docs, query)
+    try:
+        from app.sarvam import client as sarvam
+
+        vecs = _vectors(book, docs)
+        q = sarvam.embed([query], query=True)[0]
+        sem = [sum(a * b for a, b in zip(q, vecs[d["position"]])) for d in docs]
+    except Exception:
+        sem = None
+    kmax = max(kw) or 1.0
+    if sem is None:
+        scored = [(kw[i] / kmax, d) for i, d in enumerate(docs) if kw[i]]
+    else:
+        lo, hi = min(sem), max(sem)
+        span = (hi - lo) or 1.0
+        scored = [(0.65 * (sem[i] - lo) / span + 0.35 * kw[i] / kmax, d) for i, d in enumerate(docs)]
+    scored.sort(key=lambda x: -x[0])
+    return [d for _, d in scored[:k]]
+
+
+def _keyword_scores(docs: list[dict], query: str) -> list[float]:
+    q = _tokens(query)
+    if not q:
+        return [0.0] * len(docs)
+    df: Counter = Counter()
+    toks = []
+    for d in docs:
+        tk = set(_tokens(d["text"]))
+        toks.append(tk)
+        df.update(tk)
+    n = len(docs)
+    return [sum(math.log(1 + n / df[w]) for w in q if w in tk) for tk in toks]
+
+
+def keyword_search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
     docs = passages_upto(book, position)
     q = _tokens(query)
     if not docs or not q:

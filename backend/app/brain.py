@@ -129,6 +129,11 @@ def _build(book_id: str, upto_chapter: int) -> dict:
                 brain["threads"].append({"question": th["question"], "pos": ch["end"], "chapter": ch["index"], "resolved_pos": None})
         brain["chapters_done"].append(ch["index"])
         store.save_book(book)
+        try:  # semantic index for ask/rewind (embeddinggemma-2), built as the Brain advances
+            from app import search as search_mod
+            search_mod.index_chapter(book, ch["index"])
+        except Exception:
+            pass
         try:  # hmm pins answered by this chapter (PRD 2.11)
             from app import moments
             moments.resolve_pins(book_id, ch["index"], ch["end"], _chapter_text(ch))
