@@ -1,0 +1,402 @@
+"""The reader ("You" tab): identity, profile, age bands, accessibility (PRD G11, PE2-PE4, PE7, section 10).
+
+Identity (G11): designed for Firebase Auth (Google sign-in) but works without it.
+- If FIREBASE_PROJECT_ID is set and the request carries `Authorization: Bearer <Firebase ID token>`,
+  the token is verified with firebase-admin and the user id is `fb_<uid>`.
+- Otherwise the user id comes from the `X-User` header (letters, digits, `-`, `_`), or "local".
+  When Firebase is on, header ids must start with `guest-` so nobody can pose as a signed-in user.
+
+Profiles live in backend/data/users/<user_id>.json (JSON store until MongoDB, PRD 9.1).
+
+Age bands (PE4, PRD 4.3 and 10, India's DPDP rules): minors (<13, 13-17) get declared choices only.
+No behavioural tracking: no per-session log, no inferred interests, nudges off by default.
+Under-13 needs a guardian's consent for nudges and for sharing with friends.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from fastapi import HTTPException, Request
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+USERS_DIR = DATA / "users"
+SHARED_DIR = DATA / "shared"
+for _d in (USERS_DIR, SHARED_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+HELP_LEVELS = ("explorer", "companion", "guide")
+AGE_BANDS = ("under13", "13to17", "18plus")
+MINOR_BANDS = ("under13", "13to17")
+
+# PE6: the interface languages (English + 10 Indian languages Sarvam Translate covers).
+UI_LANGUAGES: dict[str, str] = {
+    "en-IN": "English",
+    "hi-IN": "हिन्दी",
+    "bn-IN": "বাংলা",
+    "gu-IN": "ગુજરાતી",
+    "kn-IN": "ಕನ್ನಡ",
+    "ml-IN": "മലയാളം",
+    "mr-IN": "मराठी",
+    "od-IN": "ଓଡ଼ିଆ",
+    "pa-IN": "ਪੰਜਾਬੀ",
+    "ta-IN": "தமிழ்",
+    "te-IN": "తెలుగు",
+}
+
+DEFAULT_ACCESSIBILITY = {
+    "large_text": False,
+    "text_scale": 1.0,  # 0.85-2.0, applied to reading text and UI
+    "high_contrast": False,
+    "reduce_motion": False,
+    "dyslexia_font": False,
+    "line_spacing": 1.0,  # 1.0-2.0 multiplier
+    "voice_navigation": False,  # hold-to-talk commands for navigation
+    "screen_reader_hints": True,  # extra aria descriptions (e.g. lens summaries as text)
+    "captions": True,  # show text under every audio clip
+    "audio_first": False,  # open books in listen mode
+}
+
+
+def today_ist() -> str:
+    return datetime.now(IST).strftime("%Y-%m-%d")
+
+
+def new_code(n: int = 6) -> str:
+    """Short share code without look-alike characters."""
+    alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    raw = uuid.uuid4().int
+    out = ""
+    for _ in range(n):
+        raw, i = divmod(raw, len(alphabet))
+        out += alphabet[i]
+    return out
+
+
+# ---------------------------------------------------------------- identity (G11)
+
+_SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
+_firebase_ready = False
+_firebase_lock = threading.Lock()
+
+
+def firebase_enabled() -> bool:
+    return bool(os.getenv("FIREBASE_PROJECT_ID"))
+
+
+def _verify_firebase(token: str) -> dict:
+    global _firebase_ready
+    import firebase_admin
+    from firebase_admin import auth
+
+    with _firebase_lock:
+        if not _firebase_ready:
+            if not firebase_admin._apps:
+                # Verifying ID tokens needs only the project id (Google's public certs are fetched).
+                firebase_admin.initialize_app(options={"projectId": os.environ["FIREBASE_PROJECT_ID"]})
+            _firebase_ready = True
+    return auth.verify_id_token(token)
+
+
+def identify(request: Request) -> dict:
+    """{user_id, auth: firebase|header|local, name?, email?}. Raises 401 on a bad Firebase token."""
+    authz = request.headers.get("authorization", "")
+    if firebase_enabled() and authz.lower().startswith("bearer "):
+        try:
+            claims = _verify_firebase(authz[7:].strip())
+        except Exception:
+            raise HTTPException(401, "Your sign-in has expired. Please sign in again.")
+        uid = re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
+        return {"user_id": f"fb_{uid}", "auth": "firebase", "name": claims.get("name"), "email": claims.get("email")}
+    header = (request.headers.get("x-user") or "").strip()
+    if header and _SAFE_ID.match(header) and not header.startswith("fb_"):
+        if not firebase_enabled() or header.startswith("guest-"):
+            return {"user_id": header, "auth": "header"}
+    return {"user_id": "local", "auth": "local"}
+
+
+def user_id(request: Request) -> str:
+    """FastAPI dependency: the current user's id."""
+    return identify(request)["user_id"]
+
+
+# ---------------------------------------------------------------- per-user JSON store
+
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock(key: str) -> threading.Lock:
+    with _locks_guard:
+        return _locks.setdefault(key, threading.Lock())
+
+
+def _user_path(uid: str) -> Path:
+    if not _SAFE_ID.match(uid):
+        raise HTTPException(400, "Bad user id.")
+    return USERS_DIR / f"{uid}.json"
+
+
+def _blank_user(uid: str) -> dict:
+    return {
+        "user_id": uid,
+        "created_at": time.time(),
+        "profile": default_profile(),
+        "books": {},  # book_id -> {position, max_position, started_at, last_at, finished_at, seconds}
+        "days": {},  # YYYY-MM-DD -> {seconds, pages, books: [ids]}  (adults only; minors get totals only)
+        "streak": {"opt_in": False, "since": None},
+        "push": {"subscriptions": [], "last_sent_day": None, "last_text": None},
+        "why": {},  # book_id -> "why I started" (2.1, G10)
+        "words": [],  # words learned (C6) recorded through /you/words
+    }
+
+
+def load_user(uid: str) -> dict:
+    p = _user_path(uid)
+    if p.exists():
+        data = json.loads(p.read_text(encoding="utf-8"))
+        blank = _blank_user(uid)
+        for k, v in blank.items():
+            data.setdefault(k, v)
+        prof = data["profile"]
+        for k, v in default_profile().items():
+            prof.setdefault(k, v)
+        for k, v in DEFAULT_ACCESSIBILITY.items():
+            prof["accessibility"].setdefault(k, v)
+        return data
+    return _blank_user(uid)
+
+
+def update_user(uid: str, fn: Callable[[dict], Any]) -> Any:
+    with _lock(f"user:{uid}"):
+        data = load_user(uid)
+        result = fn(data)
+        _user_path(uid).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return result
+
+
+def delete_user(uid: str) -> bool:
+    """One-tap erase (PRD 4.3: obstruction-free)."""
+    with _lock(f"user:{uid}"):
+        p = _user_path(uid)
+        if p.exists():
+            p.unlink()
+            return True
+        return False
+
+
+# ---------------------------------------------------------------- shared store (cards, duels, notes, recs)
+
+def shared_path(kind: str, code: str) -> Path:
+    if not re.match(r"^[A-Za-z0-9]{4,24}$", code):
+        raise HTTPException(404, "Not found.")
+    d = SHARED_DIR / kind
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{code}.json"
+
+
+def load_shared(kind: str, code: str) -> dict:
+    p = shared_path(kind, code)
+    if not p.exists():
+        raise HTTPException(404, "That share code doesn't exist.")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def save_shared(kind: str, code: str, data: dict) -> None:
+    shared_path(kind, code).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def update_shared(kind: str, code: str, fn: Callable[[dict], Any]) -> Any:
+    with _lock(f"{kind}:{code}"):
+        data = load_shared(kind, code)
+        result = fn(data)
+        save_shared(kind, code, data)
+        return result
+
+
+# ---------------------------------------------------------------- profile (PE2, PE3, PE4, PE7)
+
+def default_profile() -> dict:
+    return {
+        "name": None,
+        "reading_language": "en-IN",
+        "talk_language": "en-IN",
+        "ui_language": "en-IN",
+        "daily_goal_minutes": 15,
+        "help_dial": "companion",  # PE2 default for new books
+        "help_dial_books": {},  # book_id -> level (per-book override)
+        "age_band": None,  # None until declared
+        "guardian_consent": False,  # under-13 only
+        "interests": [],
+        "city": None,
+        "job": None,
+        "accessibility": dict(DEFAULT_ACCESSIBILITY),
+        "nudges": None,  # None = default for the age band (on for adults once subscribed, off for minors)
+        "onboarded": False,
+        "onboarded_by": None,  # "voice" | "typed" | "skipped"
+    }
+
+
+def is_minor(profile: dict) -> bool:
+    return profile.get("age_band") in MINOR_BANDS
+
+
+def nudges_on(profile: dict) -> bool:
+    """G4 + 4.2a: one push a day at most; off by default for minors; under-13 needs a guardian."""
+    if profile.get("age_band") == "under13" and not profile.get("guardian_consent"):
+        return False
+    if profile.get("nudges") is None:
+        return not is_minor(profile)
+    return bool(profile["nudges"])
+
+
+def sharing_allowed(profile: dict) -> bool:
+    return not (profile.get("age_band") == "under13" and not profile.get("guardian_consent"))
+
+
+def policy(profile: dict) -> dict:
+    """What the age band switches on and off, shown to the reader in plain words."""
+    band = profile.get("age_band")
+    minor = is_minor(profile)
+    return {
+        "age_band": band,
+        "minor": minor,
+        "behavioural_tracking": not minor,
+        "session_log": not minor,
+        "nudges_default": not minor,
+        "nudges_on": nudges_on(profile),
+        "sharing_allowed": sharing_allowed(profile),
+        "needs_guardian": band == "under13" and not profile.get("guardian_consent"),
+        "explain": (
+            "Under 13: only what you choose is kept. A parent or guardian must agree before reminders or sharing."
+            if band == "under13" else
+            "13-17: only what you choose is kept. No tracking of how you read; reminders are off unless you turn them on."
+            if band == "13to17" else
+            "Adult: reading time is kept so your stats and streak work. Erase it any time."
+            if band == "18plus" else
+            "Tell us your age band so we can set safe defaults."
+        ),
+    }
+
+
+def _clean_list(v: Any, limit: int = 12, size: int = 40) -> list[str]:
+    if isinstance(v, str):
+        v = [x for x in re.split(r"[,;\n]", v)]
+    if not isinstance(v, list):
+        return []
+    out = []
+    for x in v:
+        s = str(x).strip()[:size]
+        if s and s.lower() not in {o.lower() for o in out}:
+            out.append(s)
+    return out[:limit]
+
+
+def validate_patch(patch: dict, current: dict) -> dict:
+    """Validate a partial profile update. Unknown keys are ignored."""
+    from app.sarvam import models
+
+    out: dict = {}
+    langs = set(models.LANGUAGE_NAMES) | set(UI_LANGUAGES)
+    for key in ("reading_language", "talk_language"):
+        if key in patch and patch[key] is not None:
+            if patch[key] not in langs:
+                raise HTTPException(400, f"Unsupported language {patch[key]}.")
+            out[key] = patch[key]
+    if "ui_language" in patch and patch["ui_language"] is not None:
+        if patch["ui_language"] not in UI_LANGUAGES:
+            raise HTTPException(400, f"The interface isn't available in {patch['ui_language']} yet.")
+        out["ui_language"] = patch["ui_language"]
+    if "daily_goal_minutes" in patch and patch["daily_goal_minutes"] is not None:
+        out["daily_goal_minutes"] = max(5, min(180, int(patch["daily_goal_minutes"])))
+    if "help_dial" in patch and patch["help_dial"] is not None:
+        if patch["help_dial"] not in HELP_LEVELS:
+            raise HTTPException(400, "help_dial must be explorer, companion or guide.")
+        out["help_dial"] = patch["help_dial"]
+    if "age_band" in patch:
+        if patch["age_band"] not in (*AGE_BANDS, None):
+            raise HTTPException(400, "age_band must be under13, 13to17 or 18plus.")
+        out["age_band"] = patch["age_band"]
+    if "guardian_consent" in patch:
+        out["guardian_consent"] = bool(patch["guardian_consent"])
+    if "interests" in patch:
+        out["interests"] = _clean_list(patch["interests"])
+    for key in ("name", "city", "job"):
+        if key in patch:
+            v = (str(patch[key]).strip()[:60] if patch[key] else None)
+            out[key] = v or None
+    if "nudges" in patch:
+        out["nudges"] = None if patch["nudges"] is None else bool(patch["nudges"])
+    if "onboarded" in patch:
+        out["onboarded"] = bool(patch["onboarded"])
+    if "onboarded_by" in patch and patch["onboarded_by"] in ("voice", "typed", "skipped"):
+        out["onboarded_by"] = patch["onboarded_by"]
+    if "accessibility" in patch and isinstance(patch["accessibility"], dict):
+        acc = dict(current.get("accessibility") or DEFAULT_ACCESSIBILITY)
+        for k, v in patch["accessibility"].items():
+            if k not in DEFAULT_ACCESSIBILITY:
+                continue
+            if k == "text_scale":
+                acc[k] = round(max(0.85, min(2.0, float(v))), 2)
+            elif k == "line_spacing":
+                acc[k] = round(max(1.0, min(2.0, float(v))), 2)
+            else:
+                acc[k] = bool(v)
+        if acc["large_text"] and acc["text_scale"] < 1.25:
+            acc["text_scale"] = 1.25
+        out["accessibility"] = acc
+    return out
+
+
+def get_profile(uid: str) -> dict:
+    data = load_user(uid)
+    prof = data["profile"]
+    return {"user_id": uid, **prof, "policy": policy(prof), "streak_opt_in": data["streak"]["opt_in"]}
+
+
+def patch_profile(uid: str, patch: dict) -> dict:
+    def apply(data: dict) -> None:
+        prof = data["profile"]
+        changes = validate_patch(patch, prof)
+        becoming_minor = changes.get("age_band") in MINOR_BANDS and prof.get("age_band") not in MINOR_BANDS
+        prof.update(changes)
+        if prof.get("age_band") != "under13":
+            prof["guardian_consent"] = False  # only meaningful for under-13
+        if becoming_minor:
+            # DPDP: drop behavioural data already collected; keep only declared choices and positions.
+            data["days"] = {d: {"seconds": v.get("seconds", 0)} for d, v in data["days"].items()}
+            if prof.get("nudges") is None:
+                prof["nudges"] = False
+    update_user(uid, apply)
+    return get_profile(uid)
+
+
+def help_dial(uid: str, book_id: str | None = None) -> str:
+    prof = load_user(uid)["profile"]
+    if book_id and book_id in prof.get("help_dial_books", {}):
+        return prof["help_dial_books"][book_id]
+    return prof.get("help_dial", "companion")
+
+
+def set_book_help_dial(uid: str, book_id: str, level: str | None) -> dict:
+    if level is not None and level not in HELP_LEVELS:
+        raise HTTPException(400, "level must be explorer, companion or guide.")
+
+    def apply(data: dict) -> None:
+        books = data["profile"].setdefault("help_dial_books", {})
+        if level is None:
+            books.pop(book_id, None)
+        else:
+            books[book_id] = level
+    update_user(uid, apply)
+    return {"book_id": book_id, "level": help_dial(uid, book_id), "default": help_dial(uid)}
