@@ -221,7 +221,7 @@ Bottom tabs on phone, side rail on desktop:
 
 | Tab | Purpose |
 | --- | --- |
-| **Today** (home) | Continue reading card, Today audio episode, reviews due, streak |
+| **Today** (home) | Your next sitting (time → composed session), just-listen episode, loose threads across books; streak only if opted in |
 | **Library** | Your books + free classics shelf + add a book |
 | **Reader** | The current book (opens full-screen) |
 | **You** | Profile, languages, help dial default, age band, accessibility, stats, constellation |
@@ -238,16 +238,18 @@ Bottom tabs on phone, side rail on desktop:
 | **Talk** | Character or persona picker (only characters met so far), voice chat, two-character hot seat |
 | **Envelope drawer** | Sealed predictions with confidence; opened ones with outcomes |
 | **Wrap-up** | Genre moment, heartbeat (optional), stop or one more scene |
-| **Today** | Audio episode player, mixed review cards (voice-first, tap fallback) |
+| **Today: your next sitting** | One question: "How long do you have?" 5 / 15 / 30 min (or just listen). The app composes the sitting as a thread of up to four beads, skipping what isn't needed: warm-up ("previously in", only after 2+ days away) → pull one thread (one meaning-based recall question) → read or listen to the nearest breath mark that fits the time → end on a knot (envelope reveal) or a cliff. "Just listen" plays the audio episode. One line for loose threads across books. Remembers the reader's own slot ("your metro sitting") |
 | **Export** | PDF or EPUB, original or translated language |
 
 ### 6.3 Look and feel
-- **Sutra, the thread** (our own concept; "sutra" means thread, and palm-leaf manuscripts are leaves held by a cord). Reading is a thread through the book; every question the reader owns is a thread; the book is always the answer. Dark paper and ink with a paper grain, parchment text, one accent: vermilion rubrication for what the reader owns or what matters now; indigo ink for marginalia, old gold for closed loops.
-  - **Fore-edge:** a strip of the closed book's page edges beside the text; read part lit, unread part dark (the spoiler wall made visible). Hmm pins are tabs, sealed predictions red wax knots, echo hooks a thread between two pages; an open question's thread runs into the dark unread part and fades: you see the book answers it, never where.
-  - **Home:** a shelf of spines with loose threads hanging out (open questions, pins, sealed predictions); pull a thread to resume at that question. Today is a folded leaf: "3 threads to pull today".
-  - **Book Brain as marginalia:** written into the margins beside the text when summoned, with leader lines to names on the page.
-  - **Ingest as typesetting:** the first page composes line by line, names are inked in vermilion as the Brain finds them, progress winds a thread onto a spindle.
-  - Pillars in the metaphor: Reach = the leaf, Follow = the margin, Pull = the thread, Keep = the knot.
+- **Feel and texture of tryfarsight.space, our own UI** (rules and evidence: `ui-psychology.md`): deep near-black with vignette and fine grain, glass panels with hairline borders, tiny mono micro-labels and live-counting readouts, cinematic loading that narrates real steps with live counts, slow drifting dust motes, one glowing accent (vermilion), data colours only where there is data. No globe, space or copied layout.
+- **Sutra, the thread, only where it means something** ("sutra" means thread; palm-leaf manuscripts are leaves held by a cord), drawn as luminous vermilion filaments:
+  - **Fore-edge** beside the text: read part lit, unread part dark (the spoiler wall made visible); hmm pins are tabs, sealed predictions knots, echo hooks a filament between two pages; an open question's filament runs into the dark and fades: the book answers it, never where.
+  - **Library spines with loose threads** (open questions, pins, sealed predictions); pull one to open the book at that question.
+  - **Today's sitting line** (6.2).
+  - **Knots** = sealed predictions, cracking open on reveal.
+  - The Book Brain is glass edge panels with layer toggles (People, Places, Threads, Ideas), not a thread.
+- **Reading page:** two papers, one tap, auto by time of day: night ink and day paper (positive polarity reads better in normal light). ~66ch column, paginated, chrome fades while reading, no ambient motion beside the text, progress to the next breath mark.
 - A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). Mood music is generated in the browser (Web Audio), off by default.
 - Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
 - Every prompt is small, at the margin or a breath mark, and dismissible.
@@ -601,3 +603,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Look and feel: book as a world | Saarthak found the UI poor; wants the feel of tryfarsight.space | Section 6.3: living constellation home, cinematic ingest, glass edge panels, `/` command bar, mono readouts; calm reader |
 | 2026-12-27 | Saarthak | Scope: build every feature properly (all tiers) | Saarthak wants all ~110 features built deep, since Claude builds fast | Tiers now set build order only; pitch still shows the four pillars and lets genre features appear through traits |
 | 2026-12-27 | Saarthak | Look and feel: "Sutra, the thread" replaces "book as a world" | A globe or constellation copied tryfarsight.space's idea rather than growing from books | Thread metaphor from palm-leaf manuscripts: fore-edge strip, loose threads on spines, marginalia Brain, typesetting ingest, vermilion rubrication |
+| 2026-12-27 | Saarthak | Texture of tryfarsight.space with Sutra only where meaningful; new Today; UI psychology | Saarthak wants Farsight's feel and texture (not its UI); the thread was forced everywhere; the old Today page didn't make sense; UI needed its own evidence base | 6.3 rewritten; Today = "your next sitting" (time-boxed, composed session ending on a knot or cliff); `ui-psychology.md` added (aesthetic-usability, isolation effect, Hick, labor illusion, positive polarity, peak-end, implementation intentions) |
