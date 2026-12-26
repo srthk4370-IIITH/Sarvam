@@ -1,0 +1,323 @@
+"""Traits and building blocks (PRD 5.3) and Genre blend (PRD 1.11), decided with Sarvam Prism.
+
+Detect: Prism scores the book's genre blend (book level) and each chapter's traits.
+Decide: every feature declares what it needs; the system switches on the ones whose needs are
+met in this chapter, caps how many show at once, and says why ("Lots of dialogue here → full
+cast on"). The reader can still switch anything on or off in the UI.
+
+Prism results are cached on disk by the client helper, and also kept on the book JSON
+("genre" and "chapter_traits") so they survive cache clears and are cheap to read.
+"""
+
+from __future__ import annotations
+
+import threading
+
+from app import store
+from app.sarvam import client as sarvam
+
+# ---------- Vocabularies ----------
+
+CATEGORIES: dict[str, str] = {
+    "fiction": "Fiction: novels, short stories, invented characters and plot",
+    "life_history": "Biography, memoir, autobiography or history: real people and real events",
+    "self_help": "Self-help or personal development: advice, habits, practical steps for the reader's life",
+    "academic": "Academic or textbook: teaches a subject with definitions, methods, formulas or worked problems",
+    "ideas": "Ideas, philosophy or essays: the author argues positions and develops concepts",
+    "poetry_plays": "Poetry or plays: verse, or a script of speeches by named roles",
+    "children": "Children's book: simple language and a story written for young readers",
+}
+
+SUBGENRES: dict[str, str] = {
+    "fantasy_scifi": "Fantasy or science fiction: invented worlds, magic, future technology",
+    "mystery_thriller": "Mystery, crime or thriller: a puzzle, clues, suspects, danger",
+    "romance_drama": "Romance, family or social drama: relationships, courtship, manners, feelings",
+    "adventure": "Adventure or war: journeys, quests, battles",
+    "literary": "Literary or realist fiction centred on inner life, without a strong genre pull",
+    "not_fiction": "Not a work of fiction",
+}
+
+TRAITS: dict[str, str] = {
+    "dialogue_heavy": "A large share of this text is spoken dialogue between characters or people (quoted speech).",
+    "defines_concepts": "This text introduces and explains specialised terms or concepts the reader may not know.",
+    "argues_a_case": "The author argues for or against a position, building a case with reasons and counterpoints.",
+    "long_description": "This text contains long passages of description (landscape, rooms, appearance) with little action or dialogue.",
+    "action_steps": "This text gives the reader practical steps, exercises or instructions to apply in their own life.",
+    "worked_examples": "This text works through examples or problems step by step (calculations, formulas, code or methods).",
+    "verse": "This text is written in verse (poetry lines, meter or rhyme), not prose.",
+    "historical_context": "This text depends on a real historical period, customs or events the reader may need context for.",
+    "many_characters": "Many different named people or characters (five or more) appear or are mentioned in this text.",
+}
+
+SECONDARY_THRESHOLD = 0.25  # second category counts only when Prism gives it at least this much
+TRAIT_THRESHOLD = 0.5
+MAX_ACTIVE = 4
+STATE_CHARS = 20000  # well inside Prism's 32k tokens per question (state + question)
+
+# ---------- Feature registry (Decide step) ----------
+# needs: a list of alternatives; a feature is on if ANY alternative matches.
+# An alternative is a dict of conditions, ALL of which must hold:
+#   genre: [category, ...]   primary or (strong) secondary category is one of these
+#   sub:   [subgenre, ...]   fiction sub-genre is one of these
+#   classic: True            the book is an older classic
+#   traits: [trait, ...]     every listed chapter trait is on
+# why: shown to the reader for that alternative.
+
+FEATURES: list[dict] = [
+    {"feature": "full_cast", "prd": "F1", "block": "voice_cast", "tier": 0, "label": "Full cast",
+     "needs": [{"genre": ["fiction", "poetry_plays", "children"], "traits": ["dialogue_heavy"]}],
+     "why": ["Lots of dialogue here → full cast on"]},
+    {"feature": "who_is_this", "prd": "F7", "block": "reminder", "tier": 1, "label": "Who's who",
+     "needs": [{"traits": ["many_characters"]}],
+     "why": ["Many people in this chapter → \"who is this?\" ready"]},
+    {"feature": "argument_map", "prd": "I1", "block": "lens", "tier": 1, "label": "Argument map",
+     "needs": [{"traits": ["argues_a_case"]}],
+     "why": ["The author argues a case here → argument map on"]},
+    {"feature": "formula_sheet", "prd": "A1", "block": "lens", "tier": 1, "label": "Formula sheet",
+     "needs": [{"traits": ["worked_examples"]}],
+     "why": ["Worked examples here → formula sheet and step-by-step on"]},
+    {"feature": "try_it", "prd": "S3", "block": "moment", "tier": 1, "label": "Try-it experiment",
+     "needs": [{"genre": ["self_help"], "traits": ["action_steps"]}, {"traits": ["action_steps"]}],
+     "why": ["Practical steps in a self-help book → try-it experiment at the break",
+             "This chapter gives steps to apply → try-it experiment at the break"]},
+    {"feature": "jargon_explainer", "prd": "I1", "block": "reminder", "tier": 1, "label": "Term explainer",
+     "needs": [{"traits": ["defines_concepts"]}],
+     "why": ["New terms defined here → tap any term for its meaning"]},
+    {"feature": "line_meanings", "prd": "P1", "block": "reminder", "tier": 1, "label": "Line meanings",
+     "needs": [{"traits": ["verse"]}],
+     "why": ["Verse here → line meanings and expressive recital on"]},
+    {"feature": "fold_descriptions", "prd": "2.18", "block": "fold", "tier": 1, "label": "Fold descriptions",
+     "needs": [{"traits": ["long_description"]}],
+     "why": ["Long descriptions here → fold available (off until you turn it on; tap to read in full)"]},
+    {"feature": "era_card", "prd": "C2/B2", "block": "recall", "tier": 1, "label": "Era card",
+     # Book-level alternatives first: in a classic the era card is a default, not a per-chapter extra.
+     "needs": [{"genre": ["life_history"]}, {"classic": True}, {"traits": ["historical_context"]}],
+     "why": ["Biography or history → \"what was happening then\" card",
+             "An older classic → era card for its customs (labelled outside the book)",
+             "Rooted in a real period → era card (labelled outside the book)"]},
+    {"feature": "decision_points", "prd": "B4", "block": "moment", "tier": 0, "label": "Decision points",
+     "needs": [{"genre": ["life_history"]}],
+     "why": ["A real life → \"what would you do?\" decision points"]},
+    {"feature": "clue_board", "prd": "M1/M2", "block": "lens", "tier": 1, "label": "Clue board",
+     "needs": [{"sub": ["mystery_thriller"]}],
+     "why": ["A mystery → clue board and suspect sliders"]},
+    {"feature": "predict_twist", "prd": "M3", "block": "moment", "tier": 0, "label": "Predict the twist",
+     "needs": [{"sub": ["mystery_thriller"]}],
+     "why": ["A mystery → seal your whodunit guess"]},
+    {"feature": "relationship_map", "prd": "RD1/F10", "block": "lens", "tier": 1, "label": "Relationship map",
+     "needs": [{"sub": ["romance_drama"]}],
+     "why": ["Relationships drive this story → relationship map"]},
+    {"feature": "lore_codex", "prd": "FS1", "block": "reminder", "tier": 1, "label": "Lore codex",
+     "needs": [{"sub": ["fantasy_scifi"]}],
+     "why": ["An invented world → glossary unlocks as the book explains it"]},
+    {"feature": "old_words", "prd": "C1", "block": "reminder", "tier": 1, "label": "Old words",
+     "needs": [{"classic": True}],
+     "why": ["Older language → tap old words for their meaning"]},
+    {"feature": "talk_to_character", "prd": "T1", "block": "converse", "tier": 0, "label": "Talk to a character",
+     "needs": [{"genre": ["fiction", "children"]}],
+     "why": ["A story with characters → talk to one, as of your page"]},
+    {"feature": "threads_board", "prd": "F9", "block": "lens", "tier": 0, "label": "Open threads",
+     "needs": [{"genre": ["fiction", "children"]}],
+     "why": ["A story → open threads board"]},
+    {"feature": "sealed_envelopes", "prd": "2.10", "block": "moment", "tier": 0, "label": "Sealed envelopes",
+     "needs": [{"genre": ["fiction", "children"]}],
+     "why": ["A story → seal predictions at chapter breaks"]},
+    {"feature": "life_timeline", "prd": "B1", "block": "lens", "tier": 1, "label": "Life timeline",
+     "needs": [{"genre": ["life_history"]}],
+     "why": ["Biography or history → life timeline and people map"]},
+    {"feature": "takeaways", "prd": "S1", "block": "lens", "tier": 1, "label": "Takeaways checklist",
+     "needs": [{"genre": ["self_help"]}],
+     "why": ["Self-help → takeaways checklist"]},
+    {"feature": "mind_shift_meter", "prd": "I2", "block": "moment", "tier": 1, "label": "Mind-shift meter",
+     "needs": [{"genre": ["ideas"]}],
+     "why": ["An argument-driven book → rate your agreement before and after"]},
+    {"feature": "guess_next_step", "prd": "A2", "block": "moment", "tier": 1, "label": "Guess the next step",
+     "needs": [{"genre": ["academic"], "traits": ["worked_examples"]}],
+     "why": ["A textbook with worked examples → guess the next step"]},
+]
+
+_locks: dict[str, threading.Lock] = {}
+
+
+def _lock(book_id: str) -> threading.Lock:
+    return _locks.setdefault(book_id, threading.Lock())
+
+
+def _book(book_id: str) -> dict:
+    b = store.get_book(book_id)
+    if b is None:
+        raise KeyError(book_id)
+    return b
+
+
+def _save_key(book_id: str, key: str, update) -> None:
+    """Re-read the book just before saving and only touch our own key (others save it too)."""
+    with _lock(book_id):
+        fresh = store.get_book(book_id)
+        if fresh is None:
+            return
+        fresh[key] = update(fresh.get(key))
+        store.save_book(fresh)
+
+
+def _text(ch: dict) -> str:
+    return "\n".join(" ".join(p["sentences"]) for p in ch["passages"])
+
+
+def _sample(text: str, limit: int) -> str:
+    """Whole text if short, else beginning, middle and end so the sample represents it."""
+    if len(text) <= limit:
+        return text
+    third = limit // 3
+    mid = len(text) // 2
+    return "\n[...]\n".join([text[:third], text[mid - third // 2: mid + third // 2], text[-third:]])
+
+
+def _story_chapters(book: dict) -> list[dict]:
+    from app.brain import _first_story_chapter
+
+    first = _first_story_chapter(book)
+    chs = [c for c in book["chapters"] if c["index"] >= first and c["passages"]]
+    return chs or book["chapters"]
+
+
+# ---------- Detect: genre blend (book level) ----------
+
+def genre_blend(book_id: str, refresh: bool = False) -> dict:
+    book = _book(book_id)
+    if book.get("genre") and not refresh:
+        return book["genre"]
+
+    chs = _story_chapters(book)
+    picks = chs[:3] + ([chs[len(chs) // 2]] if len(chs) > 4 else [])
+    per = STATE_CHARS // max(len(picks), 1)
+    contents = ", ".join(c["title"] for c in book["chapters"][:30])
+    sample = "\n\n".join(f"## {c['title']}\n{_sample(_text(c), per)}" for c in picks)
+    state = (f"Book title: {book['title']}\nAuthor: {book.get('author') or 'unknown'}\n"
+             f"Contents: {contents}\n\nSample of the text:\n{sample}")
+
+    ans = sarvam.decide(state, {
+        "category": {"type": "choice",
+                     "instructions": "Which category best describes this whole book?",
+                     "criteria": CATEGORIES},
+        "subgenre": {"type": "choice",
+                     "instructions": "If this book is fiction, which sub-genre fits it best? Otherwise choose not_fiction.",
+                     "criteria": SUBGENRES},
+        "classic": {"type": "noul",
+                    "instructions": "Is this an older classic (written before about 1930), with old-fashioned language and customs a modern reader may need help with?"},
+    })
+
+    cat_probs = {k: round(float(v), 3) for k, v in (ans["category"].get("probabilities") or {}).items()}
+    ranked = sorted(cat_probs.items(), key=lambda kv: kv[1], reverse=True)
+    primary = ans["category"].get("choice") or (ranked[0][0] if ranked else "fiction")
+    secondary = next((k for k, p in ranked if k != primary and p >= SECONDARY_THRESHOLD), None)
+    sub_probs = {k: round(float(v), 3) for k, v in (ans["subgenre"].get("probabilities") or {}).items()}
+    sub = ans["subgenre"].get("choice") or (max(sub_probs, key=sub_probs.get) if sub_probs else None)
+    classic_p = round(float(ans["classic"].get("noul", 0.0)), 3)
+
+    genre = {
+        "primary": primary,
+        "secondary": secondary,
+        "subgenre": None if sub == "not_fiction" else sub,
+        "classic": classic_p >= 0.5,
+        "probabilities": cat_probs,
+        "subgenre_probabilities": sub_probs,
+        "classic_probability": classic_p,
+        "user_set": False,
+        "source": "sarvam-prism",
+    }
+    _save_key(book_id, "genre", lambda _old: genre)
+    return genre
+
+
+def set_genre(book_id: str, primary: str, secondary: str | None = None,
+              subgenre: str | None = None, classic: bool | None = None) -> dict:
+    """The reader edits the blend (PRD 1.11 "user can edit"). Keeps Prism's scores for reference."""
+    if primary not in CATEGORIES or (secondary and secondary not in CATEGORIES):
+        raise ValueError(f"Category must be one of: {', '.join(CATEGORIES)}")
+    if subgenre and subgenre not in SUBGENRES:
+        raise ValueError(f"Sub-genre must be one of: {', '.join(SUBGENRES)}")
+    current = genre_blend(book_id)
+    genre = {**current, "primary": primary, "secondary": secondary if secondary != primary else None,
+             "subgenre": None if subgenre in (None, "not_fiction") else subgenre,
+             "classic": current["classic"] if classic is None else classic, "user_set": True}
+    _save_key(book_id, "genre", lambda _old: genre)
+    return genre
+
+
+# ---------- Detect: chapter traits ----------
+
+def chapter_traits(book_id: str, chapter: int, refresh: bool = False) -> dict:
+    book = _book(book_id)
+    if not 0 <= chapter < len(book["chapters"]):
+        raise IndexError(chapter)
+    cached = (book.get("chapter_traits") or {}).get(str(chapter))
+    if cached and not refresh:
+        return cached
+
+    ch = book["chapters"][chapter]
+    state = f"Book: {book['title']}\nChapter: {ch['title']}\n\n{_sample(_text(ch), STATE_CHARS)}"
+    ans = sarvam.decide(state, {t: {"type": "noul", "instructions": q} for t, q in TRAITS.items()})
+    probs = {t: round(float(ans.get(t, {}).get("noul", 0.0)), 3) for t in TRAITS}
+    result = {"chapter": chapter, "title": ch["title"], "probabilities": probs,
+              "on": [t for t, p in probs.items() if p >= TRAIT_THRESHOLD]}
+
+    def merge(old):
+        old = dict(old or {})
+        old[str(chapter)] = result
+        return old
+
+    _save_key(book_id, "chapter_traits", merge)
+    return result
+
+
+# ---------- Decide: which blocks run here ----------
+
+def _matches(alt: dict, genre: dict, traits_on: set[str]) -> bool:
+    cats = {genre.get("primary"), genre.get("secondary")} - {None}
+    if "genre" in alt and not cats & set(alt["genre"]):
+        return False
+    if "sub" in alt and genre.get("subgenre") not in alt["sub"]:
+        return False
+    if alt.get("classic") and not genre.get("classic"):
+        return False
+    if "traits" in alt and not set(alt["traits"]) <= traits_on:
+        return False
+    return True
+
+
+def active_blocks(book_id: str, chapter: int) -> dict:
+    genre = genre_blend(book_id)
+    traits = chapter_traits(book_id, chapter)
+    on = set(traits["on"])
+
+    matched = []
+    for order, f in enumerate(FEATURES):
+        for i, alt in enumerate(f["needs"]):
+            if _matches(alt, genre, on):
+                chapter_driven = "traits" in alt  # chapter traits add extras on top of book defaults
+                strength = min((traits["probabilities"][t] for t in alt.get("traits", [])), default=1.0)
+                matched.append({
+                    "feature": f["feature"], "label": f["label"], "prd": f["prd"], "block": f["block"],
+                    "why": f["why"][i], "source": "chapter" if chapter_driven else "book",
+                    "_rank": (0 if chapter_driven else 1, f["tier"], -strength, order),
+                })
+                break
+
+    matched.sort(key=lambda m: m["_rank"])
+    for m in matched:
+        m.pop("_rank")
+    # Chapter extras first, but always keep one slot for the book's top default.
+    extras = [m for m in matched if m["source"] == "chapter"]
+    defaults = [m for m in matched if m["source"] == "book"]
+    take = min(len(extras), MAX_ACTIVE - 1) if defaults else min(len(extras), MAX_ACTIVE)
+    active = extras[:take] + defaults[: MAX_ACTIVE - take]
+    rest = [m for m in matched if m not in active]
+    return {
+        "book_id": book_id,
+        "chapter": chapter,
+        "genre": genre,
+        "traits": traits,
+        "active": active,
+        "available": rest,  # also fit; the reader can switch these on
+    }
