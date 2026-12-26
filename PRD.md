@@ -1,0 +1,560 @@
+# PRD: Reading companion (working name, to be decided)
+
+**Sole source of truth** for what we build. Code and this document must never disagree (see `CLAUDE.md`, "Changing the PRD").
+Detailed design notes and every discussed alternative: `features.md`. Research behind every decision: `psychology.md`. If those files disagree with this PRD, the PRD wins.
+
+| | |
+| --- | --- |
+| Event | Sarvam Year-End Hackathon, 25-30 December 2026 (online) |
+| Track | Read More Books: build something that helps people read more and remember it |
+| Team | Saarthak, Suhaan, Sid. All code is written by Claude sessions directed by the team |
+| Hard requirement | Built on Sarvam models through the Sarvam API; no non-Sarvam AI models |
+| Status | Draft v1, 2026-12-26 |
+
+---
+
+## 1. Summary
+
+**One line:** bring any book (photo, scan, PDF or e-book) and read or listen to it with a spoiler-free companion that fits its genre, speaks your language, and helps you remember it, without ever spoon-feeding you.
+
+**Problem.** Many Indians "used to read". They buy books and don't finish them: tired eyes, the commute, forgetting the plot after a break, big casts, dense non-fiction, and books in a language they read less comfortably. Existing e-readers and audiobooks help with access but not with *staying* in a book or *remembering* it, and AI summaries make people skip reading rather than do it.
+
+**Solution.** A web app (installable PWA) that:
+1. Turns any book into a clean e-book, including scanned paper and Indian-language print (Sarvam Vision).
+2. Builds a **Book Brain** (who, where, what happened, open questions, ideas) tied to page positions, behind a **spoiler wall**.
+3. Detects the book's genre and each chapter's **traits**, and switches on the right **building blocks**.
+4. Lets you read or listen (full-cast voices, mood music) in your language, and talk about the book by voice in another.
+5. Hooks you with *the book's own curiosity* (sealed predictions, your own questions, echoes of earlier chapters) instead of points or guilt.
+6. Brings it back to you daily (Today audio episode) so you remember it.
+
+**Who it's for.** Lapsed readers in India; what sets us apart is reading and discussing a book in your own language.
+
+**Guiding rule (Saarthak):** the reader must feel in control, never spoon-fed. Not everything has to be strictly logical, but everything must be cohesive, useful and sellable.
+
+### Goals
+- A judge can open the live link, pick a free classic and feel the product within 60 seconds, with no sign-up.
+- The 2-minute demo shows at least six Sarvam products working in one flow.
+- Every feature reinforces a named psychological principle (section 4).
+- Score well on every judging question: does it work, Sarvam depth, usefulness, originality, polish.
+
+### Non-goals
+- Not a book store or a piracy tool: uploaded books stay private; only public-domain books are shared.
+- No chapter summaries as a way to skip reading. Recaps exist only for pages already read.
+- No points per page, no leaderboards, no guilt notifications.
+- No non-Sarvam AI models.
+- No native mobile app (the PWA covers phones).
+
+---
+
+## 2. Definitions
+
+| Term | Meaning |
+| --- | --- |
+| **Book** | One title in a user's library: a clean text of chapters → passages → sentences, each with a stable **position** |
+| **Position** | A sentence index across the whole book; the reader's current position is the spoiler limit |
+| **Book Brain** | The structured map of a book built at import: people (aliases, relations), places, events and dates, threads and clues, ideas, terms and quotes, each with first-seen (and, where relevant, resolved/ended) positions |
+| **Spoiler wall** | The rule and mechanism that nothing past the reader's position is ever shown, retrieved or sent to a model (section 5.2) |
+| **Genre blend** | Book-level category scores from Prism; the top category sets the session loop, a second strong category adds its lenses |
+| **Trait** | A chapter-level property detected by Prism (dialogue-heavy, defines concepts, argues a case, long description, action steps, worked examples, verse). Traits decide which blocks run where |
+| **Building block** | One reusable module that powers many features across genres (section 5.3). A feature = block + type + trigger |
+| **Lens** | A visual view over the Brain (relationship web, timeline, map, clue board, argument map, glossary, formula sheet), always behind the spoiler wall |
+| **Session** | One sitting: Before → During → After → Between (section 5.4) |
+| **Bite session** | A ~10-20 minute stretch ending at a natural break |
+| **Breath mark** | A scene or section break; the only place prompts may appear |
+| **Sealed envelope** | A reader's prediction with a confidence rating, sealed until the book resolves it |
+| **Hmm pin** | A question the reader owns, which the book answers later; it chimes when the answer page is passed |
+| **Echo hook** | A chapter-end prompt that reactivates an earlier moment that is about to matter |
+| **Help dial** | Per-book setting deciding where help starts: Explorer (hints first), Companion (passage first, default), Guide (straight answer) |
+| **Recall ladder** | The steps all help climbs: you try → point to the passage → hint → answer |
+| **Today** | The daily 3-5 minute audio episode plus the spaced-repetition queue across all books |
+| **Companion mode** | Reading a paper book while the app follows along: snap the page you're on to set your position |
+| **Outside the book** | Content not from the book's text (era cards, research, author's world). Always labelled as such |
+| **Free classics shelf** | Public-domain books pre-processed by us, open to anyone without sign-in |
+
+---
+
+## 3. Users and core journeys
+
+### Persona
+**Ananya, 27, Bengaluru.** Bought eight books last year, finished one. Reads English, thinks in Tamil. Commutes 40 minutes by metro. Abandoned *Pride and Prejudice* at chapter 9 because she lost track of who was who.
+
+Also served: students with set texts in their mother tongue; parents reading to children; low-vision and low-literacy readers (audio-first).
+
+### Journeys (each must work end to end)
+1. **First visit (judge path):** open link → voice onboarding in her language (or skip) → free classics shelf → opening card with three silhouettes → reading or listening in under a minute.
+2. **Comeback:** "Started this before?" → snap the old bookmark page → "Previously in *Pride and Prejudice*": tell what she remembers first, or just play the recap → full cast picks up mid-scene.
+3. **Paper book in Tamil:** snap a page of a Tamil novel → companion mode sets the position → listens in English, asks by voice in Tamil → answers in Tamil voice, spoiler-free.
+4. **Daily:** cliffhanger push at the end of the day → next morning the Today episode on the metro (offline) → one recall question, one envelope reveal.
+5. **Upload:** sign in with Google → upload a PDF → chapter 1 opens in about a minute while the Brain builds ahead.
+
+---
+
+## 4. Design principles (the psychological spine)
+
+Every feature must reinforce at least one principle, and its presentation (UI, voice, timing) must reinforce the same one. Evidence and sources: `psychology.md`.
+
+### 4.1 Five feelings the app keeps returning to
+
+| Feeling | Principles | Examples |
+| --- | --- | --- |
+| **"I'm in charge"** | Self-determination theory (autonomy), reactance, sense of agency | Help dial, every feature optional, stop when you like, "who's in the scene" only on request, spoilers by choice |
+| **"I need to know"** | Information gap, curiosity improves memory (Gruber 2014), resumption urge (Ovsiankina) | Opening silhouettes, hmm pins, echo hooks, open threads, lore codex, stop at a cliff |
+| **"I called it"** | Pretesting effect, hypercorrection, competence | Sealed envelopes, reveal reactions, suspicion replay, decision points, guess the next step |
+| **"I'm there"** | Narrative transportation, parasocial bonds, music and emotion | Full cast, mood music, soundscape, scene light, talk to a character, farewell card |
+| **"This is mine"** | IKEA effect, investment, identity-based motivation, self-reference | Reader-signed cards, name your chapter, world rules notebook, my edition, library constellation |
+
+### 4.2 Twelve rules every feature follows
+1. **The reader steers.** Every feature optional, explainable, switch-off-able. The AI acts when asked or at agreed moments. *(SDT, reactance, agency)*
+2. **Guide, don't tell.** Help climbs the recall ladder, starting where the help dial says. *(Bastani et al. 2025: answer-giving AI made students 17% worse; hint-giving didn't)*
+3. **Guess before you're told.** Predictions, decision points, optional "guess first". *(Pretesting, hypercorrection)*
+4. **Never fill a gap the reader didn't ask to fill.** Strict spoiler wall; threads show questions, not answers. *(Information gap)*
+5. **Protect the scene.** Prompts only at breath marks; voices and music serve immersion. *(Transportation)*
+6. **Daily rhythm, not binge pressure.** Bite sessions and Today; bingeing allowed, never pushed. *(Horvath 2017; spacing)*
+7. **End on a high.** Sessions end on a tease, a correct guess or a great line. *(Peak-end)*
+8. **The reader builds it.** The app suggests, the reader confirms, names, pins. *(IKEA effect)*
+9. **Inform, don't pay.** No points per page; feedback about growth and discovery. *(Overjustification)*
+10. **Forgive.** Streak freezes; a lapse becomes a fresh start and a recap. *(Lally; fresh start effect)*
+11. **Hand them the controls.** Pace, rewind, help level, language. *(Pace control and comprehension)*
+12. **Grow a reader identity.** Show who they're becoming. *(Identity-based motivation)*
+
+### 4.3 Dark patterns we never use
+Nagging (max one push a day), obstruction (one-tap off, export your notes), forced action (no content behind quizzes), confirmshaming, fake urgency (forgiving streak), endless feed (natural stops). Under-18 profiles use declared choices only, no behavioural tracking (India's DPDP rules).
+
+---
+
+## 5. Core system
+
+### 5.1 Book Brain
+Built once per book by `sarvam-105b` with JSON-schema output, in reading order, always ahead of the reader's position (chapter 1 is readable in about a minute).
+
+| Part | Contents | Feeds |
+| --- | --- | --- |
+| People and relations | Name, aliases, gender, age, voice, relationships with start/end positions | Full cast, talk to a character, relationship web, people map, interview, cards |
+| Places, events, time | Places; events with dates or era; cause-effect links | Timelines, maps, journey line, era cards, decision points, where it happened |
+| Threads and clues | Open questions, promises, clues, their resolve positions | Open threads, echo hooks, envelopes resolve, hmm pins, clue tracker |
+| Ideas and terms | Key ideas, arguments, principles, formulas, hard/old words, quotes with speakers | Rulebook, debate, argument map, glossary, lore codex, word bank, flashcards |
+| Passage labels | Per passage: dialogue (with speaker), narration, description, idea, argument, action step, example, verse | Traits, voice cast, fold/filter |
+
+### 5.2 Spoiler wall (five layers)
+1. **Filter before search:** only passages and Brain items at or before the reader's position can be retrieved.
+2. **Other books:** library-brain links only to parts the reader has read; unread books are never discussed beyond the title.
+3. **Prompt rule:** answer only from the given passages; matters for famous books the model already knows.
+4. **Final check:** Prism judges whether an answer reveals anything later; if so, rewrite or decline.
+5. **Future questions:** become hmm pins ("The book answers this. Keep it as your question?"), or in talk mode are refused in character.
+
+Layers 3-4 reduce leaks but cannot guarantee none; we test them on well-known books. **Spoilers by choice:** a reader can explicitly unlock one answer, with a warning.
+
+### 5.3 Traits and building blocks (Sid)
+The product is a system that decides which experience fits where, so "all genres deep" is built from a few shared parts.
+
+```
+Book ──▶ 1. Understand ──▶ 2. Detect ──▶ 3. Decide ──▶ 4. Protect ──▶ Reader
+         Book Brain        genre blend +  which blocks    spoiler wall
+         (105B)            chapter traits run where        (filter + Prism)
+                           (Prism)
+```
+
+- **Understand:** build the Brain and label passages.
+- **Detect:** Prism scores book-level genre and chapter-level traits. Book traits set defaults; chapter traits add extras (a philosophy sermon inside a novel switches on concept help for that chapter only).
+- **Decide:** each feature declares what it needs ("needs dialogue"). The system picks features per chapter, caps how many show at once, and can say why ("lots of dialogue here → full cast on"). The reader can switch anything on or off.
+- **Protect:** every block reads the Brain through the spoiler wall.
+
+| Block | What it does | Fiction | Biography / history | Self-help | Ideas | Academic |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Reminder** | Who/what/where, on request | Who is Ravi? | Who was Gokhale? | This is the habit-stacking rule | What did "ressentiment" mean? | What's a Laplace transform? |
+| **Claim check** | Prism yes/no against the text | Spoiler guard | "Did he really say this?" | Spoiler guard | "Does the author say this?" | Answer grading |
+| **Voice cast** | Bulbul voices by role | Full cast | Author voice + quoted people | One narrator | One author voice | One narrator |
+| **Fold / filter** | Optional compact views | Long descriptions folded | Context folded | "Just the ideas" | "Just the arguments" | "Just the steps" |
+| **Recall** | Memory items to Today | Character facts, threads | Decisions, era cards | Rulebook, experiments | Concept cards, positions | Flashcards, formulas |
+| **Converse** | Voice/chat persona grounded at position | Talk to a character, book club | Interview at that age, letters | (Teach-back) | Debate, steelman, thinkers' table | Teach the curious kid |
+| **Lens** | Visual Brain views | Relationship web, map, threads | Timeline, people map, real map | Checklist | Argument map | Formula sheet |
+| **Moment** | Prompts at breath marks | Envelopes, echoes, reveals | Decision points | Try-it, when-then | Mind-shift meter | Guess the next step |
+
+**Fold / filter rule:** off by default. When on, a folded passage shows as a one-line stub ("▸ The valley at dawn, 40 s") and **the reader can always tap to read or hear the full description**. Nothing is ever removed.
+
+A new genre = a new column of settings, not new code.
+
+### 5.4 Session loop + palette
+Every book follows one rhythm; genre changes what fills each slot. Every tool is also reachable from a menu (palette) at any time.
+
+| Moment | What happens |
+| --- | --- |
+| **Before** | "Previously in <title>" (tell-me-first or recap), open threads, era card (biography), rulebook (self-help) |
+| **During** | Read or listen; ask; lenses; moments at breath marks only |
+| **After** | 60-90 s skippable wrap-up: one genre moment (name your chapter, decision compare, pick an experiment, quiz); optional journal note; "stop at the cliff or one more scene?" |
+| **Between** | One cliffhanger push a day; Today episode; experiment check-ins |
+
+### 5.5 Five patterns (one mechanism, every genre)
+| Pattern | Definition | Principle |
+| --- | --- | --- |
+| **P1 Recall ladder** | You try → point to the passage → hint → answer; starting step from the help dial; the answer is always one tap away | Guide, don't tell |
+| **P2 Sealed envelope** | Any guess + one-tap confidence, sealed until the resolving page; cracks open with a sound | Pretesting, hypercorrection, discovery reward |
+| **P3 Hmm pin** | A reader-owned question answered later by the book; chimes on the answer page | Information gap, resumption urge |
+| **P4 Reader-signed Brain** | The app suggests (character, rule, clue); the reader confirms, nicknames, pins | IKEA effect |
+| **P5 Breath marks** | Prompts only at scene/section breaks | Transportation |
+
+---
+
+## 6. App layout
+
+### 6.1 Navigation
+Bottom tabs on phone, side rail on desktop:
+
+| Tab | Purpose |
+| --- | --- |
+| **Today** (home) | Continue reading card, Today audio episode, reviews due, streak |
+| **Library** | Your books + free classics shelf + add a book |
+| **Reader** | The current book (opens full-screen) |
+| **You** | Profile, languages, help dial default, age band, accessibility, stats, constellation |
+
+### 6.2 Screens
+| Screen | Contents |
+| --- | --- |
+| **Onboarding** | Voice-first in the chosen language: reading language, talk language, daily goal; skippable; "try a classic" without sign-in |
+| **Library** | Covers as shelf cards; "Add a book" (upload / scan / companion mode); free classics shelf; import progress shown as the waking-Brain constellation |
+| **Import / scan** | Smart capture camera (edge detection, retake prompts), page check report, title/author/cover confirm, genre blend confirm |
+| **Opening card** | Three silhouettes from chapter 1; optional "why this book?" voice line; narrator audition for single-voice books |
+| **Reader** | Paginated text; listen bar (play, speed, 10 s rewind, tap sentence to jump); hold-to-talk button; language toggle (translated / parallel / code-switch dial); lens side panel (2-3 by genre); margin marks (envelopes, pins, echoes); breath-mark prompts; scene light background |
+| **Lens panel / Book Brain page** | Relationship web with time slider, timeline, maps, threads board, clue board, glossary/lore codex, argument map, formula sheet; cards to sign |
+| **Talk** | Character or persona picker (only characters met so far), voice chat, two-character hot seat |
+| **Envelope drawer** | Sealed predictions with confidence; opened ones with outcomes |
+| **Wrap-up** | Genre moment, heartbeat (optional), stop or one more scene |
+| **Today** | Audio episode player, mixed review cards (voice-first, tap fallback) |
+| **Export** | PDF or EPUB, original or translated language |
+
+### 6.3 Look and feel
+- A book, not a dashboard: warm paper tones, serif reading type, generous margins; dark mode for night reading.
+- Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
+- Every prompt is small, at the margin or a breath mark, and dismissible.
+- Accessibility: large-text mode, full voice navigation, screen-reader labels, colour-blind-safe lenses.
+
+---
+
+## 7. Features
+
+Tiers: **P0** must ship (engine + demo path) · **P1** genre depth · **P2** if time allows. Type: R = Read better, L = Learn better. IDs match `features.md`, which holds fuller descriptions.
+
+### 7.1 Ingest
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| 1.1 | Any input | P0 | R | PDF (text layer read directly), EPUB, TXT; image pages and photos → Sarvam Vision | Ability (low friction) |
+| 1.2 | Read instantly, Brain builds ahead | P0 | R | Chapter 1 in ~1 min; Brain stays ahead of the reader | No wait, no drop-off |
+| 1.3 | Smart capture | P1 | R | Edge detection, crop, curl flattening, spread split, blur → retake | Ability |
+| 1.4 | Companion mode / snap-to-position | P0 | R | Snap the page you're on; matched to the text; becomes your position | Autonomy |
+| 1.5 | Digitise mode | P1 | R | Batch-snap pages into an e-book | Ownership |
+| 1.6 | Mixed-language pages | P1 | R | Language detected per page/paragraph | Ability |
+| 1.7 | Auto title, author, cover | P1 | R | Read from the title page; one-tap confirm | IKEA-lite |
+| 1.8 | Waking Brain progress | P1 | R | Import shown as a constellation gaining unnamed silhouettes | Anticipation, endowed progress |
+| 1.9 | Already on the shelf? | P1 | R | Processed classic opens instantly | Ability |
+| 1.10 | Page check report | P1 | R | Unreadable pages listed with one-tap retake | Honest failure handling |
+| 1.11 | Genre blend | P0 | R | Prism category scores; user can edit | Relevance |
+| 1.12 | Bite sessions | P0 | R | ~10-20 min sessions at natural breaks | Spacing |
+| 1.13 | Export PDF / EPUB in any language | P1 | R | Original or translated; uploads for private use only | Ownership; India angle |
+| 1.14 | Pick up where you stopped | P0 | R+L | Snap/scrub to old page; "Previously in <title>": tell me first or just recap; depth choice | Endowed progress, retrieval by choice |
+
+### 7.2 General (every book)
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| 2.1 | Opening card: silhouettes + "why this book?" | P1 | R+L | 3 shadowed chapter-1 elements light up when met; "why I started" plays on the last page | Curiosity gap, self-reference, peak-end |
+| 2.2 | Narrator audition (single-POV books) | P1 | R | Pick from 3 voices for memoir/non-fiction; fiction uses the cast | Autonomy, parasocial |
+| 2.3 | Head-start progress | P1 | R | Never 0%; chapter-level goals | Endowed progress, goal gradient |
+| 2.4 | Read aloud, synced | P0 | R | Listen and read, shared position, sentence highlight, paginated | Transportation; paging > scrolling |
+| 2.5 | Pace controls | P0 | R | Speed, 10 s rewind, tap to jump | Pace control |
+| 2.6 | Voices by genre | P0 | R | Cast / author + quoted / narrator | Transportation |
+| 2.7 | Translation, rolling + parallel | P0 | R | Ahead of position, cached; translated / side by side; tap to flip | Autonomy |
+| 2.8 | Code-switch dial | P1 | R+L | 20% dialogue → 60% paragraphs → 100% whole book in the weaker language | Flow, identity |
+| 2.9 | Echo hooks | P0 | L | Chapter-end bell recalls an earlier moment about to matter; payoff plays your answer; strength setting | Retrieval, spacing, curiosity |
+| 2.10 | Sealed envelopes | P0 | L | Guesses + confidence, sealed until resolved; confident misses return in Today | Pretesting, hypercorrection |
+| 2.11 | Hmm pins + "wait for the book" | P0 | R+L | Mark curiosity; future questions become pins that chime on the answer | Information gap |
+| 2.12 | Ask anything (help dial decides) | P0 | R | Typed/spoken, any language, source passage shown, ladder start from the dial | Guide don't tell |
+| 2.13 | Read in one language, discuss in another | P0 | R | Ask in Telugu/Hinglish about an English book | Relevance |
+| 2.14 | Rewind to the moment | P1 | R | "Go back to when she found the letter" + back chip | Agency |
+| 2.15 | Spoilers by choice | P1 | R | Explicit one-answer unlock with warning | Autonomy |
+| 2.16 | Reader-signed cards | P1 | L | Confirm and nickname characters; nicknames work everywhere | IKEA |
+| 2.17 | Lenses: panel + Brain page | P0 | R | 2-3 genre lenses beside the text; full page for exploring | Competence |
+| 2.18 | Fold / filter | P1 | R | Off by default; folded stubs always expandable to the full description | Autonomy |
+| 2.19 | Book journal | P1 | L | Voice notes (Dictate) → personal summary | IKEA, self-reference |
+| 2.20 | "Previously in <title>" on every return | P0 | L | Tell-me-first or recap, by choice | Retrieval |
+| 2.21 | Session wrap-up | P1 | L | 60-90 s skippable genre moment | Retrieval, peak-end |
+| 2.22 | Stop at a cliff / one more scene? | P1 | R | Choice at natural stops; suggests stopping after tension | Resumption urge |
+| 2.23 | Session heartbeat | P2 | R | Optional tension line of today's pages with the peak replayable | Peak-end |
+| 2.24 | Library brain | P1 | L | Optional notes linking to your other books and interests | Elaboration |
+
+### 7.3 Fiction (all sub-genres)
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| F1 | Full cast | P0 | R | Distinct voice per character, emotion by scene | Transportation |
+| F2 | Mood music | P1 | R | Prism mood → royalty-free tracks; subtle; off switch | Music and emotion |
+| F3 | Ambient soundscape | P2 | R | Rain, crowds, bells, cued by scene | Transportation |
+| F4 | Scene light | P2 | R | Background tint drifts with mood | Transportation |
+| F5 | Breath marks rule | P0 | R | Prompts only at scene breaks | Transportation |
+| F6 | Cliff bookmark | P1 | R | Resume one beat before where audio stopped | Resumption urge |
+| F7 | Who's in this scene (button only) | P1 | R | 2-4 present characters, only when tapped | Load reduction, autonomy |
+| F8 | Name your chapter | P1 | L | Your titles form the contents page | Generation effect, IKEA |
+| F9 | Open threads board | P0 | L | Open mysteries/promises at your page; pins live here | Resumption urge |
+| F10 | Time-scrub relationship web | P1 | L | Relationships with a time slider | Visual memory |
+| F11 | AI book club | P2 | L | Fan, critic, theorist voice discussion after a part | Relatedness |
+| T1 | Talk to a character | P0 | R | Answers in voice, knows only your page | Parasocial |
+| T2 | Spoilers refused in character | P0 | R | "You'll see soon enough, my friend" | Transportation |
+| T3 | Characters remember you | P1 | R | Recall your earlier chats | Relatedness |
+| T4 | Two-character hot seat | P2 | R | Same question, two voices disagree | Elaboration |
+| T5 | Reveal reactions | P1 | L | Fires only if you'd pegged them, at the reveal | Hypercorrection, peak-end |
+| T6 | Farewell card | P2 | L | When a character you talked to leaves: last line + your chats | Parasocial closure |
+| FS1 | Glossary + lore codex unlocks (fantasy) | P1 | R+L | Terms locked until the book explains them | Information gap |
+| FS2 | Places/factions map + journey line (fantasy) | P2 | R | Route draws itself as you read | Goal gradient |
+| FS3 | World rules notebook (fantasy) | P2 | L | Your rules; "did that break a rule you wrote?" | IKEA, prediction error |
+| M1 | Clue tracker (mystery) | P1 | R | Clues you pin | IKEA |
+| M2 | Suspect board + suspicion replay (mystery) | P1 | L | Sliders; replay at the reveal | Hypercorrection |
+| M3 | Predict the twist (mystery) | P0 | L | Whodunit envelope (uses 2.10) | Pretesting |
+| M4 | Fair-play check (mystery) | P2 | L | "3 clues pointed here, you pinned 2" | Competence |
+| RD1 | Relationship map (romance) | P1 | R | Uses F10 | Visual memory |
+| RD2 | Relationship weather (romance) | P2 | R+L | Sun/cloud/storm per link; forecasts as envelopes | Pretesting |
+| C1-C2 | Old words inline, historical background (classics) | P1 | R | Tap for meaning; era context labelled | Flow, elaboration |
+| C3 | Then-and-now converter (classics) | P1 | R | "Four annas ≈ ₹X today" | Self-reference |
+| C4 | Author's world card (classics) | P2 | R | The author's own era, labelled | Elaboration |
+| C5 | Then vs your city (classics) | P2 | R | Customs mapped to your life | Self-reference |
+| C6 | Word bank (classics) | P1 | L | Tapped words → spaced deck | Spacing |
+| K1 | Expressive narration, picture-word meanings, fun questions (children's) | P1 | R | As named | Transportation |
+| K2 | Your turn, storyteller (children's) | P2 | L | Child predicts aloud; sound shelf of recalled voices | Pretesting, retrieval |
+| K3 | Read-along stars (children's) | P2 | R+L | Words light up as the child reads correctly; no scores | Competence |
+| K4 | Sound-effect taps (children's) | P2 | R | Tap the cow to hear it | Delight |
+
+### 7.4 Biography, memoir, history
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| B1 | Life timeline, people map, "what was happening then" | P1 | R | Context labelled outside the book | Elaboration |
+| B2 | Era mind-mashup | P1 | L | "What the world felt like" card per period | Elaboration |
+| B3 | Mind in its time | P1 | R+L | The person's state at a moment (from the book) against the era's social/psychological climate (labelled) | Elaboration, empathy |
+| B4 | Decision points + agreement ledger | P0 | L | "What would you do?"; tally "you and Gandhi chose alike 6 of 11" | Pretesting, self-reference |
+| B5 | Interview them at that age | P1 | R | Talk to the person as of your page | Parasocial |
+| B6 | Letters across time | P2 | L | Your letter at a decision point; reply on the last page | Resumption urge, peak-end |
+| B7 | Where it happened | P2 | R | Real map with present-day places | Place memory |
+
+### 7.5 Self-help
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| S1 | Takeaways, checklist, worked examples with your numbers, reflection questions | P1 | R | As named | Self-reference |
+| S2 | Research behind it | P2 | R | Supports / mixed / contradicts at key claims; source method is an open question (no invented citations) | Critical reading |
+| S3 | Try-it experiments + when-then chip | P1 | L | 1-day experiments; your own if-then plan quoted back in the nudge | Implementation intentions |
+| S4 | My rulebook → My edition | P1 | L | Your verdicts; a one-page edition in your words | IKEA, identity |
+
+### 7.6 Academic
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Formula sheet, step-by-step, code explained, compare concepts, flashcards, practice tasks, quizzes | P1 | R+L | As named | Retrieval, spacing |
+| A2 | Guess the next step | P1 | L | Blurred next line; predict; Prism scores closeness | Pretesting, generation |
+| A3 | Teach the curious kid | P2 | L | Explain to a persona; one follow-up on what you missed | Self-explanation |
+| A4 | Confusion pin | P1 | L | "??" on a paragraph; comes back later, often resolved | Desirable difficulty |
+| A5 | Exam mode | P2 | L | Spacing planned back from a test date | Spacing |
+
+### 7.7 Ideas, philosophy, essays
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| I1 | Argument map, counterpoints, analogies, jargon explainer | P1 | R | As named | Elaboration |
+| I2 | Debate the author + mind-shift meter | P1 | L | Agreement 0-10 before/after; your view's line over the book | Self-reference |
+| I3 | Steelman me | P2 | L | Strongest author-side case from the book; you rebut | Elaboration |
+| I4 | Thinkers' table | P2 | L | A thinker from another book you read answers this author | Relatedness |
+
+### 7.8 Poetry and plays
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| P1 | Line meanings, expressive recital, voice per role, read one role yourself | P1 | R | As named | Transportation |
+| P2 | Many readings of a line | P1 | R | Several interpretations; pick or add your own | Autonomy |
+| P3 | The line that hit you | P2 | L | Your anthology; a "morning line" in Today | Self-reference |
+
+### 7.9 During reading
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| D1 | Hold-to-talk + magic word | P0 (hold) / P2 (magic word) | R | Commands ("who is this", "go back", "translate") and questions | Agency |
+| D2 | Inline moments | P0 | L | Envelopes, decision points, old words, at breath marks | Pretesting |
+| D3 | Guess-first fork | P1 | L | "Let me guess first" / "Just tell me" on why-questions | Pretesting, autonomy |
+| D4 | Dynamic moments | P1 | L | Reveal reactions, farewells, echo payoffs, seal cracks, pin chimes fire only when the reader's actions meet the story | Prediction-error reward |
+
+### 7.10 Sharing (your words, never the book's pages)
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| SH1 | Take card | P1 | R | Capped quote + 10 s cast clip + your take | Identity; feeds social posts |
+| SH2 | Guess duel | P2 | L | Sealed predictions between friends; open at the resolving page (free classics) | Relatedness |
+| SH3 | Page-locked voice notes | P2 | R | A friend's note opens when you reach the page, translated (free classics) | Curiosity, relatedness |
+| SH4 | Recommend with a sealed hook | P2 | R | Recommendation carries a sealed question | Curiosity |
+
+### 7.11 Personalisation
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| PE1 | Voice onboarding | P0 | R | Reading language, talk language, daily goal, by voice | Autonomy |
+| PE2 | Help dial | P0 | R | Explorer / Companion / Guide per book | Guide don't tell, flow |
+| PE3 | Reader profile | P1 | R | Languages, goal, interests, history | Self-reference |
+| PE4 | Age bands | P1 | R | <13 / 13-17 / 18+; declared choices for minors (DPDP) | Flow, safety |
+| PE5 | Your-world analogies | P1 | R | Examples from your city, job, interests | Self-reference |
+| PE6 | UI in 11 languages | P1 | R | Interface follows your language | Relevance; language points |
+| PE7 | Accessibility mode | P1 | R | Large text, voice navigation, screen-reader labels | Ability |
+
+### 7.12 App-wide
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| G1 | Today audio episode | P0 | L | Cold open on yesterday's cliffhanger, your clip, one recall question, one envelope reveal, a tease | Spacing, self-reference, peak-end |
+| G2 | One Today queue | P0 | L | All memory items from all books, spaced repetition | Spacing |
+| G3 | Daily streak + freezes | P1 | R | Freezes earned by reading; lost streak = fresh start | Softened loss aversion |
+| G4 | Cliffhanger nudge | P1 | R | One PWA push a day, spoiler-free | Resumption urge |
+| G5 | Library brain | P1 | L | Must-have; cross-book links (see 2.24) | Elaboration |
+| G6 | Library constellation | P2 | L | People and ideas across your books as a linked sky | Identity, investment |
+| G7 | Reading stats | P1 | R | Minutes, pages, books, words learned | Competence |
+| G8 | Offline commute pack | P2 | R | Next session's text + audio downloaded | Ability |
+| G9 | Free classics shelf | P0 | R | Pre-processed public-domain books, no sign-in | Low friction |
+| G10 | End of a book | P1 | L | No special screen; "why I started" plays, envelopes crack, letters answered | Peak-end (light) |
+| G11 | Accounts | P0 | — | Try first; Google sign-in (Firebase) to upload or save | Low friction |
+
+---
+
+## 8. Sarvam usage map
+
+All Sarvam calls live in one backend module (`backend/app/sarvam/`), with model IDs defined in one place (`backend/app/sarvam/models.py`). The key is read from `SARVAM_API_KEY` on the server only.
+
+| Product | Model / API | Jobs |
+| --- | --- | --- |
+| Sarvam 105B | `sarvam-105b` | Brain extraction, passage labels, dialogue attribution, recaps, era cards, quizzes, Today script, debate, steelman |
+| 105B conversations | `sarvam-105b-conversations` | Talk to a character, interview, book club, teach the curious kid, fast voice replies |
+| Sarvam Prism | `sarvam-prism` | Genre blend, chapter traits, scene mood, spoiler check, grading spoken answers, envelope closeness, claim check |
+| Saaras | `saaras:v4` | Voice questions (codemix/Hinglish), onboarding, commands, read-along |
+| Bulbul | `bulbul:v4-flash` | Read aloud, full cast, character replies, Today episode, nudge previews |
+| Sarvam Translate / Mayura | `sarvam-translate:v1`, `mayura:v1` | Book and UI translation (23 langs); colloquial / code-mixed talk (Mayura) |
+| Document AI | `sarvam-vision-v1` | Scanned and photographed pages, companion-mode page matching, title pages |
+| Dictate | `dictate-v1` | Book journal, try-it check-ins, letters across time |
+| Token Factory | `embeddinggemma-2` | Spoiler-safe passage search, rewind to the moment, library brain |
+
+Rules: back off and retry on 429/503; never retry 402 (credits out: tell the user); cache Brain builds, audio, translations and parses; show slow and failed calls visibly in the UI.
+
+---
+
+## 9. Architecture
+
+### 9.1 Stack
+| Part | Choice |
+| --- | --- |
+| Repo | Monorepo: `frontend/` (UI only) and `backend/` (engine, API, worker, all Sarvam calls) |
+| Front end | Next.js (App Router, TypeScript strict), Tailwind CSS, shadcn/ui, Framer Motion, PWA (service worker, offline, push); pnpm |
+| Back end | Python 3.11, FastAPI, Pydantic, `sarvamai` SDK, PyMuPDF (PDF text layer), ebooklib (EPUB); uv |
+| Worker | Same codebase as the API, separate process; pulls jobs from MongoDB |
+| Auth | Firebase Auth (Google sign-in); backend verifies ID tokens with `firebase-admin` |
+| Documents | MongoDB Atlas (books, passages, Brain items, envelopes, pins, cards, memory queue, jobs, caches); Atlas Vector Search for embeddings (to confirm) |
+| Graph | Neo4j AuraDB (people, relations with start/end positions, events, places); projected from the Brain in Mongo |
+| Files | Firebase Storage (audio, scans, covers, exports) |
+| Hosting | Vercel (frontend), Railway or Render (backend API + worker) |
+| Formatting | Prettier + ESLint (frontend), Ruff (backend) |
+
+### 9.2 Components
+```
+Browser (Next.js PWA) ──HTTPS──▶ FastAPI ──▶ sarvam module ──▶ Sarvam API
+        │                          │  ▲
+   Firebase Auth             MongoDB  │ jobs
+   (ID token)               Neo4j  ◀──┴── Worker (ingest → Brain → traits → audio/translation ahead)
+                             Firebase Storage
+```
+
+### 9.3 Data model (first cut)
+**MongoDB collections:** `users` (profile, languages, help dial default, age band, streak) · `books` (owner or public, metadata, genre blend, status) · `passages` (book, chapter, position range, text, labels, speaker) · `brain_items` (book, type, data, first_pos, resolve_pos) · `traits` (book, chapter, scores, active blocks) · `progress` (user, book, position, sessions) · `envelopes` · `pins` · `cards` (reader-signed) · `memory_items` (spaced-repetition state) · `chats` (character memory) · `journal` · `jobs` (type, book, status, attempts, error) · `cache_translations` · `cache_audio` (refs to Storage).
+
+**Neo4j:** `(:Person)-[:RELATES {kind, start_pos, end_pos}]->(:Person)`, `(:Event)-[:AT]->(:Place)`, `(:Person)-[:IN]->(:Event)`, `(:Event)-[:CAUSES]->(:Event)`, all with `book_id`. Queries always filter `start_pos <= reader_pos`.
+
+### 9.4 Pipeline
+1. **Ingest:** detect input; per page: text layer (PyMuPDF) or Sarvam Vision; split into chapters → passages → sentences with positions.
+2. **Brain:** process chunks in reading order with `sarvam-105b` (JSON schema): entities, relations, events, threads, ideas, passage labels. Write to Mongo, project to Neo4j.
+3. **Detect:** Prism genre blend (book) and traits (chapter) → active blocks.
+4. **Ahead-of-reader work:** translation and audio for the next pages, cached.
+5. **Per request:** question + position + profile → retrieve passages ≤ position (embeddings) → answer (105B) → Prism spoiler check → stream text, then voice.
+
+### 9.5 API (first cut)
+`POST /books` (upload) · `POST /books/scan` · `POST /books/{id}/position-from-photo` · `GET /books/{id}/passages?from=&to=` · `GET /books/{id}/brain?upto=` · `GET /books/{id}/lenses/{lens}?upto=` · `POST /ask` · `POST /talk` · `POST /tts` (stream) · `POST /stt` · `POST /translate` · `POST /envelopes` · `POST /pins` · `GET /today` · `POST /memory/{id}/answer` · `GET /jobs/{id}` · `POST /export`.
+
+### 9.6 Non-functional targets
+- First audio within ~1.5 s (streaming); first chapter readable within ~60 s of upload.
+- Every slow call shows progress; every failure shows a plain message and a retry.
+- 105B is limited to 60 requests/min per account: the worker queues and backs off.
+- Works on a mid-range Android phone over 4G; offline playback for the commute pack.
+- Secrets never reach the browser; `.env` never committed; `.env.example` maintained.
+
+---
+
+## 10. Privacy, safety, copyright
+- Uploaded books are private to the uploader. Only public-domain books are shared. Sharing features share the reader's words, reactions and capped quotes, never pages.
+- Exports of uploaded books are for private use.
+- Under-18 profiles: declared choices only, no behavioural tracking; parental involvement for under-13 (DPDP rules start May 2027; we design for them now).
+- Anything not from the book is labelled "outside the book". Never invent quotes, page numbers or plot points.
+
+---
+
+## 11. Roadmap
+
+All code is written by Claude sessions; the team directs, tests, gathers content and handles accounts, posts and the demo. Steps run in this order because each depends on the one before. Dates are targets; if a step slips, cut P2 first, then P1, never P0.
+
+### Build sequence
+| Step | Target | Claude builds | Team does in parallel | Done when |
+| --- | --- | --- | --- | --- |
+| **0. Foundations** | 26 Dec | Monorepo (`frontend/`, `backend/`), FastAPI health route, Sarvam module with model IDs, Next.js + Tailwind + shadcn shell, README, `.env.example` | Create Sarvam key, MongoDB Atlas, Neo4j Aura, Firebase project; public repo settings; first social post | Both apps run locally; one real Sarvam call works |
+| **1. Spike: one real chapter** | 26-27 Dec | Speaker labels and Brain extraction on one chapter of a demo book; measure cost and time | Pick and source the 4 public-domain demo books | We know 105B speaker labelling works well enough for full cast |
+| **2. Ingest + reader** | 27 Dec | PDF/EPUB/TXT ingest, Vision for image pages, positions, paginated reader, read aloud synced, pace controls, job worker | Test with own PDFs and phone scans | A book opens and plays end to end |
+| **3. Brain + spoiler wall** | 27 Dec | Brain in reading order, Neo4j projection, embeddings, five-layer spoiler wall, ask anything + help dial, hold-to-talk, translation (rolling + parallel) | Try to break the spoiler wall on famous books | Ask by voice in Tamil, answer spoiler-free |
+| **4. Traits + blocks** | 28 Dec | Genre blend, chapter traits, block registry, fold/filter (always expandable), lens panel | Review which blocks fire per demo book | Each demo book shows the right blocks |
+| **5. Hooks + voices** | 28 Dec | Sealed envelopes, hmm pins, echo hooks, breath marks, full cast, talk to a character (+ spoilers refused in character), decision points, "previously in" | Play through the demo path daily | The P0 demo path works on `main` |
+| **6. Today + accounts + deploy** | 28-29 Dec | Today queue + audio episode, voice onboarding, Firebase sign-in, free classics shelf, companion mode, deploy (Vercel + Railway) | Record a first demo clip; "Send update" form | Live link works for a stranger |
+| **7. Genre depth (P1)** | 29 Dec | Fiction, mystery, biography, self-help, academic, ideas, classics, children's, poetry P1 features; streak, nudge, stats, sharing take card, UI languages, accessibility | Test each genre with its demo book; daily posts | Each genre has its P1 set |
+| **8. Polish + submit** | 30 Dec | Bug fixes, loading/error states, motion, README with setup, DEMO.md, P2 stretch | Final demo video, Sarvam feedback form, submission | Submitted before the deadline |
+
+### Daily (every step)
+Commit real work every day; one social post per person (tag @SarvamAI and @SarvamForDevs, #SarvamYearEndHackathon) logged through the "Add a social post" form; HANDBOOK entry; keep `main` demoable.
+
+---
+
+## 12. Demo (details in `DEMO.md` once built)
+1. **"Previously in *Godaan*", in Tamil:** snap a half-read paper page → tell-me-first → the app fills only the gaps → full cast resumes.
+2. **Wait for the book:** a future question becomes a hmm pin, which chimes on the answer page.
+3. **Echo hook:** chapter-end bell; the reader's answer plays back at the payoff.
+4. **Talk to a character:** a spoiler refused in character; later a reveal reaction.
+5. **Today:** next morning's episode opens on a cracked seal in the reader's own voice.
+
+Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *The Story of My Experiments with Truth*, an English classic (Sherlock Holmes or *Pride and Prejudice*), a self-help classic (*As a Man Thinketh* or Franklin's autobiography).
+
+---
+
+## 13. Hackathon scoring checklist
+| Item | Plan |
+| --- | --- |
+| Progress (started → building → shipped) | Public repo calling Sarvam (step 0), demo clip (step 6), README + live link (step 8) |
+| Sarvam products in code | 105B, Prism, Saaras, Bulbul, Translate, Document AI, Dictate, Token Factory |
+| Build streak | Commit every day |
+| Indian languages | At least 10 working (Translate + Bulbul + UI) |
+| Live link, demo video, README | Steps 6 and 8 |
+| Social posts | Up to 5/day each, logged |
+| Product feedback | `SARVAM_FEEDBACK.md` → feedback form before 30 Dec |
+
+---
+
+## 14. Open questions (later)
+- **Product name.**
+- **Memory palace:** no form chosen (book palace map dropped).
+- **More fantasy depth** beyond shared fiction tools.
+- **Research behind self-help claims (S2):** source without invented citations (curated list vs general evidence statements).
+- **Magic word** feasibility in the browser.
+- **Atlas Vector Search vs another vector store** for embeddings.
+- **Bulbul emotion range** for the full cast and children's narration.
+- **Final submission requirements** (announced on Discord).
+- **Public sharing of the Book Brain** (parked).
+
+## 15. Risks
+| Risk | Mitigation |
+| --- | --- |
+| Scope (~110 features) | Tiers; blocks and patterns reuse; cut P2 first |
+| Speaker attribution errors in full cast | Spike in step 1; narrator fallback for unsure lines |
+| Spoiler leaks from model's prior knowledge | Five-layer wall; test on famous books |
+| Echo hooks foreshadow too much | Strength setting (off / light / full) |
+| 105B rate limit (60/min) | Worker queue, caching, `-conversations` for live talk |
+| Two databases (Mongo + Neo4j) drift | Mongo is the source; Neo4j is projected from it |
+| Children's data | Declared choices only; DPDP design |
+| Credits | Cache everything; 402 shown to the user |
+
+---
+
+## 16. Change log
+| Date | Who | Change | Reason | Solution |
+| --- | --- | --- | --- | --- |
+| 2026-12-26 | Saarthak (Claude) | First PRD draft | No PRD existed; ideas spread across `team/*.md`, `psychology.md`, `features.md` | Compiled all three teammates' ideas, the psychology spine, Sid's traits and blocks (fold/filter always expandable), tiers, architecture and a Claude-built roadmap |
