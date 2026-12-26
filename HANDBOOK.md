@@ -55,3 +55,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Checkpoint 2 (due 26 Dec 23:59) needs a Sarvam product working; roadmap steps 0-3.
 - **Result:** Works locally, checked with Pride and Prejudice: 62 chapters ingested; Tamil read-aloud plays; Brain at end of chapter 1 shows only chapter-1 people and questions. Fixed along the way: 105B JSON cut off (raised max_tokens, retry on malformed JSON), model sometimes returning strings (normalised), preface leaking later characters (front matter skipped), uvicorn reload watching .venv.
 - **Next:** Sarvam Vision for scanned pages, ask anything with the spoiler wall, Mongo/Neo4j, deploy. Shadcn not added yet.
+
+## 2026-12-26 23:14 IST | Saarthak | Agentic companion, hooks, Vision, companion mode; parallel agents launched
+- **Did:** Backend: agentic ask (sarvam-105b tool calling with spoiler-safe tools, help dial, Prism spoiler check, future questions → pins), talk to a character (in-character refusals, memory, Bulbul reply), sealed envelopes, hmm pins, echo hooks, previously-in recap + tell-me-first check, Prism scene mood, Saaras STT, Sarvam Vision ingest for scans/photos, companion mode (photo → position). Fixed within-chapter spoilers (people at first mention, events at chapter end). Launched parallel agents: full UI rebuild (dark, Far-sight.space-inspired, summon-on-demand, generative mood music), full cast voices, genre/traits/blocks (Prism), translated EPUB/PDF export.
+- **Why:** PRD P0 path; Saarthak asked for agentic 105B, a better UI and parallel work for Checkpoint 2.
+- **Result:** All backend endpoints tested with curl on Pride and Prejudice: companion photo matched chapter II at 94%; ask pointed to the right passage; "does Elizabeth marry Darcy?" became a pin; Mrs. Bennet refused a spoiler in character. Agents still running.
+- **Next:** Merge agent work, Today episode, deploy, record Checkpoint 2.
