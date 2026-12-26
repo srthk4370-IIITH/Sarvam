@@ -41,70 +41,7 @@ PERSONAL_USE = "for personal use"
 # ---------------------------------------------------------------- translation
 
 
-_last_call = 0.0
-_rate_lock = threading.Lock()
-
-
-def _translate_block(text: str, target: str, source: str) -> str:
-    """One Sarvam Translate request that keeps paragraph breaks ("\\n\\n").
-
-    The shared `sarvam.translate` helper re-splits on sentences and joins with spaces, which loses
-    paragraph breaks, so blocks that fit in one request go straight through the client's cached,
-    retrying call path with the same cache key the helper uses.
-    TODO(client owner): move this into sarvam/client.py as `translate_paragraphs`.
-    """
-    global _last_call
-    if target == source or not text.strip():
-        return text
-    if len(text) > models.TRANSLATE_MAX_CHARS - 100:
-        return sarvam.translate(text, target, source)
-    payload = {"input": text, "source": source, "target": target, "model": models.TRANSLATE}
-
-    def call() -> str:
-        global _last_call
-        with _rate_lock:
-            wait = MIN_GAP_S - (time.time() - _last_call)
-            if wait > 0:
-                time.sleep(wait)
-            _last_call = time.time()
-        resp = sarvam._get_client().text.translate(
-            input=text, source_language_code=source, target_language_code=target, model=models.TRANSLATE,
-        )
-        return resp.translated_text
-
-    return sarvam._cached("translate", payload, lambda: sarvam._with_retry(call))
-
-
-def _batches(paragraphs: list[str], limit: int = BATCH_CHARS) -> list[list[str]]:
-    out: list[list[str]] = []
-    cur: list[str] = []
-    size = 0
-    for p in paragraphs:
-        if cur and size + len(p) + 2 > limit:
-            out.append(cur)
-            cur, size = [], 0
-        cur.append(p)
-        size += len(p) + 2
-    if cur:
-        out.append(cur)
-    return out
-
-
-def translate_paragraphs(paragraphs: list[str], target: str, source: str) -> list[str]:
-    if target == source:
-        return list(paragraphs)
-    result: list[str] = []
-    for batch in _batches(paragraphs):
-        if len(batch) == 1:
-            result.append(_translate_block(batch[0], target, source).strip())
-            continue
-        translated = _translate_block("\n\n".join(batch), target, source)
-        parts = [p.strip() for p in re.split(r"\n\s*\n", translated) if p.strip()]
-        if len(parts) != len(batch):
-            # Breaks were not kept this time: translate the batch paragraph by paragraph instead.
-            parts = [_translate_block(p, target, source).strip() for p in batch]
-        result.extend(parts)
-    return result
+translate_paragraphs = sarvam.translate_paragraphs  # lives in the Sarvam module (one place for all calls)
 
 
 # ---------------------------------------------------------------- book content
