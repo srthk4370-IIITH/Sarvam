@@ -1,30 +1,55 @@
 @import "tailwindcss";
 
 /*
- * Night-sky reading room: near-black ink with a cool tint, candle-warm accent,
- * hairline borders, serif for the book, sans for controls, mono for small labels.
+ * Sutra. Farsight-like texture outside (near-black, vignette, grain, glass, hairlines, mono
+ * micro-labels), calm paper on the reading page. ONE accent, vermilion = yours / now; gold for
+ * closed loops; data colours only where there is data. The thread appears only on the fore-edge,
+ * library spines, Today's sitting line and knots.
  */
 :root {
-  --ink: #05060a;
-  --ink-2: #0a0c12;
-  --surface: rgba(255, 255, 255, 0.035);
+  /* surfaces, darkest to lightest */
+  --ink: #07070a;
+  --ink-2: #0c0c10;
+  --ink-3: #131318;
+  --surface: rgba(255, 255, 255, 0.03);
   --surface-2: rgba(255, 255, 255, 0.06);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.14);
-  --text: #e9e6df;
-  --text-2: #a7a5ad;
-  --text-3: #6f6e78;
-  --glow: #e8c88f;
-  --glow-2: #f3dcae;
+  --glass: rgba(16, 16, 20, 0.7);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.13);
+
+  /* text */
+  --text: #ecebe6;
+  --text-2: #a5a3a8;
+  --text-3: #6b6a71;
+
+  /* the one accent: vermilion (rubrication). Yours / now. */
+  --glow: #ff5a36;
+  --glow-2: #ffb39e;
+  --seal: #c43c25;
+  /* closed loops, revealed knots */
+  --gold: #d9b56f;
+
+  /* data colours, only where there is data */
+  --people: #8fa3ff;
+  --places: #6cc9b0;
+  --threads: #c3a0ff;
+  --ideas: #e8c66a;
   --sky: #9fb3ff;
-  --seal: #b5473a;
+
+  /* reading papers */
+  --night-paper: #0d0c0b;
+  --night-ink: #e6dfd2;
+  --day-paper: #f4efe4;
+  --day-ink: #23201b;
 }
 
 @theme inline {
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-glass: var(--glass);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
   --color-text: var(--text);
@@ -34,19 +59,45 @@
   --color-glow-2: var(--glow-2);
   --color-sky: var(--sky);
   --color-seal: var(--seal);
+  --color-gold: var(--gold);
+  --color-people: var(--people);
+  --color-places: var(--places);
+  --color-threads: var(--threads);
+  --color-ideas: var(--ideas);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-mono-face);
   --font-serif: var(--font-newsreader);
+  --font-display: var(--font-display-face);
 }
 
 html {
   color-scheme: dark;
   min-height: 100%;
+  background: var(--ink);
+}
+
+/* Farsight-like texture for the outside of the app (never on the reading page):
+   a soft vignette and a fine film grain. */
+.texture::before,
+.texture::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.texture::before {
   background:
-    radial-gradient(1200px 700px at 50% -10%, rgba(159, 179, 255, 0.07), transparent 60%),
-    radial-gradient(900px 600px at 100% 110%, rgba(232, 200, 143, 0.05), transparent 60%),
-    var(--ink);
-  background-attachment: fixed;
+    radial-gradient(1200px 700px at 18% -10%, rgba(255, 214, 170, 0.06), transparent 60%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
+}
+.texture::after {
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.texture {
+  isolation: isolate;
 }
 
 body {
@@ -55,7 +106,7 @@ body {
 }
 
 ::selection {
-  background: rgba(232, 200, 143, 0.28);
+  background: rgba(255, 90, 54, 0.3);
   color: #fff;
 }
 
@@ -64,35 +115,128 @@ body {
   outline-offset: 3px;
   border-radius: 6px;
 }
-/* Text fields show focus with their own border colour. */
 input[type="text"]:focus-visible,
 input:not([type]):focus-visible,
 textarea:focus-visible {
   outline: none;
 }
 
-/* Small uppercase mono labels, the "instrument panel" voice. */
+/* ---------- type ---------- */
+
+/* Wide display grotesk. */
+.display {
+  font-family: var(--font-display-face), var(--font-geist-sans), sans-serif;
+  font-stretch: 112%;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: -0.015em;
+}
+
+/* Luminous accent: the thread's glow. */
+.glow-text {
+  color: var(--glow);
+  text-shadow: 0 0 18px rgba(255, 90, 54, 0.45);
+}
+
+/* Small uppercase mono labels: the instrument voice. */
 .label {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-3);
 }
 
-/* Book text. */
+.readout {
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+/* Book text: max ~66ch, 1.6 line height, serif (Latin + Devanagari). */
 .prose-book {
-  font-family: var(--font-newsreader), Georgia, serif;
-  font-size: clamp(1.12rem, 0.95rem + 0.5vw, 1.32rem);
-  line-height: 1.78;
-  color: #ddd9d0;
+  font-family: var(--font-newsreader), var(--font-deva), Georgia, serif;
+  font-size: clamp(1.1rem, 0.95rem + 0.45vw, 1.28rem);
+  line-height: 1.6;
+  max-width: 66ch;
+  color: var(--paper-ink, var(--night-ink));
   font-optical-sizing: auto;
   hyphens: auto;
   text-wrap: pretty;
 }
 .prose-book p + p {
   text-indent: 1.6em;
-  margin-top: 0.35em;
+  margin-top: 0.3em;
+}
+html[data-large-text="true"] .prose-book {
+  font-size: clamp(1.32rem, 1.15rem + 0.55vw, 1.56rem);
+}
+
+/* Accessibility settings from You (applyAccessibility sets these on <html>). */
+html {
+  --a11y-scale: 1;
+  --a11y-line: 1;
+}
+html[data-large-text] .prose-book {
+  font-size: calc(clamp(1.1rem, 0.95rem + 0.45vw, 1.28rem) * var(--a11y-scale));
+  line-height: calc(1.6 * var(--a11y-line));
+}
+html[data-large-text="true"] .prose-book {
+  font-size: calc(clamp(1.32rem, 1.15rem + 0.55vw, 1.56rem) * var(--a11y-scale));
+}
+html[data-contrast="high"] {
+  --text: #ffffff;
+  --text-2: #d8d6dc;
+  --text-3: #a9a7b0;
+  --line: rgba(255, 255, 255, 0.22);
+  --line-2: rgba(255, 255, 255, 0.35);
+  --night-ink: #ffffff;
+  --day-ink: #000000;
+}
+html[data-font="dyslexia"] .prose-book {
+  font-family: "Atkinson Hyperlegible", "Verdana", var(--font-geist-sans), sans-serif;
+  letter-spacing: 0.02em;
+  word-spacing: 0.08em;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* The two reading papers (positive polarity by day, night ink after dark). */
+.paper-night {
+  --paper: var(--night-paper);
+  --paper-ink: var(--night-ink);
+  --paper-ink-2: #9d968a;
+  background: var(--night-paper);
+}
+.paper-day {
+  --paper: var(--day-paper);
+  --paper-ink: var(--day-ink);
+  --paper-ink-2: #6f675b;
+  background: var(--day-paper);
+  color-scheme: light;
+}
+.paper-day ::selection {
+  background: rgba(255, 90, 54, 0.22);
+  color: inherit;
+}
+
+/* ---------- surfaces ---------- */
+
+/* Floating translucent glass panel. */
+.glass {
+  background: linear-gradient(180deg, rgba(22, 22, 27, 0.82), rgba(11, 11, 14, 0.86));
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 24px 60px -30px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 .scrollbar-thin {
@@ -103,6 +247,8 @@ textarea:focus-visible {
 input[type="range"] {
   accent-color: var(--glow);
 }
+
+/* ---------- motion ---------- */
 
 @keyframes breathe {
   0%,
@@ -131,6 +277,20 @@ input[type="range"] {
   animation: shimmer 1.8s linear infinite;
 }
 
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+.sway {
+  transform-origin: top center;
+  animation: sway 6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -139,4 +299,12 @@ input[type="range"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* MomentHost floats by default; at a breath mark it sits in the gutter of the interlude instead. */
+.moment-inline .fixed {
+  position: relative !important;
+  inset: auto !important;
+  bottom: auto !important;
+  margin-inline: auto;
 }

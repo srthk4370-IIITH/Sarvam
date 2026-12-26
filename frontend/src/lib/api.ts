@@ -158,11 +158,13 @@ export type Envelope = {
   correct?: boolean;
   closeness?: number;
   opened_at?: number;
+  /** where the reader sealed it */
+  position?: number;
 };
 
 /** Confidence may come back as 0..1 or 0..100; always show a percentage. */
 export const pct = (c: number) => Math.round(c <= 1 ? c * 100 : c);
-export type Pin = { id: string; question: string; answered: boolean; answer_position?: number };
+export type Pin = { id: string; question: string; answered: boolean; answer_position?: number | null; position?: number };
 export type PhotoMatch = { chapter: number; page: number; chapter_title: string; position: number; confidence: number };
 export type CastClip = { speaker: string; voice: string; text: string; audio: string };
 export type Traits = {

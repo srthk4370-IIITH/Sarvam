@@ -25,3 +25,17 @@ export const local = {
   get: <T,>(key: string, fallback: T): T => read<T>(`bb:${key}`) ?? fallback,
   set: (key: string, value: unknown) => write(`bb:${key}`, value),
 };
+
+/** The book read most recently, from saved spots. */
+export function lastSpot(): { bookId: string; spot: ReaderSpot } | null {
+  let best: { bookId: string; spot: ReaderSpot } | null = null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith("bb:spot:")) continue;
+      const spot = read<ReaderSpot>(k);
+      if (spot && (!best || spot.at > best.spot.at)) best = { bookId: k.slice(8), spot };
+    }
+  } catch {}
+  return best;
+}

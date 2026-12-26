@@ -1,20 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
+  BookOpen,
   Brain,
   Camera,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Ellipsis,
   Headphones,
+  History,
+  Layers3,
+  Mail,
   MessageCircleQuestion,
+  MessagesSquare,
+  Moon,
   Music2,
+  Search,
+  Sun,
   Square,
   Sparkle,
+  Type,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -32,18 +42,28 @@ import {
 } from "@/lib/api";
 import { local } from "@/lib/local";
 import { VoiceQueue, chime, crack, music } from "@/lib/sound";
-import { BarButton, Dots, ErrorNote, cx, ease } from "@/components/ui";
+import { BarButton, Dots, EmberDot, ErrorNote, Kbd, LAYER_COLOR, LAYER_LABEL, Toast, cx, ease, useToast, type Layer } from "@/components/ui";
+import { CommandBar, useSlashKey, type Command } from "@/components/shell/CommandBar";
+import { LensTray } from "@/components/BlockHost";
+import { BiteMeter, RewindBox, SyncedNarration, VoiceCommandButton } from "@/components/blocks/reading";
+import { CliffResume, saveCliff } from "@/components/blocks/fiction";
+import { useReadingTracker } from "@/components/blocks/you/hooks";
+import { readingApi, type CommandResult } from "@/lib/api-reading";
+import { Sheet } from "@/components/ui";
 import { AskSheet } from "@/components/reader/AskSheet";
 import { BookMenu } from "@/components/reader/BookMenu";
-import { BrainSheet } from "@/components/reader/BrainSheet";
+import { BrainPanels } from "@/components/reader/BrainPanels";
 import { EnvelopeReveal, EnvelopeSheet } from "@/components/reader/Envelopes";
 import { HmmSheet } from "@/components/reader/HmmSheet";
 import { Interlude } from "@/components/reader/Interlude";
 import { Previously } from "@/components/reader/Previously";
 import { TalkSheet } from "@/components/reader/TalkSheet";
 import { useBrain } from "@/components/reader/useBrain";
+import { ForeEdge } from "@/components/reader/ForeEdge";
+import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
+import { worldApi } from "@/lib/api-world";
 
-type Panel = null | "brain" | "ask" | "talk" | "envelopes" | "hmm" | "menu";
+type Panel = null | "brain" | "ask" | "talk" | "envelopes" | "hmm" | "menu" | "lens";
 const AWAY_MS = 20 * 60 * 1000; // "Previously in…" after 20 minutes away
 
 const MOOD_LABEL: Record<Mood, string> = {
@@ -57,6 +77,7 @@ const MOOD_LABEL: Record<Mood, string> = {
 export function Reader() {
   const { id } = useParams<{ id: string }>();
   const reduce = useReducedMotion();
+  const router = useRouter();
 
   const [book, setBook] = useState<BookContents | null>(null);
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -68,8 +89,16 @@ export function Reader() {
   const [interlude, setInterlude] = useState<number | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [previously, setPreviously] = useState(false);
-  const [toast, setToast] = useState<{ text: string; tone?: "glow" | "plain" } | null>(null);
+  const { toast, show: showToast, clear: clearToast } = useToast();
   const [idle, setIdle] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [askSeed, setAskSeed] = useState<{ q: string; n: number } | null>(null);
+  const [brainLayers, setBrainLayers] = useState<Record<Layer, boolean>>({
+    people: true,
+    places: false,
+    threads: true,
+    ideas: false,
+  });
 
   // Listening
   const [listenLang, setListenLang] = useState("en-IN");
@@ -101,6 +130,23 @@ export function Reader() {
 
   const brain = useBrain(id);
 
+  const [narrate, setNarrate] = useState(false);
+
+  // Sutra: the reader's own threads on the fore-edge, today's soft stop, the paper
+  const [threads, setThreads] = useState<LooseThread[]>([]);
+  const [stopAt, setStopAt] = useState<{ chapter: number; page: number } | null>(null);
+  const [paper, setPaper] = useState<"night" | "day">("night");
+  useEffect(() => {
+    const saved = local.get<"night" | "day" | null>("paper", null);
+    const h = new Date().getHours();
+    queueMicrotask(() => setPaper(saved ?? (h >= 7 && h < 18 ? "day" : "night")));
+  }, []);
+  function togglePaper() {
+    const next = paper === "night" ? "day" : "night";
+    setPaper(next);
+    local.set("paper", next);
+  }
+
   // ---------- Load book and restore the reader's spot ----------
   useEffect(() => {
     api
@@ -111,10 +157,27 @@ export function Reader() {
         const savedLang = local.get<string>(`lang:${id}`, b.language);
         setListenLang(savedLang);
         setPace(local.get<number>("pace", 1));
-        if (spot && spot.chapter < b.toc.length) {
+        // arriving from Today or a pulled thread
+        const q = new URLSearchParams(window.location.search);
+        const stop = q.get("stop")?.split(":").map(Number);
+        if (stop && stop.length === 2 && !stop.some(Number.isNaN)) setStopAt({ chapter: stop[0], page: stop[1] });
+        const at = q.get("at");
+        if (q.get("thread") && q.get("q")) {
+          const kind = q.get("thread")!.split(":")[0];
+          setTimeout(() => {
+            showToast(`“${q.get("q")}”`, "glow");
+            if (kind === "pin") setPanel("hmm");
+            else if (kind === "knot") setPanel("envelopes");
+          }, 600);
+        }
+        if (at && spot && Number(at) <= spot.position) {
+          const loc = locate(b, Number(at));
+          setChapter(loc.chapter);
+          setPageNo(loc.page);
+        } else if (spot && spot.chapter < b.toc.length) {
           setChapter(spot.chapter);
           setPageNo(Math.min(spot.page, Math.max(b.toc[spot.chapter].pages - 1, 0)));
-          if (Date.now() - spot.at > AWAY_MS && spot.position > b.toc[Math.min(1, b.toc.length - 1)].start)
+          if (q.get("recap") || (Date.now() - spot.at > AWAY_MS && spot.position > b.toc[Math.min(1, b.toc.length - 1)].start))
             setPreviously(true);
         } else {
           setChapter(b.toc.length > 1 ? 1 : 0); // skip front matter when there is a chapter 1
@@ -122,7 +185,7 @@ export function Reader() {
       })
       .catch((e) => setFatal(errorText(e, "Couldn't open this book.")));
     api.languages().then(setLanguages).catch(() => {});
-  }, [id]);
+  }, [id, showToast]);
 
   // ---------- Load the page ----------
   useEffect(() => {
@@ -165,11 +228,6 @@ export function Reader() {
     voice.subscribe(setSpeaking, (i) => setSpeaker(castClips.current?.[i]?.speaker ?? null));
     return () => voice.stop();
   }, [voice]);
-
-  const showToast = useCallback((text: string, tone: "glow" | "plain" = "plain") => {
-    setToast({ text, tone });
-    setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4200);
-  }, []);
 
   async function listen() {
     if (!page || !book) return;
@@ -237,6 +295,61 @@ export function Reader() {
 
   useEffect(() => () => music.stop(), []);
 
+  // ---------- Reading sessions (reading tools, stats and Today need them) ----------
+  useReadingTracker(book ? id : null, position, { active: Boolean(page) });
+  const sessionStarted = useRef(false);
+  const lastPos = useRef(0);
+  useEffect(() => {
+    if (!page) return;
+    lastPos.current = position;
+    if (!sessionStarted.current) {
+      sessionStarted.current = true;
+      void readingApi.session(id, position, "start").catch(() => {});
+    } else void readingApi.session(id, position, "progress").catch(() => {});
+    // one call per page turn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, page?.chapter, page?.page]);
+  useEffect(
+    () => () => {
+      if (sessionStarted.current) void readingApi.session(id, lastPos.current, "end").catch(() => {});
+    },
+    [id],
+  );
+  // Cliff bookmark: when listening stops, remember the beat so the return can resume one beat earlier
+  const wasSpeaking = useRef(false);
+  useEffect(() => {
+    if (wasSpeaking.current && !speaking) void saveCliff(id, lastPos.current);
+    wasSpeaking.current = speaking;
+  }, [speaking, id]);
+
+  // ---------- Threads on the fore-edge: pins, knots, the book's open questions ----------
+  const [furthest, setFurthest] = useState(0);
+  useEffect(() => {
+    if (!page || !book) return;
+    // the fore-edge lights everything up to the furthest point read, not just this page
+    const spot = local.spot(id);
+    const prevFurthest = local.get<number>(`furthest:${id}`, 0);
+    const at = Math.max(prevFurthest, position, spot?.position ?? 0);
+    local.set(`furthest:${id}`, at);
+    queueMicrotask(() => setFurthest(at));
+    let off = false;
+    void Promise.all([
+      companionApi.pins(id, at).catch(() => [] as Pin[]),
+      companionApi.envelopes(id, at).catch(() => [] as Envelope[]),
+      worldApi.brainView(id, at).catch(() => null),
+    ]).then(([p, e, v]) => {
+      if (off) return;
+      setThreads(threadsFrom(p, e, v?.threads ?? [], book));
+      if (p.length) setPins(p);
+      if (e.length) setEnvelopes(e);
+    });
+    return () => {
+      off = true;
+    };
+    // refresh at chapter changes (breath marks), and when pins/knots change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, book, page?.chapter, pins.length, envelopes.length]);
+
   // ---------- Pins: chime when the book answers one ----------
   const refreshPins = useCallback(
     async (pos: number, announce: boolean) => {
@@ -301,13 +414,6 @@ export function Reader() {
     [id],
   );
 
-  useEffect(() => {
-    if (!page) return;
-    if (envelopes.some((e) => e.status === "sealed")) queueMicrotask(() => void refreshEnvelopes(position, true));
-    // check at chapter changes only (breath marks)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page?.chapter]);
-
   async function seal(question: string, guess: string, confidence: number) {
     const env = await companionApi.seal(id, question, guess, confidence / 100, position);
     crack();
@@ -353,6 +459,7 @@ export function Reader() {
     (p: Panel) => {
       setListenOpen(false);
       setPanel((cur) => (cur === p ? null : p));
+      setCmdOpen(false);
       if ((p === "brain" || p === "talk") && page) void brain.load(page.chapter, position);
       if (p === "envelopes") void refreshEnvelopes(position, true);
       if (p === "hmm" && !pins.length) void refreshPins(position, false);
@@ -379,8 +486,13 @@ export function Reader() {
     function onKey(e: KeyboardEvent) {
       const t = e.target;
       if ((t instanceof Element && t.closest("input, textarea, select, [contenteditable=true]")) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (panel || previously || reveal) return;
+      if ((panel && panel !== "brain" && panel !== "lens") || previously || reveal || cmdOpen) return;
       const k = e.key.toLowerCase();
+      if (k === "escape" && panel) {
+        setPanel(null);
+        e.preventDefault();
+        return;
+      }
       if (k === "arrowright" || k === "pagedown") go(1);
       else if (k === "arrowleft" || k === "pageup") go(-1);
       else if (k === "a") openPanel("ask");
@@ -392,6 +504,7 @@ export function Reader() {
       else if (k === "p") snapInput.current?.click();
       else if (k === "l") void listen();
       else if (k === "m") toggleMusic();
+      else if (k === "o") openPanel("lens");
       else return;
       e.preventDefault();
     }
@@ -419,6 +532,89 @@ export function Reader() {
     };
   }, []);
 
+  // ---------- "/" command bar: ask, jump, lenses, commands ----------
+  const pickPhoto = useCallback(() => snapInput.current?.click(), []);
+  const openCmd = useCallback(() => setCmdOpen(true), []);
+  useSlashKey(openCmd, !previously && !reveal);
+
+  const showLayer = useCallback(
+    (l: Layer) => {
+      setBrainLayers((s) => ({ ...s, [l]: true }));
+      if (panel !== "brain") openPanel("brain");
+    },
+    [panel, openPanel],
+  );
+
+  const commands: Command[] = useMemo(() => {
+    if (!book) return [];
+    const list: Command[] = [
+      { id: "ask", label: "Ask about this page", group: "Ask", icon: <MessageCircleQuestion size={15} />, shortcut: "A", run: () => openPanel("ask") },
+      { id: "hmm", label: "Pin a question (hmm)", group: "Ask", icon: <span className="font-serif text-[13px] italic">hm</span>, shortcut: "H", keywords: "pin wonder", run: () => openPanel("hmm") },
+      { id: "talk", label: "Talk to a character", group: "Ask", icon: <MessagesSquare size={15} />, shortcut: "T", keywords: "voice chat persona", run: () => openPanel("talk") },
+      ...(Object.keys(LAYER_LABEL) as Layer[]).map((l) => ({
+        id: `layer-${l}`,
+        label: `Show ${LAYER_LABEL[l].toLowerCase()}`,
+        group: "Lenses",
+        keywords: "brain layer panel who",
+        icon: <span className="h-2 w-2 rounded-full" style={{ background: LAYER_COLOR[l] }} />,
+        run: () => showLayer(l),
+      })),
+      { id: "brain", label: "Book Brain", group: "Lenses", icon: <Brain size={15} />, shortcut: "B", run: () => openPanel("brain") },
+      { id: "lens", label: "Lenses for this chapter", group: "Lenses", icon: <Layers3 size={15} />, shortcut: "O", keywords: "traits features blocks", run: () => openPanel("lens") },
+      { id: "listen", label: speaking ? "Stop reading aloud" : "Listen to this page", group: "Commands", icon: <Headphones size={15} />, shortcut: "L", keywords: "audio voice cast bulbul", run: () => void listen() },
+      { id: "narrate", label: "Listen with highlighting", group: "Commands", icon: <Headphones size={15} />, keywords: "read along synced sentence", run: () => setNarrate(true) },
+      { id: "music", label: musicOn ? "Mood music off" : "Mood music on", group: "Commands", icon: <Music2 size={15} />, shortcut: "M", run: toggleMusic },
+      { id: "recap", label: "Previously in…", group: "Commands", icon: <History size={15} />, shortcut: "R", keywords: "recap summary", run: () => setPreviously(true) },
+      { id: "env", label: "Sealed envelopes", group: "Commands", icon: <Mail size={15} />, shortcut: "E", keywords: "prediction guess", run: () => openPanel("envelopes") },
+      { id: "snap", label: "Snap the paper page you're on", group: "Commands", icon: <Camera size={15} />, shortcut: "P", keywords: "photo camera find", run: pickPhoto },
+      { id: "menu", label: "Export, language and more", group: "Commands", icon: <Ellipsis size={15} />, keywords: "epub pdf translate", run: () => openPanel("menu") },
+      {
+        id: "large",
+        label: "Toggle large text",
+        group: "Commands",
+        icon: <Type size={15} />,
+        keywords: "accessibility font",
+        run: () => {
+          const v = !local.get<boolean>("largeText", false);
+          local.set("largeText", v);
+          document.documentElement.dataset.largeText = String(v);
+        },
+      },
+      { id: "today", label: "Today", group: "Go to", icon: <Compass size={15} />, run: () => router.push("/") },
+      { id: "library", label: "Library", group: "Go to", icon: <BookOpen size={15} />, run: () => router.push("/library") },
+    ];
+    for (const c of book.toc)
+      // the closures in `list` read refs only when a command runs (an event), never during render
+      // eslint-disable-next-line react-hooks/refs
+      list.push({
+        id: `ch-${c.index}`,
+        label: c.title,
+        hint: `${c.pages} pages`,
+        group: "Jump to chapter",
+        keywords: `chapter ${c.index} jump go`,
+        icon: <span className="readout text-[10px]">{c.index}</span>,
+        run: () => goTo(c.index, 0),
+      });
+    return list;
+    // listen/toggleMusic are recreated every render; the list only needs to follow these values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, speaking, musicOn, openPanel, goTo, showLayer, router, pickPhoto]);
+
+  function onVoiceCommand(c: CommandResult) {
+    setCmdOpen(false);
+    const intent = c.intent as string;
+    if (intent === "next_page") go(1);
+    else if (intent === "prev_page") go(-1);
+    else if (intent === "who_is") showLayer("people");
+    else if (intent.includes("ask")) {
+      setAskSeed({ q: c.args.question ?? c.args.query ?? c.heard, n: Date.now() });
+      setPanel("ask");
+    } else if (intent.includes("listen") || intent.includes("read")) void listen();
+    else if (intent.includes("recap")) setPreviously(true);
+    else if (intent.includes("pin")) openPanel("hmm");
+    if (c.say) showToast(c.say);
+  }
+
   // ---------- Render ----------
   if (fatal)
     return (
@@ -441,34 +637,84 @@ export function Reader() {
   const toc = book.toc;
   const langName = (code: string) => languages.find((l) => l.code === code)?.name ?? code;
   const otherLanguage = listenLang !== book.language;
-  const progress = position / Math.max(book.total_positions, 1);
-  const pinCount = pins.filter((p) => !p.answered).length;
+    const pinCount = pins.filter((p) => !p.answered).length;
 
   return (
-    <main className="relative flex-1">
-      {/* Top: whisper-quiet header */}
+    <main className={cx("relative flex-1 transition-colors duration-500", paper === "day" ? "paper-day" : "paper-night")}>
+      {/* Top: thin instrument status line */}
       <header
         className={cx(
-          "fixed inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-4 transition-opacity duration-700 sm:px-8",
+          "fixed inset-x-0 top-0 z-30 flex h-11 items-center justify-between gap-3 border-b border-transparent px-4 transition-all duration-700 sm:px-6",
           idle && !panel ? "opacity-0" : "opacity-100",
+          !idle && "border-line bg-ink/60 backdrop-blur-xl",
         )}
       >
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-text-3 transition hover:text-text"
-          aria-label="Back to library"
-        >
-          <ArrowLeft size={15} />
-          <span className="label hidden text-inherit sm:inline">Library</span>
-        </Link>
-        <div className="label max-w-[50vw] truncate text-center text-text-2">{book.title}</div>
-        <div className="label w-20 text-right">
-          {musicOn && mood ? <span className="text-glow/70">♪ {MOOD_LABEL[mood]}</span> : `${Math.round(progress * 100)}%`}
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" className="inline-flex items-center gap-2 text-text-3 transition hover:text-text" aria-label="Back to Today">
+            <ArrowLeft size={15} />
+          </Link>
+          <span className="readout hidden max-w-[28vw] truncate text-text-2 sm:inline">{book.title}</span>
+          <span className="hidden h-3 w-px bg-line-2 sm:block" />
+          <span className="readout max-w-[40vw] truncate text-text-3">
+            {interlude !== null ? toc[interlude].title : page?.chapter_title ?? toc[chapter]?.title}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {musicOn && mood && (
+            <span className="readout flex items-center gap-1.5 text-glow/80" title="Mood music">
+              <EmberDot /> {MOOD_LABEL[mood]}
+            </span>
+          )}
+          <span className="hidden lg:inline">
+            <BiteMeter bookId={id} position={position} />
+          </span>
+          <span className="readout text-text-2">
+            {interlude !== null
+              ? "breath mark"
+              : page
+                ? page.pages_in_chapter - page.page - 1 > 0
+                  ? `${page.pages_in_chapter - page.page - 1} page${page.pages_in_chapter - page.page - 1 === 1 ? "" : "s"} to the chapter's end`
+                  : "last page of the chapter"
+                : ""}
+          </span>
+          <button
+            onClick={togglePaper}
+            className="text-text-3 transition hover:text-text"
+            aria-label={paper === "night" ? "Switch to day paper" : "Switch to night ink"}
+            title={paper === "night" ? "Day paper" : "Night ink"}
+          >
+            {paper === "night" ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+          <button
+            onClick={openCmd}
+            className="glass hidden items-center gap-2 rounded-full px-3 py-1 text-xs text-text-3 transition hover:text-text-2 sm:flex"
+            aria-label="Ask or jump to (/)"
+          >
+            <Search size={12} /> Ask or jump to… <Kbd>/</Kbd>
+          </button>
+          <button onClick={openCmd} className="text-text-3 sm:hidden" aria-label="Ask or jump to">
+            <Search size={16} />
+          </button>
         </div>
       </header>
-      <div className="fixed inset-x-0 top-0 z-30 h-px bg-line">
-        <div className="h-full bg-glow/50 transition-all duration-700" style={{ width: `${progress * 100}%` }} />
+      {/* Progress to the next breath mark (the chapter's end), never % of the whole book */}
+      <div className={cx("fixed inset-x-0 top-0 z-30 h-px bg-white/[0.06] transition-opacity duration-700", idle && !panel ? "opacity-50" : "opacity-100")} aria-hidden>
+        <div
+          className="h-px bg-glow shadow-[0_0_8px_var(--glow)] transition-all duration-700"
+          style={{ width: `${page ? ((page.page + 1) / Math.max(page.pages_in_chapter, 1)) * 100 : 0}%` }}
+        />
       </div>
+      <ForeEdge
+        book={book}
+        position={Math.max(position, furthest)}
+        threads={threads}
+        paper={paper}
+        stop={stopAt ? (toc[stopAt.chapter]?.start ?? 0) + Math.round(((toc[stopAt.chapter]?.end ?? 0) - (toc[stopAt.chapter]?.start ?? 0)) * ((stopAt.page + 1) / Math.max(toc[stopAt.chapter]?.pages ?? 1, 1))) : null}
+        onJump={(p) => {
+          const loc = locate(book, p);
+          goTo(loc.chapter, loc.page);
+        }}
+      />
 
       {/* Page turn zones */}
       {interlude === null && (
@@ -494,20 +740,16 @@ export function Reader() {
       <div className={cx("mx-auto px-6 pt-28 pb-40 sm:px-10", translated ? "max-w-6xl" : "max-w-[40rem]")}>
         <AnimatePresence mode="wait">
           {interlude !== null ? (
-            <motion.div key={`interlude-${interlude}`} exit={{ opacity: 0 }}>
+            <motion.div key={`interlude-${interlude}`} exit={{ opacity: 0 }} className={cx(paper === "day" && "paper-night rounded-3xl px-6")}>
               <Interlude
                 bookId={id}
                 chapter={interlude}
                 chapterTitle={toc[interlude].title}
                 nextTitle={interlude + 1 < toc.length ? toc[interlude + 1].title : null}
                 position={position}
+                chapters={toc.length}
+                language={listenLang}
                 onContinue={() => goTo(interlude + 1, 0)}
-                onPredict={(q) => {
-                  setDraftQuestion(q);
-                  setComposing(true);
-                  setPanel("envelopes");
-                  void refreshEnvelopes(position, false);
-                }}
               />
             </motion.div>
           ) : pageError ? (
@@ -529,7 +771,7 @@ export function Reader() {
               transition={{ duration: 0.5, ease }}
             >
               <div className="mb-10 flex items-baseline justify-between gap-4">
-                <h1 className="font-serif text-lg text-text-2 italic">{page.chapter_title}</h1>
+                <h1 className="font-serif text-lg text-[var(--paper-ink-2)] italic">{page.chapter_title}</h1>
                 <span className="label shrink-0">
                   {page.page + 1} / {page.pages_in_chapter}
                 </span>
@@ -544,7 +786,7 @@ export function Reader() {
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="prose-book border-t border-line pt-8 text-text-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-12"
+                    className="prose-book border-t border-line pt-8 opacity-80 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-12"
                     lang={listenLang.slice(0, 2)}
                     aria-label={`Translation in ${langName(listenLang)}`}
                   >
@@ -555,6 +797,20 @@ export function Reader() {
                   </motion.div>
                 )}
               </div>
+              {stopAt && stopAt.chapter === page.chapter && stopAt.page === page.page && (
+                <div className="mt-14 flex flex-col items-center gap-3 text-center">
+                  <span className="h-px w-24 bg-gradient-to-r from-transparent via-glow to-transparent shadow-[0_0_8px_var(--glow)]" />
+                  <p className="font-serif text-lg text-[var(--paper-ink)] italic">Your sitting ends here.</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => router.push("/")} className="rounded-full border border-current/20 px-4 py-1.5 text-sm text-[var(--paper-ink-2)] hover:text-[var(--paper-ink)]">
+                      Stop here
+                    </button>
+                    <button onClick={() => { setStopAt(null); go(1); }} className="rounded-full px-4 py-1.5 text-sm text-glow hover:underline">
+                      One more scene
+                    </button>
+                  </div>
+                </div>
+              )}
               {page.page + 1 === page.pages_in_chapter && (
                 <div className="mt-16 flex justify-center">
                   <button onClick={() => go(1)} className="label inline-flex items-center gap-2 hover:text-glow">
@@ -582,23 +838,7 @@ export function Reader() {
         )}
       </AnimatePresence>
 
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            role="status"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className={cx(
-              "fixed top-16 left-1/2 z-[70] max-w-[90vw] -translate-x-1/2 rounded-full border px-5 py-2.5 text-sm backdrop-blur-xl",
-              toast.tone === "glow" ? "border-glow/40 bg-glow/10 text-glow-2" : "border-line-2 bg-ink-2/90 text-text-2",
-            )}
-          >
-            {toast.text}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Toast toast={toast} onClose={clearToast} />
 
       {/* Listen settings popover */}
       <AnimatePresence>
@@ -608,7 +848,7 @@ export function Reader() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.25, ease }}
-            className="fixed bottom-24 left-1/2 z-40 w-72 -translate-x-1/2 space-y-4 rounded-2xl border border-line-2 bg-ink-2/95 p-5 backdrop-blur-xl"
+            className="glass fixed bottom-24 left-1/2 z-40 w-72 -translate-x-1/2 space-y-4 rounded-2xl p-5"
           >
             <label className="block">
               <span className="label">Listen in</span>
@@ -657,7 +897,7 @@ export function Reader() {
       <nav
         aria-label="Reader controls"
         className={cx(
-          "fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-ink-2/80 p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-opacity duration-700 hover:opacity-100 focus-within:opacity-100",
+          "glass fixed bottom-5 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-0.5 rounded-full p-1.5 transition-opacity duration-700 hover:opacity-100 focus-within:opacity-100",
           idle && !speaking && !preparing ? "opacity-25" : "opacity-100",
         )}
       >
@@ -719,9 +959,14 @@ export function Reader() {
         <BarButton label="Book Brain" shortcut="B" active={panel === "brain"} onClick={() => openPanel("brain")}>
           <Brain size={17} />
         </BarButton>
-        <BarButton label="Snap the paper page you're on" shortcut="P" onClick={() => snapInput.current?.click()} disabled={snapping}>
-          <Camera size={16} className={snapping ? "breathe" : ""} />
+        <BarButton label="Lenses for this chapter" shortcut="O" active={panel === "lens"} onClick={() => openPanel("lens")}>
+          <Layers3 size={16} />
         </BarButton>
+        <span className="hidden sm:contents">
+          <BarButton label="Snap the paper page you're on" shortcut="P" onClick={() => snapInput.current?.click()} disabled={snapping}>
+            <Camera size={16} className={snapping ? "breathe" : ""} />
+          </BarButton>
+        </span>
         <BarButton label="More" active={panel === "menu"} onClick={() => openPanel("menu")}>
           <Ellipsis size={17} />
         </BarButton>
@@ -741,13 +986,66 @@ export function Reader() {
       />
 
       {/* Summoned surfaces */}
-      <BrainSheet
+      <BrainPanels
         open={panel === "brain"}
         onClose={() => setPanel(null)}
+        layers={brainLayers}
+        setLayers={setBrainLayers}
         chapter={page?.chapter ?? chapter}
         position={position}
         pageText={pageText}
         handle={brain}
+      />
+      <LensTray
+        open={panel === "lens"}
+        onClose={() => setPanel(null)}
+        bookId={id}
+        position={position}
+        chapter={page?.chapter ?? chapter}
+        page={page?.page ?? pageNo}
+        language={listenLang}
+        onJump={goTo}
+        onJumpTo={(p) => {
+          const loc = locate(book, p);
+          goTo(loc.chapter, loc.page);
+        }}
+        onBuiltin={(f) => {
+          if (f === "full_cast") void listen();
+          else if (f === "talk_to_character") openPanel("talk");
+          else if (f === "sealed_envelopes" || f === "predict_twist") openPanel("envelopes");
+          else if (f === "who_is_this") showLayer("people");
+          else return false;
+          return true;
+        }}
+      />
+      <CommandBar
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        commands={commands}
+        placeholder="Ask or jump to…"
+        footer={
+          <div className="flex items-start gap-3">
+            <VoiceCommandButton bookId={id} position={position} chapter={page?.chapter} page={page?.page} onCommand={onVoiceCommand} />
+            <div className="min-w-0 flex-1">
+              <RewindBox
+                bookId={id}
+                position={position}
+                onJump={(_p, c, pg) => {
+                  setCmdOpen(false);
+                  goTo(c, pg);
+                }}
+              />
+            </div>
+          </div>
+        }
+        freeText={{
+          label: (q) => `Ask the book: “${q}”`,
+          icon: <MessageCircleQuestion size={15} />,
+          run: (q) => {
+            setAskSeed({ q, n: Date.now() });
+            setPanel("ask");
+          },
+        }}
       />
       <AskSheet
         open={panel === "ask"}
@@ -757,6 +1055,7 @@ export function Reader() {
         language={listenLang}
         onGoTo={goTo}
         onPinned={() => void refreshPins(position, false)}
+        seed={askSeed}
       />
       <TalkSheet
         open={panel === "talk"}
@@ -812,6 +1111,25 @@ export function Reader() {
         speaking={speaking}
       />
       <EnvelopeReveal envelope={reveal} onClose={() => setReveal(null)} />
+      <div className="fixed bottom-24 left-1/2 z-30 w-[min(420px,calc(100vw-24px))] -translate-x-1/2">
+        <CliffResume bookId={id} currentPosition={position} onJump={(c, pg) => goTo(c, pg)} />
+      </div>
+      <Sheet open={narrate} onClose={() => setNarrate(false)} title="Listen along" kicker="Sentence by sentence">
+        {narrate && page && (
+          <SyncedNarration
+            bookId={id}
+            chapter={page.chapter}
+            page={page.page}
+            language={listenLang}
+            autoPlay
+            onJump={(p) => {
+              const loc = locate(book, p);
+              goTo(loc.chapter, loc.page);
+            }}
+            onEnded={() => go(1)}
+          />
+        )}
+      </Sheet>
     </main>
   );
 }

@@ -26,6 +26,7 @@ export function AskSheet({
   language,
   onGoTo,
   onPinned,
+  seed,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,6 +35,8 @@ export function AskSheet({
   language: string;
   onGoTo: (chapter: number, page: number) => void;
   onPinned: () => void;
+  /** a question typed in the command bar; `n` changes each time so the same text can be re-asked */
+  seed?: { q: string; n: number } | null;
 }) {
   const [level, setLevel] = useState<HelpLevel>("companion");
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -45,7 +48,7 @@ export function AskSheet({
   const seq = useRef(0);
 
   useEffect(() => {
-    const saved = local.get<HelpLevel>(`dial:${bookId}`, "companion");
+    const saved = local.get<HelpLevel>(`dial:${bookId}`, local.get<HelpLevel>("dial:default", "companion"));
     queueMicrotask(() => setLevel(saved));
   }, [bookId]);
 
@@ -78,6 +81,15 @@ export function AskSheet({
       setBusy(false);
     }
   }
+
+  const lastSeed = useRef(0);
+  useEffect(() => {
+    if (!open || !seed || seed.n === lastSeed.current) return;
+    lastSeed.current = seed.n;
+    queueMicrotask(() => void ask(seed.q));
+    // run once per seed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, seed]);
 
   return (
     <Sheet

@@ -250,7 +250,7 @@ export function EnvelopeReveal({ envelope, onClose }: { envelope: Envelope | nul
             initial={{ y: 20, scale: 0.96, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             transition={{ duration: 0.6, ease }}
-            className="w-full max-w-md rounded-2xl border border-line-2 bg-ink-2 p-8 text-center"
+            className="glass w-full max-w-md rounded-2xl p-8 text-center"
           >
             <div className="mx-auto mb-6 w-fit">
               <WaxSeal size={72} cracked />

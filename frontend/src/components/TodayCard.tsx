@@ -68,17 +68,16 @@ export function TodayCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.8, ease, delay: 0.3 }}
-      className="relative mb-20 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-white/[0.04] to-transparent p-6 sm:p-8"
+      className="relative px-4 pb-4"
       aria-label="Today's episode"
     >
-      <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-glow/10 blur-3xl" />
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-4">
         <button
           onClick={play}
           disabled={state === "loading"}
           aria-label={playing ? "Pause today's episode" : "Play today's episode"}
           className={cx(
-            "relative grid h-16 w-16 shrink-0 place-items-center rounded-full border transition",
+            "relative grid h-11 w-11 shrink-0 place-items-center rounded-full border transition",
             playing ? "border-glow bg-glow text-ink" : "border-glow/40 text-glow hover:bg-glow/10",
           )}
         >
@@ -86,15 +85,14 @@ export function TodayCard({
           {state === "loading" ? (
             <span className="breathe h-2 w-2 rounded-full bg-glow" />
           ) : playing ? (
-            <Pause size={20} fill="currentColor" />
+            <Pause size={15} fill="currentColor" />
           ) : (
-            <Play size={20} fill="currentColor" className="ml-0.5" />
+            <Play size={15} fill="currentColor" className="ml-0.5" />
           )}
         </button>
         <div className="flex-1">
-          <div className="label mb-1.5">Today · a few minutes</div>
-          <h2 className="font-serif text-2xl text-text">Your daily episode</h2>
-          <p className="mt-1 text-sm text-text-3">
+          <h3 className="text-[13px] font-medium text-text">Your daily episode</h3>
+          <p className="mt-0.5 text-xs leading-snug text-text-3">
             Where you left {titles.slice(0, 2).join(" and ")}
             {titles.length > 2 ? ` and ${titles.length - 2} more` : ""}, and one thing to remember.
           </p>
@@ -102,23 +100,23 @@ export function TodayCard({
       </div>
 
       {state === "loading" && (
-        <div className="mt-6">
+        <div className="mt-4">
           <Dots label="Recording today's episode. This takes a few seconds…" />
         </div>
       )}
       {state === "soon" && (
-        <div className="mt-6">
+        <div className="mt-4">
           <ComingSoon what="Today" />
         </div>
       )}
       {state === "error" && (
-        <div className="mt-6">
+        <div className="mt-4">
           <ErrorNote onRetry={play}>{err}</ErrorNote>
         </div>
       )}
 
       {episode && (
-        <div className="mt-6 space-y-5">
+        <div className="mt-4 space-y-5">
           {episode.script && (
             <div>
               <button
@@ -134,7 +132,7 @@ export function TodayCard({
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="mt-3 overflow-hidden font-serif text-[17px] leading-relaxed whitespace-pre-line text-text-2"
+                    className="mt-3 overflow-hidden font-serif text-[15px] leading-relaxed whitespace-pre-line text-text-2"
                   >
                     {episode.script}
                   </motion.p>
@@ -156,7 +154,7 @@ export function TodayCard({
   );
 }
 
-function Recall({ item, title, language }: { item: TodayItem; title: string; language: string }) {
+export function Recall({ item, title, language }: { item: TodayItem; title: string; language: string }) {
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ correct: boolean; feedback: string; next_in_days: number } | null>(null);
@@ -176,11 +174,11 @@ function Recall({ item, title, language }: { item: TodayItem; title: string; lan
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-ink/40 p-5">
+    <div className="rounded-xl border border-line bg-white/[0.02] p-4">
       <div className="label mb-2">
         {title} · chapter {item.chapter}
       </div>
-      <p className="font-serif text-xl text-text">{item.question}</p>
+      <p className="font-serif text-[17px] leading-snug text-text">{item.question}</p>
       {result ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
           <p className={cx("text-sm", result.correct ? "text-glow-2" : "text-text-2")}>{result.feedback}</p>
