@@ -13,3 +13,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak's rule: features must be cohesive, useful and sellable, not thrown together.
 - **Result:** Decisions logged, no code.
 - **Next:** Round 4 (memory, habit, gaps), then architecture, demo, team split, then PRD draft.
+
+## 2026-12-26 14:49 IST | Sid | System proposal: traits + building blocks
+- **Did:** Added `team/sid.md`: a rough proposal to build features from one system (Understand → Detect traits per chapter → Decide which features run → Protect with the spoiler wall) and about five shared building blocks (reminder, claim check, voice cast, fold/filter, recall) reused across genres. Also: where each Sarvam model fits, fit with Saarthak's plan, and keeping the README easy for judges to verify.
+- **Why:** Makes "all categories deep" buildable in four days; pre-PRD idea round.
+- **Result:** Ideas only, no code. Marked as rough and still being explored.
+- **Next:** Discuss with Saarthak and Suhaan (see "To discuss" in `team/sid.md`); test 105B speaker labelling on one real chapter.
