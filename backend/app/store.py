@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -24,7 +25,14 @@ def _write(book: dict) -> None:
     path = DATA_DIR / f"{book['id']}.json"
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    for attempt in range(20):  # Windows refuses the swap while another process is reading the file
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def save_book(book: dict) -> str:

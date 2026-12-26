@@ -38,6 +38,86 @@ Keep it short: at most 8 people, 5 places, 6 events, 4 threads."""
 MAX_CHAPTER_CHARS = 24000
 
 
+# ---------- Entity resolution: one person, one entry ----------
+_TITLES = {"mr": "m", "sir": "m", "master": "m", "lord": "m", "colonel": "m", "captain": "m", "uncle": "m",
+           "mrs": "f", "miss": "f", "lady": "f", "ms": "f", "madam": "f", "aunt": "f", "dr": None, "rev": None}
+
+
+def _parse_name(name: str) -> tuple[str | None, list[str]]:
+    """(the title word, e.g. 'mrs', or None; core name tokens without titles)."""
+    toks = [w.strip(".,'’").lower() for w in name.split()]
+    title = None
+    core = []
+    for w in toks:
+        if w in _TITLES:
+            title = title or w
+        elif w and w not in ("the", "of"):
+            core.append(w)
+    return title, core
+
+
+def _same_person(a: str, b: str) -> bool:
+    if a.lower() == b.lower():
+        return True
+    ta, ca = _parse_name(a)
+    tb, cb = _parse_name(b)
+    if not ca or not cb:
+        return False
+    if ta and tb and ta != tb:
+        return False  # Mr. ≠ Mrs., Lady Lucas ≠ Miss Lucas, Mrs. Hurst ≠ Miss Bingley
+    small, big = (ca, cb) if len(ca) <= len(cb) else (cb, ca)
+    if small == big:
+        # "Lucas" alone is a family, not a person: only merge single tokens when the titles match exactly.
+        return len(small) > 1 or ta == tb
+    # "Elizabeth" ⊂ "Elizabeth Bennet": the shorter name must start with the same given name and carry no
+    # conflicting title. Surname-only names ("Bennet") never merge into a full name.
+    return set(small) <= set(big) and small[0] == big[0] and len(small[0]) > 2
+
+
+def _matchable(alias: str) -> bool:
+    """Model-given aliases like "Miss Bennet" or "Mrs. Hurst" (title + one name) name a family, not a person:
+    in Pride and Prejudice "Miss Bennet" is Jane, but the model listed it for Elizabeth. Don't match on those."""
+    title, core = _parse_name(alias)
+    return not (title and len(core) == 1) and "," not in alias
+
+
+def _find_person(people: dict, name: str, aliases: list[str]) -> str | None:
+    names = [name, *[a for a in aliases if _matchable(a)]]
+    for key, e in people.items():
+        theirs = [e["name"], *[a for a in e.get("aliases", []) if _matchable(a)]]
+        if any(_same_person(x, y) for x in names for y in theirs):
+            return key
+    return None
+
+
+def _merge_into(people: dict, keep: str, drop: str) -> None:
+    a, b = people[keep], people.pop(drop)
+    if len(b["name"]) > len(a["name"]):  # the fuller name becomes the display name
+        a["aliases"] = list(dict.fromkeys([a["name"], *a.get("aliases", [])]))
+        a["name"] = b["name"]
+    a["aliases"] = [x for x in dict.fromkeys([*a.get("aliases", []), b["name"], *b.get("aliases", [])]) if x != a["name"]]
+    if b["first_pos"] < a["first_pos"]:
+        a["first_pos"], a["first_chapter"] = b["first_pos"], b["first_chapter"]
+    a["notes"] = sorted([*a["notes"], *b["notes"]], key=lambda n: n["pos"])
+
+
+def dedupe_people(people: dict) -> dict:
+    """Merge duplicate entries ("Elizabeth" + "Elizabeth Bennet"). Returns a re-keyed dict."""
+    keys = list(people)
+    for i, k in enumerate(keys):
+        if k not in people:
+            continue
+        for k2 in keys[i + 1 :]:
+            if k2 in people and k in people and _find_person({k: people[k]}, people[k2]["name"], people[k2].get("aliases", [])):
+                _merge_into(people, k, k2)
+    primary = {e["name"].lower() for e in people.values()}
+    for e in people.values():  # an alias that is someone else's name is model noise
+        e["aliases"] = [a for a in dict.fromkeys(x for part in e.get("aliases", []) for x in part.split(","))
+                        if a.strip() and a.strip().lower() not in primary and a.strip() != e["name"]]
+        e["aliases"] = [a.strip() for a in e["aliases"]]
+    return {e["name"].lower(): e for e in people.values()}
+
+
 def _first_mention(ch: dict, names: list[str]) -> int:
     """Position of the first sentence in the chapter that mentions any of the names.
 
@@ -99,7 +179,7 @@ def _build(book_id: str, upto_chapter: int) -> dict:
                 aliases = [aliases]
             short = [w for w in name.replace("Mr. ", "").replace("Mrs. ", "").replace("Miss ", "").split() if len(w) > 2]
             pos = _first_mention(ch, [name, *aliases, *short[-1:]])
-            key = name.lower()
+            key = _find_person(brain["people"], name, aliases) or name.lower()
             entry = brain["people"].get(key)
             if entry is None:
                 brain["people"][key] = {
@@ -111,6 +191,12 @@ def _build(book_id: str, upto_chapter: int) -> dict:
                 }
             else:
                 entry["notes"].append({"pos": end_pos, "chapter": ch["index"], "text": p.get("description", "")})
+                for alias in [name, *aliases]:
+                    if alias != entry["name"] and alias not in entry["aliases"]:
+                        entry["aliases"].append(alias)
+                if len(name) > len(entry["name"]) and _same_person(name, entry["name"]):
+                    entry["aliases"] = [a for a in [entry["name"], *entry["aliases"]] if a != name]
+                    entry["name"] = name
         for pl in _items(data, "places", "name"):
             name = (pl.get("name") or "").strip()
             if name and name.lower() not in brain["places"]:
@@ -127,6 +213,7 @@ def _build(book_id: str, upto_chapter: int) -> dict:
         for th in _items(data, "threads", "question"):
             if th.get("question"):
                 brain["threads"].append({"question": th["question"], "pos": ch["end"], "chapter": ch["index"], "resolved_pos": None})
+        brain["people"] = dedupe_people(brain["people"])
         brain["chapters_done"].append(ch["index"])
         store.update_key(book_id, "brain", brain)
         try:  # semantic index for ask/rewind (embeddinggemma-2), built as the Brain advances

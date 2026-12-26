@@ -150,11 +150,15 @@ def talk(book_id: str, character: str, message: str, position: int, history: lis
     if book is None:
         raise KeyError(book_id)
     v = brain_mod.view(book_id, position)
-    known = {p["name"].lower(): p for p in v["people"]}
+    known = {}
+    for p in v["people"]:
+        for n in [p["name"], *p.get("aliases", [])]:
+            known[n.lower()] = p
     if character.lower() not in known:
         return {"reply": "You haven't met this character yet.", "audios": [], "refused_spoiler": True}
 
     # Characters remember you (T3): earlier chats with this character are kept per book.
+    character = known[character.lower()]["name"]  # aliases resolve to one person (one memory, one voice)
     memory = state.load(book_id)["chats"].get(character.lower(), [])[-6:]
     system = TALK_SYSTEM.format(name=known[character.lower()]["name"], title=book["title"], language=language)
     system += f"\nWho you are so far: {known[character.lower()]['about']}"
