@@ -1,0 +1,117 @@
+# Social API contract (PRD 7.14)
+
+The single contract for the social build. Backend agents implement it; frontend agents build against it.
+If a shape has to change, change it **here first**, in the same commit.
+
+## Basics
+
+- **Identity:** `you.identify(request)` / `you.user_id` give the user. That is `X-User: guest-…` today, or a Firebase `Bearer` token when Firebase is configured. Social actions that others can see (posting, friending, chatting) need a **handle**. A user without one gets `409 {"detail":"Pick a handle first."}`.
+- **Books → works:** `app.social.spoilers.work_for_book(book_id)` gives `{work_id, book_id, title, author, chapters}`. Every social item is about a `work_id`, so any two copies of the same book share one community.
+- **Spoiler rule:**
+  - Every item carries `work_id` and `chapter`: the furthest chapter it references.
+  - The author picks the chapter. The server checks the text with sarvam-105b and may raise it, never lower it.
+  - A viewer below that chapter gets the item **sealed**: `{id, kind, work_id, chapter, author, at, sealed:true, sealed_reason}` with no body.
+  - This only applies if protection is on (`app.social.spoilers.is_sealed` / `seal`). Protection is on by default, and can be turned off per work or globally.
+  - The author always sees their own items.
+- **Quotes from books:** at most 25 words of book text in any item. The server truncates longer quotes.
+- **Moderation:**
+  - Public text (posts, comments, club messages, public lines) is screened by sarvam-105b for abuse or sexual content in any language, through one helper `app.social.moderation.check(text) -> {ok, reason}`. On refusal: `422 {"detail": reason}`.
+  - Users under 13 can't post publicly.
+  - Rate limits: 10 posts/hour, 60 comments/hour, 120 messages/hour → 429.
+  - Anyone can report or block.
+- **Sarvam errors:** 402 → 402 ("credits ran out"). Other failures → 502, with a plain-language message.
+- **Card shapes:**
+  - `UserCard = {user_id, handle, display_name, avatar_url, now_reading?: {work_id, title, chapter}}`
+  - `Work = {work_id, title, author}`
+
+## Profile, friends, spoilers (backend agent: social)
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/social/me` | | `{user: UserCard \| null (no handle yet), bio, public: {shelf, lines, progress}, spoilers: {global_off, works_off}, friends_count, signed_in}` |
+| PATCH | `/social/me` | `{handle?, display_name?, bio?, avatar_url?, public?: {...}}` | same as GET. Handle: 3-20 chars `[a-z0-9_]`, unique (409 if taken) |
+| GET | `/social/handle-available?handle=` | | `{available}` |
+| GET | `/social/users/{handle}` | | `{user, bio, friend: "none"\|"friends"\|"outgoing"\|"incoming", shelf?, favourite_lines?, posts: [...]}` (only what they made public, sealed for the viewer) |
+| GET | `/social/users?q=` | | `{users: [UserCard]}` (search) |
+| POST | `/social/friends/request` | `{handle}` | `{status}` |
+| POST | `/social/friends/respond` | `{handle, accept}` | `{status}` |
+| DELETE | `/social/friends/{handle}` | | `{ok}` |
+| GET | `/social/friends` | | `{friends: [UserCard & {shared: [{work_id,title,their_chapter,your_chapter}]}], incoming: [UserCard], outgoing: [UserCard]}` |
+| POST | `/social/invite` | | `{code, url}` (`url` = `/join/{code}` on the frontend) |
+| POST | `/social/invite/{code}/accept` | | `{friend: UserCard}` |
+| POST | `/social/block` | `{handle}` | `{ok}` (also unfriends; hides each from the other everywhere) |
+| POST | `/social/report` | `{target_kind, target_id, reason}` | `{ok}` |
+| GET / PATCH | `/social/spoilers` | `{global_off?, works_off?}` | `{global_off, works_off}` |
+| POST | `/social/unseal` | `{kind, id}` | the full item (one-off "open anyway"; logged) |
+
+## Chats, lines, voice notes, clubs (backend agent: social)
+
+- **Message** = `{id, chat_id, from: UserCard, at, kind: "text"|"line"|"voice"|"system", text?, line?: {work_id, book_id, chapter, position, text, note?}, audio_url?, transcript?, translated?: {language, text, audio_url?}, work_id?, chapter?, sealed}`
+- **Chat** = `{id, kind: "dm"|"club", title, members: [UserCard], work?: Work, last?: Message, unread}`
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/social/chats` | | `{chats: [Chat]}` |
+| POST | `/social/chats/dm` | `{handle}` | `Chat` (finds or creates; friends only) |
+| GET | `/social/chats/{id}/messages` | `?before=&limit=50` | `{messages: [Message]}` (sealed per viewer) |
+| POST | `/social/chats/{id}/messages` | JSON `{text, work_id?, chapter?}` or multipart `audio` + `work_id?` + `chapter?` (voice note: Saaras transcript, stored WAV) | `Message` |
+| POST | `/social/chats/{id}/read` | | `{ok}` |
+| GET | `/social/audio/{id}` | | WAV bytes |
+| POST | `/social/messages/{id}/translate` | `{language}` | `{language, text, audio_url}` (Sarvam translate + Bulbul, cached) |
+| POST | `/social/lines` | `{book_id, position, text, note?, to: [handle] \| "public", chapter?}`, or multipart with `audio` for a voice note on the line | `{line_id, messages: [Message]}` (sent as a line message to each friend's DM, or posted publicly to the work) |
+| GET | `/social/lines` | `?book_id=&chapter=&page=` | `{lines: [{id, from: UserCard, position, text, note?, audio_url?, chapter, sealed}]}` (friends' lines on this page, for the margin) |
+| POST | `/social/clubs` | `{work_id, name, pace?: {chapter, by: "YYYY-MM-DD"}, invite?: [handle]}` | `Chat` with `club: {pace, members_progress: [{user, chapter}], prompt?}` |
+| GET | `/social/clubs/{id}` | | the same, plus the club's weekly AI discussion prompt, written only from chapters every member has passed |
+| POST | `/social/clubs/{id}/invite` | `{handle}` | `{ok}` |
+| POST | `/social/clubs/{id}/join` | | `Chat` |
+| PATCH | `/social/clubs/{id}` | `{pace?, name?}` | `Chat` |
+| WS | `/ws` | `?user=<guest id>` or `?token=<firebase>` | **Server → client:** `{type: "message", chat_id, message}` (sealed per receiver), `{type: "typing", chat_id, user}`, `{type: "friend", event, user}`, `{type: "notify", text}`. **Client → server:** `{type: "typing", chat_id}`, `{type: "ping"}` |
+
+## Favourites and notes (backend agent: social)
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| POST | `/social/favourites` | `{kind: "line"\|"page"\|"post"\|"comment"\|"message", ref, book_id?, work_id?, chapter?, text?, title?}` | `Favourite = {id, kind, ref, book_id, work_id, title, chapter, text, at}` |
+| DELETE | `/social/favourites/{id}` | | `{ok}` |
+| GET | `/social/favourites` | `?kind=` | `{favourites: [Favourite], by_work: [{work: Work, items: [Favourite]}]}` |
+| GET | `/social/me/notes` | | `{books: [{work, book_id, pins: [...], guesses: [...], journal: [...], voice_notes: [Message]}]}`. Gathered from existing state (pins/envelopes/journal) plus the user's voice notes |
+
+## Forums (backend agent: forum)
+
+- **Post** = `{id, work_id, author: UserCard, at, title, body, flair: "theory"|"question"|"discussion"|"fan_take"|"meme"|"review", chapter, score, my_vote, comments, sealed, chapter_raised_from?, audio_url?}`
+- **Comment** = `{id, post_id, parent_id, author, at, body, chapter, score, my_vote, sealed, children: [Comment]}`
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/forum/works` | `?q=` | `{works: [{work, members, posts, your_chapter}]}` (communities: works anyone has read) |
+| GET | `/forum/works/{work_id}` | | `{work, members, posts, flairs, joined, your_chapter, chapter_threads: [{chapter, title, comments}]}` |
+| POST | `/forum/works/{work_id}/join` | | `{joined}` |
+| GET | `/forum/works/{work_id}/posts` | `?sort=hot\|new\|top&flair=&chapter=&cursor=` | `{posts: [Post], next}`. Sealed posts are included as sealed cards so readers see that discussion exists ahead |
+| POST | `/forum/posts` | `{work_id, title, body, flair, chapter}` (or multipart with `audio`: a voice post with transcript) | `Post` (422 moderation; `chapter_raised_from` set if the AI raised the chapter) |
+| GET | `/forum/posts/{id}` | | `{post: Post, comments: [Comment]}` (tree; sealed per viewer) |
+| DELETE | `/forum/posts/{id}` | | `{ok}` (author only) |
+| POST | `/forum/posts/{id}/comments` | `{body, parent_id?, chapter}` | `Comment` |
+| POST | `/forum/vote` | `{target_kind: "post"\|"comment", target_id, value: -1\|0\|1}` | `{score, my_vote}` |
+| GET | `/forum/works/{work_id}/chapters/{n}` | | `{thread: Post}` (auto-created per chapter; `chapter` = n) |
+| GET | `/forum/paragraphs` | `?book_id=&chapter=&page=` | `{counts: {"<passage_start>": n}}` (Wattpad-style margin counts; only comments the viewer can see) |
+| GET | `/forum/paragraphs/{book_id}/{passage_start}` | | `{comments: [Comment]}` |
+| POST | `/forum/paragraphs/{book_id}/{passage_start}` | `{body}` | `Comment` (chapter = that passage's chapter) |
+
+## Feed additions (backend agent: forum)
+
+The existing `GET /feed` gains these item kinds, all sealed per viewer, plus a reels endpoint:
+
+- `friend_progress {user, work, chapter, finished?}`
+- `friend_line {user, work, chapter, text, note?, line_id}`
+- `forum_post {post: Post}`: hot posts from the viewer's works, at or below their chapter
+- `discover_book {work, reason, book_id?, readers}`: what readers with your taste read; free classics first; your reader model
+
+| Method | Path | Query | Returns |
+| --- | --- | --- | --- |
+| GET | `/feed/reels` | `?cursor=` | `{reels: [{id, kind: "line"\|"character_post"\|"theory"\|"quote"\|"friend_line", work, chapter, text, by?: UserCard\|{character}, audio?: b64 or audio_url, book_id?, position?}], next}` |
+
+Reels are vertical cards. Line and quote reels may carry cast audio, generated lazily and cached.
+
+## Read Jam (design only, build later)
+
+See `backend/app/social/READ_JAM.md`, written by the social agent: architecture for live co-reading over the same WebSocket.

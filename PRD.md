@@ -495,15 +495,23 @@ Before porting the remaining features into the new UI, close the holes that brea
 | VC1 | Your voice, cloned | P2 | With explicit consent, Sarvam instant voice cloning (10-15 s sample) lets a parent's voice narrate children's books, and replays the reader's own pondering answers at the payoff in their voice. Consent screen, delete any time, never for other people's voices | Relatedness, self-reference |
 | TR1 | Register dial + roman script | P1 | Mayura modes per book: classic formal, modern colloquial (e.g. Hinglish), code-mixed; output in native or roman script for readers who speak a language but read Latin script. Feeds 2.7/2.8 | Ability, identity |
 
-### 7.14 Social: the margins are social, spoilers are sealed (agreed 28 Dec; built after the first beta deploy)
-Sharing works on public-domain classics only; uploaded books stay private. Needs accounts (G11).
+### 7.14 Social: accounts, friends, chats, forums, spoiler-sealed (agreed 27 Dec; API in `backend/SOCIAL_API.md`)
+Any book can be social, never its text: items may quote at most 25 words with a chapter; friends read from their own copy. One community per *work* (same title + author), so copies line up.
+
+**Spoiler rule:** every item carries its book and the furthest chapter it references (the author picks; sarvam-105b may raise it, never lower). Anyone below that chapter sees a sealed card, not the content, unless they turn protection off for that book or everywhere (Settings), or open one item anyway.
 
 | ID | Feature | What it does | Principle |
 | --- | --- | --- | --- |
-| SO1 | Spoiler-sealed chats | Book group chats and DMs: a message from someone further ahead arrives as a wax-sealed envelope that opens only when you reach the page it was sent from | Curiosity, relatedness, spoiler wall |
-| SO2 | Voice notes on lines | Hold a line and record; a friend hears it when they reach that line, translated into their language (Saaras translate + Bulbul, in the sender's cloned voice when they consented). Extends SH3 | Relatedness, curiosity |
-| SO3 | Read Jam | Live co-reading with friends: shared page and cast voices, talk over it (voice pipeline from V1) | Relatedness, transportation |
-| SO4 | Character posts | Characters post in your feed as of your position (spoiler-bound); replying opens a talk with them | Parasocial, spacing |
+| SO0 | Accounts + profiles | Google sign-in (Firebase; guests keep reading and keep their data on sign-in), @handle, avatar, bio, now reading; shelf/lines/progress friends-only unless made public | Low friction, autonomy |
+| SO5 | Friends | Requests, invite links, search, block, report | Relatedness, safety |
+| SO1 | DMs + book clubs | Real-time chat (WebSockets): text, voice notes (Saaras transcript, optional translation via Sarvam Translate + Bulbul), shared lines; clubs around one book with a shared pace and a weekly AI prompt from chapters everyone has passed | Relatedness, spoiler wall |
+| SO2 | Send a line | Select a line, send it with a note or a voice note; it glows in the friend's margin when they reach it | Relatedness, curiosity |
+| SO6 | Book forums (Wattpad + Reddit) | A community per book: posts with flairs (theory, question, discussion, fan take, meme, review), votes, threaded comments, an auto thread per chapter, paragraph comments with counts in the margin | Relatedness, elaboration |
+| SO7 | Moderation | sarvam-105b screens public text in any language; report, block, rate limits; no public posting under 13 | Safety |
+| FY2 | For you, social | Adds friends' progress and lines, forum highlights at or below your chapter, book discovery from readers like you, and swipeable reels (lines with cast audio, character posts, theories) | Spacing, relatedness |
+| YO1 | You page | Favourites (lines, pages, posts, comments, messages) grouped by book; public profile; your notes and voice across books. Analytics ("How it reads you", stats) move to Settings → Your data | Ownership |
+| SO3 | Read Jam (later) | Live co-reading over the same socket; designed now (`backend/app/social/READ_JAM.md`), built after the deploy | Relatedness, transportation |
+| SO4 | Character posts | Characters post in your feed as of your position; replying opens a talk (built, FY1) | Parasocial, spacing |
 
 ---
 
@@ -710,4 +718,5 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | R6 live: MongoDB (Atlas) is the document store, Neo4j feeds the web; write-through memory cache in the Mongo store | Every read crossed to Atlas (0.5-2 s) | Repeat reads from memory; one backend process assumed |
 | 2026-12-27 | Saarthak | R6a part 1 built: V1 voice agent (`/agent/turn`, `/agent/voice`: Saaras v4 -> sarvam-105b JSON plan of steps -> Bulbul; hold Space, orb, magic word "Saathi", barge-in, typed "Ask Saathi"); IM1 margin moments at breaks; IM2 talk in the margin; IM3 synced listening (highlight + page turns itself); IM4 answers as marginalia in the narrator's voice; IM5 varied moment lines; SC1 composed score (`/books/{id}/score`, WebAudio synthesis, no samples); SC2 genre narrators | Immersion holes found on 27 Dec | FY1, LC1, CR1, MM1, V2, AN1 move after the beta deploy |
 | 2026-12-27 | Saarthak | Deploy moved later; built FY1 For-you feed (Today), LC1 living covers, CR1 characters remember you + teach-back, V2 call a character, RA1 read aloud yourself, TR1 register dial + roman script, VC1 your voice cloned (consent first), G5 library brain, PE7 accessibility working on every route | Saarthak: finish what's left before deploying | Captions show only when listening in a language other than the book's (the glowing passage is the caption otherwise) |
+| 2026-12-27 | Saarthak | Social redesigned: accounts (Firebase Google), friends, DMs + clubs over WebSockets, send a line / voice notes, book forums (Wattpad + Reddit), chapter-tag spoiler rule with opt-out, For-you social feed with reels, You page of favourites/profile/notes (analytics to Settings); any book (never its text) instead of classics only | Saarthak: social is the next big section; classics-only shut out most books | Contract in `backend/SOCIAL_API.md`; spoiler helper `app/social/spoilers.py`; Read Jam designed now, built later |
 
