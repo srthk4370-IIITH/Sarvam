@@ -19,7 +19,7 @@ from app.social import friends, lines, profiles, spoilers
 log = logging.getLogger(__name__)
 
 REELS_PAGE = 8
-LINES_PER_BOOK = 6
+LINES_PER_BOOK = 16
 # which of the reader model's interests each kind of book serves
 AFFINITY = {"fiction": ("people", "plot", "feelings"), "poetry_plays": ("words", "feelings"),
             "ideas": ("ideas",), "self_help": ("ideas", "feelings"), "academic": ("ideas", "words"),
@@ -113,6 +113,7 @@ def _discover(uid: str) -> list[dict]:
     day = you.today_ist()
     ranked.sort(key=lambda x: (-x[0], x[1]))
     return [feed._item("discover_book", f"{work_id}:{day}", None, time.time(), work=forum.work_card(w), reason=reason,
+                       blurb=(store.get_book(w["public_book_id"]) or {}).get("blurb") if w["public_book_id"] else None,
                        book_id=w["public_book_id"], readers=readers, sealed=False)
             for _, work_id, w, reason, readers in ranked[:3]]
 

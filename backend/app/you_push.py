@@ -1,22 +1,26 @@
 """Cliffhanger nudge (PRD G4, guardrail 4.2a, 4.3): at most ONE Web Push a day, spoiler-free.
 
-The text is written by sarvam-105b from the last open question at the reader's page (a question
-the reader has already met, so it can't spoil anything) and never contains guilt ("you missed…").
+The text is the book's own line at the reader's page (already read, so it can't spoil anything),
+sent at the reader's chosen time, and never contains guilt ("you missed…").
 Keys: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (base64url raw P-256) / VAPID_SUBJECT in backend/.env.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from app import brain as brain_mod
-from app import store
+from app import search, store
 from app import you
-from app.sarvam import client as sarvam
+from app.ingest import split_sentences
+
+log = logging.getLogger(__name__)
 
 
 def public_key() -> str:
@@ -26,13 +30,46 @@ def public_key() -> str:
     return key
 
 
+def _clock(value) -> str | None:
+    return value if isinstance(value, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) else None
+
+
+def set_time(uid: str, value: str) -> dict:
+    at = _clock(value)
+    if not at:
+        raise HTTPException(400, "Time must be HH:MM.")
+    you.update_user(uid, lambda d: d["push"].__setitem__("time", at))
+    return {"time": at}
+
+
+def now_ist() -> str:
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M")
+
+
+def send_due() -> int:
+    """Send to every reader whose chosen time has passed today. Run by cron or PUSH_SCHEDULER=1."""
+    sent = 0
+    for path in you.USERS_DIR.glob("*.json"):
+        try:
+            push = you.load_user(path.stem)["push"]
+            if push.get("time") and push.get("subscriptions") and push["time"] <= now_ist():
+                sent += send_today(path.stem)["sent"]
+        except Exception:
+            log.warning("push failed for one reader", exc_info=True)
+    return sent
+
+
 def subscribe(uid: str, sub: dict) -> dict:
     if not isinstance(sub, dict) or not sub.get("endpoint") or not isinstance(sub.get("keys"), dict):
         raise HTTPException(400, "Send the browser's PushSubscription JSON.")
     clean = {"endpoint": str(sub["endpoint"])[:1000],
              "keys": {"p256dh": str(sub["keys"].get("p256dh", ""))[:200], "auth": str(sub["keys"].get("auth", ""))[:100]}}
 
+    at = _clock(sub.get("time"))
+
     def apply(data: dict) -> int:
+        if at:
+            data["push"]["time"] = at
         subs = [s for s in data["push"]["subscriptions"] if s["endpoint"] != clean["endpoint"]]
         subs.append(clean)
         data["push"]["subscriptions"] = subs[-5:]  # a few devices
@@ -70,24 +107,20 @@ def compose(uid: str) -> dict:
         return {"title": "A story is waiting", "body": "Pick a free classic and read the first page. Two minutes is enough.",
                 "url": "/", "book_id": None, "source": "fallback"}
     book, b = lb
-    pos = b["position"]
-    v = brain_mod.view(book["id"], pos)
-    open_q = [t["question"] for t in v["threads"] if not t["resolved"]]
-    lang = data["profile"].get("ui_language") or "en-IN"
     url = f"/read/{book['id']}"
-    if not open_q:
-        return {"title": book["title"], "body": "Your page is saved. One scene tonight?", "url": url,
-                "book_id": book["id"], "source": "fallback"}
-    q = open_q[-1]
-    res = sarvam.chat_json(
-        "Write ONE short phone notification (max 110 characters) that makes a reader curious to return to their book. "
-        "Build it only from the open question given; do NOT answer it, guess at it, or add any plot facts. "
-        "No guilt, no streak talk, no 'you missed'. Warm, intriguing, like a friend. "
-        f"Write it in the language with code {lang}. Reply JSON: {{\"body\": str}}",
-        f"Book: {book['title']}\nOpen question the reader already has: {q}",
-    )
-    body = (res.get("body") or "").strip()[:140] or f"{q}"
-    return {"title": book["title"], "body": body, "url": url, "book_id": book["id"], "question": q, "source": "sarvam-105b"}
+    line = _last_line(book, b["position"])
+    return {"title": book["title"], "body": f"“{line}”" if line else "Your page is saved. One scene tonight?",
+            "url": url, "book_id": book["id"], "source": "book" if line else "fallback"}
+
+
+def _last_line(book: dict, position: int) -> str | None:
+    """The book's own words: the latest sentence at or before the reader's line that fits a notification."""
+    for p in reversed(search.passages_upto(book, position)):
+        for s in reversed(split_sentences(p["text"])):
+            s = s.strip().strip('"“”')
+            if 30 <= len(s) <= 130 and s[-1] in ".!?।":
+                return s
+    return None
 
 
 def send_today(uid: str, dry_run: bool = False) -> dict:
@@ -101,6 +134,8 @@ def send_today(uid: str, dry_run: bool = False) -> dict:
         return {"sent": 0, "reason": "Nudges are off for this profile."}
     if data["push"].get("last_sent_day") == day and not dry_run:
         return {"sent": 0, "reason": "Already sent today's nudge. One a day is the limit.", "text": data["push"].get("last_text")}
+    if not dry_run and data["push"].get("time", "") > now_ist():
+        return {"sent": 0, "reason": "Not the reader's time yet."}
     msg = compose(uid)
     if dry_run:
         return {"sent": 0, "dry_run": True, "message": msg}

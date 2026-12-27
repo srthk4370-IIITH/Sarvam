@@ -135,12 +135,13 @@ def stats(uid: str) -> dict:
         book = store.get_book(book_id)
         if book is None:
             continue
-        reached = global_page(book, b["max_position"]) + 1 if b["max_position"] or b.get("seconds") else 0
+        read = b.get("seconds", 0) >= 30 or b.get("finished_at") is not None  # opening a book isn't reading it
+        reached = global_page(book, b["max_position"]) + 1 if read else 0
         pages += reached
         books_out.append({
             "book_id": book_id, "title": book["title"], "author": book.get("author"),
             "pages_read": reached, "pages_total": total_pages(book),
-            "progress": round((b["max_position"] + 1) / max(1, book["total_positions"]), 4),
+            "progress": round((b["max_position"] + 1) / max(1, book["total_positions"]), 4) if read else 0.0,
             "minutes": None if minor else round(b.get("seconds", 0) / 60, 1),
             "finished": b.get("finished_at") is not None, "last_at": b.get("last_at"),
         })
@@ -242,6 +243,8 @@ def streak(uid: str) -> dict:
         "current": cur,
         "best": best,
         "today_done": today_secs >= need,
+        "minutes_today": round(today_secs / 60, 1),
+        "goal_minutes": goal // 60,
         "minutes_needed_today": round(max(0, need - today_secs) / 60, 1),
         "freezes": freezes,
         "max_freezes": MAX_FREEZES,

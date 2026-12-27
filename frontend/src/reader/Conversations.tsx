@@ -365,7 +365,7 @@ export function TalkStage({
     }
   }
 
-  const short = who ? shortName(who).split(" ").pop() : "";
+  const short = who ? shortName(who) : "";
   // openers come from what *you* have been wondering, then a few that suit anyone
   const key = (short ?? "").toLowerCase();
   // a question *about* them becomes a question *to* them

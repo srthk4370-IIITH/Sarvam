@@ -1,9 +1,33 @@
-from fastapi import APIRouter
+import os
+import threading
+import time
+
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app import today
+from app import today, you, you_push
 
 router = APIRouter()
+
+
+def _push_loop() -> None:
+    while True:
+        time.sleep(300)
+        you_push.send_due()
+
+
+if os.getenv("PUSH_SCHEDULER") == "1":  # one instance only; off by default
+    threading.Thread(target=_push_loop, name="push-scheduler", daemon=True).start()
+
+
+class PushTime(BaseModel):
+    time: str
+
+
+@router.post("/today/push/time")
+def push_time(req: PushTime, uid: str = Depends(you.user_id)) -> dict:
+    """R12: when the one daily push should arrive (IST)."""
+    return you_push.set_time(uid, req.time)
 
 
 class TodayRequest(BaseModel):

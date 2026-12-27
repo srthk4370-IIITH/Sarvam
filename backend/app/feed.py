@@ -121,6 +121,10 @@ def _post_slots(book: dict, position: int) -> list[dict]:
         if n >= 3:  # someone only mentioned in passing has nothing to post about
             ranked.append((n, p))
     ranked.sort(key=lambda x: -x[0])
+    # once pages have been attributed, only people with lines of their own post
+    if (store.read_sidecar(book["id"], "cast") or {}).get("pages"):
+        ranked = [(n, p) for n, p in ranked
+                  if _lines_of(book["id"], {x.lower() for x in [p["name"], *p.get("aliases", [])]}, cutoff, book)]
     return [{"book": book, "person": p, "cutoff": cutoff, "chapter": chapter, "view": view, "docs": docs}
             for _, p in ranked[:MAX_POSTS]]
 
@@ -137,6 +141,11 @@ def _lines_of(book_id: str, names: set[str], cutoff: int, book: dict) -> list[st
                 if psg["start"] + len(psg["sentences"]) - 1 <= cutoff:
                     found.append((psg["start"], s["text"]))
     return [t[:200] for _, t in sorted(found)[-8:]]
+
+
+def _says_something(text: str) -> bool:
+    """The model answers "…" for someone it has nothing on."""
+    return len(text) >= 12 and any(c.isalpha() for c in text)
 
 
 def _write_post(slot: dict) -> dict | None:
@@ -156,7 +165,7 @@ def _write_post(slot: dict) -> dict | None:
             f"Who you are so far: {person.get('about', '')}\n\nWhat has happened:\n{events}\n\nYour own words:\n{lines}\n\n"
             f"Passages that mention you:\n{passages}",
         ).get("text") or "").strip()
-        if not text or name.lower() in text.lower() or define.future_names(book, cutoff, text):
+        if not _says_something(text) or name.lower() in text.lower() or define.future_names(book, cutoff, text):
             return None
         if companion._spoiler_check(book, cutoff, text, [{"text": events}, *seen]):
             return None
@@ -173,7 +182,7 @@ def _posts(slots: list[dict]) -> list[dict]:
     found: list[dict | None] = []
     for s, key in zip(slots, keys):
         p = state.load(s["book"]["id"]).get("posts", {}).get(key)
-        found.append(p if p and p["position"] <= s["cutoff"] else None)
+        found.append(p if p and p["position"] <= s["cutoff"] and _says_something(p["text"]) else None)
     missing = [i for i, p in enumerate(found) if p is None]
     if missing:
         with ThreadPoolExecutor(max_workers=MAX_POSTS) as pool:

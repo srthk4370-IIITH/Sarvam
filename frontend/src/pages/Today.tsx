@@ -1,7 +1,12 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { call, send, youApi, type Profile } from "@/lib/api-you";
+import { fictionApi, type MemoryItem } from "@/lib/api-fiction";
+import { named } from "@/features/registry";
+import { countParts, useBrainCount } from "@/brain/useBrainCount";
+import { Skel } from "@/brain/Skel";
 import { api, type BookContents } from "@/lib/api";
 import { Cover } from "@/ui/Cover";
 import { Feed } from "./Feed";
@@ -9,7 +14,7 @@ import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
 import { useShell } from "@/shell/Shell";
 import { Count, Scramble } from "@/ui/fx";
-import { Ink, cx, softSpring, spring } from "@/ui/kit";
+import { Button, cx, softSpring, spring } from "@/ui/kit";
 
 type LastRoom = { scene?: { place?: string; time?: string; mood?: string }; present?: string[]; chapter?: string };
 
@@ -148,6 +153,58 @@ function DriftingShelf({ books }: { books: { id: string; title: string; author: 
   );
 }
 
+/** R19 and R16: what you carry from the book you're in, and the words due for review. */
+function Carrying({ bookId, position }: { bookId: string; position: number }) {
+  const count = useBrainCount(bookId, position);
+  const [words, setWords] = useState<MemoryItem[]>([]);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    fictionApi.words(bookId, true).then((r) => setWords(r.words)).catch(() => {});
+  }, [bookId]);
+  const Review = named("WordReview");
+  const word = words[0];
+  const answer = (remembered: boolean) => {
+    fictionApi.reviewWord(bookId, word.id, remembered).catch(() => {});
+    setShown(false);
+    setWords((w) => w.slice(1));
+  };
+  const parts = count ? countParts(count).filter((p) => p.n > 0) : [];
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      {parts.length > 0 && (
+        <Link to={`/read/${bookId}/brain`} className="block rounded-3xl border border-maroon-3/25 p-5 hover:border-maroon-3">
+          <span className="readout text-maroon-3">YOUR BRAIN SO FAR</span>
+          <span className="mt-2 block font-serif text-xl text-ivory">{parts.map((p) => `${p.n} ${p.label}`).join(" · ")} →</span>
+        </Link>
+      )}
+      {word && (
+        <div className="rounded-3xl border border-line bg-room-2/60 p-5">
+          <span className="readout">WORDS TO REVIEW · {words.length}</span>
+          {Review ? (
+            <Review bookId={bookId} book={null} position={position} chapter={0} page={0} language="en-IN" onJump={() => {}} onClose={() => {}} />
+          ) : (
+            <>
+              <p className="mt-2 font-serif text-2xl text-ivory">{word.front}</p>
+              {word.context && <p className="mt-1 font-serif text-ivory-3 italic">{word.context}</p>}
+              {shown ? (
+                <>
+                  <p className="mt-2 font-serif text-ivory-2">{word.back}</p>
+                  <div className="mt-3 flex gap-2">
+                    <Button tone="wax" onClick={() => answer(true)}>I knew it</Button>
+                    <Button onClick={() => answer(false)}>Not yet</Button>
+                  </div>
+                </>
+              ) : (
+                <Button className="mt-3" onClick={() => setShown(true)}>Show meaning</Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Today (PRD 6.3): one door back into the book, told rather than tiled. A hero with the book you left
  * floating in the room, then the evening in sentences: how long you have, what you were wondering, what is
@@ -167,8 +224,27 @@ export function Today() {
     }
   }, [last]);
 
+  // what they told us, and how far they have really read (opening a book isn't reading it)
+  const [me, setMe] = useState<Profile | null>(null);
+  const [read, setRead] = useState<number | null>(null);
+  useEffect(() => {
+    youApi.profile().then(setMe).catch(() => {});
+    youApi.stats().then((s) => setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0)).catch(() => {});
+    const reminder = local.get<{ on: boolean; time: string } | null>("reminder", null);
+    if (reminder?.on) call("/today/push/time", send("POST", { time: reminder.time })).catch(() => {});
+    // on the second day, ask what they're reading for
+    const day = new Date().toDateString();
+    const first = local.get<string>("first-day", "");
+    if (!first) local.set("first-day", day);
+    else if (first !== day) {
+      // MOUNT: maybeAsk("goal")
+    }
+  }, [last]);
+
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
-  const progress = book && last ? last.spot.position / Math.max(book.total_positions, 1) : 0;
+  const progress = read ?? 0;
+  const goal = me?.onboarded_by === "voice" || me?.onboarded_by === "typed" ? me.daily_goal_minutes : 0; // the default goal isn't something they told us
+  const told = goal ? `${goal} minutes tonight${me?.city ? ` in ${me.city}` : ""}? Here's a short start.` : "";
 
   // hero motion: cursor tilt and scroll-away
   const hero = useRef<HTMLDivElement>(null);
@@ -207,11 +283,11 @@ export function Today() {
                 <Words
                   delay={0.7}
                   className="mt-10 max-w-xl font-serif text-2xl leading-snug text-ivory-2 sm:text-3xl"
-                  parts={["Pick a book from the shelf. The room will remember where you stopped, who was there, and what you were wondering."]}
+                  parts={[told ? `${told} ` : "", "The room will remember where you stopped, who was there, and what you were wondering."]}
                 />
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.6 }} className="mt-10 flex items-center gap-4">
                   <Magnetic onClick={() => nav("/library")} className="group inline-flex items-center gap-2 rounded-full bg-maroon px-7 py-3.5 text-base text-ivory shadow-[0_0_40px_-8px_rgba(226,100,120,0.7)] hover:bg-maroon-2">
-                    Go to the shelf <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                    Pick your first book <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                   </Magnetic>
                   {books && books.length > 0 && <span className="readout">{books.length} BOOKS WAITING</span>}
                 </motion.div>
@@ -230,8 +306,9 @@ export function Today() {
                   ]}
                 />
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="readout mt-4">
-                  <Count value={Math.round(progress * 100)} className="text-ivory" />% THROUGH{book?.author ? ` · ${book.author.toUpperCase()}` : ""}
+                  <Count value={Math.round(progress * 100)} className="text-ivory" />% READ{book?.author ? ` · ${book.author.toUpperCase()}` : ""}
                 </motion.div>
+                {told && <p className="mt-2 font-serif text-lg text-ivory-2">{told}</p>}
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.7 }} className="mt-10">
                   <Magnetic onClick={() => nav(`/read/${last.bookId}`)} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-maroon px-8 py-4 text-base text-ivory shadow-[0_0_50px_-8px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
                     <motion.span aria-hidden className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 2.5, ease: "easeInOut" }} />
@@ -260,7 +337,7 @@ export function Today() {
             )}
           </motion.div>
 
-          {last ? book ? <FloatingBook book={book} progress={progress} mx={smx} my={smy} scroll={scrollYProgress} /> : <Ink /> : books && books.length > 0 && <DriftingShelf books={books} />}
+          {last ? book ? <FloatingBook book={book} progress={progress} mx={smx} my={smy} scroll={scrollYProgress} /> : <Skel lines={6} className="mx-auto w-52" /> : books && books.length > 0 && <DriftingShelf books={books} />}
         </div>
 
         {/* scroll cue */}
@@ -271,6 +348,7 @@ export function Today() {
       </section>
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24 sm:px-10">
+        {last && <Carrying bookId={last.bookId} position={last.spot.position} />}
         <Feed />
       </div>
     </div>

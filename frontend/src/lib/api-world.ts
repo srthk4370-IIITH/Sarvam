@@ -4,11 +4,12 @@
  * on the backend; callers treat a 404 as "not built yet" (isComingSoon) and fall back.
  */
 import { API, ApiError, type BrainView } from "@/lib/api";
+import { identityHeaders } from "@/lib/api-you";
 
 async function get<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, init);
+    res = await fetch(`${API}${path}`, { ...init, headers: await identityHeaders(init?.headers) });
   } catch {
     throw new ApiError("Can't reach the server. Is the backend running?", 0);
   }
@@ -53,6 +54,7 @@ export type Moment =
   | { kind: "wrap_up"; prompt?: string }
   | { kind: null | "none" };
 
+export type BrainCount = { people: number; places: number; threads: number; bonds: number; working?: boolean };
 export type RegistryFeature = {
   feature: string;
   prd?: string;
@@ -82,5 +84,6 @@ export const worldApi = {
     get<Moment>(`/books/${id}/moment?position=${position}&event=chapter_end`),
   registry: () => get<Registry>("/traits/registry"),
   traits: (id: string, chapter: number) => get<ChapterTraits>(`/books/${id}/traits?chapter=${chapter}`),
+  brainCount: (id: string, position: number) => get<BrainCount>(`/books/${id}/brain/count?position=${position}`),
   health: () => get<{ ok?: boolean; status?: string }>("/health"),
 };

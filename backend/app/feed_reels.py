@@ -62,7 +62,7 @@ def _open_reel(view: forum.View, post: dict, comments: list[dict], w: dict) -> d
             "by": shaped["author"], "post_id": post["id"], "score": shaped["score"], "my_vote": shaped["my_vote"],
             "comments": shaped["comments"], "replies": replies, "sealed_replies": sealed_replies, "sealed": False,
             "your_chapter": view.sealer.chapter(w["work_id"])}
-    if theory and "?" in title + body:
+    if theory:
         votes = post.get("votes", {}).values()
         reel["poll"] = {"up": sum(v > 0 for v in votes), "down": sum(v < 0 for v in votes)}
     return reel
@@ -130,4 +130,8 @@ def mix(queues: dict[str, list[dict]], page: int) -> list[dict]:
             if len(out) >= page:
                 break
             out.append(next(q for q in queues.values() if q).pop(0))
+    # never lead with a locked reel
+    first = next((i for i, r in enumerate(out) if not r.get("sealed")), 0)
+    if first:
+        out.insert(0, out.pop(first))
     return out

@@ -7,11 +7,13 @@ the reader's position.
 
 from __future__ import annotations
 
+import logging
 import threading
 
 from app import graph, store
 from app.sarvam import client as sarvam
 
+log = logging.getLogger(__name__)
 _locks: dict[str, threading.Lock] = {}
 
 
@@ -230,6 +232,78 @@ def _build(book_id: str, upto_chapter: int) -> dict:
     return brain
 
 
+# ---------- the chapter being read, up to the reader's line ----------
+PARTIAL_STEP = 15  # sentences: one extra read per step, kept
+_partial_threads: dict[str, threading.Thread] = {}
+
+
+def _partial_cut(book: dict, position: int) -> tuple[dict, int] | None:
+    """(chapter, last sentence to read) for an unfinished chapter; None when there is nothing to add."""
+    for ch in book["chapters"][_first_story_chapter(book):]:
+        if ch["start"] <= position < ch["end"] - 1 and ch["passages"]:
+            n = position - ch["start"] + 1
+            n -= n % PARTIAL_STEP
+            return (ch, ch["start"] + n - 1) if n else None
+    return None
+
+
+def build_partial(book_id: str, position: int) -> None:
+    """Events and open questions from the current chapter, reading nothing past the reader's line."""
+    book = store.get_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    cut = _partial_cut(book, position)
+    if cut is None:
+        return
+    ch, upto = cut
+    key = f"{ch['index']}:{upto}"
+    if key in book.get("brain", {}).get("partial", {}):
+        return
+    text = " ".join(s for p in ch["passages"] for i, s in enumerate(p["sentences"]) if p["start"] + i <= upto)
+    data = sarvam.chat_json(SYSTEM, f"Chapter title: {ch['title']}\n\nThe chapter so far (unfinished):\n{text[-MAX_CHAPTER_CHARS:]}")
+    found = {
+        "chapter": ch["index"], "upto": upto, "end": ch["end"] - 1,
+        "events": [e["summary"] for e in _items(data, "events", "summary") if e.get("summary")][:6],
+        "threads": [t["question"] for t in _items(data, "threads", "question") if t.get("question")][:4],
+    }
+    with _locks.setdefault(book_id, threading.Lock()):
+        brain = store.get_book(book_id).get("brain") or {"chapters_done": [], "people": {}, "places": {}, "events": [], "threads": []}
+        brain.setdefault("partial", {})[key] = found
+        store.update_key(book_id, "brain", brain)
+
+
+def ensure_partial(book_id: str, position: int) -> bool:
+    """Start build_partial in the background if this stretch isn't read yet. True while it's working."""
+    t = _partial_threads.get(book_id)
+    if t and t.is_alive():
+        return True
+    book = store.get_book(book_id)
+    cut = book and _partial_cut(book, position)
+    if not cut or f"{cut[0]['index']}:{cut[1]}" in book.get("brain", {}).get("partial", {}):
+        return False
+
+    def run() -> None:
+        try:
+            build_partial(book_id, position)
+        except Exception:  # the finished-chapter Brain still works; next visit retries
+            log.warning("partial brain read failed", exc_info=True)
+
+    t = threading.Thread(target=run, name=f"brain-partial-{book_id}", daemon=True)
+    _partial_threads[book_id] = t
+    t.start()
+    return True
+
+
+def _partials(brain: dict, position: int) -> list[dict]:
+    # a partial read stays until the full chapter has been built, so counts never drop at a chapter's end
+    """The furthest safe partial read of each chapter the reader hasn't finished."""
+    best: dict[int, dict] = {}
+    for p in (brain.get("partial") or {}).values():
+        if p["upto"] <= position and (position < p["end"] or p["chapter"] not in brain["chapters_done"]) and p["upto"] >= best.get(p["chapter"], p)["upto"]:
+            best[p["chapter"]] = p
+    return list(best.values())
+
+
 def view(book_id: str, position: int) -> dict:
     """Spoiler wall layer 1: only what the reader could know at `position`."""
     book = store.get_book(book_id)
@@ -244,15 +318,18 @@ def view(book_id: str, position: int) -> dict:
             continue
         notes = [n for n in p["notes"] if n["pos"] <= position]
         people.append({"name": p["name"], "aliases": p["aliases"], "about": notes[-1]["text"] if notes else "", "first_chapter": p["first_chapter"]})
+    now = _partials(brain, position)
     return {
         "built_chapters": sorted(brain["chapters_done"]),
         "people": people,
         "places": [pl for pl in brain["places"].values() if pl["first_pos"] <= position],
-        "events": [e for e in brain["events"] if e["pos"] <= position],
+        # partial items go last, so the indexes of finished-chapter events stay put
+        "events": [e for e in brain["events"] if e["pos"] <= position]
+        + [{"summary": s, "pos": p["upto"], "chapter": p["chapter"], "partial": True} for p in now for s in p["events"]],
         "threads": [
             {"question": t["question"], "chapter": t["chapter"], "position": t["pos"], "resolved": t["resolved_pos"] is not None and t["resolved_pos"] <= position}
             for t in brain["threads"] if t["pos"] <= position
-        ],
+        ] + [{"question": q, "chapter": p["chapter"], "position": p["upto"], "resolved": False} for p in now for q in p["threads"]],
     }
 
 
