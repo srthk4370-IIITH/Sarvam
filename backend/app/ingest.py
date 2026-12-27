@@ -54,7 +54,32 @@ def _paragraphs(text: str) -> list[str]:
     return paras
 
 
+def _drop_contents(paragraphs: list[str]) -> list[str]:
+    """Remove a printed table of contents, whose entries would otherwise be read as chapter headings.
+
+    The list is the run of short lines after "Contents"; the book's own text starts again where an entry
+    repeats (the first real heading), or, failing that, at the last line of the run.
+    """
+    def key(p: str) -> str:
+        return re.sub(r"\W+", "", p).lower()
+
+    for i, p in enumerate(paragraphs):
+        if key(p) not in ("contents", "tableofcontents"):
+            continue
+        seen: set[str] = set()
+        j = i + 1
+        while j < len(paragraphs) and len(paragraphs[j]) < 80 and key(paragraphs[j]) not in seen:
+            seen.add(key(paragraphs[j]))
+            j += 1
+        if j < len(paragraphs) and key(paragraphs[j]) not in seen:
+            j -= 1  # ran into body text: the last short line is its heading
+        if j - i > 3:
+            return paragraphs[:i] + paragraphs[j:]
+    return paragraphs
+
+
 def _split_by_headings(paragraphs: list[str], default_title: str) -> list[RawChapter]:
+    paragraphs = _drop_contents(paragraphs)
     is_heading = _is_heading
     if sum(1 for p in paragraphs if _is_heading(p)) < 2 and sum(1 for p in paragraphs if BARE_NUM_RE.match(p)) >= 3:
         is_heading = lambda p: bool(BARE_NUM_RE.match(p))  # noqa: E731  (numbered poems or sections)
@@ -172,6 +197,35 @@ def parse_epub(data: bytes, title: str) -> tuple[list[RawChapter], str | None, s
     )
 
 
+SMALL_WORDS = {"a", "an", "and", "at", "for", "from", "in", "of", "on", "or", "the", "to", "with"}
+ROMAN_RE = re.compile(r"(?=[IVXLCDM])M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
+
+
+def clean_title(title: str) -> str:
+    """A chapter heading fit to show: no stray brackets or trailing dots, ALL CAPS turned into title case."""
+    t = re.sub(r"\s+", " ", title).strip()
+    for opening, closing in ("[]", "()"):
+        while t.count(closing) > t.count(opening):
+            i = t.rindex(closing)
+            t = t[:i] + t[i + 1:]
+        while t.count(opening) > t.count(closing):
+            i = t.index(opening)
+            t = t[:i] + t[i + 1:]
+    t = t.strip().rstrip(" .:;,_-\u2013\u2014").strip()
+    if not t or t != t.upper():  # already mixed case, or a script without capitals
+        return t or title.strip()
+
+    def word(m: re.Match) -> str:
+        w = m.group(0)
+        if ROMAN_RE.fullmatch(w):
+            return w
+        if m.start() and w.lower() in SMALL_WORDS and t[: m.start()].rstrip()[-1:] not in ".:\u2014-":
+            return w.lower()
+        return w[0] + w[1:].lower()
+
+    return re.sub(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*", word, t)
+
+
 def split_sentences(paragraph: str) -> list[str]:
     return [s.strip() for s in SENTENCE_RE.split(paragraph) if s.strip()]
 
@@ -201,7 +255,7 @@ def build_book(raw: list[RawChapter]) -> dict:
         chapters.append(
             {
                 "index": c_idx,
-                "title": ch.title,
+                "title": clean_title(ch.title),
                 "start": passages[0]["start"] if passages else position,
                 "end": position,
                 "passages": passages,

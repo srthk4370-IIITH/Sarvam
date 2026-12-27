@@ -1,6 +1,10 @@
 """Full cast voices (PRD F1 / 2.6): who says what on a page, and the page read by a cast of Bulbul voices."""
 
-from fastapi import APIRouter, HTTPException
+import base64
+import json
+
+from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import cast as cast_mod
@@ -42,7 +46,43 @@ class CastAudioRequest(BaseModel):
 
 @router.post("/books/{book_id}/cast-audio")
 def cast_audio(book_id: str, req: CastAudioRequest) -> dict:
-    """Ordered clips [{speaker, voice, text, audio (base64 WAV)}]; play them in order."""
+    """Ordered clips [{index, speaker, voice, text, audio (base64 WAV), passage_start, sentence, sentences}]."""
     if req.language is not None and req.language not in models.NARRATOR_VOICES:
         raise HTTPException(400, f"Language {req.language} is not supported yet.")
     return _run(cast_mod.cast_audio, book_id, req.chapter, req.page, req.language, req.pace)
+
+
+@router.post("/books/{book_id}/cast-audio/stream")
+def cast_audio_stream(book_id: str, req: CastAudioRequest) -> StreamingResponse:
+    """The same clips as NDJSON, one line as soon as each is ready, then {"done": true, "total": N}
+    or {"error": "...", "status": 402|502}."""
+    if req.language is not None and req.language not in models.NARRATOR_VOICES:
+        raise HTTPException(400, f"Language {req.language} is not supported yet.")
+    lines = _run(cast_mod.cast_audio_stream, book_id, req.chapter, req.page, req.language, req.pace)
+    return StreamingResponse((json.dumps(x, ensure_ascii=False) + "\n" for x in lines),
+                             media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/books/{book_id}/voices")
+def voices(book_id: str, language: str | None = None, position: int | None = None) -> dict:
+    """{language, narrator, characters: [{name, voice, gender, age, swapped, sample_url}], pool}."""
+    return _run(cast_mod.voice_list, book_id, language, position)
+
+
+class VoiceSwap(BaseModel):
+    language: str
+    character: str
+    voice: str | None = None  # None: back to the cast's own pick
+
+
+@router.post("/books/{book_id}/voices")
+def set_voice(book_id: str, req: VoiceSwap) -> dict:
+    return _run(cast_mod.set_voice, book_id, req.language, req.character, req.voice)
+
+
+@router.get("/voices/sample")
+def voice_sample(voice: str, language: str) -> Response:
+    """A short WAV of one voice, for the swap screen."""
+    audio = _run(cast_mod.sample, voice, language)
+    return Response(base64.b64decode(audio), media_type="audio/wav", headers={"Cache-Control": "max-age=86400"})
