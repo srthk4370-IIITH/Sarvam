@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { youApi } from "@/lib/api-you";
 import { fictionApi } from "@/lib/api-fiction";
 import { Block, BookQuote, Button, Card, Empty, Field, Kicker, Loaded, Outside, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
@@ -10,6 +11,20 @@ const KEY = "reader_city";
 export default function ThenVsCity({ bookId, chapter, position }: FeatureProps) {
   const [city, setCity] = useState(() => localStorage.getItem(KEY) ?? "");
   const [asked, setAsked] = useState(() => localStorage.getItem(KEY) ?? "");
+  useEffect(() => {
+    if (localStorage.getItem(KEY)) return;
+    let alive = true;
+    youApi.profile().then((p) => {
+      const c = (p as { city?: string | null }).city;
+      if (!alive || !c) return;
+      setCity(c);
+      setAsked(c);
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // MOUNT: maybeAsk("city")
   const go = () => {
     const c = city.trim();
     if (!c) return;
@@ -52,7 +67,7 @@ function Pairs({ bookId, chapter, position, city }: { bookId: string; chapter: n
             ))}
           </div>
         ) : (
-          <Empty>No customs in this chapter to compare.</Empty>
+          <Empty>Nothing to compare in what you've read of this chapter. Try again a few pages on.</Empty>
         )
       }
     </Loaded>

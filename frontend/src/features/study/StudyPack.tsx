@@ -14,7 +14,9 @@ export default function StudyPack({ bookId, position, chapter, language, onJump 
   const [tab, setTab] = useState<Tab>("formulas");
   return (
     <Loaded state={pack} label="Reading the chapter for its formulas and ideas…">
-      {(p) => (
+      {(p) => !(p.formulas.length + p.concepts.length + p.flashcards.length + p.practice.length + p.quiz.length) ? (
+        <Empty>Your study pack builds itself as you read. Finish a little more of this chapter.</Empty>
+      ) : (
         <div className="space-y-4">
           <div>
             <Kicker>{p.complete ? "From what you've read" : "So far, from what you've read"}</Kicker>

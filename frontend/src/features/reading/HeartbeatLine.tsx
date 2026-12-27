@@ -14,7 +14,7 @@ export default function HeartbeatLine({ bookId, position, onJump }: FeatureProps
     <Loaded state={state} label="taking the pulse of today's pages…">
       {(d) => {
         const pts = d.points.filter((p) => p.position <= position);
-        if (!pts.length) return <Empty>{d.message ?? "Nothing read today yet. The line starts with your first page."}</Empty>;
+        if (!pts.length) return <Empty>Today's heartbeat draws itself as you turn pages.</Empty>;
         const x = (i: number) => (i / Math.max(pts.length - 1, 1)) * (W - 8) + 4;
         const y = (t: number) => H - 8 - t * (H - 16);
         const peak = d.peak && d.peak.position <= position ? d.peak : null;

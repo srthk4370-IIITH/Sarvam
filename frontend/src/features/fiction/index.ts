@@ -11,7 +11,8 @@ const Background = lazy(() => import("./Background"));
 const ThenAndNow = lazy(() => import("./ThenAndNow"));
 const AuthorCard = lazy(() => import("./AuthorCard"));
 const ThenVsCity = lazy(() => import("./ThenVsCity"));
-const WordBank = lazy(() => import("./WordBank"));
+import WordBank from "./WordBank";
+import KeepWord from "./KeepWord";
 const BookClub = lazy(() => import("./BookClub"));
 const HotSeat = lazy(() => import("./HotSeat"));
 const ChapterNaming = lazy(() => import("./ChapterNaming"));
@@ -19,12 +20,13 @@ import CliffBookmark from "./CliffBookmark";
 const RevealReactions = lazy(() => import("./CharacterMoments"));
 const Forecasts = lazy(() => import("./Forecasts"));
 const KidsNarration = lazy(() => import("./KidsNarration"));
-const Storyteller = lazy(() => import("./Storyteller"));
+import Storyteller from "./Storyteller";
 const ReadAlong = lazy(() => import("./ReadAlong"));
 const SoundTaps = lazy(() => import("./SoundTaps"));
 
 export { RevealMoment } from "./CharacterMoments";
 export { saveCliff } from "./CliffBookmark";
+export { WordBank as WordReview, Storyteller };
 
 export const features: FeatureDef[] = [
   { id: "clue_board", prd: "M1", title: "Clue tracker", blurb: "Pin what feels off and see it laid along the book.", surface: "desk", genres: ["fiction"], keywords: ["mystery","clues","detective"], icon: Pin, component: ClueBoard },
@@ -37,6 +39,7 @@ export const features: FeatureDef[] = [
   { id: "then_and_now", prd: "C3", title: "Then and now", blurb: "Old money and measures in today's terms.", surface: "line", genres: ["fiction"], keywords: ["classic","money","rupees","convert"], icon: IndianRupee, component: ThenAndNow },
   { id: "author_card", prd: "C4", title: "Author's world", blurb: "The time and place the author wrote from.", surface: "desk", genres: ["fiction"], keywords: ["classic","author","era"], icon: Feather, component: AuthorCard },
   { id: "then_vs_city", prd: "C5", title: "Then and your city", blurb: "This chapter's customs, found where you live.", surface: "desk", genres: ["fiction"], keywords: ["classic","city","customs"], icon: MapPin, component: ThenVsCity },
+  { id: "keep_word", prd: "C6", title: "Keep this word", blurb: "Keep a word from this line; it comes back before you forget it.", surface: "line", genres: ["any"], keywords: ["word", "vocabulary", "keep"], icon: Layers, component: KeepWord },
   { id: "word_bank", prd: "C6", title: "Word bank", blurb: "The words you kept come back just before you forget them.", surface: "desk", genres: ["fiction"], keywords: ["classic","vocabulary","review","words"], icon: Layers, component: WordBank },
   { id: "book_club", prd: "F11", title: "Book club", blurb: "A fan, a critic and a theorist talk over what you just read.", surface: "desk", genres: ["fiction"], keywords: ["discuss","chat","voices"], icon: MessagesSquare, component: BookClub },
   { id: "hot_seat", prd: "T4", title: "Hot seat", blurb: "Ask two characters the same thing and hear them differ.", surface: "desk", genres: ["fiction"], keywords: ["character","talk","two"], icon: Armchair, component: HotSeat },

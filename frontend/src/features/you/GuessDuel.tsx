@@ -1,11 +1,13 @@
 import { motion } from "motion/react";
-import { Copy, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { errorText } from "@/lib/api";
 import { youApi, type Duel } from "@/lib/api-you";
+import { companionApi } from "@/lib/api";
+import { FromFriends, SendToFriends } from "./friends";
 import { local } from "@/lib/local";
 import type { FeatureProps } from "../types";
-import { Button, Card, Choice, ErrorLine, Field, Ink, Kicker, useLoad, spring } from "../kit";
+import { Button, Card, Choice, ErrorLine, Field, Ink, Kicker, useLoad, spring, cx } from "../kit";
 
 const SURE = [
   { id: "0.3", label: "A hunch" },
@@ -22,12 +24,12 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
     return code ? youApi.duel(code, position).catch(() => null) : null;
   }, [bookId]);
   const duel = state.data;
-  const [code, setCode] = useState("");
+  const [question, setQuestion] = useState("");
+  const sealed = useLoad(() => companionApi.envelopes(bookId, position).then((e) => e.filter((x) => x.status === "sealed")).catch(() => []), [bookId]);
   const [guess, setGuess] = useState("");
   const [sure, setSure] = useState("0.6");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   async function run(p: Promise<Duel>) {
     setBusy(true);
     setError("");
@@ -54,21 +56,24 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
     <div className="space-y-4">
       {!duel && (
         <>
-          <p className="font-serif text-lg text-ivory-2">Seal a guess about what is still open, and send a friend the code. No points; only who called it.</p>
-          {form(() => void run(youApi.createDuel({ book_id: bookId, position, guess: guess.trim(), confidence: Number(sure) })), "Seal and start")}
-          <Kicker>Or join one</Kicker>
-          <div className="flex gap-2">
-            <div className="flex-1"><Field value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="friend's code" /></div>
-            <Button disabled={busy || code.trim().length < 4} onClick={() => void run(youApi.duel(code.trim(), position))}>Open</Button>
-          </div>
+          <p className="font-serif text-lg text-ivory-2">Seal a guess and challenge a friend. No points; only who called it.</p>
+          {!!sealed.data?.length && (
+            <div className="space-y-1.5">
+              <Kicker>Duel on a guess you sealed, or on the open question at your page</Kicker>
+              {sealed.data.map((e) => (
+                <button key={e.id} aria-pressed={question === e.question} onClick={() => { const on = question !== e.question; setQuestion(on ? e.question : ""); setGuess(on ? e.guess : ""); }} className={cx("block w-full rounded-lg border px-3 py-2 text-left font-serif text-sm", question === e.question ? "border-maroon-3 bg-maroon/10 text-ivory" : "border-line-2 text-ivory-2")}>
+                  {e.question}
+                </button>
+              ))}
+            </div>
+          )}
+          {form(() => void run(youApi.createDuel({ book_id: bookId, position, guess: guess.trim(), confidence: Number(sure), question: question || undefined })), "Seal and start")}
+          <FromFriends kind="duel" bookId={bookId} verb="Open the duel" onOpen={(i) => void run(youApi.duel(i.code, position))} />
         </>
       )}
       {duel && (
         <>
-          <div className="flex items-center justify-between">
-            <button onClick={() => navigator.clipboard.writeText(duel.code).then(() => setCopied(true)).catch(() => {})} className="readout inline-flex items-center gap-1.5 hover:text-ivory"><Copy size={11} /> {copied ? "COPIED" : duel.code}</button>
-            <span className="readout">{duel.players} {duel.players === 1 ? "PLAYER" : "PLAYERS"}</span>
-          </div>
+          <p className="readout text-right">{duel.players} {duel.players === 1 ? "PLAYER" : "PLAYERS"}</p>
           {duel.locked ? (
             <Card><p className="flex gap-2 font-serif text-ivory-2"><Lock size={15} className="mt-1 shrink-0" />{duel.message ?? `This opens when you reach ${duel.where}.`}</p></Card>
           ) : (
@@ -97,6 +102,7 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
               {!duel.joined && !duel.open && form(() => void run(youApi.joinDuel(duel.code, position, guess.trim(), Number(sure))), "Seal mine")}
             </>
           )}
+          {!duel.open && <SendToFriends kind="duel" code={duel.code} label="Challenge a friend" />}
           <div className="flex gap-2">
             <Button disabled={busy} onClick={() => void run(youApi.duel(duel.code, position))}>Check again</Button>
             <Button tone="quiet" onClick={() => { local.set(key, ""); state.setData(null); }}>Another duel</Button>

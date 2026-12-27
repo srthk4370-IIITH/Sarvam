@@ -1,0 +1,48 @@
+import { useState } from "react";
+import { errorText } from "@/lib/api";
+import { abs, youApi, type CommutePack as Pack } from "@/lib/api-you";
+import { swReady } from "./sw";
+
+/** Download the next stretch; the state flips to "saving" on the very first press. */
+export function useOfflinePack(bookId: string, position: number, language: string) {
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [done, setDone] = useState(0);
+  const [state, setState] = useState<"idle" | "saving" | "ready">("idle");
+  const [error, setError] = useState("");
+
+  async function download() {
+    setError("");
+    setState("saving");
+    setDone(0);
+    setPack(null);
+    try {
+      const p = await youApi.commute(bookId, position, language);
+      setPack(p);
+      const urls = p.urls.map(abs);
+      await swReady();
+      const worker = navigator.serviceWorker?.controller;
+      if (worker) {
+        await new Promise<void>((resolve, reject) => {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = (e: MessageEvent<{ done?: number; finished?: boolean; error?: string }>) => {
+            if (e.data.error) reject(new Error(e.data.error));
+            if (typeof e.data.done === "number") setDone(e.data.done);
+            if (e.data.finished) resolve();
+          };
+          worker.postMessage({ type: "cache-pack", cache: p.cache_name, urls }, [ch.port2]);
+        });
+      } else {
+        const cache = await caches.open(p.cache_name);
+        for (let i = 0; i < urls.length; i++) {
+          await cache.add(urls[i]);
+          setDone(i + 1);
+        }
+      }
+      setState("ready");
+    } catch (e) {
+      setError(errorText(e, "Couldn't download the pack."));
+      setState("idle");
+    }
+  }
+  return { pack, done, state, error, download };
+}

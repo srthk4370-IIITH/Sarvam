@@ -11,11 +11,13 @@ const ResearchBehind = lazy(() => import("./ResearchBehind"));
 const Rulebook = lazy(() => import("./Rulebook"));
 import Takeaways from "./Takeaways";
 const Tellers = lazy(() => import("./Tellers"));
-const TryIt = lazy(() => import("./TryIt"));
+import TryIt from "./TryIt";
 const TheirWorld = lazy(() => import("./TheirWorld"));
 const WhereItHappened = lazy(() => import("./WhereItHappened"));
 
 export { DecisionMoment } from "./DecisionPoints";
+
+export { TryIt };
 
 export const features: FeatureDef[] = [
   { id: "life_timeline", prd: "B1", title: "Life thread", blurb: "See their life and people so far, and what age they are now.", surface: "brain", genres: ["life_history"], keywords: ["timeline", "people", "who is", "age"], icon: Milestone, component: LifeTimeline },

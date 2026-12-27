@@ -15,7 +15,9 @@ export default function SyncedNarration({ bookId, chapter, page, language, onJum
   const player = usePlayer();
   const { stop, setRate } = player;
   const [rate, setR] = useState<Rate>(() => local.get<Rate>("pace", "1"));
-  useEffect(() => setRate(Number(rate)), [rate, setRate]);
+  useEffect(() => {
+    setRate(Number(rate));
+  }, [rate, setRate]);
   useEffect(() => stop, [state.data, stop]);
   if (!bookId) return <Empty>Open a book to hear the page you are on.</Empty>;
   return (

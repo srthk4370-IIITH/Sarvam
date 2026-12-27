@@ -11,6 +11,7 @@ const GuessDuel = lazy(() => import("./GuessDuel"));
 import { NudgeToggle } from "./NudgeToggle";
 import { Onboarding } from "./Onboarding";
 import Recommend from "./Recommend";
+import OfflineTonightChip from "./OfflineTonightChip";
 import { SettingsSheet } from "./SettingsSheet";
 import { StreakPanel } from "./StreakChip";
 const TakeCard = lazy(() => import("./TakeCard"));
@@ -19,6 +20,7 @@ const VoiceNotes = lazy(() => import("./VoiceNotes"));
 
 export { Onboarding, SettingsSheet, EndOfBookMoment };
 export { StreakChip } from "./StreakChip";
+export { OfflineTonightChip, Recommend as GiftSealedLine };
 export { TodayEpisode, TodayQueue } from "./TodayCard";
 
 const any: FeatureDef["genres"] = ["any"];
@@ -31,13 +33,13 @@ export const features: FeatureDef[] = [
   { id: "streak", prd: "G3", title: "Reading streak", blurb: "Days you read, with freezes", surface: "you", genres: any, keywords: ["habit", "freeze"], icon: Flame, component: StreakPanel },
   { id: "nudge", prd: "G4", title: "Daily nudge", blurb: "One spoiler-free question a day", surface: "settings", genres: any, keywords: ["notification", "reminder"], icon: Bell, component: NudgeToggle },
   { id: "constellation", prd: "G6", title: "Constellation", blurb: "The people and ideas across your books", surface: "you", genres: any, keywords: ["sky", "library", "links"], icon: Sparkles, component: Constellation },
-  { id: "commute_pack", prd: "G8", title: "Commute pack", blurb: "Take the next stretch offline", surface: "you", genres: any, keywords: ["offline", "download", "metro"], icon: TrainFront, component: CommutePack },
+  { id: "commute_pack", prd: "G8", title: "Offline tonight", blurb: "Take the next stretch offline", surface: "you", genres: any, keywords: ["offline", "download", "metro", "commute"], icon: TrainFront, component: CommutePack },
   { id: "end_of_book", prd: "G10", title: "The last page", blurb: "What you carried, returned to you", surface: "moment", genres: any, keywords: ["ending", "finished"], icon: Moon, component: EndOfBookMoment },
   { id: "analogy", prd: "PE5", title: "In my world", blurb: "This idea, in terms of your own life", surface: "line", genres: any, keywords: ["analogy", "example", "explain"], icon: Lightbulb, component: AnalogyCard },
   { id: "take_card", prd: "SH1", title: "Take card", blurb: "Share a line with your take on it", surface: "line", genres: any, keywords: ["share", "quote", "card"], icon: Image, component: TakeCard },
   { id: "guess_duel", prd: "SH2", title: "Guess duel", blurb: "Seal guesses against a friend", surface: "desk", genres: any, keywords: ["friend", "predict", "bet"], icon: HelpCircle, component: GuessDuel },
-  { id: "voice_notes", prd: "SH3", title: "Margin voices", blurb: "Spoken notes that open at their page", surface: "desk", genres: any, keywords: ["note", "friend", "circle"], icon: MicVocal, component: VoiceNotes },
-  { id: "recommend", prd: "SH4", title: "Pass it on", blurb: "Recommend with a sealed question inside", surface: "you", genres: any, keywords: ["recommend", "gift", "code"], icon: Gift, component: Recommend },
+  { id: "voice_notes", prd: "SH3", title: "Voice notes that wait", blurb: "Spoken notes that open at their page", surface: "desk", genres: any, keywords: ["note", "friend", "circle", "margin voices"], icon: MicVocal, component: VoiceNotes },
+  { id: "recommend", prd: "SH4", title: "Gift a sealed line", blurb: "Give a book with a line that opens when they reach it", surface: "you", genres: any, keywords: ["recommend", "gift", "pass it on"], icon: Gift, component: Recommend },
   { id: "settings", prd: "PE3", title: "Settings", blurb: "Languages, help, accessibility, your data", surface: "settings", genres: any, keywords: ["language", "accessibility", "large text", "erase", "age", "help dial"], icon: Settings, component: SettingsFeature },
 ];
 export { useReadingTracker } from "./useReadingTracker";

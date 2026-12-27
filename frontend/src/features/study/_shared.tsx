@@ -42,6 +42,7 @@ export function Wait({ state, steps }: { state: { busy: boolean; error: string; 
     const t = setInterval(() => setI((n) => Math.min(n + 1, steps.length - 1)), 3000);
     return () => clearInterval(t);
   }, [state.busy, steps.length]);
+  // MOUNT: <StillThinking pending={state.busy} />
   if (state.busy) return <Ink label={steps[i]} />;
   if (state.error) return <ErrorLine onRetry={state.retry}>{state.error}</ErrorLine>;
   return null;

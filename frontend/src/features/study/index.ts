@@ -7,7 +7,7 @@ const ConfusionPins = lazy(() => import("./ConfusionPins"));
 const DebateAuthor = lazy(() => import("./DebateAuthor"));
 const ExamMode = lazy(() => import("./ExamMode"));
 const Explainer = lazy(() => import("./Explainer"));
-const GuessNextStep = lazy(() => import("./GuessNextStep"));
+import GuessNextStep from "./GuessNextStep";
 import LineStudy, { ManyReadings } from "./LineStudy";
 const MindShift = lazy(() => import("./MindShift"));
 const MorningLine = lazy(() => import("./MorningLine"));
@@ -16,9 +16,13 @@ const PlayRoles = lazy(() => import("./PlayRoles"));
 import Recital from "./Recital";
 const ShakyMap = lazy(() => import("./ShakyMap"));
 import Steelman from "./Steelman";
-const StudyPack = lazy(() => import("./StudyPack"));
+import StudyPack from "./StudyPack";
 const TeachKid = lazy(() => import("./TeachKid"));
 const ThinkersTable = lazy(() => import("./ThinkersTable"));
+
+import SitWithLine from "./SitWithLine";
+import ExamToggle from "./ExamToggle";
+export { StudyPack, GuessNextStep, SitWithLine, ExamToggle };
 
 const features: FeatureDef[] = [
   { id: "shaky_map", prd: "A6", title: "Shaky map", blurb: "See which ideas really stayed with you", surface: "brain", genres: ["academic"], keywords: ["concepts", "understand", "test myself"], icon: Waves, component: ShakyMap },
@@ -34,6 +38,7 @@ const features: FeatureDef[] = [
   { id: "teach_kid", prd: "A3", title: "Teach the curious kid", blurb: "Explain it to Mini and find what you missed", surface: "desk", genres: ["academic"], keywords: ["mini", "explain"], icon: Smile, component: TeachKid },
   { id: "confusion_pin", prd: "A4", title: "?? Confusion pin", blurb: "Mark what lost you; the book may clear it up", surface: "line", genres: ["academic"], keywords: ["confused", "stuck", "doubt"], icon: CircleHelp, component: ConfusionPins },
   { id: "exam_mode", prd: "A5", title: "Exam mode", blurb: "Spacing planned back from your test date", surface: "desk", genres: ["academic"], keywords: ["test", "revision", "schedule"], icon: CalendarClock, component: ExamMode },
+  { id: "sit_with_line", prd: "P2", title: "Sit with a line", blurb: "One line from your page, and time to stay on it", surface: "desk", genres: ["poetry_plays"], keywords: ["poem", "slow", "stay"], icon: BookHeart, component: SitWithLine },
   { id: "line_meanings", prd: "P1", title: "What this line holds", blurb: "Plain sense, tone and hard words of a line", surface: "line", genres: ["poetry_plays"], keywords: ["meaning", "poetry"], icon: BookOpenText, component: LineStudy },
   { id: "many_readings", prd: "P2", title: "Many readings", blurb: "Several ways to read a line; choose yours or write one", surface: "line", genres: ["poetry_plays"], keywords: ["interpretation"], icon: BookOpenText, component: ManyReadings },
   { id: "recital", prd: "P1", title: "Recital", blurb: "Hear the poem read slowly", surface: "desk", genres: ["poetry_plays"], keywords: ["listen", "read aloud"], icon: Mic2, component: Recital },
