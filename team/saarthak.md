@@ -1,9 +1,10 @@
 # Saarthak
 
 ## Working on now
-- Build order to the beta deploy (21:00 27 Dec) on `saarthak/ideas`: R3 dynamic features next, then R6, R6a. Pass 1, R1, R2 done.
+- Beta deploy (Fly + Vercel) before 21:00 27 Dec; then FY1, LC1, CR1, MM1, V2, AN1.
 
 ## Done
+- 2026-12-27: R3 reader model, R6 Mongo + Neo4j live, V1 voice agent, IM1-IM5, SC1 score, SC2 narrators.
 - 2026-12-27: Pass 1 (84 features ported + registry), R1 living page, Brain as acts + thread board, R2 page engine (wisps, prefetch, mood narration).
 - 2026-12-27: Rewrote the frontend from scratch (Vite + React): reading room, moments, dossiers, flying envelope, command line, Book Brain with time scrubber.
 - 2026-12-26: Compiled `features.md` (all team + creative-agent features mapped to psychology).

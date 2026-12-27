@@ -136,3 +136,16 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** works. tsc + build pass; checked in Chrome (desk tools, moments, wisp ember incl. echo, Brain acts, hover cards, thread board, map). Spoiler eval 0 leaks / 28 asks (P&P). Most ported tools not yet opened against the live backend.
 - **Dead end:** uvicorn `--reload` on Windows stopped reloading; run without it and restart. A fresh backend process with `.env` MONGODB_URI fails "bad auth": start with `MONGODB_URI=` until the Atlas password is reset.
 - **Next:** R3 dynamic features (RM1-RM5), then R6, R6a, beta deploy by 21:00.
+
+## 2026-12-27 15:50 IST | Saarthak | R3, R6, R6a part 1 (voice agent, immersion fixes, score)
+- **Did:**
+  - R3: RM1-RM5 + animated "adapted" chips (`ui/Adapted.tsx`) + "How it reads you" (`pages/ReadsYou.tsx`).
+  - R6: data migrated to MongoDB (32 docs, 0 failed); server on Mongo + Neo4j; memory cache in `store_mongo.py`.
+  - V1 voice agent: `backend/app/agent.py`, `routes_agent.py`; `ui/VoiceAgent.tsx` (hold Space / orb / magic word), steps handled by reader, Brain, shell; "Ask Saathi" in the command line.
+  - IM1-IM5 in `reader/Moments.tsx`, `Conversations.tsx`, `ReaderPage.tsx`, `Leaf.tsx`, `lib/sound.ts` (onEnd).
+  - SC1 `backend/app/score.py` + `lib/score.ts`; SC2 genre narrators (`sarvam/models.py`, `cast.py`).
+  - Ask no longer waits for Brain builds; tolerant JSON (`client.extract_json`); fixed false "answers later" (spoiler check saw cut sources).
+- **Result:** works, checked in Chrome: agent opens tools, chains pin + page turn, answers "who is Darcy" in voice; listening highlight; margin moments/talk/answers; score endpoint 200 (audio not heard by me, no console errors). tsc + build pass.
+- **Dead end:** Mongo "bad auth" was a stale password in `.env`; fixed after reset. Chrome tool key presses don't reach the page; JS-dispatched keys do.
+- **Not tested:** real mic audio into `/agent/voice`, magic word in a real room, Hindi speech, auto page turn at the end of a page's audio.
+- **Next:** beta deploy (Fly + Vercel), then FY1, LC1, CR1, MM1, V2, AN1.

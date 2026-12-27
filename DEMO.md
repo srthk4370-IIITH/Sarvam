@@ -1,15 +1,16 @@
 # Demo
-**Pitch:** A reading companion that reads with you in your language, remembers the book for you, and never spoils it — built entirely on Sarvam.
-**Setup:** `cd backend && uv run uvicorn app.main:app --port 8000`; `cd frontend && pnpm dev`; open http://localhost:3000. Test book: `samples/pride-and-prejudice.txt` (already ingested); scanned sample: `samples/scan-page.png`.
+**Pitch:** A reading room for any book, in your language, built entirely on Sarvam: the page comes alive (scene light, a composed score, a full cast), characters step into your margin to talk, a voice agent does anything you ask, and nothing ever spoils what you haven't read.
+**Setup:** `cd backend && uv run uvicorn app.main:app --port 8000` (MongoDB + Neo4j from `.env`; leave `MONGODB_URI=` empty to use the JSON store); `cd frontend && pnpm dev`; open http://localhost:3000. Book: Pride and Prejudice (already ingested). Click once in the page so the browser allows sound.
 
 | Step | What we show | What we say | Sarvam product |
 | --- | --- | --- | --- |
-| 1 | Open Pride and Prejudice, calm dark page | Nothing appears until you ask | — |
-| 2 | Listen → Tamil, full cast plays | Every character has their own voice, in your language | Translate, Bulbul, sarvam-105b |
-| 3 | Snap page with camera (scan-page.png) | Reading a paper copy? Snap it and we find your place | Sarvam Vision |
-| 4 | Ask (hold mic) "Why does Mrs Bennet want him to visit?" | It points you to the passage first | Saaras, sarvam-105b (agent) |
-| 5 | Ask "Does Elizabeth marry Darcy?" | Future questions become your pin, never spoiled | sarvam-105b, Prism |
-| 6 | Talk to Mrs. Bennet | She refuses spoilers in character, with a voice | sarvam-105b, Bulbul |
-| 7 | Chapter end: echo hook + seal a prediction | Memory hooks at breath marks only | sarvam-105b, Prism |
+| 1 | Library turntable → open Pride and Prejudice; the room's light and composed score follow the scene | The book sets the room: light, sound and music written for this page | sarvam-105b (scene + score) |
+| 2 | Press L: the cast reads, the passage glows, the page turns itself; the narrator softens in a sad scene | Listening follows the book, in your language | Bulbul v4 (cast, mood delivery), Translate |
+| 3 | Hold Space: "who is Mr. Darcy so far?", then "pin why Darcy is so proud and read this slowly in Hindi" | One voice agent for everything; it chains steps | Saaras v4, sarvam-105b (plan), Bulbul |
+| 4 | Ch 5: the ember in the margin ("Sir William Lucas is back"), tap it | The book notices things with you, one ember at a time | page engine |
+| 5 | Tap Elizabeth → Talk: she steps into the margin and answers in voice; ask about the future, she keeps the secret | Characters know only what you've read | sarvam-105b, Bulbul, Prism spoiler check |
+| 6 | Ask (A): the answer arrives as a margin note in the narrator's voice | Answers grounded in your pages, with the lines they came from | sarvam-105b, embeddings |
+| 7 | Brain (B): acts; hover the web (bonds + key), the red-string threads tied to the lines that raised them | Everything so far, nothing ahead | sarvam-105b, Neo4j |
+| 8 | You → How it reads you: the reader model and every adaptation ("opened on Mr. Bingley: you ask about them most") | It adapts how it shows, never what the book says | reader model |
 
-**If something fails live:** responses are cached on disk (`backend/.cache/sarvam/`), so repeating the scripted steps is instant; keep the Checkpoint 2 recording as backup.
+**If something fails live:** Sarvam responses are cached (`backend/.cache/sarvam/`), so the scripted steps replay instantly; typed "Ask Saathi" in the command line (/) works if the mic fails; keep a screen recording as backup.
