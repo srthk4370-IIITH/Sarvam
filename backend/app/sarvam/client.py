@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -25,6 +27,36 @@ load_dotenv()
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "sarvam"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+log = logging.getLogger(__name__)
+FRIENDLY = "Couldn't prepare this. Try again in a moment."  # API error bodies are logged, never passed on
+
+# A per-request override of the reader's talk language (else their profile's chosen one is used).
+talk_language_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("talk_language", default=None)
+
+
+def talk_language() -> str | None:
+    """The language the current reader chose to talk in, if any."""
+    if talk_language_var.get():
+        return talk_language_var.get()
+    from app import user_state
+
+    uid = user_state.uid_var.get()
+    if not uid or uid.startswith("anon-"):
+        return None
+    try:
+        from app import memory
+
+        return memory.chosen_language(uid)
+    except Exception:
+        log.warning("talk language unavailable", exc_info=True)
+        return None
+
+
+def reply_language(requested: str | None = None) -> str:
+    """Every AI reply and voice follows the chosen talk language; otherwise what was asked for."""
+    return talk_language() or requested or "en-IN"
 
 
 class SarvamError(Exception):
@@ -75,7 +107,8 @@ def _with_retry(call: Callable[[], Any], attempts: int = 4) -> Any:
                 time.sleep(delay)
                 delay *= 2
                 continue
-            raise SarvamError(f"Sarvam API error {status}: {getattr(e, 'body', e)}", status) from e
+            log.warning("Sarvam API error %s: %s", status, getattr(e, "body", e))
+            raise SarvamError(FRIENDLY, status) from e
     raise SarvamError("Sarvam API kept failing after retries.")
 
 
@@ -141,9 +174,10 @@ def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: 
     return _cached("tts", payload, call)
 
 
-def speak(text: str, language: str, pace: float = 1.0, pitch: float | None = None, loudness: float | None = None,
+def speak(text: str, language: str | None = None, pace: float = 1.0, pitch: float | None = None, loudness: float | None = None,
           temperature: float | None = None, speaker: str | None = None) -> list[str]:
     """Read text aloud with Bulbul. Returns base64 WAV clips, one per chunk, in order."""
+    language = language or reply_language()
     speaker = speaker or models.NARRATOR_VOICES.get(language)
     if speaker is None:
         raise SarvamError(f"No narrator voice configured for {language}.")
@@ -225,6 +259,14 @@ def chat(messages: list[dict], model: str = models.LLM, tools: list[dict] | None
         return _get_client().chat.completions_v2(**kwargs).choices[0].message
 
     return _with_retry(call)
+
+
+def converse(messages: list[dict], system: str, language: str | None = None) -> str:
+    """A short conversational reply (sarvam-105b-conversations), in the reader's talk language."""
+    lang = language or reply_language()
+    msg = chat([{"role": "system", "content": f"{system}\nReply in the language with code {lang}."}, *messages],
+               model=models.LLM_CONVERSATIONS, max_tokens=1000, temperature=0.6)
+    return re.sub(r"<think>.*?</think>", "", msg.content or "", flags=re.DOTALL).strip()
 
 
 def parse_json(content: str | None) -> dict:
@@ -343,7 +385,8 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
                 time.sleep(delay)
                 delay *= 2
                 continue
-            raise SarvamError(f"Sarvam embeddings error {e.code}: {e.read()[:300]!r}", e.code) from e
+            log.warning("Sarvam embeddings error %s: %r", e.code, e.read()[:300])
+            raise SarvamError(FRIENDLY, e.code) from e
     raise SarvamError("Sarvam embeddings kept failing after retries.")
 
 
