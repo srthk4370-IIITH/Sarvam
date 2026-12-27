@@ -6,7 +6,7 @@ import { errorText } from "@/lib/api";
 import { CATEGORY_LABELS, catalogueApi, type CatalogueBook, type Category, type SuggestedReader } from "@/lib/api-catalogue";
 import { social } from "@/lib/api-social";
 import { Cameo } from "@/reader/People";
-import { Cover } from "@/ui/Cover";
+import { LitCover } from "@/ui/LitCover";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
 
 // Adding a book takes a while; it carries on if the reader switches tabs or searches again.
@@ -32,37 +32,18 @@ async function addBook(gid: number) {
   }
 }
 
-/** Gutenberg's auto-generated covers (coloured shapes) are exactly 200×300; real scans vary. Use our own cover for those. */
-const generated = (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.naturalWidth === 200 && e.currentTarget.naturalHeight === 300;
-
 function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
   const nav = useNavigate();
   const st = useAdding(b.gutenberg_id);
-  const [about, setAbout] = useState(false);
-  const [noImage, setNoImage] = useState(false);
   const id = st?.id ?? b.book_id;
   return (
     <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} whileHover={{ y: -6 }} className="flex w-44 shrink-0 snap-start flex-col">
-      <div className="relative h-64 overflow-hidden rounded-[6px] shadow-[0_18px_30px_-18px_rgba(0,0,0,0.9)]" onMouseEnter={() => setAbout(true)} onMouseLeave={() => setAbout(false)}>
-        <button type="button" onClick={() => setAbout((v) => !v)} aria-expanded={about} aria-label={`About ${b.title}`} className="block h-full w-full">
-          {b.cover && !noImage ? (
-            <img src={b.cover} alt="" loading="lazy" onError={() => setNoImage(true)} onLoad={(e) => generated(e) && setNoImage(true)} className="h-full w-full object-cover" />
-          ) : (
-            <Cover title={b.title} author={b.author} className="h-full w-full text-left" />
-          )}
-        </button>
-        <AnimatePresence>
-          {about && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setAbout(false)} className="absolute inset-0 overflow-y-auto bg-[rgba(14,5,8,0.94)] p-3 text-left">
-              <p className="font-serif text-[14px] leading-snug text-ivory">{b.title}</p>
-              <p className="mt-2 font-serif text-[13px] leading-relaxed text-ivory-2">{b.description || "The catalogue has no description for this one."}</p>
-              {b.description && <p className="readout mt-2 text-[8px]">{b.description_source === "ai" ? "AI DESCRIPTION" : "PROJECT GUTENBERG'S SUMMARY"}</p>}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      {/* the cover is an object in the room; the photo and the full description live on the book's page */}
+      <button type="button" onClick={() => nav(`/book/${b.gutenberg_id}`)} aria-label={`About ${b.title}`} className="block h-64 w-full">
+        <LitCover title={b.title} author={b.author} className="h-full w-full" />
+      </button>
       {b.category && <span className="readout mt-3 self-start rounded-full border border-maroon-3/40 px-2 py-0.5 text-[8.5px] text-maroon-3 uppercase">{CATEGORY_LABELS[b.category]}</span>}
-      <h4 className="mt-2 line-clamp-2 font-serif text-[16px] leading-tight text-ivory" title={b.title}>{b.title}</h4>
+      <button onClick={() => nav(`/book/${b.gutenberg_id}`)} className="mt-2 text-left"><h4 className="line-clamp-2 font-serif text-[16px] leading-tight text-ivory hover:text-maroon-3" title={b.title}>{b.title}</h4></button>
       {b.author && <p className="truncate text-xs text-ivory-3">{b.author}</p>}
       {why && b.why && <p className="mt-1.5 line-clamp-3 font-serif text-[13px] leading-snug text-ivory-2 italic">{b.why}</p>}
       <div className="mt-auto pt-3">
@@ -206,17 +187,15 @@ function Featured({ books }: { books: CatalogueBook[] }) {
   const [i, setI] = useState(0);
   const b = books[i % books.length];
   const st = useAdding(b.gutenberg_id);
-  const [noImage, setNoImage] = useState(false);
   const id = st?.id ?? b.book_id;
-  useEffect(() => setNoImage(false), [b.gutenberg_id]);
   return (
     <div className="relative mt-8 overflow-hidden rounded-3xl border border-line-2 bg-[radial-gradient(120%_120%_at_0%_0%,rgba(90,16,30,0.55),rgba(14,5,8,0.9)_60%)] p-8 sm:p-10">
       <div aria-hidden className="pointer-events-none absolute -right-32 -bottom-40 h-96 w-96 rounded-full bg-maroon/20 blur-3xl" />
       <AnimatePresence mode="wait">
         <motion.div key={b.gutenberg_id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={spring} className="relative grid items-center gap-8 sm:grid-cols-[200px_1fr] sm:gap-12">
           <motion.div initial={{ rotateY: -28, rotateZ: -2 }} animate={{ rotateY: -14, rotateZ: -2 }} whileHover={{ rotateY: 0, rotateZ: 0, y: -6 }} transition={spring} style={{ perspective: 900 }} className="mx-auto w-40 sm:w-full">
-            <div className="aspect-[2/3] overflow-hidden rounded-[6px] shadow-[0_40px_70px_-25px_rgba(0,0,0,1),0_0_50px_-20px_rgba(226,100,120,0.5)]">
-              {b.cover && !noImage ? <img src={b.cover} alt="" onError={() => setNoImage(true)} onLoad={(e) => generated(e) && setNoImage(true)} className="h-full w-full object-cover" /> : <Cover title={b.title} author={b.author} className="h-full w-full" />}
+            <div className="aspect-[2/3]">
+              <LitCover title={b.title} author={b.author} className="h-full w-full" depth={22} />
             </div>
           </motion.div>
           <div className="min-w-0">
@@ -235,6 +214,9 @@ function Featured({ books }: { books: CatalogueBook[] }) {
                   {st?.busy ? "Fetching the book…" : <><Plus size={14} /> Put it on my shelf</>}
                 </button>
               )}
+              <button onClick={() => nav(`/book/${b.gutenberg_id}`)} className="rounded-full border border-line-2 px-4 py-2.5 text-sm text-ivory-2 hover:border-maroon-3 hover:text-ivory">
+                Reviews and more
+              </button>
               {books.length > 1 && (
                 <button onClick={() => setI(i + 1)} className="rounded-full px-4 py-2.5 text-sm text-ivory-3 hover:text-ivory">
                   Something else →
