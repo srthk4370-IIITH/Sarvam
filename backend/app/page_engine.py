@@ -200,7 +200,10 @@ def _summary(book: dict, e: dict, position: int) -> str:
             ends = [x.end() for x in SENT_END.finditer(text)]
             a = max([x for x in ends if x <= m.start()], default=0)
             z = min([x for x in ends if x >= m.end()], default=len(text))
-            return text[a:z].strip()[:220]
+            quote = text[a:z].strip()
+            if len(quote) > 200:
+                quote = quote[:200].rsplit(" ", 1)[0] + "…"
+            return "\u201c" + quote + "\u201d"
     return ""
 
 

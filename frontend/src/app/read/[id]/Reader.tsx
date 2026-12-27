@@ -68,6 +68,7 @@ import { AmbientRoom, rimColour } from "@/components/living/AmbientRoom";
 import { useAtmosphere } from "@/components/living/useAtmosphere";
 import { LivingText } from "@/components/living/LivingText";
 import { PresenceCard } from "@/components/living/PresenceCard";
+import { getImpressions, type Impression } from "@/lib/api-genre";
 import { PresenceRail, PonderCard, WispEmber } from "@/components/living/Margins";
 
 type Panel = null | "brain" | "ask" | "talk" | "envelopes" | "hmm" | "menu" | "lens";
@@ -118,6 +119,11 @@ export function Reader() {
   const [talkWho, setTalkWho] = useState<{ name: string; n: number } | null>(null);
   const [ponderOpen, setPonderOpen] = useState(false);
   const [talkedOnce, setTalkedOnce] = useState(true);
+  const [impressions, setImpressions] = useState<Impression[]>([]);
+  const loadImpressions = useCallback(
+    (pos: number) => getImpressions(id, pos).then((r) => setImpressions(r.impressions)).catch(() => {}),
+    [id],
+  );
   const [cliffGone, setCliffGone] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setCliffGone(true), 12000);
@@ -303,6 +309,7 @@ export function Reader() {
       .then((a) => {
         if (off) return;
         setAnn(a);
+        void loadImpressions(position);
         // Today lights its room from where the reader left off
         local.set(`lastRoom:${id}`, { scene: a.scene, present: a.present.map((p) => p.name).slice(0, 4), chapter: page.chapter_title, at: Date.now() });
       })
@@ -919,6 +926,7 @@ export function Reader() {
                     ponder={ponder}
                     dimAfter={ponderOpen}
                     openId={openEnt?.entity.id ?? null}
+                    calling={impressions.filter((m) => m.revisit && !m.revisited).map((m) => m.character)}
                     speaking={speaking ? speaker : null}
                     onName={(entity, el) => {
                       setOpenEnt((cur) => (cur?.entity.id === entity.id ? null : { entity, el }));
@@ -1000,6 +1008,10 @@ export function Reader() {
         onPin={(q) => {
           void addPin(q).then(() => showToast("Pinned. The book will tell you when it answers.", "glow"));
         }}
+        bookId={id}
+        position={position}
+        impression={openEnt ? (impressions.find((m) => sameName(m.character, openEnt.entity.name)) ?? null) : null}
+        onImpression={() => void loadImpressions(position)}
       />
       {/* live readouts in the corners: the room and the Brain, felt without opening anything */}
       <div
@@ -1334,3 +1346,7 @@ export function Reader() {
   );
 }
 
+function sameName(a: string, b: string) {
+  const n = (x: string) => x.toLowerCase().replace(/[^a-z ]/g, "").trim();
+  return n(a) === n(b) || n(a).endsWith(n(b)) || n(b).endsWith(n(a));
+}

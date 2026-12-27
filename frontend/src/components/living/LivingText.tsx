@@ -19,6 +19,7 @@ export function LivingText({
   dimAfter,
   openId,
   speaking,
+  calling = [],
   onName,
   passageRef,
 }: {
@@ -28,6 +29,8 @@ export function LivingText({
   dimAfter: boolean;
   openId: string | null;
   speaking: string | null;
+  /** characters whose first-impression word is ready to be revisited: their names call softly */
+  calling?: string[];
   onName: (e: Entity, el: HTMLElement) => void;
   passageRef: (start: number, el: HTMLElement | null) => void;
 }) {
@@ -60,6 +63,7 @@ export function LivingText({
               data-kind={ent.kind}
               data-open={openId === ent.id}
               data-speaking={speaking != null && speaking === ent.name}
+              data-calling={calling.some((c) => c.toLowerCase() === ent.name.toLowerCase())}
               onClick={(ev) => onName(ent, ev.currentTarget)}
               aria-label={`${text.slice(seg.s, seg.e)}: who is this so far`}
             >

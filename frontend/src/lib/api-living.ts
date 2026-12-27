@@ -30,6 +30,8 @@ export type Entity = {
   spans: Span[];
   summary_so_far: string;
   can_talk: boolean;
+  /** first scenes and not yet given a first-impression word (RD3) */
+  impression_prompt?: boolean;
 };
 export type Present = { id: string; name: string; speaking: boolean };
 export type Ponder = { passage_start: number; question: string; why?: string };

@@ -481,3 +481,10 @@ input[type="range"] {
   84% { opacity: 0.97; }
 }
 .lamp-flicker { animation: lamp-flicker 7s ease-in-out infinite; }
+
+/* A name that has a question waiting for you (first impression to revisit) glows softly. */
+@keyframes name-call {
+  0%, 100% { text-shadow: 0 0 0 transparent; text-decoration-color: color-mix(in oklab, var(--glow) 50%, transparent); }
+  50% { text-shadow: 0 0 14px rgba(255, 90, 54, 0.45); text-decoration-color: var(--glow); }
+}
+.living-name[data-calling="true"] { animation: name-call 3.2s ease-in-out infinite; text-decoration-style: solid; }
