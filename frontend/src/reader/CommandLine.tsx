@@ -18,7 +18,10 @@ export function CommandLine({
   onAsk,
   language,
   awake,
+  extra,
 }: {
+  /** more matches for a typed query (every feature in the registry) */
+  extra?: (q: string) => Command[];
   open: boolean;
   setOpen: (o: boolean) => void;
   commands: Command[];
@@ -44,8 +47,11 @@ export function CommandLine({
   }, [setOpen]);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? commands.filter((c) => c.label.toLowerCase().includes(t) || c.hint?.toLowerCase().includes(t)).slice(0, 6) : commands;
-  }, [q, commands]);
+    if (!t) return commands;
+    const own = commands.filter((c) => c.label.toLowerCase().includes(t) || c.hint?.toLowerCase().includes(t));
+    const more = (extra?.(t) ?? []).filter((c) => !own.some((o) => o.id === c.id));
+    return [...own, ...more].slice(0, 9);
+  }, [q, commands, extra]);
 
   return (
     <>

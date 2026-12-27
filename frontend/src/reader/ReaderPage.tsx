@@ -6,7 +6,11 @@ import { api, companionApi, errorText, type BookContents, type CastClip, type En
 import { livingApi, readerApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type ReaderProfile } from "@/lib/api-living";
 import { fictionApi, type Relations } from "@/lib/api-fiction";
 import { getImpressions, type Impression } from "@/lib/api-genre";
-import { worldApi } from "@/lib/api-world";
+import { worldApi, type ChapterTraits } from "@/lib/api-world";
+import { byId, forSurface, named, search } from "@/features/registry";
+import { FeatureSheet } from "@/features/Host";
+import type { FeatureDef } from "@/features/types";
+import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
 import { VoiceQueue, moment as playMoment } from "@/lib/sound";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
@@ -27,6 +31,8 @@ import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
+
+const SettingsSheet = named<{ bookId?: string; onClose: () => void }>("SettingsSheet");
 
 export function ReaderPage() {
   const { id = "" } = useParams();
@@ -57,6 +63,9 @@ export function ReaderPage() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [rel, setRel] = useState<Relations | null>(null);
+  const [traits, setTraits] = useState<ChapterTraits | null>(null);
+  const [tool, setTool] = useState<{ def: FeatureDef; selection?: { text: string; position: number } } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -198,6 +207,7 @@ export function ReaderPage() {
     if (!page) return;
     readerApi.profile(id).then(setProfile).catch(() => {});
     fictionApi.relations(id, position).then(setRel).catch(() => {});
+    worldApi.traits(id, page.chapter).then(setTraits).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, page?.chapter]);
   const stagePeople = useMemo(
@@ -210,6 +220,16 @@ export function ReaderPage() {
       })),
     [brain, rel],
   );
+
+  // which tools this book (and this chapter, and this reader) calls for
+  const genres = useMemo(() => [traits?.genre?.primary, traits?.genre?.secondary], [traits]);
+  const deskTools = useMemo(() => {
+    const active = new Map((traits?.active ?? []).map((a) => [a.feature, a.why]));
+    return forSurface("desk", genres)
+      .map((def) => ({ def, why: active.get(def.id), active: active.has(def.id) }))
+      .sort((a, b) => Number(b.active) - Number(a.active));
+  }, [traits, genres]);
+  const lineTools = useMemo(() => forSurface("line", genres), [genres]);
 
   const scene = ann?.scene ?? NEUTRAL_SCENE;
   const atmosphere = useAtmosphere(ann ? scene : null, speaking);
@@ -417,6 +437,26 @@ export function ReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ann]);
 
+  // a tool becomes useful for the first time in this book (traits says why): introduce it once
+  useEffect(() => {
+    if (!traits) return;
+    const seen = local.get<string[]>(`toolsMet:${id}`, []);
+    const fresh = (traits.active ?? []).map((a) => ({ a, def: byId(a.feature) })).filter((x) => x.def && x.def.surface !== "moment" && !seen.includes(x.a.feature));
+    if (!fresh.length) return;
+    local.set(`toolsMet:${id}`, [...seen, ...fresh.map((x) => x.a.feature)]);
+    if (!seen.length && fresh.length > 2) return; // first chapter: don't flood; the desk shows them
+    const { a, def } = fresh[0];
+    moments.push({
+      id: `tool:${a.feature}`,
+      kicker: `NEW TOOL · ${def!.title.toUpperCase()}`,
+      line: def!.blurb,
+      why: a.why ? `Why now: ${a.why}.` : undefined,
+      ms: 6500,
+      action: { label: "open it", run: () => setTool({ def: def! }) },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traits]);
+
   // the first time in the room: show what's alive
   useEffect(() => {
     if (!ann || local.get<boolean>("taught:room", false)) return;
@@ -507,6 +547,7 @@ export function ReaderPage() {
     { id: "talk", label: "Talk to someone you've met", hint: `${people.length} people`, icon: <MessagesSquare size={16} />, keys: "T", run: () => setTalk({ who: null }) },
     { id: "seal", label: "Seal a guess", hint: "opens when the story gets there", icon: <Mail size={16} />, keys: "E", run: () => setSealOpen(true) },
     { id: "brain", label: "Open the Book Brain", hint: "people · places · threads", icon: <Brain size={16} />, keys: "B", run: () => nav(`/read/${id}/brain`) },
+    { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
@@ -539,7 +580,7 @@ export function ReaderPage() {
       </div>
 
       <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} events={brain?.events ?? []} chapter={page?.chapter ?? 0} speaking={speaking ? speaker : null} fresh={freshPerson} favourites={profile?.favourite_people ?? []} onTalk={(n) => setTalk({ who: n })} />
-      <Desk pins={pins} envelopes={envelopes} threads={threads} onJump={jumpTo} onOpenEnvelope={setReveal} />
+      <Desk pins={pins} envelopes={envelopes} threads={threads} onJump={jumpTo} onOpenEnvelope={setReveal} tools={deskTools} onTool={(def) => setTool({ def })} />
 
       <div className="mx-auto w-full max-w-[44rem] px-3 pt-20 pb-40 sm:px-6">
         {pageErr ? (
@@ -612,7 +653,15 @@ export function ReaderPage() {
         </span>
       </motion.button>
 
-      <CommandLine open={cmdOpen} setOpen={setCmdOpen} commands={commands} language={language} awake={awake} onAsk={(q) => { setAskSeed({ q, n: Date.now() }); setAskOpen(true); }} />
+      <CommandLine
+        open={cmdOpen}
+        setOpen={setCmdOpen}
+        commands={commands}
+        extra={(q) =>
+          search(q, genres)
+            .filter((d) => d.surface !== "moment")
+            .map((d) => ({ id: `f:${d.id}`, label: d.title, hint: d.blurb, icon: <d.icon size={16} />, run: () => (d.surface === "settings" ? setSettingsOpen(true) : setTool({ def: d })) }))
+        } language={language} awake={awake} onAsk={(q) => { setAskSeed({ q, n: Date.now() }); setAskOpen(true); }} />
 
       <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
       {reticle && <Reticle target={reticle.el} label={reticle.label} onDone={() => setReticle(null)} hold={3200} />}
@@ -640,7 +689,19 @@ export function ReaderPage() {
           setAskOpen(true);
         }}
         onPin={(q, pos) => void addPin(q, pos)}
+        lineTools={lineTools}
+        onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })}
       />
+      <FeatureSheet
+        def={tool?.def ?? null}
+        onClose={() => setTool(null)}
+        props={{ bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, selection: tool?.selection }}
+      />
+      {settingsOpen && SettingsSheet && (
+        <div className="fixed inset-0 z-[70]">
+          <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)} />
+        </div>
+      )}
 
       <PresenceCard
         entity={openEnt?.entity ?? null}

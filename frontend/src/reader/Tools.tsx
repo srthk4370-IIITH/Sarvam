@@ -5,6 +5,9 @@ import type { Envelope, Pin } from "@/lib/api";
 import type { LooseThread } from "@/lib/threads";
 import { bouncy, cx, softSpring, spring } from "@/ui/kit";
 import { PinHead } from "./Pins";
+import type { FeatureDef } from "@/features/types";
+
+export type DeskTool = { def: FeatureDef; why?: string; active?: boolean };
 
 // ---------- selection bar: tools come to the text ----------
 
@@ -42,7 +45,11 @@ export function SelectionBar({
   onExplain,
   onPin,
   onClose,
+  lineTools = [],
+  onLineTool,
 }: {
+  lineTools?: FeatureDef[];
+  onLineTool?: (def: FeatureDef, picked: Picked) => void;
   picked: Picked | null;
   onAsk: (q: string) => void;
   onExplain: (text: string) => void;
@@ -50,9 +57,11 @@ export function SelectionBar({
   onClose: () => void;
 }) {
   const [pinning, setPinning] = useState(false);
+  const [more, setMore] = useState(false);
   const [q, setQ] = useState("");
   useEffect(() => {
     setPinning(false);
+    setMore(false);
     setQ("");
   }, [picked]);
   if (!picked) return null;
@@ -91,9 +100,29 @@ export function SelectionBar({
               <BarItem icon={<MessageCircleQuestion size={14} />} label="Ask" onClick={() => { onAsk(`About “${short}”: `); onClose(); }} />
               <BarItem icon={<Lightbulb size={14} />} label="Explain" onClick={() => { onExplain(picked.text); onClose(); }} />
               <BarItem icon={<PinHead size={9} />} label="Pin a question" onClick={() => setPinning(true)} />
+              {lineTools.length > 0 && <BarItem icon={<span className="font-mono text-[11px]">···</span>} label="More" onClick={() => setMore((m) => !m)} />}
             </>
           )}
         </div>
+        <AnimatePresence>
+          {more && !pinning && (
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 grid max-h-64 grid-cols-2 gap-0.5 overflow-y-auto rounded-2xl border border-line-2 bg-room-3/95 p-1 backdrop-blur-xl">
+              {lineTools.map((d) => (
+                <button
+                  key={d.id}
+                  onClick={() => {
+                    onLineTool?.(d, picked);
+                    onClose();
+                  }}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
+                >
+                  <d.icon size={13} />
+                  {d.title}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </AnimatePresence>
   );
@@ -177,7 +206,11 @@ export function Desk({
   threads,
   onJump,
   onOpenEnvelope,
+  tools = [],
+  onTool,
 }: {
+  tools?: DeskTool[];
+  onTool?: (def: FeatureDef) => void;
   pins: Pin[];
   envelopes: Envelope[];
   threads: LooseThread[];
@@ -187,7 +220,7 @@ export function Desk({
   const [open, setOpen] = useState(false);
   const openPins = pins.filter((p) => !p.answered);
   const sealed = envelopes.filter((e) => e.status === "sealed");
-  const count = openPins.length + sealed.length;
+  const count = openPins.length + sealed.length + tools.filter((t) => t.active).length;
   const bookThreads = threads.filter((t) => t.kind === "question" && !t.closed).slice(0, 6);
   return (
     <div className="fixed top-0 right-0 bottom-0 z-30 hidden md:block" onMouseLeave={() => setOpen(false)}>
@@ -200,7 +233,7 @@ export function Desk({
         className="absolute top-1/2 right-0 flex -translate-y-1/2 flex-col items-center gap-3 rounded-l-2xl border border-r-0 border-line-2 bg-room-2/85 px-2.5 py-5 backdrop-blur-xl"
         aria-label="Your desk: pins and sealed guesses"
       >
-        <span className="text-[10px] font-semibold tracking-[0.2em] text-ivory-3 uppercase [writing-mode:vertical-rl]">your desk</span>
+        <span className="text-[10px] font-semibold tracking-[0.2em] text-ivory-3 uppercase [writing-mode:vertical-rl]">{tools.length ? "desk · tools" : "your desk"}</span>
         <span className="flex flex-col items-center gap-1.5">
           {openPins.slice(0, 3).map((p) => (
             <PinHead key={p.id} size={9} />
@@ -218,6 +251,32 @@ export function Desk({
         transition={softSpring}
         className="scroll-thin absolute top-0 right-0 h-full w-[340px] overflow-y-auto border-l border-line-2 bg-room-2/95 px-6 py-8 shadow-[-30px_0_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-2xl"
       >
+        {tools.length > 0 && (
+          <section className="mb-9">
+            <div className="kicker mb-1">tools for this book</div>
+            <h3 className="font-serif text-2xl text-ivory">Reach for one</h3>
+            <div className="mt-4 space-y-1.5">
+              {tools.map((t, i) => (
+                <motion.button
+                  key={t.def.id}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: open ? 1 : 0, x: open ? 0 : 20 }}
+                  transition={{ ...spring, delay: open ? 0.03 * i : 0 }}
+                  onClick={() => onTool?.(t.def)}
+                  className="group flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/[0.04]"
+                >
+                  <span className={cx("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border", t.active ? "border-maroon-3/50 text-maroon-3" : "border-line-2 text-ivory-3")}>
+                    <t.def.icon size={14} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">{t.def.title}</span>
+                    <span className="readout block truncate text-[9.5px]">{t.why ? t.why.toUpperCase() : t.def.blurb}</span>
+                  </span>
+                </motion.button>
+              ))}
+            </div>
+          </section>
+        )}
         <div className="kicker mb-1">your desk</div>
         <h3 className="font-serif text-2xl text-ivory">What you're waiting on</h3>
 

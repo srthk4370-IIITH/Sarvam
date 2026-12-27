@@ -10,6 +10,9 @@ import { Count, Scramble } from "@/ui/fx";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
 import { Room } from "@/ui/Room";
 import { InkMap, Threads } from "./Panels";
+import { worldApi, type ChapterTraits } from "@/lib/api-world";
+import { forSurface } from "@/features/registry";
+import { Mount } from "@/features/Host";
 import { Web3D } from "./Web3D";
 
 /**
@@ -18,7 +21,8 @@ import { Web3D } from "./Web3D";
  * each arriving as you scroll. It opens with what *you* keep coming back to.
  */
 
-const SECTIONS = [
+type Sec = { id: string; n: string; title: string; kicker: string };
+const SECTIONS: readonly Sec[] = [
   { id: "web", n: "01", title: "The web", kicker: "WHO IS BOUND TO WHOM" },
   { id: "map", n: "02", title: "The map", kicker: "WHERE IT HAPPENS" },
   { id: "threads", n: "03", title: "Open threads", kicker: "WHAT IS STILL UNANSWERED" },
@@ -37,6 +41,7 @@ export function BrainPage() {
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [err, setErr] = useState("");
   const [active, setActive] = useState("web");
+  const [traits, setTraits] = useState<ChapterTraits | null>(null);
   const [position] = useState(() => local.spot(id)?.position ?? 0);
 
   useEffect(() => {
@@ -47,17 +52,26 @@ export function BrainPage() {
     companionApi.pins(id, position).then(setPins).catch(() => {});
     companionApi.envelopes(id, position).then(setEnvs).catch(() => {});
     readerApi.profile(id).then(setProfile).catch(() => {});
+    worldApi.traits(id, local.spot(id)?.chapter ?? 0).then(setTraits).catch(() => {});
   }, [id, position]);
+  // genre sections: the tools that are reflective rather than in-the-moment (clues, codex, timeline, argument map...)
+  const extra = forSurface("brain", [traits?.genre?.primary, traits?.genre?.secondary]);
+  const allSecs: Sec[] = [
+    ...SECTIONS.slice(0, 3),
+    ...extra.map((d, i) => ({ id: d.id, n: String(4 + i).padStart(2, "0"), title: d.title, kicker: d.blurb.toUpperCase() })),
+    { ...SECTIONS[3], n: String(4 + extra.length).padStart(2, "0") },
+  ];
 
   // which section is in view
   useEffect(() => {
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: "-45% 0px -50% 0px" });
-    SECTIONS.forEach((s) => {
+    allSecs.forEach((s) => {
       const el = document.getElementById(s.id);
       if (el) io.observe(el);
     });
     return () => io.disconnect();
-  }, [rel, map, view]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rel, map, view, traits]);
 
   const { scrollYProgress } = useScroll();
   const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
@@ -77,7 +91,7 @@ export function BrainPage() {
           <ArrowLeft size={12} /> BACK TO THE PAGE
         </Link>
         <div className="flex gap-1 rounded-full border border-line bg-room-2/60 p-1">
-          {SECTIONS.map((s) => (
+          {allSecs.map((s) => (
             <a
               key={s.id}
               href={`#${s.id}`}
@@ -151,8 +165,15 @@ export function BrainPage() {
       <Section s={SECTIONS[2]}>
         <Threads view={view} pins={pins} envs={envs} onGo={(p) => nav(`/read/${id}?at=${p}`)} />
       </Section>
+      {extra.map((d, i) => (
+        <Section key={d.id} s={allSecs[3 + i]}>
+          <div className="mx-auto max-w-6xl px-6 sm:px-16">
+            <Mount def={d} props={{ bookId: id, book, position, chapter, page: 0, language: book?.language ?? "en-IN", onJump: (p) => nav(`/read/${id}?at=${p}`), onClose: () => {} }} />
+          </div>
+        </Section>
+      ))}
       {view ? (
-        <Timeline view={view} chapters={rel?.chapters ?? []} />
+        <Timeline view={view} chapters={rel?.chapters ?? []} n={allSecs[allSecs.length - 1].n} />
       ) : (
         <Section s={SECTIONS[3]}>
           <Loading label="remembering what happened…" />
@@ -172,7 +193,7 @@ function Loading({ label }: { label: string }) {
 }
 
 /** A chapter of the Brain: its big number drifts as you scroll, the title decodes when it arrives. */
-function Section({ s, children }: { s: (typeof SECTIONS)[number]; children: ReactNode }) {
+function Section({ s, children }: { s: Sec; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], [80, -80]);
@@ -196,7 +217,7 @@ function Section({ s, children }: { s: (typeof SECTIONS)[number]; children: Reac
 }
 
 /** What happened, as a strip that slides sideways while you scroll down. */
-function Timeline({ view, chapters }: { view: BrainView; chapters: { index: number; title: string }[] }) {
+function Timeline({ view, chapters, n }: { view: BrainView; chapters: { index: number; title: string }[]; n: string }) {
   const ref = useRef<HTMLElement>(null);
   const by = new Map<number, string[]>();
   for (const e of view.events) by.set(e.chapter, [...(by.get(e.chapter) ?? []), e.summary]);
@@ -204,7 +225,7 @@ function Timeline({ view, chapters }: { view: BrainView; chapters: { index: numb
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const travel = Math.max(0, chs.length * 362 - (typeof window !== "undefined" ? innerWidth - 160 : 900));
   const x = useTransform(scrollYProgress, [0, 1], [0, -travel]);
-  const s = SECTIONS[3];
+  const s = { ...SECTIONS[3], n };
   return (
     <section id="timeline" ref={ref} className="relative scroll-mt-20" style={{ height: `${100 + chs.length * 25}vh` }}>
       <div className="sticky top-16 flex h-[calc(100vh-4rem)] flex-col justify-center overflow-hidden">

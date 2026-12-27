@@ -67,7 +67,7 @@ export type ActiveFeature = { feature: string; label?: string; prd?: string; blo
 export type ChapterTraits = {
   active?: ActiveFeature[];
   available?: ActiveFeature[];
-  genre?: { primary?: string; subgenre?: string | null };
+  genre?: { primary?: string; secondary?: string | null; subgenre?: string | null; classic?: boolean };
 };
 
 export const worldApi = {
