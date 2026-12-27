@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -5,7 +6,7 @@ import { useNavigate } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Stats } from "@/lib/api-you";
 import { Count } from "@/ui/fx";
-import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { ErrorLine, cx, spring } from "@/ui/kit";
 import { ReadsYou } from "./ReadsYou";
 
 /** Your numbers and the reader model, kept inside Settings. `show` opens it and scrolls there. */
@@ -46,7 +47,7 @@ function Numbers({ onLeave }: { onLeave: () => void }) {
   };
   useEffect(load, []);
   if (err) return <ErrorLine onRetry={load}>{err}</ErrorLine>;
-  if (!stats) return <Ink label="adding it up…" />;
+  if (!stats) return <Loading />;
   const max = Math.max(1, ...stats.last_14_days.map((d) => d.minutes));
   return (
     <div className="space-y-6">

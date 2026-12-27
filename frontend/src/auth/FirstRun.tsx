@@ -1,4 +1,5 @@
 /** The first minute: handle, age, language, a book. Each step shows only while it is still missing. */
+import { Loading } from "@/ui/Slow";
 import { useEffect, useState } from "react";
 import { LANGS } from "@/features/you/common";
 import { errorText } from "@/lib/api";
@@ -148,7 +149,7 @@ function Handle({ account, busy, onPick }: { account: NonNullable<Account>; busy
       <h1 className="font-serif text-3xl text-ivory italic">Pick your handle</h1>
       <p className="text-sm text-ivory-3">Friends and readers find you by it.</p>
       <div className="flex min-h-10 flex-wrap gap-2">
-        {ideas === null ? <Ink label="finding some…" /> : ideas.map((h) => <Button key={h} type="button" disabled={busy} onClick={() => onPick(h)}>@{h}</Button>)}
+        {ideas === null ? <Loading lines={1} className="w-full" /> : ideas.map((h) => <Button key={h} type="button" disabled={busy} onClick={() => onPick(h)}>@{h}</Button>)}
       </div>
       <form
         className="flex gap-2"

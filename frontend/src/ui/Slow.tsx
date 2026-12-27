@@ -33,3 +33,13 @@ export function Skeleton({ lines = 3, className }: { lines?: number; className?:
     </div>
   );
 }
+
+/** Skeleton for a page or list still loading, with "Still thinking..." after 8 s. */
+export function Loading({ lines = 4, className }: { lines?: number; className?: string }) {
+  return (
+    <div className={cx("space-y-3", className)}>
+      <Skeleton lines={lines} />
+      <StillThinking pending />
+    </div>
+  );
+}

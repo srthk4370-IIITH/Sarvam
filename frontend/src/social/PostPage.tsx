@@ -1,10 +1,11 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, CornerDownRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { forum, type Comment, type Post } from "@/lib/api-social";
 import { FavouriteButton } from "@/foryou/FavouriteButton";
-import { Button, Ink, cx, spring, useNote } from "@/ui/kit";
+import { Button, cx, spring, useNote } from "@/ui/kit";
 import { Avatar, Oops, SafetyMenu, Sealed, ago, chapterLabel, inputCls, useAct, useFetch } from "./common";
 import { useWorkToc } from "./CommunityWork";
 import { PostCard, Votes } from "./posts";
@@ -35,7 +36,7 @@ export default function PostPage() {
         <ArrowLeft size={12} /> {work.data?.work.title.toUpperCase() ?? "THE ROOM"}
       </Link>
       <Oops error={data.error} onRetry={data.reload} />
-      {!data.data && !data.error && <Ink label="Unfolding the thread…" />}
+      {!data.data && !data.error && <Loading />}
       {shown && <PostCard key={shown.id + String(shown.sealed)} post={shown} full onUnsealed={setOpened} />}
       {shown && !shown.sealed && (
         <section className="mt-6">

@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { CategoryChip, type Genre } from "@/ui/Category";
 import { BooksForYou } from "@/catalogue/BooksForYou";
@@ -17,7 +18,7 @@ import { Scramble, Ticks } from "@/ui/fx";
 import { AddBookSheet } from "@/features/reading";
 import { LibraryBrain } from "./LibraryBrain";
 import { Panel } from "@/ui/kit";
-import { ErrorLine, Ink, cx, softSpring, spring } from "@/ui/kit";
+import { ErrorLine, cx, softSpring, spring } from "@/ui/kit";
 
 type Item = { id: string; title: string; author: string | null; total: number; classic?: ClassicBook; genre?: Genre };
 type LastRoom = { scene?: { place?: string; time?: string }; present?: string[]; chapter?: string };
@@ -149,7 +150,7 @@ export function Library() {
 
       {books === null ? (
         <div className="grid h-[50vh] place-items-center">
-          <Ink label="taking the books down…" />
+          <Loading className="w-full max-w-md" />
         </div>
       ) : shown.length ? (
         <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? "YOURS" : "THE ROOM'S"} />

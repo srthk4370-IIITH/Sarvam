@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { MessageCircle, Pencil, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -40,7 +41,7 @@ export default function ProfilePage() {
   return (
     <Wrap>
       <Oops error={view.error} onRetry={view.reload} />
-      {!v && !view.error && <Ink label="Finding this reader…" />}
+      {!v && !view.error && <Loading />}
       {v && (
         <>
           <PageHead

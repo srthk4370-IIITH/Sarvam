@@ -1,10 +1,11 @@
+import { Loading } from "@/ui/Slow";
 import { motion } from "motion/react";
 import { Feather, Mail, Mic, Pin, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { forYouApi, loadError, type NotesBook } from "@/lib/api-foryou";
 import { readingApi } from "@/lib/api-reading";
-import { ErrorLine, Ink, spring } from "@/ui/kit";
+import { ErrorLine, spring } from "@/ui/kit";
 import { playClip, stopClip } from "./audio";
 
 /** Pins, sealed guesses, journal and voice notes, book by book. */
@@ -26,7 +27,7 @@ export function Notes() {
       <div className="readout text-maroon-3">IN YOUR OWN WORDS</div>
       <h2 className="mt-2 font-serif text-4xl text-ivory">Your notes and voice</h2>
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
-      {!books && !err && <div className="mt-6"><Ink label="opening your notebooks…" /></div>}
+      {!books && !err && <div className="mt-6"><Loading /></div>}
       {full && !full.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">Pin a question, seal a guess or speak a note while you read; it waits here.</p>}
       <div className="mt-6 space-y-5">
         {full?.map((b, i) => (

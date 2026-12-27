@@ -1,10 +1,11 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Lock, PenLine } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, type BookContents } from "@/lib/api";
 import { forum, type Flair, type Post, type Sort } from "@/lib/api-social";
-import { Button, Ink, Panel, cx, spring, useNote } from "@/ui/kit";
+import { Button, Panel, cx, spring, useNote } from "@/ui/kit";
 import { Oops, PageHead, inputCls, socialError, useAct, useBooks, useFetch, workIdFor } from "./common";
 import { FLAIRS, PostCard } from "./posts";
 import { SpoilerButton } from "./Spoilers";
@@ -102,7 +103,7 @@ export default function CommunityWorkPage() {
         <ArrowLeft size={12} /> ALL ROOMS
       </Link>
       <Oops error={community.error} onRetry={community.reload} />
-      {!c && !community.error && <Ink label="Opening the room…" />}
+      {!c && !community.error && <Loading />}
       {c && (
         <>
           <PageHead
@@ -171,7 +172,7 @@ export default function CommunityWorkPage() {
         ))}
       </div>
       <Oops error={error} onRetry={() => setRev((r) => r + 1)} />
-      {!posts && !error && <Ink label="Gathering the talk…" />}
+      {!posts && !error && <Loading />}
       {posts && !posts.length && <p className="font-serif text-xl text-ivory-3 italic">No posts yet. Be the first at chapter 1.</p>}
       <div className="space-y-4">
         <AnimatePresence initial={false}>
