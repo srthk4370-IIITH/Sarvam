@@ -1,13 +1,13 @@
 {
-  "name": "Reading companion",
-  "short_name": "Companion",
+  "name": "The Reading Room",
+  "short_name": "Reading Room",
   "description": "Read any book in your language, spoiler-free. Built on Sarvam AI.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#050506",
-  "theme_color": "#050506",
+  "background_color": "#0f0708",
+  "theme_color": "#0f0708",
   "categories": ["books", "education"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
