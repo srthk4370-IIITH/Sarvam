@@ -1,4 +1,4 @@
-"""Per-book reader model (PRD 6.4 "Dynamic by default").
+"""Reader model, per book and per reader (PRD 6.4 "Dynamic by default").
 
 Events (what the reader asks, pins, guesses, skips, lingers on, their mood and goal) are kept in
 data/books/<id>.reader.json. The profile is computed locally (decayed counts); the only model call is
@@ -8,17 +8,18 @@ features show, never what they are, and never adds book facts.
 
 from __future__ import annotations
 
-import contextvars
 import logging
 import re
 import threading
 import time
+import uuid
 
-from app import store
+from app import store, user_state
 from app.sarvam import client as sarvam
 
 EVENT_TYPES = ("ask", "pin", "seal", "talk", "lens_open", "wisp_open", "wisp_ignore", "ponder_answer",
-               "ponder_skip", "linger", "skip", "word_lookup", "mood", "goal")
+               "ponder_skip", "linger", "skip", "word_lookup", "mood", "goal",
+               "offer_open", "offer_ignore", "offer_mute")
 INTERESTS = ("people", "places", "plot", "ideas", "words", "feelings", "history")
 MAX_EVENTS = 500
 HALF_LIFE = 40  # events
@@ -62,18 +63,19 @@ _lock = threading.RLock()
 log = logging.getLogger(__name__)
 
 # The user named on this request (X-User or Firebase token); None when the request names nobody.
-_uid: contextvars.ContextVar[str | None] = contextvars.ContextVar("reader_uid", default=None)
+_uid = user_state.uid_var
 
 
 async def identify_reader(request, call_next):
-    """HTTP middleware: remember who is asking, so the under-18 gate applies to the right profile."""
+    """HTTP middleware: remember who is asking, so each reader sees only their own data (app.user_state)
+    and the under-18 gate applies to the right profile."""
     from app import you
 
     try:
         who = you.identify(request)
         token = _uid.set(who["user_id"] if who["auth"] != "local" else None)
-    except Exception:
-        token = _uid.set(None)
+    except Exception:  # an expired sign-in must not fall back to another reader's notes
+        token = _uid.set(f"anon-{uuid.uuid4().hex}")
     try:
         return await call_next(request)
     finally:
@@ -97,10 +99,11 @@ def tracking_allowed() -> bool:
         return False
 
 
-def forget_all() -> None:
-    """Delete every book's reader file (a profile just became a minor's)."""
+def forget_all(uid: str) -> None:
+    """Delete this reader's reader model for every book (their profile just became a minor's)."""
     with _lock:
-        store.delete_sidecars("reader")
+        store.delete_user_sidecars(uid, "reader")
+        store.backend.delete_sidecars("reader")  # the old one-per-book files
 
 
 def _check(book_id: str) -> str:
@@ -127,7 +130,14 @@ def add_events(book_id: str, events: list[dict]) -> int:
     """Append events; returns how many were stored (unknown types and instant repeats are dropped)."""
     if store.get_book(book_id) is None:
         raise KeyError(book_id)
-    if not tracking_allowed():
+    allowed = tracking_allowed()
+    for e in events:  # the pace of tool offers (and a mute, even for readers we don't track)
+        kind = e.get("type") or ""
+        if kind.startswith("offer_") and (allowed or kind == "offer_mute"):
+            from app import offers
+
+            offers.feedback(book_id, kind, e.get("data") or {})
+    if not allowed:
         return 0
     added = 0
     with _lock:

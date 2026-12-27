@@ -8,9 +8,10 @@ import type { FeatureProps } from "../types";
 import { lastName, Pill } from "./shared";
 
 /** T4: one question, two people you've met; the second hears the first. */
-export default function HotSeat({ bookId, position, language }: FeatureProps) {
+export default function HotSeat({ bookId, position, language, selection }: FeatureProps) {
   const people = useLoad(() => brainApi.view(bookId, position), [bookId, position]);
-  const [pair, setPair] = useState<string[]>([]);
+  // offered from the page: "A|B" are already in the chairs
+  const [pair, setPair] = useState<string[]>(() => selection?.text.split("|").slice(0, 2) ?? []);
   const [question, setQuestion] = useState("");
   const [answers, setAnswers] = useState<HotSeatAnswer[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export default function HotSeat({ bookId, position, language }: FeatureProps) {
                   </Pill>
                 ))}
               </div>
-              <Field value={question} onChange={setQuestion} placeholder={pair.length === 2 ? `Ask ${lastName(pair[0])} and ${lastName(pair[1])}…` : "Your question"} onSubmit={() => void ask()} />
+              <Field value={question} onChange={setQuestion} placeholder={pair.length === 2 ? lastName(pair[0]) === lastName(pair[1]) ? `Ask ${pair[0]} and ${pair[1]}…` : `Ask ${lastName(pair[0])} and ${lastName(pair[1])}…` : "Your question"} onSubmit={() => void ask()} />
               <Button tone="wax" disabled={!ready} onClick={() => void ask()}>
                 Ask both
               </Button>

@@ -15,6 +15,8 @@ Under-13 needs a guardian's consent for nudges and for sharing with friends.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import re
 import threading
@@ -98,15 +100,51 @@ def firebase_enabled() -> bool:
 def _verify_firebase(token: str) -> dict:
     global _firebase_ready
     import firebase_admin
-    from firebase_admin import auth
+    from firebase_admin import auth, credentials
+    from google.auth.credentials import AnonymousCredentials
+
+    class NoCredential(credentials.Base):
+        """Checking ID tokens uses only Google's public certificates. Without this, firebase-admin looks for
+        application default credentials and rejects every token on a machine that has none."""
+
+        def get_credential(self):
+            return AnonymousCredentials()
 
     with _firebase_lock:
         if not _firebase_ready:
             if not firebase_admin._apps:
                 # Verifying ID tokens needs only the project id (Google's public certs are fetched).
-                firebase_admin.initialize_app(options={"projectId": os.environ["FIREBASE_PROJECT_ID"]})
+                firebase_admin.initialize_app(NoCredential(), {"projectId": os.environ["FIREBASE_PROJECT_ID"]})
             _firebase_ready = True
     return auth.verify_id_token(token)
+
+
+# ---------------------------------------------------------------- guest keys
+# A guest id is public: it shows in user cards (forum authors, friends, search). So the id alone must not
+# act as the guest. Each browser also holds a private random key (X-Guest-Key, or ?key= for URLs the browser
+# loads itself); the first key seen for a guest id is kept (as a SHA-256 hash) and later requests must match.
+_KEY = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
+_keys: dict[str, str] = {}
+_keys_lock = threading.Lock()
+
+
+def guest_key_ok(guest_id: str, key: str | None) -> bool:
+    if not key or not _KEY.match(key):
+        return False
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    with _keys_lock:
+        known = _keys.get(guest_id)
+        if known is None:
+            from app.social import store_social as db
+
+            doc = db.get("guest_keys", guest_id)
+            if doc is None:
+                db.put("guest_keys", {"id": guest_id, "hash": digest})  # first use: this browser's key
+                known = digest
+            else:
+                known = doc["hash"]
+            _keys[guest_id] = known
+    return hmac.compare_digest(known, digest)
 
 
 def identify(request: Request) -> dict:
@@ -119,9 +157,15 @@ def identify(request: Request) -> dict:
             raise HTTPException(401, "Your sign-in has expired. Please sign in again.")
         uid = re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
         return {"user_id": f"fb_{uid}", "auth": "firebase", "name": claims.get("name"), "email": claims.get("email")}
-    header = (request.headers.get("x-user") or "").strip()
+    # ?user= is for URLs the browser loads itself (<audio>, <img>), which cannot send headers
+    header = (request.headers.get("x-user") or request.query_params.get("user") or "").strip()
     if header and _SAFE_ID.match(header) and not header.startswith("fb_"):
-        if not firebase_enabled() or header.startswith("guest-"):
+        if header.startswith("guest-"):
+            key = request.headers.get("x-guest-key") or request.query_params.get("key")
+            if not guest_key_ok(header, key):
+                raise HTTPException(401, "This browser's guest pass doesn't match. Reload the page, or sign in.")
+            return {"user_id": header, "auth": "header"}
+        if not firebase_enabled():
             return {"user_id": header, "auth": "header"}
     return {"user_id": "local", "auth": "local"}
 
@@ -186,6 +230,20 @@ def update_user(uid: str, fn: Callable[[dict], Any]) -> Any:
         return result
 
 
+def _erase_book_data(uid: str) -> None:
+    """Their notes on every book, and the recordings that go with them."""
+    from app import reading, user_state
+
+    with user_state.as_user(uid):
+        for book_id in store.sidecar_ids("reading"):
+            data = reading.load(book_id)
+            files = [f"journal-{e['id']}.{e.get('audio_ext', 'webm')}" for e in data.get("journal", []) if e.get("has_audio")]
+            files.append((data.get("why") or {}).get("audio"))
+            for f in filter(None, files):
+                (reading.MEDIA_DIR / book_id / f).unlink(missing_ok=True)
+    store.delete_user_sidecars(uid)
+
+
 def delete_user(uid: str) -> bool:
     """One-tap erase (PRD 4.3: obstruction-free)."""
     with _lock(f"user:{uid}"):
@@ -195,6 +253,10 @@ def delete_user(uid: str) -> bool:
             from app.sarvam import client as sarvam
 
             sarvam.delete_voice(voice["id"])
+        from app.social.erase import erase
+
+        erase(uid)
+        _erase_book_data(uid)
         return store.delete_user(uid)
 
 
@@ -386,7 +448,7 @@ def patch_profile(uid: str, patch: dict) -> dict:
     if patch.get("age_band") in MINOR_BANDS:
         from app import reader_model
 
-        reader_model.forget_all()
+        reader_model.forget_all(uid)
     return get_profile(uid)
 
 

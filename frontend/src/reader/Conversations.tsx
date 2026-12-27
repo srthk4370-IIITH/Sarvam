@@ -132,7 +132,19 @@ export function AskPanel({
             }}
           >
             <Mic language={language} onText={(t) => void ask(t)} />
-            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask anything about what you've read…" className="min-w-0 flex-1 rounded-full border border-line-2 bg-transparent px-4 py-2.5 text-sm text-ivory placeholder:text-ivory-3 focus:border-maroon-3/60 focus:outline-none" />
+            <input
+              autoFocus
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter on an empty field while "guess first?" waits: just tell me
+                if (e.key === "Enter" && !text.trim() && fork) {
+                  e.preventDefault();
+                  const f = fork;
+                  setFork(null);
+                  void ask(f, true);
+                }
+              }} placeholder="Ask anything about what you've read…" className="min-w-0 flex-1 rounded-full border border-line-2 bg-transparent px-4 py-2.5 text-sm text-ivory placeholder:text-ivory-3 focus:border-maroon-3/60 focus:outline-none" />
             <motion.button whileTap={{ scale: 0.9 }} disabled={!text.trim() || busy} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-maroon text-ivory disabled:opacity-30" aria-label="Ask">
               <ArrowUp size={16} />
             </motion.button>
@@ -175,6 +187,14 @@ export function AskPanel({
             )}
           </motion.div>
         ))}
+        {fork && (
+          <div className="flex justify-end">
+            <span className="max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.06] px-4 py-2 text-sm text-ivory">{fork}</span>
+          </div>
+        )}
+        {fork && (
+          <p className="readout text-[9px] text-maroon-3">A WHY QUESTION · GUESS FIRST, OR PRESS ENTER TO JUST BE TOLD</p>
+        )}
         {fork && (
           <GuessFirstFork
             key={fork}

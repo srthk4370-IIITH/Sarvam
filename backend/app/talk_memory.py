@@ -6,6 +6,7 @@ Only memories made at or before the reader's current position are ever shown or 
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 import time
@@ -63,7 +64,7 @@ def remember(book_id: str, character: str, position: int, said: str) -> None:
 
         state.update(book_id, put)
 
-    threading.Thread(target=tidy, daemon=True).start()
+    threading.Thread(target=contextvars.copy_context().run, args=(tidy,), daemon=True).start()
 
 
 def _person(book_id: str, character: str, position: int) -> tuple[dict, dict]:

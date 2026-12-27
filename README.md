@@ -58,7 +58,26 @@ By default everything is stored as JSON files in `backend/data/`. Setting env va
    ```
 4. Restart the backend. On Fly: `fly secrets set MONGODB_URI=... NEO4J_URI=... NEO4J_USER=... NEO4J_PASSWORD=...`, then run the script there once (`fly ssh console`) if the data to copy is on the volume.
 
+Wipe all reader data (profiles, notes, social; books and their caches stay). It backs up first; stop the server:
+
+```bash
+cd backend
+uv run python scripts/wipe_reader_data.py --dry-run
+uv run python scripts/wipe_reader_data.py
+```
+
 Tests (no servers needed): `uv run pytest`.
+
+## Book catalogue (Books for you)
+Book suggestions come from a catalogue of public-domain books: metadata only (title, author, summary, subjects), from Project Gutenberg's catalogue CSV and [Gutendex](https://gutendex.com). A book's text is fetched only when a reader presses "Add to shelf". Download it once per database (from `backend/`):
+
+```bash
+uv run python scripts/download_catalogue.py                  # about 2500 popular English books plus Indian-language ones
+uv run python scripts/download_catalogue.py --english 500    # smaller and quicker
+uv run python scripts/download_catalogue.py --no-sarvam      # no credits: books the subjects can't sort stay unsorted
+```
+
+Gutendex is slow and often times out: re-run to resume (downloads are kept in `backend/data/catalogue_raw/`). The catalogue is saved to MongoDB when `MONGODB_URI` is set, otherwise to `backend/data/catalogue/`. A running server picks up a new catalogue within ten minutes.
 
 ## Deploy (PRD 9.5a)
 Backend on **Fly.io, Mumbai** (always on, one volume for book data and the Sarvam cache); frontend on **Vercel**.
@@ -77,3 +96,11 @@ fly secrets set CORS_ORIGINS=https://<your-vercel-app>.vercel.app,http://localho
 # env VITE_API_URL=https://reading-companion-api.fly.dev
 ```
 
+
+## Deploy (beta)
+- **Site:** Cloudflare Pages project `the-reading-room` → https://the-reading-room-336.pages.dev
+  `cd frontend && VITE_API_URL=https://the-reading-room-api.azurewebsites.net pnpm build`, copy `dist` to a folder **outside the repo** (wrangler's auto-setup rewrites `vite.config.ts` if run inside `frontend/`), then `npx wrangler pages deploy <folder> --project-name the-reading-room --branch main`.
+- **Backend:** Azure App Service `the-reading-room-api` (B1 Linux, Python 3.11, Malaysia West: the student subscription allows few regions and only this one had quota), resource group `reading-room-rg`.
+  Zip `backend/` **without** `.env`, `.venv`, `.cache`, `tests`, `data/backup-*`, `data/catalogue_raw` (a 250 MB zip with `.cache` stalled), then `az webapp deploy -g reading-room-rg -n the-reading-room-api --src-path backend-code.zip --type zip`. Oryx installs `backend/requirements.txt` (regenerate with `uv export --no-hashes --no-dev --no-emit-project -o requirements.txt`).
+  Secrets live in App Service settings (from `backend/.env`), plus `CORS_ORIGINS=https://the-reading-room-336.pages.dev,http://localhost:3000`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, `WEBSITES_PORT=8000`; WebSockets and Always On are enabled; startup `python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+- **Firebase:** add the site's domain under Authentication → Settings → Authorized domains.

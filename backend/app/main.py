@@ -375,9 +375,14 @@ import logging
 
 for _name in ("routes_cast", "routes_traits", "routes_export", "routes_today",
               "routes_reading", "routes_fiction", "routes_nonfiction", "routes_study", "routes_you", "routes_page", "routes_reader", "routes_genre",
-              "routes_agent", "routes_voiceroom", "routes_score", "routes_feed", "routes_talk"):
+              "routes_agent", "routes_voiceroom", "routes_score", "routes_feed", "routes_talk", "routes_catalogue", "routes_reviews", "social.routes"):
     try:
         app.include_router(importlib.import_module(f"app.{_name}").router)
     except ModuleNotFoundError as _e:
         if _e.name != f"app.{_name}":
             logging.exception("Router %s failed to import", _name)
+
+
+from app.forum.routes import router as forum_router  # book forums (backend/SOCIAL_API.md)
+
+app.include_router(forum_router)

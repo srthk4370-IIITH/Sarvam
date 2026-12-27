@@ -1,0 +1,39 @@
+"""Remove everything social a user made (called when they erase their account, PRD 4.3)."""
+
+from __future__ import annotations
+
+from app.social import store_social as db
+
+
+def _drop_message(m: dict) -> None:
+    for t in db.find("translations", {"message_id": m["id"]}):
+        db.delete("translations", t["id"])
+    db.delete("messages", m["id"])
+
+
+def erase(uid: str) -> None:
+    from app.forum import store as forum  # posts, comments and votes go with the account
+
+    forum.erase(uid)
+    from app import reviews  # their book reviews and "helpful" marks (PRD 7.15)
+
+    reviews.erase(uid)
+    for chat in db.find("chats", {"members": uid}) + db.find("chats", {"invited": uid}):
+        chat["members"] = [m for m in chat["members"] if m != uid]
+        chat["invited"] = [m for m in chat.get("invited", []) if m != uid]
+        chat.get("reads", {}).pop(uid, None)
+        if chat["kind"] == "dm" or not chat["members"]:  # a DM goes entirely, audio and all
+            for m in db.find("messages", {"chat_id": chat["id"]}):
+                _drop_message(m)
+            db.delete("chats", chat["id"])
+        else:
+            db.put("chats", chat)
+    for m in db.find("messages", {"author_id": uid}):
+        _drop_message(m)
+    for coll, field in (("lines", "author_id"), ("favourites", "owner"),
+                        ("friends", "users"), ("blocks", "by"), ("blocks", "target"), ("invites", "uid"),
+                        ("unseals", "by")):
+        for doc in db.find(coll, {field: uid}):
+            db.delete(coll, doc["id"])
+    db.delete_audio_of(uid)
+    db.delete("profiles", uid)

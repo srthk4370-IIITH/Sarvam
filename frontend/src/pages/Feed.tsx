@@ -1,19 +1,21 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, Heart, MailOpen, Mail, MessageCircle, Phone, Pin, Quote, Sparkles } from "lucide-react";
+import { ArrowRight, Check, MailOpen, Mail, MessageCircle, Phone, Pin, Play, Quote, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { errorText, todayApi } from "@/lib/api";
 import { feedApi, type FeedItem } from "@/lib/api-feed";
+import { ago, type AnyFeedItem, type NewFeedItem } from "@/lib/api-foryou";
+import { FavouriteButton } from "@/foryou/FavouriteButton";
+import { SocialCard } from "@/foryou/FeedCards";
+import { Reels } from "@/foryou/Reels";
+import { Sealed } from "@/foryou/Sealed";
 import { local } from "@/lib/local";
 import { TodayEpisode } from "@/features/you";
 import { Cameo } from "@/reader/People";
+import { Cover } from "@/ui/Cover";
 import { Scramble } from "@/ui/fx";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
 
-function ago(at: number) {
-  const s = Date.now() / 1000 - at;
-  return s < 3600 ? `${Math.max(1, Math.round(s / 60))}m` : s < 86400 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`;
-}
 function positions(): Record<string, number> {
   const out: Record<string, number> = {};
   try {
@@ -28,78 +30,176 @@ function positions(): Record<string, number> {
 }
 const clean = (t: string) => t.replace(/_/g, "");
 
+const TABS = [
+  { id: "all", label: "For you" },
+  { id: "friends", label: "Friends" },
+  { id: "reels", label: "Reels" },
+] as const;
+
+const SOCIAL = ["friend_progress", "friend_line", "forum_post", "discover_book"];
+const KNOWN = [...SOCIAL, "character_post", "quote_of_day", "pin_answered", "pin_waiting", "envelope_sealed", "envelope_opened", "recall", "episode"];
+const isSocial = (it: AnyFeedItem): it is NewFeedItem => SOCIAL.includes(it.kind);
+
 /**
- * FY1 For you: a feed made only from your own books, only as far as you've read them. Characters post
- * about what just happened to them, the book answers your pins, your sealed guesses wait, a line worth
- * keeping, a recall that is due, and today's episode. Nothing here is from a page you haven't reached.
+ * FY1 For you: what your books and your friends are up to, only as far as you've read. Characters post,
+ * pins get answered, friends move on and keep lines, discussions warm up. Anything from further ahead
+ * stays under a wax seal.
  */
 export function Feed() {
   const nav = useNavigate();
-  const [items, setItems] = useState<FeedItem[] | null>(null);
+  const [items, setItems] = useState<AnyFeedItem[] | null>(null);
   const [err, setErr] = useState("");
-  const [liked, setLiked] = useState<string[]>(() => local.get<string[]>("feedLiked", []));
+  const [tries, setTries] = useState(0);
+  const [tab, setTab] = useState<"all" | "friends">("all");
+  const [reels, setReels] = useState<false | { book?: string | null; character?: string }>(false);
   useEffect(() => {
+    setErr("");
     feedApi
       .feed(positions())
-      .then((r) => setItems(r.items.filter((i) => i.kind !== "goal" && i.kind !== "streak")))
+      .then((r) => setItems((r.items as AnyFeedItem[]).filter((i) => KNOWN.includes(i.kind))))
       .catch((e) => setErr(errorText(e, "The feed didn't load.")));
-  }, []);
-  const like = (id: string) => {
-    const next = liked.includes(id) ? liked.filter((x) => x !== id) : [...liked, id];
-    setLiked(next);
-    local.set("feedLiked", next);
-  };
+  }, [tries]);
   const open = (b: string | null, q = "") => b && nav(`/read/${b}${q}`);
+  const shown = tab === "friends" ? items?.filter((i) => i.kind === "friend_progress" || i.kind === "friend_line") : items;
 
   return (
-    <section className="mt-16">
+    <section className="mt-6">
       <div className="readout text-maroon-3">
-        <Scramble text="FOR YOU · ONLY FROM YOUR BOOKS · ONLY AS FAR AS YOU'VE READ" />
+        <Scramble text="FOR YOU · ONLY AS FAR AS YOU'VE READ" />
       </div>
       <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text="Meanwhile, in your books">
         Meanwhile, in your books
       </h2>
-      {err && <div className="mt-6"><ErrorLine>{err}</ErrorLine></div>}
-      {!items && !err && <div className="mt-8"><Ink label="Gathering what happened…" /></div>}
-      {items && items.length === 0 && <p className="mt-8 font-serif text-xl text-ivory-3 italic">Read a few pages and your books start talking back here.</p>}
-      <div className="mt-8 columns-1 gap-5 md:columns-2">
-        {items?.map((it, i) => (
-          <motion.article
-            key={it.id}
-            initial={{ opacity: 0, y: 30, rotateX: 12 }}
-            whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-            viewport={{ once: true, margin: "-30px" }}
-            transition={{ ...spring, delay: (i % 4) * 0.06 }}
-            className={cx(
-              "mb-5 break-inside-avoid rounded-2xl border p-5 backdrop-blur-xl",
-              it.kind === "character_post" ? "border-maroon-3/25 bg-[radial-gradient(120%_100%_at_0%_0%,rgba(var(--glow-deep),0.45),rgba(var(--wash),0.06)_65%)]" : "border-line bg-room-2/70",
-            )}
-          >
-            <div className="readout mb-3 flex items-center justify-between text-[9px]">
-              <span className="truncate">{it.book_title?.toUpperCase()}</span>
-              <span>{ago(it.at)}</span>
-            </div>
-            <Card it={it} open={open} />
-            {it.kind === "character_post" && (
-              <div className="mt-4 flex items-center gap-5 border-t border-line pt-3">
-                <button onClick={() => like(it.id)} className={cx("readout inline-flex items-center gap-1.5", liked.includes(it.id) ? "text-maroon-3" : "hover:text-ivory")}>
-                  <motion.span animate={liked.includes(it.id) ? { scale: [1, 1.5, 1] } : {}}>
-                    <Heart size={12} fill={liked.includes(it.id) ? "currentColor" : "none"} />
-                  </motion.span>
-                  {liked.includes(it.id) ? "LIKED" : "LIKE"}
-                </button>
-                <button onClick={() => open(it.book_id, `?talk=${encodeURIComponent(it.character)}`)} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
-                  <MessageCircle size={12} /> REPLY
-                </button>
-                <button onClick={() => open(it.book_id, `?call=${encodeURIComponent(it.character)}`)} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
-                  <Phone size={12} /> CALL
-                </button>
-              </div>
-            )}
-          </motion.article>
+      {items && items.length > 0 && <Stories items={items} onOpen={setReels} />}
+      <div role="tablist" className="mt-6 inline-flex gap-1 rounded-full border border-line bg-room-2/60 p-1">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => (t.id === "reels" ? setReels({}) : setTab(t.id))} className={cx("relative rounded-full px-5 py-1.5 text-sm", tab === t.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+            {tab === t.id && <motion.span layoutId="feed-tab" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
+            <span className="relative">{t.label}</span>
+          </button>
         ))}
       </div>
+      {err && <div className="mt-6"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
+      {!items && !err && <div className="mt-8"><Ink label="Gathering what happened…" /></div>}
+      {shown && shown.length === 0 && (
+        <p className="mt-8 font-serif text-xl text-ivory-3 italic">{tab === "friends" ? "Add a friend and what they read and keep arrives here." : "Read a few pages and your books start talking back here."}</p>
+      )}
+      <div key={tab} className="mx-auto mt-10 max-w-xl space-y-8">
+        {shown?.map((it, i) => {
+          const title = it.book_title ?? ("work" in it ? it.work?.title : undefined) ?? "";
+          const who = it.kind === "character_post" ? it.character : isSocial(it) ? null : title;
+          return (
+            <motion.article
+              key={`${it.kind}:${it.id}`}
+              initial={{ opacity: 0, y: 40, scale: 0.97 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ ...spring, delay: (i % 3) * 0.05 }}
+              className={cx(
+                "group relative overflow-hidden rounded-3xl border shadow-[0_30px_80px_-40px_rgba(0,0,0,1)]",
+                it.kind === "character_post" ? "border-maroon-3/25 bg-[radial-gradient(130%_100%_at_0%_0%,rgba(90,16,30,0.5),rgba(14,5,8,0.92)_60%)]" : it.kind === "quote_of_day" ? "border-maroon-3/20 bg-[linear-gradient(160deg,rgba(70,12,24,0.7),rgba(10,4,6,0.95))]" : "border-line bg-room-2/60",
+              )}
+            >
+              {/* post header: who, from which book, when */}
+              {who && (
+                <header className="flex items-center gap-3 px-5 pt-5">
+                  <span className="rounded-full bg-[conic-gradient(from_180deg,rgb(120,20,40),rgb(226,100,120),rgb(120,20,40))] p-[2px]">
+                    <span className="block rounded-full bg-room p-[2px]"><Cameo name={who} size={34} /></span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium text-ivory">{who}</span>
+                    <span className="readout block truncate text-[9px]">{title && who !== title ? `${title.toUpperCase()} · ` : ""}{ago(it.at).toUpperCase()}</span>
+                  </span>
+                </header>
+              )}
+              <div className={cx("px-5 pb-5", who ? "pt-3" : "pt-5")}>
+                {!who && <div className="readout mb-3 flex justify-between text-[9px]"><span className="truncate">{title.toUpperCase()}</span><span>{ago(it.at)}</span></div>}
+                {isSocial(it) ? (
+                  <SocialCard it={it} />
+                ) : (it as { sealed?: boolean }).sealed ? (
+                  <Sealed chapter={(it as { chapter?: number }).chapter} />
+                ) : it.kind === "character_post" ? (
+                  <p className="font-serif text-[21px] leading-relaxed text-ivory">{it.text}</p>
+                ) : (
+                  <Card it={it} open={open} />
+                )}
+              </div>
+              {it.kind === "character_post" && (
+                <footer className="flex items-center gap-5 border-t border-white/5 px-5 py-3">
+                  <FavouriteButton kind="post" refId={it.id} bookId={it.book_id ?? undefined} chapter={it.chapter} text={it.text} title={it.character} />
+                  <button onClick={() => open(it.book_id, `?talk=${encodeURIComponent(it.character)}`)} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
+                    <MessageCircle size={13} /> REPLY
+                  </button>
+                  <button onClick={() => open(it.book_id, `?call=${encodeURIComponent(it.character)}`)} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
+                    <Phone size={13} /> CALL
+                  </button>
+                  <button onClick={() => setReels({ book: it.book_id, character: it.character })} className="readout ml-auto inline-flex items-center gap-1.5 text-maroon-3 hover:text-ivory">
+                    <Play size={12} /> REELS
+                  </button>
+                </footer>
+              )}
+              {it.kind === "quote_of_day" && it.book_id && (
+                <footer className="flex justify-end border-t border-white/5 px-5 py-3">
+                  <FavouriteButton kind="line" refId={`${it.book_id}:${it.position}`} bookId={it.book_id} chapter={it.chapter} text={it.text} title={it.book_title ?? undefined} />
+                </footer>
+              )}
+            </motion.article>
+          );
+        })}
+      </div>
+      <AnimatePresence>{reels && <Reels focus={reels} onClose={() => setReels(false)} />}</AnimatePresence>
     </section>
+  );
+}
+
+/** Story rings: each book and each character with something new; tap one and the reels open on them. */
+function Stories({ items, onOpen }: { items: AnyFeedItem[]; onOpen: (f: { book?: string | null; character?: string }) => void }) {
+  const seen = new Set<string>();
+  const rings: { key: string; label: string; sub: string; book?: string | null; character?: string }[] = [];
+  for (const it of items) {
+    if (it.kind === "character_post" && !seen.has(`c:${it.character}`)) {
+      seen.add(`c:${it.character}`);
+      rings.push({ key: `c:${it.character}`, label: it.character, sub: it.book_title ?? "", book: it.book_id, character: it.character });
+    }
+  }
+  for (const it of items) {
+    const t = it.book_title ?? ("work" in it ? it.work?.title : undefined);
+    const b = "book_id" in it ? (it.book_id as string | null) : null;
+    if (t && !seen.has(`b:${t}`)) {
+      seen.add(`b:${t}`);
+      rings.push({ key: `b:${t}`, label: t, sub: "book", book: b });
+    }
+  }
+  if (!rings.length) return null;
+  return (
+    <div className="-mx-2 mt-8 flex gap-5 overflow-x-auto px-2 pb-2 [scrollbar-width:none]">
+      {rings.slice(0, 14).map((r, i) => (
+        <motion.button
+          key={r.key}
+          onClick={() => onOpen({ book: r.book, character: r.character })}
+          initial={{ opacity: 0, scale: 0.6, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ ...spring, delay: 0.05 * i }}
+          whileHover={{ y: -4 }}
+          whileTap={{ scale: 0.92 }}
+          className="flex w-[76px] shrink-0 flex-col items-center gap-2"
+        >
+          <span className="relative grid h-[72px] w-[72px] place-items-center">
+            <motion.span aria-hidden className="absolute inset-0 rounded-full bg-[conic-gradient(rgb(120,20,40),rgb(226,100,120),rgb(255,190,170),rgb(226,100,120),rgb(120,20,40))]" animate={{ rotate: 360 }} transition={{ duration: 6 + (i % 3), repeat: Infinity, ease: "linear" }} />
+            <span className="relative rounded-full bg-room p-[3px]">
+              {r.character ? (
+                <Cameo name={r.label} size={60} />
+              ) : (
+                <span className="block h-[60px] w-[60px] overflow-hidden rounded-full">
+                  <Cover bookId={r.book ?? undefined} title={r.label} small className="h-[90px] w-[60px] -translate-y-[12px] scale-125" />
+                </span>
+              )}
+            </span>
+          </span>
+          <span className="w-full truncate text-center text-[11px] text-ivory-2">{r.label}</span>
+        </motion.button>
+      ))}
+    </div>
   );
 }
 

@@ -1,12 +1,10 @@
-import { motion } from "motion/react";
-import { ArrowRight, Feather } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
+import { ArrowRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { api, companionApi, type BookContents, type Envelope, type Pin } from "@/lib/api";
-import { readerApi, type ReaderProfile } from "@/lib/api-living";
+import { api, type BookContents } from "@/lib/api";
 import { Cover } from "@/ui/Cover";
 import { Feed } from "./Feed";
-import { youApi, type Stats } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
 import { useShell } from "@/shell/Shell";
@@ -20,170 +18,261 @@ function greeting() {
   return h < 5 ? "Still up?" : h < 12 ? "Good morning." : h < 17 ? "Good afternoon." : h < 21 ? "Good evening." : "A quiet night.";
 }
 
+const ease = [0.22, 1, 0.36, 1] as const;
+
+/** Letters fall into place out of a blur, one after another. */
+function Letters({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+  const still = useReducedMotion();
+  return (
+    <span className={className} aria-label={text}>
+      {text.split("").map((c, i) => (
+        <motion.span
+          key={i}
+          aria-hidden
+          className="inline-block whitespace-pre"
+          initial={still ? false : { opacity: 0, y: "0.4em", filter: "blur(12px)", rotateX: -70 }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)", rotateX: 0 }}
+          transition={{ duration: 0.9, ease, delay: delay + i * 0.035 }}
+        >
+          {c}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
+
+/** Words of a sentence surface one by one; children can carry emphasis. */
+function Words({ parts, delay = 0, className }: { parts: (string | { em: string })[]; delay?: number; className?: string }) {
+  const words = parts.flatMap((p) => (typeof p === "string" ? p.split(/(\s+)/).map((w) => ({ w, em: false })) : [{ w: p.em, em: true }]));
+  let n = 0;
+  return (
+    <p className={className}>
+      {words.map((x, i) =>
+        /^\s+$/.test(x.w) ? (
+          x.w
+        ) : (
+          <motion.span
+            key={i}
+            className={cx("inline-block", x.em && "text-ivory")}
+            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+            whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.7, ease, delay: delay + n++ * 0.045 }}
+          >
+            {x.w}
+          </motion.span>
+        ),
+      )}
+    </p>
+  );
+}
+
+/** The button pulls toward the cursor a little, like it wants to be pressed. */
+function Magnetic({ children, onClick, className }: { children: ReactNode; onClick: () => void; className?: string }) {
+  const x = useSpring(0, { stiffness: 250, damping: 18 });
+  const y = useSpring(0, { stiffness: 250, damping: 18 });
+  return (
+    <motion.button
+      onClick={onClick}
+      style={{ x, y }}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        x.set((e.clientX - r.left - r.width / 2) * 0.3);
+        y.set((e.clientY - r.top - r.height / 2) * 0.4);
+      }}
+      onMouseLeave={() => {
+        x.set(0);
+        y.set(0);
+      }}
+      whileTap={{ scale: 0.96 }}
+      className={className}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+/** The book floats in the hero: tilts toward the cursor, sinks back as you scroll away. */
+function FloatingBook({ book, progress, mx, my, scroll }: { book: BookContents; progress: number; mx: MotionValue<number>; my: MotionValue<number>; scroll: MotionValue<number> }) {
+  const rotY = useTransform(mx, [-1, 1], [-26, 6]);
+  const rotX = useTransform(my, [-1, 1], [10, -10]);
+  const sy = useTransform(scroll, [0, 1], [0, 160]);
+  const sScale = useTransform(scroll, [0, 1], [1, 0.82]);
+  const sOpacity = useTransform(scroll, [0, 0.9], [1, 0.2]);
+  const R = 46;
+  const C = 2 * Math.PI * R;
+  return (
+    <motion.div style={{ y: sy, scale: sScale, opacity: sOpacity, perspective: 1200 }} className="relative mx-auto w-52 sm:w-64">
+      {/* glow and orbiting ring of progress */}
+      <motion.div aria-hidden className="absolute -inset-16 rounded-full bg-maroon/30 blur-3xl" animate={{ opacity: [0.5, 0.85, 0.5], scale: [0.95, 1.05, 0.95] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />
+      <svg aria-hidden viewBox="0 0 100 100" className="absolute -inset-12 h-[calc(100%+6rem)] w-[calc(100%+6rem)] -rotate-90 overflow-visible">
+        <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="0.4" />
+        <motion.circle cx="50" cy="50" r={R} fill="none" stroke="url(#ring)" strokeWidth="0.8" strokeLinecap="round" strokeDasharray={C} initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - progress) }} transition={{ duration: 2.2, ease, delay: 0.8 }} />
+        <defs>
+          <linearGradient id="ring" x1="0" x2="1">
+            <stop offset="0" stopColor="rgb(120,20,40)" />
+            <stop offset="1" stopColor="rgb(226,100,120)" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <motion.div style={{ rotateY: rotY, rotateX: rotX }} initial={{ y: 80, opacity: 0, rotateZ: -6 }} animate={{ y: [0, -10, 0], opacity: 1, rotateZ: -3 }} transition={{ y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.2 }, opacity: { duration: 1 }, rotateZ: softSpring }}>
+        <Cover bookId={book.id} title={book.title} author={book.author} className="aspect-[2/3] w-full shadow-[0_60px_90px_-30px_rgba(0,0,0,1),0_0_80px_-30px_rgba(226,100,120,0.7)]" />
+      </motion.div>
+      {/* floor reflection */}
+      <div aria-hidden className="mt-3 h-20 overflow-hidden opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent)]">
+        <div className="-scale-y-100 blur-[1px]">
+          <Cover title={book.title} author={book.author} className="aspect-[2/3] w-full" />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/** Covers drift slowly around an empty room until a book is picked. */
+function DriftingShelf({ books }: { books: { id: string; title: string; author: string | null }[] }) {
+  return (
+    <div aria-hidden className="pointer-events-none relative mx-auto h-72 w-full max-w-md">
+      {books.slice(0, 5).map((b, i) => (
+        <motion.div
+          key={b.id}
+          className="absolute top-1/2 left-1/2 w-28"
+          initial={{ opacity: 0, x: "-50%", y: "-50%", rotate: 0 }}
+          animate={{ opacity: 1 - i * 0.12, x: [`${-50 + (i - 2) * 70}%`, `${-50 + (i - 2) * 78}%`, `${-50 + (i - 2) * 70}%`], y: ["-50%", `${-54 - i * 3}%`, "-50%"], rotate: (i - 2) * 9 }}
+          transition={{ opacity: { delay: 0.3 + i * 0.12 }, x: { duration: 7 + i, repeat: Infinity, ease: "easeInOut" }, y: { duration: 5 + i, repeat: Infinity, ease: "easeInOut" }, rotate: softSpring }}
+          style={{ zIndex: 5 - Math.abs(i - 2) }}
+        >
+          <Cover bookId={b.id} title={b.title} author={b.author} small className="aspect-[2/3] w-full shadow-[0_30px_50px_-20px_rgba(0,0,0,1)]" />
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Today (PRD 6.3): one door back into the book. Where you were (the room, who was there),
- * the thought you left with, and how long you have: the sitting plan says where you'll stop.
+ * Today (PRD 6.3): one door back into the book, told rather than tiled. A hero with the book you left
+ * floating in the room, then the evening in sentences: how long you have, what you were wondering, what is
+ * waiting inside, the day so far; then everything your books did meanwhile.
  */
 export function Today() {
   const nav = useNavigate();
   const { books, online } = useShell();
   const [last] = useState(() => lastSpot());
   const [book, setBook] = useState<BookContents | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
   const [mins, setMins] = useState(15);
-  const [profile, setProfile] = useState<ReaderProfile | null>(null);
-  const [pins, setPins] = useState<Pin[]>([]);
-  const [envs, setEnvs] = useState<Envelope[]>([]);
   const room = last ? local.get<LastRoom | null>(`lastRoom:${last.bookId}`, null) : null;
-  const thought = last ? local.get<{ question: string; text: string } | null>(`lastThought:${last.bookId}`, null) : null;
 
   useEffect(() => {
     if (last) {
       api.book(last.bookId).then(setBook).catch(() => {});
-      readerApi.profile(last.bookId).then(setProfile).catch(() => {});
-      companionApi.pins(last.bookId, last.spot.position).then(setPins).catch(() => {});
-      companionApi.envelopes(last.bookId, last.spot.position).then(setEnvs).catch(() => {});
     }
-    youApi.stats().then(setStats).catch(() => {});
   }, [last]);
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
   const progress = book && last ? last.spot.position / Math.max(book.total_positions, 1) : 0;
 
+  // hero motion: cursor tilt and scroll-away
+  const hero = useRef<HTMLDivElement>(null);
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const smx = useSpring(mx, { stiffness: 60, damping: 20 });
+  const smy = useSpring(my, { stiffness: 60, damping: 20 });
+  const { scrollYProgress } = useScroll({ target: hero, offset: ["start start", "end start"] });
+  const textY = useTransform(scrollYProgress, [0, 1], [0, -80]);
+  const textOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+
+
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 pt-10 pb-24 sm:px-10">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>
-        <div className="readout flex items-center gap-2">
-          <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-maroon-3" : "bg-ivory-3/40")} />
-          <Scramble text={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }).toUpperCase()} />
-        </div>
-        <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-[0.95] tracking-tight sm:text-7xl" data-text={greeting()}>
-          {greeting()}
-        </h1>
-      </motion.div>
-
-      {!last ? (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.2 }} className="mt-14 max-w-xl">
-          <p className="font-serif text-2xl leading-snug text-ivory-2">Pick a book from the shelf. The room will remember where you stopped, who was there, and what you were wondering.</p>
-          <button onClick={() => nav("/library")} className="mt-8 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory hover:bg-maroon-2">
-            Go to the shelf <ArrowRight size={14} />
-          </button>
-          {books && books.length > 0 && <div className="readout mt-4">{books.length} BOOKS WAITING</div>}
-        </motion.div>
-      ) : (
-        <div className="mt-12 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          {/* the door back in */}
-          <motion.button
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...softSpring, delay: 0.15 }}
-            whileHover={{ y: -4 }}
-            onClick={() => nav(`/read/${last.bookId}`)}
-            className="group relative overflow-hidden rounded-2xl border border-line-2 bg-room-2/80 p-7 text-left backdrop-blur-xl"
-          >
-            <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-maroon/25 blur-3xl transition-opacity group-hover:opacity-150" />
-            <div className="readout flex justify-between">
-              <span>Where you left it</span>
-              <span>{Math.round(progress * 100)}% THROUGH</span>
+    <div className="relative">
+      {/* ---------- hero ---------- */}
+      <section
+        ref={hero}
+        onMouseMove={(e) => {
+          mx.set((e.clientX / innerWidth) * 2 - 1);
+          my.set((e.clientY / innerHeight) * 2 - 1);
+        }}
+        className="relative mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-6xl flex-col justify-center px-6 pt-8 pb-16 sm:px-10"
+      >
+        <div className={cx("grid items-center gap-12", last && "lg:grid-cols-[1.25fr_1fr]")}>
+          <motion.div style={{ y: textY, opacity: textOpacity }}>
+            <div className="readout flex items-center gap-2">
+              <motion.span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-maroon-3" : "bg-ivory-3/40")} animate={online ? { scale: [1, 1.8, 1], opacity: [1, 0.4, 1] } : {}} transition={{ duration: 2.4, repeat: Infinity }} />
+              <Scramble text={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }).toUpperCase()} />
             </div>
-            <div className="mt-4 flex items-start gap-5">
-              {book && (
-                <motion.div initial={{ rotateY: -30, opacity: 0 }} animate={{ rotateY: -12, opacity: 1 }} whileHover={{ rotateY: 0 }} transition={softSpring} style={{ perspective: 800 }} className="hidden shrink-0 sm:block">
-                  <Cover bookId={book.id} title={book.title} author={book.author} small className="aspect-[2/3] w-24 shadow-[0_24px_40px_-16px_rgba(0,0,0,1)]" />
+            <h1 className="chrome mt-4 font-serif text-6xl leading-[0.95] tracking-tight [perspective:600px] sm:text-8xl">
+              <Letters text={greeting()} />
+            </h1>
+
+            {!last ? (
+              <>
+                <Words
+                  delay={0.7}
+                  className="mt-10 max-w-xl font-serif text-2xl leading-snug text-ivory-2 sm:text-3xl"
+                  parts={["Pick a book from the shelf. The room will remember where you stopped, who was there, and what you were wondering."]}
+                />
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.6 }} className="mt-10 flex items-center gap-4">
+                  <Magnetic onClick={() => nav("/library")} className="group inline-flex items-center gap-2 rounded-full bg-maroon px-7 py-3.5 text-base text-ivory shadow-[0_0_40px_-8px_rgba(226,100,120,0.7)] hover:bg-maroon-2">
+                    Go to the shelf <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                  </Magnetic>
+                  {books && books.length > 0 && <span className="readout">{books.length} BOOKS WAITING</span>}
                 </motion.div>
-              )}
-              <div className="font-serif text-4xl leading-tight text-ivory">{book?.title ?? <Ink />}</div>
-            </div>
-            {book?.author && <div className="mt-1 font-serif text-lg text-ivory-3 italic">{book.author}</div>}
-            {room?.scene?.place && (
-              <div className="mt-6 font-serif text-lg leading-relaxed text-ivory-2">
-                You were in <span className="text-ivory">{room.scene.place}</span>
-                {room.scene.time && room.scene.time !== "unknown" ? `, ${room.scene.time}` : ""}
-                {room.present?.length ? (
-                  <>
-                    {" "}with <span className="text-ivory">{room.present.slice(0, 3).join(", ")}</span>
-                  </>
-                ) : null}
-                .
-              </div>
-            )}
-            <div className="mt-6 h-px w-full overflow-hidden bg-white/[0.06]">
-              <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1], delay: 0.4 }} />
-            </div>
-            <div className="mt-5 flex items-center gap-2 text-sm text-maroon-3">
-              Step back in <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
-            </div>
-          </motion.button>
-
-          <div className="space-y-6">
-            {/* how long you have */}
-            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.25 }} className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-              <div className="readout">How long do you have?</div>
-              <div className="mt-3 flex gap-1 rounded-full border border-line p-1">
-                {[5, 15, 30].map((m) => (
-                  <button key={m} onClick={() => setMins(m)} className={cx("relative flex-1 rounded-full py-1.5 text-sm", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
-                    {mins === m && <motion.span layoutId="mins" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
-                    <span className="relative">{m} min</span>
-                  </button>
-                ))}
-              </div>
-              {plan && (
-                <motion.p key={mins} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 font-serif text-[17px] leading-snug text-ivory-2">
-                  About <span className="text-ivory">{plan.pages} pages</span>. {plan.endsAtChapterEnd ? "Just enough to finish the chapter." : `You'll stop in chapter ${plan.stop.chapter}.`}
-                </motion.p>
-              )}
-            </motion.div>
-
-            {/* the thought you left with */}
-            {thought && (
-              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.35 }} className="rounded-2xl border border-maroon-3/30 bg-maroon/10 p-6">
-                <div className="readout inline-flex items-center gap-1.5 text-maroon-3">
-                  <Feather size={11} /> You were wondering
-                </div>
-                <p className="mt-2 font-serif text-[17px] text-ivory-2 italic">{thought.question}</p>
-                <p className="mt-2 font-serif text-lg text-ivory">“{thought.text}”</p>
-                <p className="readout mt-3 text-[10px]">STILL THINK SO? THE BOOK MAY TELL YOU TONIGHT.</p>
-              </motion.div>
-            )}
-
-            {(profile || pins.length > 0 || envs.length > 0) && (
-              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.42 }} className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-                <div className="readout">Waiting for you in there</div>
-                <ul className="mt-3 space-y-2 font-serif text-[16px] leading-snug text-ivory-2">
-                  {pins.filter((p) => p.answered).length > 0 && (
-                    <li>
-                      <span className="text-maroon-3">●</span> {pins.filter((p) => p.answered).length} of your pinned questions {pins.filter((p) => p.answered).length === 1 ? "has" : "have"} been answered.
-                    </li>
-                  )}
-                  {pins.filter((p) => !p.answered).length > 0 && <li>○ Still pinned: “{pins.filter((p) => !p.answered)[0].question}”</li>}
-                  {envs.filter((e) => e.status === "sealed").length > 0 && <li>✉ {envs.filter((e) => e.status === "sealed").length} sealed {envs.filter((e) => e.status === "sealed").length === 1 ? "guess is" : "guesses are"} waiting to open.</li>}
-                  {profile?.favourite_people[0] && (
-                    <li>
-                      You keep coming back to <button onClick={() => nav(`/read/${last.bookId}?talk=${encodeURIComponent(profile.favourite_people[0])}`)} className="text-ivory underline decoration-maroon-3/60 underline-offset-4 hover:text-maroon-3">{profile.favourite_people[0]}</button>. Talk to them?
-                    </li>
-                  )}
-                </ul>
-              </motion.div>
-            )}
-
-            {stats && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="flex gap-8 px-1">
-                {[
-                  ["Min today", stats.today.minutes],
-                  ["Days read", stats.days_read],
-                  ["Words kept", stats.words_learned],
-                ].map(([k, v]) => (
-                  <span key={k as string}>
-                    <Count value={v as number} className="block font-mono text-2xl text-ivory" />
-                    <span className="readout text-[9px]">{k}</span>
+              </>
+            ) : (
+              <>
+                <Words
+                  delay={0.75}
+                  className="mt-10 max-w-xl font-serif text-2xl leading-snug text-ivory-3 sm:text-[2rem] sm:leading-tight"
+                  parts={[
+                    "You left ",
+                    { em: book?.title ?? "your book" },
+                    ...(room?.scene?.place ? [" in ", { em: room.scene.place }] : []),
+                    ...(room?.present?.length ? [", with ", { em: room.present.slice(0, 3).join(", ") }] : []),
+                    ".",
+                  ]}
+                />
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="readout mt-4">
+                  <Count value={Math.round(progress * 100)} className="text-ivory" />% THROUGH{book?.author ? ` · ${book.author.toUpperCase()}` : ""}
+                </motion.div>
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.7 }} className="mt-10">
+                  <Magnetic onClick={() => nav(`/read/${last.bookId}`)} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-maroon px-8 py-4 text-base text-ivory shadow-[0_0_50px_-8px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
+                    <motion.span aria-hidden className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 2.5, ease: "easeInOut" }} />
+                    <span className="relative">Step back in</span> <ArrowRight size={16} className="relative transition-transform group-hover:translate-x-1" />
+                  </Magnetic>
+                </motion.div>
+                {/* how far tonight: pick the time, see the pages */}
+                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 2 }} className="mt-6 flex flex-wrap items-center gap-3">
+                  <span className="inline-flex gap-0.5 rounded-full border border-line-2 bg-room-2/50 p-0.5 text-xs backdrop-blur">
+                    {[5, 15, 30].map((m) => (
+                      <button key={m} onClick={() => setMins(m)} className={cx("relative rounded-full px-3 py-1", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+                        {mins === m && <motion.span layoutId="mins" className="absolute inset-0 rounded-full bg-maroon/80" transition={spring} />}
+                        <span className="relative">{m} min</span>
+                      </button>
+                    ))}
                   </span>
-                ))}
-              </motion.div>
+                  <AnimatePresence mode="wait">
+                    {plan && (
+                      <motion.span key={mins} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="font-serif text-[17px] text-ivory-3 italic">
+                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> pages</span> · {plan.endsAtChapterEnd ? "just enough to finish the chapter" : `you'll stop in chapter ${plan.stop.chapter}`}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              </>
             )}
-          </div>
+          </motion.div>
+
+          {last ? book ? <FloatingBook book={book} progress={progress} mx={smx} my={smy} scroll={scrollYProgress} /> : <Ink /> : books && books.length > 0 && <DriftingShelf books={books} />}
         </div>
-      )}
-      <Feed />
+
+        {/* scroll cue */}
+        <motion.div aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }} style={{ opacity: textOpacity }} className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
+          <span className="readout text-[9px]">MEANWHILE</span>
+          <motion.span className="h-8 w-px bg-gradient-to-b from-maroon-3 to-transparent" animate={{ scaleY: [0.3, 1, 0.3], originY: 0 }} transition={{ duration: 2, repeat: Infinity }} />
+        </motion.div>
+      </section>
+
+      <div className="mx-auto w-full max-w-5xl px-6 pb-24 sm:px-10">
+        <Feed />
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
-import { Brain, Headphones, Lightbulb, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
+import { Brain, Headphones, Lightbulb, Mail, MessageCircleQuestion, MessagesSquare, Music2, Send as SendIcon, Square, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Envelope, Pin } from "@/lib/api";
 import type { LooseThread } from "@/lib/threads";
@@ -47,7 +47,12 @@ export function SelectionBar({
   onClose,
   lineTools = [],
   onLineTool,
+  onSend,
+  extra,
 }: {
+  onSend?: (picked: Picked) => void;
+  /** more controls at the end of the bar (the favourite heart) */
+  extra?: (picked: Picked) => ReactNode;
   lineTools?: FeatureDef[];
   onLineTool?: (def: FeatureDef, picked: Picked) => void;
   picked: Picked | null;
@@ -65,7 +70,8 @@ export function SelectionBar({
     setQ("");
   }, [picked]);
   if (!picked) return null;
-  const x = Math.max(160, Math.min(innerWidth - 160, picked.rect.left + picked.rect.width / 2));
+  const half = innerWidth < 640 ? 130 : 240;
+  const x = Math.max(half, Math.min(innerWidth - half, picked.rect.left + picked.rect.width / 2));
   const y = picked.rect.top - 12;
   const short = picked.text.length > 40 ? picked.text.slice(0, 40) + "…" : picked.text;
   return (
@@ -100,6 +106,8 @@ export function SelectionBar({
               <BarItem icon={<MessageCircleQuestion size={14} />} label="Ask" onClick={() => { onAsk(`About “${short}”: `); onClose(); }} />
               <BarItem icon={<Lightbulb size={14} />} label="Explain" onClick={() => { onExplain(picked.text); onClose(); }} />
               <BarItem icon={<PinHead size={9} />} label="Pin a question" onClick={() => setPinning(true)} />
+              {onSend && <BarItem icon={<SendIcon size={14} />} label="Send" onClick={() => { onSend(picked); getSelection()?.removeAllRanges(); onClose(); }} />}
+              {extra?.(picked)}
               {lineTools.length > 0 && <BarItem icon={<span className="font-mono text-[11px]">···</span>} label="More" onClick={() => setMore((m) => !m)} />}
             </>
           )}
@@ -130,9 +138,9 @@ export function SelectionBar({
 
 function BarItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} transition={bouncy} onClick={onClick} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory">
+    <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} transition={bouncy} onClick={onClick} aria-label={label} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 whitespace-nowrap sm:px-3 text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory">
       {icon}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
     </motion.button>
   );
 }

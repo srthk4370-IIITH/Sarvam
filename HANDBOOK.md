@@ -188,3 +188,49 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** judges score "does it work" and "polish"; on a phone the reader can't listen or turn the page, and the five-layer intro and empty Community hurt first impressions.
 - **Result:** document only; no code changed. Findings checked in the browser at 375 px on the live site.
 - **Next:** team agrees on the framework and P0; then build items 1–17 on `sid/ui`.
+## 2026-12-27 18:17 IST | Saarthak | Privacy fix: reader data is per user
+- **Did:** notes, pins, guesses, talk memory, journal, reader model and other reader-made keys were stored per book, so every user saw them. New `app/user_state.py` splits each sidecar into a shared part and a per-user part (`<kind>~<user id>`); `app/store.py` applies it. The frontend now sends X-User on every API call (`lib/api.ts`). New `scripts/wipe_reader_data.py` (not run).
+- **Why:** privacy (several guests / Firebase users on one server).
+- **Result:** works: two guest ids on a test server could not see each other's pins, envelopes, talk memory, ask history, journal, why, notes or feed pins. `pytest tests/test_databases.py` passes, tsc passes. Old per-book reader data is now hidden (kept on disk/Mongo until the wipe script backs it up).
+- **Next:** restart :8000 to apply; run the wipe script. Signed-in (Firebase) users: journal/why audio links only carry the guest id.
+
+## 2026-12-27 19:00 IST | Saarthak | Social build, privacy fix, fresh shelf, first-time guidance
+- **Did:**
+  - Social (4 agents, contract `backend/SOCIAL_API.md`): `backend/app/social/*` (handles, friends, DMs/clubs over /ws, voice notes + translation, lines, favourites, moderation), `backend/app/forum/*` (communities, posts, votes, comments, chapter threads, paragraph comments, AI chapter check), feed additions + reels; frontend `src/social/*`, `src/foryou/*`, You page reworked, analytics in Settings → Your data.
+  - Spoiler rule: items carry work + furthest chapter; `app/social/spoilers.py`; opt-out per book / global / per item.
+  - Moderation now refuses only named harms (book theories were refused). Account erase removes forum content.
+  - Privacy: reader-owned state per user (`app/user_state.py`); every API call sends X-User.
+  - Wipe run (`scripts/wipe_reader_data.py`), backup `backend/data/backup-20261227-181837` (private, gitignored).
+  - Shelf: Alice added (children); genre classifier cross-checks Gutenberg catalogue subjects (`traits.catalogue_subjects`). All 7 categories covered.
+  - First-time guidance `src/tour/Tour.tsx`: home tour, 6-step reader spotlight, genre intro on first book of each kind (lists that genre's tools, "Show me the desk"), What's new card, Settings → "Show me around again". Page moments wait while the tour runs.
+- **Result:** checked in Chrome as a fresh reader: onboarding → home tour → reader tour on Alice → children's intro → desk spotlight. Social APIs tested by agents on test ports; not yet clicked through end to end in the browser.
+- **Known:** "Scan Page" test upload still on the shelf (classified as fiction). Voice swaps are per book, shared by all readers. AI chapter check sometimes over-seals.
+- **Next:** click-test social with two guests; Firebase when ready; deploy.
+
+## 2026-12-27 22:30 IST | Saarthak | Live test fixes, tools offer themselves, Their world, catalogue, reels
+- **Did:**
+  - Watched Saarthak's live session (backend log + console). Fixed: reader events rejected wholesale (422, wrong event names), Franklin's tools crashed as "Chapter not found" (traits `why` index), guess offer had nowhere to write (now "Write my guess"), Macbeth all narrator (play speech prefixes "DUNCAN." now set the speaker; Macbeth's cached attribution cleared).
+  - Category shown on shelf and reader header (`ui/Category.tsx`, `genre` in book summary).
+  - PRD 7.15 (Saarthak picked per category which tools offer themselves). Agents built: TO1 offers (`app/offers.py`, `reader/ToolOffer.tsx`; adaptive spacing from opens/ignores, mute per book), TW1 Their world (`app/their_world.py`, `features/nonfiction/TheirWorld.tsx`), FY3 catalogue (2192 Gutenberg books, metadata only, `app/catalogue.py`, `scripts/download_catalogue.py`, Books for you + search + readers like you on For you), FY2b reels (`app/feed_reels.py`, `foryou/ReelCards.tsx`; community discussions, polls, sealed teasers mixed in).
+  - Demo forum posts seeded (`scripts/seed_forum_demo.py`, `@demo_*`, labelled "Demo:"; remove with `--remove`).
+  - Reels: narration lines credited "From <book>" (was showing the title as if a character said it); play lines now count as speech.
+- **Result:** checked in Chrome: hot-seat offer appeared on P&P page 3 and opened with both Bennets seated; Their world on Franklin ch1 (1771, background marked, exact quote); Books for you with reasons; reels (line, theory poll, character post). pytest 53 pass, tsc + build pass.
+- **Known:** "unusual word" trigger picks ordinary words; Their world background is model knowledge (labelled, unverified; Franklin "living in Twyford" is loose); muting an offer has no undo; most shelf books have no author stored (adding one changes the work id and orphans community posts; needs a migration); Arithmetic gets few offers.
+- **Next:** merge to main after Saarthak's review, then script reels/offers/catalogue in DEMO.md.
+
+## 2026-12-28 00:30 IST | Saarthak | Today, For you, reels, Library covers, book page
+- **Did:** Today rebuilt as a motion hero (letters fall in, the book floats in 3D with a progress ring, magnetic "Step back in", time chips with pages beside it); evening section removed. For you: story rings (characters and books open reels on them) and post cards in one column. Reels: fresh shuffled order each open with unseen first, tap to pause, double-tap heart (keeps it), story progress bar, moving light. Your next book moved to Library with a featured pick and rows by reason; shelves show designed 3D covers with cursor light (`ui/LitCover.tsx`); photos only on the new book page. FY4 book page + reviews (agent): `/book/:gid`, `/book/shelf/:id`, `app/reviews.py`; sarvam-105b refuses spoiler reviews (fails closed).
+- **Result:** checked in Chrome: hero, pages chips, story rings → reels opened on Mr. Bingley, double-tap liked, Library covers and rows, book page for Sense and Sensibility. Spoiler check live-tested by the agent (P&P ending / Lady Macbeth / Wickham refused; opinions posted). 67 backend tests, tsc, build pass.
+- **Known:** book page first load ~6 s; spoiler check 3–7 s per review; non-Latin titles share `untitled__` work ids in forums/chats (reviews avoid it); story rings for books show a cropped cover.
+- **Next:** deploy.
+
+## 2026-12-27 22:15 IST | Saarthak | Firebase sign-in, guest keys, beta deployed
+- **Did:** Google sign-in in the header (`social/AccountButton.tsx`); guest reading moves into the account on sign-in (`POST /you/adopt-guest`, agent); Firebase verification fixed to work without Google credentials; security: guests now need a private per-browser key (X-Guest-Key / ?key=) since guest ids are public in cards. Merged to main (28761a7). Deployed: site on Cloudflare Pages https://the-reading-room-336.pages.dev, backend on Azure App Service https://the-reading-room-api.azurewebsites.net (Malaysia West). Steps in README "Deploy (beta)".
+- **Result:** live API checked (books from Atlas, CORS, catalogue, Firebase on); live site opens a book with the tour. 80 backend tests pass. Google sign-in on the live site not yet tried with a real account.
+- **Known / dead ends:** Azure needed MFA login; Central India/UAE/Singapore refused (region policy or no quota); a 251 MB zip (with the Sarvam cache) stalled at "Fetching changes", the 12 MB code zip deployed in ~2 min. Wrangler 4 auto-setup rewrote vite.config.ts when run inside frontend/ (reverted) and defaulted to Workers; used Pages with --force. The live server starts with an empty Sarvam cache, so first audio per page costs credits and is slower.
+- **Next:** Saarthak to sign in on the live site; post the daily update.
+
+## 2026-12-27 22:30 IST | Saarthak | Live check, Ask fix, new Sarvam key
+- **Did:** Walked the live site in Chrome (onboarding, Today, For you, reader, listening, Community, Book page, reels, sign-in window): all fine except Ask, where a why-question was held invisibly behind "guess first / just tell me". Now the question shows with a hint and Enter again just answers (`reader/Conversations.tsx`). Saarthak rotated the Sarvam key in `backend/.env`; copied to Azure app settings without printing; site redeployed.
+- **Result:** live Ask on Pride and Prejudice: question shown, Enter, pin card answer stays in the panel; served by Azure with the new key. Local key checked with an uncached call.
+- **Next:** Saarthak to finish Google sign-in on the live site; revoke the old key in the Sarvam dashboard.

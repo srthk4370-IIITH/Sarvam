@@ -33,9 +33,29 @@ export function guestId(): string {
   }
 }
 
-async function headers(extra?: HeadersInit): Promise<Headers> {
+/** This browser's private guest key: never shown or shared; the id alone (which others can see) isn't enough. */
+export function guestKey(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    let k = localStorage.getItem("bb:guest-key");
+    if (!k) {
+      const b = crypto.getRandomValues(new Uint8Array(32));
+      k = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("bb:guest-key", k);
+    }
+    return k;
+  } catch {
+    return "";
+  }
+}
+
+/** user=…&key=… for URLs the browser loads itself (<audio>, downloads), which can't carry headers. */
+export const guestQuery = () => `user=${encodeURIComponent(guestId())}&key=${encodeURIComponent(guestKey())}`;
+
+export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   const h = new Headers(extra);
   h.set("X-User", guestId());
+  h.set("X-Guest-Key", guestKey());
   if (tokenProvider) {
     try {
       const t = await tokenProvider();
@@ -48,13 +68,13 @@ async function headers(extra?: HeadersInit): Promise<Headers> {
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { ...init, headers: await headers(init.headers) });
+    res = await fetch(`${API}${path}`, { ...init, headers: await identityHeaders(init.headers) });
   } catch {
     throw new ApiError("Can't reach the server. Is the backend running?", 0);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const detail = typeof data.detail === "string" ? data.detail : res.status === 404 ? "Not Found" : "";
+    const detail = typeof data.detail === "string" ? data.detail : typeof data.detail?.reason === "string" ? data.detail.reason : res.status === 404 ? "Not Found" : "";
     throw new ApiError(detail || `Request failed (${res.status}).`, res.status);
   }
   return data as T;
@@ -71,7 +91,7 @@ export const abs = (path: string) => (path.startsWith("http") ? path : `${API}${
 
 /** Fetch a protected file (needs X-User) as an object URL. */
 export async function fileUrl(path: string): Promise<string> {
-  const res = await fetch(abs(path), { headers: await headers() });
+  const res = await fetch(abs(path), { headers: await identityHeaders() });
   if (!res.ok) throw new ApiError(res.status === 403 ? "This opens when you reach its page." : "Couldn't load audio.", res.status);
   return URL.createObjectURL(await res.blob());
 }

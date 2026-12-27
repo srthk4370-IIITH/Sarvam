@@ -29,6 +29,7 @@ import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { Reticle } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
+import { ToolOfferCard, useToolOffer } from "./ToolOffer";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
 import { Dossiers, type PersonMeta } from "./Dossiers";
 import { MomentCaption, useMoments } from "./Moments";
@@ -40,8 +41,15 @@ import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
+import { CategoryChip } from "@/ui/Category";
+import { GenreIntro, READER_TOUR, Spotlight } from "@/tour/Tour";
+import { FEATURES } from "@/features/registry";
 import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
+import { FavouriteButton } from "@/foryou/FavouriteButton";
+import { FriendEmbers, ParagraphBubble, ParagraphPanel, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
+import { SpoilerSettings } from "@/social/Spoilers";
+import { workIdFor } from "@/social/common";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
 
@@ -117,6 +125,7 @@ export function ReaderPage() {
   const [askSeed, setAskSeed] = useState<{ q: string; n: number } | null>(null);
   const [talk, setTalk] = useState<{ who: string | null } | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
+  const [deskTour, setDeskTour] = useState(false);
   const [sealOpen, setSealOpen] = useState(false);
   const [ponderOpen, setPonderOpen] = useState(false);
   const [awake, setAwake] = useState(true);
@@ -392,7 +401,7 @@ export function ReaderPage() {
   }, [ann, page, sparse, id]);
   const openWisp = useCallback(
     (w: NonNullable<typeof wisp>) => {
-      track(id, "wisp_opened", position, { kind: w.kind });
+      track(id, "wisp_open", position, { kind: w.kind });
       const [verb, arg] = (w.action ?? "none").split(":");
       if (verb === "open_presence") {
         const ent = ann?.entities.find((e) => e.id === arg);
@@ -442,6 +451,20 @@ export function ReaderPage() {
   useEffect(() => {
     if (freshPerson) setTimeout(() => score.motif(freshPerson), 1200);
   }, [freshPerson]);
+
+  // ---------- friends and readers (PRD 7.14) ----------
+  const pageSocial = usePageSocial(id, page?.chapter, page?.page);
+  const [sending, setSending] = useState<LineToSend | null>(null);
+  const [paraAt, setParaAt] = useState<number | null>(null);
+  const linesAt = useMemo(() => {
+    const out: Record<number, typeof pageSocial.lines> = {};
+    for (const l of pageSocial.lines) {
+      const p = [...(page?.passages ?? [])].reverse().find((x) => x.start <= l.position) ?? page?.passages[0];
+      if (p) (out[p.start] ??= []).push(l);
+    }
+    return out;
+  }, [pageSocial.lines, page]);
+  const chapterAt = (pos: number) => book?.toc.filter((t) => t.start <= pos).pop()?.index ?? page?.chapter ?? 0;
 
   // ---------- turning pages ----------
   const turn = useCallback(
@@ -624,7 +647,7 @@ export function ReaderPage() {
   // keys
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as Element)?.closest?.("input,textarea") || e.metaKey || e.ctrlKey || askOpen || talk || sealOpen || reveal || cmdOpen) return;
+      if ((e.target as Element)?.closest?.("input,textarea") || e.metaKey || e.ctrlKey || askOpen || talk || sealOpen || reveal || cmdOpen || sending || paraAt != null) return;
       const key = e.key.toLowerCase();
       if (key === "arrowright" || key === "pagedown") turn(1);
       else if (key === "arrowleft" || key === "pageup") turn(-1);
@@ -754,8 +777,9 @@ export function ReaderPage() {
             id: `offer:${page.chapter}`,
             kicker: own ? "ADAPTED · YOUR OWN QUESTION, SEALED" : "THE BOOK OFFERS A GUESS",
             line: own ? `You wondered: “${own}” Guess now; it opens itself when the story answers.` : "Something is about to turn. What do you think happens?",
-            why: own ? "Built from what you keep asking (your reader model)." : "Seal your guess in the envelope by the page. It opens itself when the story gets there.",
-            ms: 7500,
+            why: `“${question}”`,
+            ms: 12000,
+            action: { label: "Write my guess", run: () => setSealOpen(true) },
           });
         })
         .catch(() => {});
@@ -956,6 +980,14 @@ export function ReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!page]);
 
+  // TO1: tools offer themselves when the page calls for them
+  const toolOffer = useToolOffer(
+    id,
+    page,
+    position,
+    !!(moments.current || tool || askOpen || talk || calling || sealOpen || reveal || cmdOpen || sending || paraAt != null || settingsOpen || ponderOpen || openEnt || picked),
+    setTool,
+  );
   const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
   const lastPage = page && page.page + 1 === page.pages_in_chapter;
@@ -972,6 +1004,7 @@ export function ReaderPage() {
           </Link>
           <span className="truncate font-serif text-[17px] text-ivory-2 italic">{book?.title}</span>
           {page && <span className="hidden truncate text-xs text-ivory-3 sm:inline">{cleanTitle(page.chapter_title)}</span>}
+          <CategoryChip genre={traits?.genre} className="hidden shrink-0 lg:inline-flex" />
         </div>
         <div className="flex items-center gap-4">
           {ann && scene.place && <span className="hidden text-xs text-ivory-3 md:inline">{scene.place}</span>}
@@ -1047,8 +1080,10 @@ export function ReaderPage() {
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>
-                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
+                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignore", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
+                  {linesAt[start] && <FriendEmbers key={`${page.chapter}:${page.page}:f`} lines={linesAt[start]} />}
+                  <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => setParaAt(start)} />
                 </>
               )}
               lang={language}
@@ -1113,7 +1148,7 @@ export function ReaderPage() {
         </button>
       </motion.div>
 
-      {!askOpen && !talk && !calling && <VoiceAgent className="bottom-24 right-6" />}
+      {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
       {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
       {speaking && book && language.slice(0, 2) !== (book.language ?? "en").slice(0, 2) && clips.current?.[clipIdx] && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 mx-auto w-fit max-w-[min(760px,92vw)] rounded-xl bg-black/80 px-5 py-3 text-center backdrop-blur">
@@ -1136,6 +1171,7 @@ export function ReaderPage() {
         } language={language} awake={awake} onAsk={(q) => { setAskSeed({ q, n: Date.now() }); setAskOpen(true); }} />
 
       <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
+      <ToolOfferCard tool={toolOffer} />
       {reticle && <Reticle target={reticle.el} label={reticle.label} onDone={() => setReticle(null)} hold={3200} />}
       <ArrivingEnvelope
         anchor={offer?.rect ?? null}
@@ -1161,9 +1197,15 @@ export function ReaderPage() {
           setAskOpen(true);
         }}
         onPin={(q, pos) => void addPin(q, pos)}
+        onSend={(pk) => setSending({ text: pk.text, position: pk.position, chapter: chapterAt(pk.position) })}
+        extra={(pk) => (
+          <FavouriteButton kind="line" refId={`${id}:${pk.position}`} bookId={id} workId={book ? workIdFor(book) : undefined} chapter={chapterAt(pk.position)} text={pk.text.split(/\s+/).slice(0, 25).join(" ")} title={book?.title} />
+        )}
         lineTools={lineTools}
         onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })}
       />
+      <SendLineSheet bookId={id} line={sending} onClose={() => setSending(null)} onSent={pageSocial.reload} />
+      <ParagraphPanel bookId={id} start={paraAt} onClose={() => setParaAt(null)} onPosted={pageSocial.reload} />
       <FeatureSheet
         def={tool?.def ?? null}
         onClose={() => setTool(null)}
@@ -1174,6 +1216,12 @@ export function ReaderPage() {
           <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)}>
             {Narrator && <Narrator {...momentProps} onClose={() => setSettingsOpen(false)} />}
             <VoiceList bookId={id} language={language} position={position} />
+            {book && (
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="kicker mb-3">spoiler wall</div>
+                <SpoilerSettings work={{ work_id: workIdFor(book), title: book.title }} />
+              </div>
+            )}
           </SettingsSheet>
         )}
       </Panel>
@@ -1219,6 +1267,23 @@ export function ReaderPage() {
       <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
+      {/* first-time guidance: the spotlight tour once, then a short intro the first time you open each kind of book */}
+      {page && book && <Spotlight id="reader" steps={READER_TOUR} delay={2600} />}
+      {page && (
+        <GenreIntro
+          genre={traits?.genre?.primary}
+          tools={FEATURES.filter((f) => f.surface === "desk" && f.genres.includes((traits?.genre?.primary ?? "") as never)).map((f) => ({ id: f.id, title: f.title, blurb: f.blurb }))}
+          onShow={() => setDeskTour(true)}
+        />
+      )}
+      {deskTour && (
+        <Spotlight
+          id={`desk-${traits?.genre?.primary}`}
+          delay={150}
+          onDone={() => setDeskTour(false)}
+          steps={[{ target: () => document.querySelector('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "YOUR DESK", title: "Hover here for this book's tools", body: "The tools for this kind of book live on the right edge. Hover it, or press / and type what you want." }]}
+        />
+      )}
       <CallScreen who={calling} bookId={id} position={position} language={language} voice={voice} speaking={speaking} onEnd={() => setCalling(null)} />
       <TalkStage
         onCall={(w) => {

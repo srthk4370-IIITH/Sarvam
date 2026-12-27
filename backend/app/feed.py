@@ -215,6 +215,9 @@ def feed(uid: str, limit: int = 20, positions: dict[str, int] | None = None) -> 
     chosen = [s[i] for i in range(MAX_POSTS) for s in slots if i < len(s)][:MAX_POSTS]
     items += _posts(chosen)
     items += list(episodes.values())
+    from app import feed_social  # imports this module
+
+    items += feed_social.items(uid)
     if reading:
         book, _, at = reading[0]
         if not episodes:

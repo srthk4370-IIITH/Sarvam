@@ -140,8 +140,25 @@ def _split_quotes(text: str, carry_open: bool = False) -> tuple[list[dict], bool
     return spans, inside
 
 
+# A play's speech prefix: "DUNCAN. What bloody man is that?" / "FIRST WITCH. When shall we three meet again?"
+PLAY_SPEAKER = re.compile(r"^((?:[A-Z][A-Z'\-]+)(?: [A-Z][A-Z'\-]+){0,3})\.\s+(\S.*)$", re.S)
+NOT_SPEAKERS = {"ACT", "SCENE", "ENTER", "EXIT", "EXEUNT", "CHAPTER", "PART", "BOOK", "THE END", "FINIS"}
+
+
+def _play_speaker(text: str) -> tuple[str, str] | None:
+    """("Duncan", speech) when a passage opens with an all-caps speaker name, as plays print it."""
+    m = PLAY_SPEAKER.match(text)
+    if not m or m.group(1).split()[0] in NOT_SPEAKERS or len(m.group(1)) > 32:
+        return None
+    return m.group(1).title(), m.group(2)
+
+
 def _page_segments(ch: dict, page: int) -> list[dict]:
-    """Raw segments of a page in reading order: {passage, text, quote, skip}."""
+    """Raw segments of a page in reading order: {passage, text, quote, skip, speaker?}.
+
+    In a play the speech prefix names the speaker outright, so the speech is a quote with its speaker set and
+    the prefix itself is silent.
+    """
     segments: list[dict] = []
     in_illustration = False
     carry = False
@@ -151,6 +168,12 @@ def _page_segments(ch: dict, page: int) -> list[dict]:
         if text.startswith("[Illustration") or in_illustration:
             in_illustration = not text.rstrip().endswith("]")
             segments.append({"passage": pi, "text": text, "quote": False, "skip": True})
+            continue
+        play = _play_speaker(text)
+        if play:
+            name, speech = play
+            segments.append({"passage": pi, "text": text[: len(text) - len(speech)], "quote": False, "skip": True})
+            segments.append({"passage": pi, "text": speech, "quote": True, "skip": False, "speaker": name})
             continue
         spans, carry = _split_quotes(text, carry)
         for s in spans:
@@ -221,10 +244,11 @@ def attribute(book_id: str, chapter: int, page: int) -> dict:
 
     segments = _page_segments(ch, page)
     position = _page_end_position(ch, page)
-    quotes = [i for i, s in enumerate(segments) if s["quote"] and not s["skip"]]
-    people = _people(book_id, chapter, position) if quotes else []
+    named = {i: s["speaker"] for i, s in enumerate(segments) if s.get("speaker")}
+    quotes = [i for i, s in enumerate(segments) if s["quote"] and not s["skip"] and i not in named]
+    people = _people(book_id, chapter, position) if (quotes or named) else []
 
-    speakers: dict[int, str] = {}
+    speakers: dict[int, str] = {i: _canonical(n, people) for i, n in named.items()}
     if quotes:
         qid = {seg_i: f"Q{n + 1}" for n, seg_i in enumerate(quotes)}
         first = ch["pages"][page][0]
@@ -701,8 +725,11 @@ def _stream(r: _Reading) -> Iterator[dict]:
             known = {**data["voices"].get(r.language, {}), **r.context.copy().run(_overrides, data, r.language)}
             people = _people_cached(r.book_id, r.ch, r.page)
             for i, u in enumerate(r.units):
+                preset = r.segments[u["segs"][0]].get("speaker")
                 if not u["quote"]:
                     early.append(submit(i, NARRATOR, r.narrator))
+                elif preset and (name := _canonical(preset, people)) in known:
+                    early.append(submit(i, name, known[name]))
                 elif name := _tagged(r.segments, u, list(known), people):
                     early.append(submit(i, name, known[name]))
                 else:

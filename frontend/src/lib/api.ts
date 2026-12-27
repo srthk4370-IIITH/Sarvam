@@ -1,4 +1,16 @@
+import { identityHeaders } from "@/lib/api-you";
+
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
+// The server keeps every reader's notes apart, so every call to it must say who is asking. Done once
+// here, for all callers: any fetch to the API gets X-User (and the sign-in token when there is one).
+if (typeof window !== "undefined") {
+  const plain = window.fetch.bind(window);
+  window.fetch = async (input, init) =>
+    typeof input === "string" && input.startsWith(`${API}/`)
+      ? plain(input, { ...init, headers: await identityHeaders(init?.headers) })
+      : plain(input, init);
+}
 
 export type BookSummary = {
   id: string;
@@ -9,6 +21,7 @@ export type BookSummary = {
   chapters: number;
   total_positions: number;
   image_pages: number[];
+  genre?: { primary?: string | null; secondary?: string | null; subgenre?: string | null } | null;
 };
 
 export type TocEntry = { index: number; title: string; pages: number; start: number; end: number };

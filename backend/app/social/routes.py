@@ -1,0 +1,352 @@
+"""HTTP routes for profiles, friends, spoilers, chats, lines, clubs, favourites (see backend/SOCIAL_API.md)."""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
+from pydantic import BaseModel, Field, ValidationError
+from starlette.datastructures import UploadFile
+
+from app import you
+from app.social import (books, chats, clubs, favourites, friends, lines, profiles, spoilers, store_social as db,
+                        voice, ws)
+
+router = APIRouter()
+router.include_router(ws.router)
+User = Depends(you.user_id)
+
+
+# ---------- profile ----------
+
+@router.get("/social/me")
+def get_me(request: Request) -> dict:
+    ident = you.identify(request)
+    return profiles.me(ident["user_id"], ident["auth"] == "firebase")
+
+
+@router.patch("/social/me")
+def patch_me(body: dict[str, Any], request: Request) -> dict:
+    profiles.patch(you.identify(request)["user_id"], body)
+    return get_me(request)
+
+
+@router.get("/social/handle-available")
+def handle_available(handle: str, uid: str = User) -> dict:
+    return {"available": profiles.handle_available(handle, uid)}
+
+
+@router.get("/social/users/{handle}")
+def user_profile(handle: str, uid: str = User) -> dict:
+    return profiles.view(uid, handle)
+
+
+@router.get("/social/users")
+def search_users(q: str = "", uid: str = User) -> dict:
+    return {"users": profiles.search(uid, q)}
+
+
+# ---------- friends ----------
+
+class Handle(BaseModel):
+    handle: str = Field(min_length=1, max_length=40)
+
+
+class Respond(Handle):
+    accept: bool
+
+
+class Report(BaseModel):
+    target_kind: str
+    target_id: str
+    reason: str = ""
+
+
+@router.post("/social/friends/request")
+def friend_request(body: Handle, uid: str = User) -> dict:
+    return {"status": friends.request(uid, body.handle)}
+
+
+@router.post("/social/friends/respond")
+def friend_respond(body: Respond, uid: str = User) -> dict:
+    return {"status": friends.respond(uid, body.handle, body.accept)}
+
+
+@router.delete("/social/friends/{handle}")
+def friend_remove(handle: str, uid: str = User) -> dict:
+    friends.remove(uid, handle)
+    return {"ok": True}
+
+
+@router.get("/social/friends")
+def friend_list(uid: str = User) -> dict:
+    return friends.listing(uid)
+
+
+@router.post("/social/invite")
+def invite(uid: str = User) -> dict:
+    return friends.invite(uid)
+
+
+@router.post("/social/invite/{code}/accept")
+def accept_invite(code: str, uid: str = User) -> dict:
+    return {"friend": friends.accept_invite(uid, code)}
+
+
+@router.post("/social/block")
+def block(body: Handle, uid: str = User) -> dict:
+    friends.block(uid, body.handle)
+    return {"ok": True}
+
+
+@router.post("/social/report")
+def report(body: Report, uid: str = User) -> dict:
+    friends.report(uid, body.target_kind, body.target_id, body.reason)
+    return {"ok": True}
+
+
+# ---------- spoilers ----------
+
+class SpoilerPatch(BaseModel):
+    global_off: bool | None = None
+    works_off: list[str] | None = Field(default=None, max_length=500)
+
+
+class Unseal(BaseModel):
+    kind: str
+    id: str
+
+
+@router.get("/social/spoilers")
+def get_spoilers(uid: str = User) -> dict:
+    return spoilers.settings(uid)
+
+
+@router.patch("/social/spoilers")
+def patch_spoilers(body: SpoilerPatch, uid: str = User) -> dict:
+    return spoilers.save_settings(uid, body.global_off, body.works_off)
+
+
+def _unsealed(uid: str, kind: str, item_id: str) -> dict | None:
+    """The full item, if this viewer could see it at all (spoiler seal aside)."""
+    if kind == "message":
+        m = db.get("messages", item_id)
+        if not m or friends.blocked(uid, m["author_id"]):
+            return None
+        chats.need_chat(uid, m["chat_id"])
+        return chats.out_message(m)
+    if kind == "line":
+        line = db.get("lines", item_id)
+        return lines.public_line(lines.out_line(line)) if line and lines.visible_to(uid, line) else None
+    if kind == "favourite_line":  # from someone's public profile
+        f = db.get("favourites", item_id)
+        if not f or friends.blocked(uid, f["owner"]):
+            return None
+        public = (profiles.get(f["owner"]) or {}).get("public") or {}
+        return {k: v for k, v in f.items() if k not in ("owner", "ref")} if public.get("lines") else None
+    if kind in ("post", "comment"):
+        try:
+            from app.forum import store as forum
+
+            item = forum.get_item(item_id)
+            if not item or friends.blocked(uid, item["author_id"]) or ("title" in item) != (kind == "post"):
+                return None
+            return forum.unsealed(uid, item_id)
+        except (ImportError, AttributeError):
+            return None
+    return None
+
+
+@router.post("/social/unseal")
+def unseal(body: Unseal, uid: str = User) -> dict:
+    item = _unsealed(uid, body.kind, body.id)
+    if not item:
+        raise HTTPException(404, "Not found.")
+    db.put("unseals", {"id": db.new_id(), "by": uid, "kind": body.kind, "item": body.id, "at": time.time()})
+    return {**item, "sealed": False}
+
+
+# ---------- chats ----------
+
+class Translate(BaseModel):
+    language: str
+
+
+class Text(BaseModel):
+    text: str = Field(max_length=4000)
+    work_id: str | None = None
+    chapter: int | None = None
+
+
+async def _body(request: Request) -> tuple[dict, tuple[bytes, str, str] | None]:
+    """A JSON body, or multipart fields plus the `audio` file."""
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        fields: dict = {k: v for k, v in form.items() if isinstance(v, str) and v != ""}
+        if len(to := [v for v in form.getlist("to") if isinstance(v, str)]) > 1:
+            fields["to"] = to
+        upload = form.get("audio")
+        return fields, await voice.read(upload) if isinstance(upload, UploadFile) else None
+    try:
+        data = await request.json()
+    except json.JSONDecodeError:
+        raise HTTPException(400, "Send JSON or a multipart form.")
+    if not isinstance(data, dict):
+        raise HTTPException(400, "Send a JSON object.")
+    return data, None
+
+
+@router.get("/social/chats")
+def chat_list(uid: str = User) -> dict:
+    return chats.listing(uid)
+
+
+@router.post("/social/chats/dm")
+def chat_dm(body: Handle, uid: str = User) -> dict:
+    return chats.open_dm(uid, body.handle)
+
+
+@router.get("/social/chats/{chat_id}/messages")
+def messages(chat_id: str, before: str | None = None, limit: int = 50, uid: str = User) -> dict:
+    return {"messages": chats.history(uid, chat_id, before, limit)}
+
+
+@router.post("/social/chats/{chat_id}/messages")
+async def send_message(chat_id: str, request: Request) -> dict:
+    uid = await run_in_threadpool(you.user_id, request)
+    data, audio = await _body(request)
+    try:
+        body = Text(**{"text": "", **data})
+    except ValidationError:
+        raise HTTPException(400, "Send {text, work_id?, chapter?}.")
+    return await run_in_threadpool(chats.send, uid, chat_id, body.text, body.work_id, body.chapter, audio)
+
+
+@router.post("/social/chats/{chat_id}/read")
+def read(chat_id: str, uid: str = User) -> dict:
+    chats.mark_read(uid, chat_id)
+    return {"ok": True}
+
+
+@router.get("/social/audio/{audio_id}")
+def audio(audio_id: str) -> Response:
+    # No identity check: <audio src> can't send headers. The id is random and only shown to unsealed readers.
+    hit = db.get_audio(audio_id)
+    if not hit:
+        raise HTTPException(404, "Recording not found.")
+    return Response(hit[0], media_type=hit[1], headers={"Cache-Control": "private, max-age=86400",
+                                                        "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/social/messages/{message_id}/translate")
+def translate(message_id: str, body: Translate, uid: str = User) -> dict:
+    return chats.translate(uid, message_id, body.language)
+
+
+# ---------- lines ----------
+
+class Line(BaseModel):
+    book_id: str
+    position: int = Field(ge=0)
+    text: str = Field(min_length=1, max_length=2000)
+    note: str | None = None
+    to: list[str] | str = Field(max_length=200)
+    chapter: int | None = None
+
+
+@router.post("/social/lines")
+async def send_line(request: Request) -> dict:
+    uid = await run_in_threadpool(you.user_id, request)
+    data, recording = await _body(request)
+    to = data.get("to")
+    if isinstance(to, str) and to.startswith("["):  # multipart: a JSON list in a field
+        try:
+            data["to"] = json.loads(to)
+        except json.JSONDecodeError:
+            raise HTTPException(400, "to must be a list of handles or \"public\".")
+    try:
+        b = Line(**data)
+    except ValidationError:
+        raise HTTPException(400, "Send {book_id, position, text, note?, to, chapter?}.")
+    return await run_in_threadpool(lines.share, uid, b.book_id, b.position, b.text, b.note, b.to, b.chapter, recording)
+
+
+@router.get("/social/lines")
+def page_lines(book_id: str, chapter: int, page: int, uid: str = User) -> dict:
+    return {"lines": lines.for_page(uid, book_id, chapter, page)}
+
+
+# ---------- clubs ----------
+
+class Club(BaseModel):
+    work_id: str
+    name: str
+    pace: dict | None = None
+    invite: list[str] = Field(default_factory=list, max_length=30)
+
+
+class ClubPatch(BaseModel):
+    pace: dict | None = None
+    name: str | None = None
+
+
+@router.post("/social/clubs")
+def club_create(body: Club, uid: str = User) -> dict:
+    return clubs.create(uid, body.work_id, body.name, body.pace, body.invite)
+
+
+@router.get("/social/clubs/{club_id}")
+def club(club_id: str, uid: str = User) -> dict:
+    return clubs.get(uid, club_id)
+
+
+@router.post("/social/clubs/{club_id}/invite")
+def club_invite(club_id: str, body: Handle, uid: str = User) -> dict:
+    clubs.invite(uid, club_id, body.handle)
+    return {"ok": True}
+
+
+@router.post("/social/clubs/{club_id}/join")
+def club_join(club_id: str, uid: str = User) -> dict:
+    return clubs.join(uid, club_id)
+
+
+@router.post("/social/clubs/{club_id}/leave")
+def club_leave(club_id: str, uid: str = User) -> dict:
+    clubs.leave(uid, club_id)
+    return {"ok": True}
+
+
+@router.patch("/social/clubs/{club_id}")
+def club_patch(club_id: str, body: ClubPatch, uid: str = User) -> dict:
+    return clubs.patch(uid, club_id, body.pace, body.name)
+
+
+# ---------- favourites and notes ----------
+
+@router.post("/social/favourites")
+def favourite(body: dict[str, Any], uid: str = User) -> dict:
+    try:
+        return favourites.add(uid, body)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "chapter must be a number.")
+
+
+@router.delete("/social/favourites/{fav_id}")
+def unfavourite(fav_id: str, uid: str = User) -> dict:
+    favourites.remove(uid, fav_id)
+    return {"ok": True}
+
+
+@router.get("/social/favourites")
+def favourite_list(kind: str | None = None, uid: str = User) -> dict:
+    return favourites.listing(uid, kind)
+
+
+@router.get("/social/me/notes")
+def my_notes(uid: str = User) -> dict:
+    return {"books": favourites.notes(uid)}
