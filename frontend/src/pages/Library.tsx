@@ -9,6 +9,9 @@ import { youApi, type ClassicBook } from "@/lib/api-you";
 import { local } from "@/lib/local";
 import { useShell } from "@/shell/Shell";
 import { Cover } from "@/ui/Cover";
+import { bestRank } from "@/shelf/best";
+import { HearIt } from "@/shelf/HearIt";
+import { Rail } from "@/shelf/Rail";
 import { Scramble, Ticks } from "@/ui/fx";
 import { AddBookSheet } from "@/features/reading";
 import { LibraryBrain } from "./LibraryBrain";
@@ -19,6 +22,17 @@ type Item = { id: string; title: string; author: string | null; total: number; c
 type LastRoom = { scene?: { place?: string; time?: string }; present?: string[]; chapter?: string };
 
 const STEP = 1; // index units per book
+
+const WAITING: Record<string, string> = {
+  fiction: "Its people are waiting to meet you.",
+  children: "Its adventure is waiting for you.",
+  poetry_plays: "Its lines are waiting to be heard.",
+  life_history: "Its life story is waiting for you.",
+  self_help: "Its advice is waiting to be tried.",
+  academic: "Its lessons are waiting for you.",
+  ideas: "Its ideas are waiting to be argued with.",
+};
+const waiting = (category?: string | null) => WAITING[category ?? ""] ?? "Its first page is waiting.";
 
 /**
  * The library (PRD 6.3) as a turntable: your books stand in a slow arc, the one facing you comes
@@ -34,6 +48,8 @@ export function Library() {
   const [dropping, setDropping] = useState(false);
   const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<"mine" | "room" | null>(null);
+  const [already, setAlready] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     youApi.classics().then(setClassics).catch(() => {});
@@ -41,11 +57,13 @@ export function Library() {
 
   async function upload(f: File) {
     setErr("");
+    setAlready(null);
     setUploading(0);
     try {
-      const b: BookSummary = await uploadWithProgress(f, "en-IN", setUploading);
+      const b: BookSummary & { already?: boolean } = await uploadWithProgress(f, "en-IN", setUploading);
       refresh();
-      nav(`/read/${b.id}`);
+      if (b.already) setAlready(b);
+      else nav(`/read/${b.id}`);
     } catch (e) {
       setErr(errorText(e, "Couldn't read that file."));
     } finally {
@@ -53,11 +71,20 @@ export function Library() {
     }
   }
 
-  // most recently read first
-  const mine: Item[] = (books ?? [])
+  useEffect(() => {
+    const on = (e: Event) => void upload((e as CustomEvent<File>).detail);
+    addEventListener("bb:upload", on);
+    return () => removeEventListener("bb:upload", on);
+  });
+
+  // your shelf: what you added or opened, most recently read first. The room's: everything, the best three first.
+  const all = (books ?? []) as (BookSummary & { mine?: boolean })[];
+  const own = all.filter((b) => b.mine || local.spot(b.id));
+  const tab = picked ?? (own.length ? "mine" : "room");
+  const shown: Item[] = (tab === "mine" ? own : all)
     .map((b) => ({ id: b.id, title: b.title, author: b.author, total: b.total_positions, genre: b.genre }))
-    .sort((a, b) => (local.spot(b.id)?.at ?? 0) - (local.spot(a.id)?.at ?? 0));
-  const extra: Item[] = classics.filter((c) => !mine.some((b) => b.id === c.book_id)).map((c) => ({ id: c.book_id, title: c.title, author: c.author, total: c.total_positions, classic: c }));
+    .sort((a, b) => (tab === "mine" ? (local.spot(b.id)?.at ?? 0) - (local.spot(a.id)?.at ?? 0) : bestRank(a.title) - bestRank(b.title)));
+  const extra: Item[] = classics.filter((c) => !all.some((b) => b.id === c.book_id)).map((c) => ({ id: c.book_id, title: c.title, author: c.author, total: c.total_positions, classic: c }));
 
   return (
     <div
@@ -77,7 +104,7 @@ export function Library() {
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={softSpring} className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-6 px-6 pt-8 sm:px-10">
         <div>
           <div className="readout">
-            <Scramble text={`THE SHELF · ${mine.length} BOOKS · ${extra.length} CLASSICS`} />
+            <Scramble text={`${tab === "mine" ? "YOUR SHELF" : "THE ROOM'S SHELF"} · ${shown.length} ${shown.length === 1 ? "BOOK" : "BOOKS"}`} />
           </div>
           <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-none tracking-tight" data-text="Your library">
             Your library
@@ -90,6 +117,22 @@ export function Library() {
           </motion.button>
         </div>
       </motion.div>
+
+      <div className="mx-auto mt-5 flex max-w-6xl gap-2 px-6 sm:px-10" role="group" aria-label="Which shelf">
+        {(["mine", "room"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setPicked(t)} className={cx("rounded-full border px-4 py-1.5 text-sm", tab === t ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
+            {t === "mine" ? "Your shelf" : "The room's shelf"}
+          </button>
+        ))}
+      </div>
+      {already && (
+        <div role="status" className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center gap-3 px-6 text-sm text-ivory-2 sm:px-10">
+          “{already.title}” is already on your shelf.
+          <button type="button" onClick={() => nav(`/read/${already.id}`)} className="underline hover:text-ivory">
+            Open it
+          </button>
+        </div>
+      )}
 
       {uploading != null && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto mt-6 flex max-w-6xl items-center gap-4 px-10">
@@ -107,10 +150,10 @@ export function Library() {
         <div className="grid h-[50vh] place-items-center">
           <Ink label="taking the books down…" />
         </div>
-      ) : mine.length ? (
-        <Turntable items={mine} onOpen={(id) => nav(`/read/${id}`)} label="YOURS" />
+      ) : shown.length ? (
+        <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? "YOURS" : "THE ROOM'S"} />
       ) : (
-        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">The shelf is empty. Drop a book here, or take a classic below.</p>
+        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? "Nothing here yet. Drop a book, or open one from the room's shelf." : "The shelf is empty. Drop a book here, or find one below."}</p>
       )}
 
       {books && <LibraryBrain books={books} />}
@@ -121,7 +164,7 @@ export function Library() {
             <div className="readout text-maroon-3">CLASSICS · READY TO READ</div>
             <h2 className="mt-2 font-serif text-4xl text-ivory">Waiting for you</h2>
           </motion.div>
-          <div className="scroll-thin mt-8 flex gap-6 overflow-x-auto px-6 pb-6 sm:px-10" style={{ perspective: 1200 }}>
+          <Rail className="mt-8 gap-6 px-6 pb-6 sm:px-10">
             {extra.map((c, i) => (
               <motion.button
                 key={c.id}
@@ -141,7 +184,7 @@ export function Library() {
                 {c.classic?.blurb && <p className="mt-1 line-clamp-2 text-xs text-ivory-3 group-hover:text-ivory-2">{c.classic.blurb}</p>}
               </motion.button>
             ))}
-          </div>
+          </Rail>
         </section>
       )}
 
@@ -193,9 +236,9 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
   const progress = spot && item ? spot.position / Math.max(item.total, 1) : 0;
 
   return (
-    <div className="relative mt-6">
+    <div className="relative mt-3">
       <motion.div
-        className="relative mx-auto h-[420px] cursor-grab touch-pan-y select-none active:cursor-grabbing"
+        className="relative mx-auto h-[330px] cursor-grab touch-pan-y select-none active:cursor-grabbing"
         style={{ perspective: 1400 }}
         onPan={(_, i) => pos.set(Math.max(-0.4, Math.min(items.length - 0.6, pos.get() - i.delta.x / 190)))}
         onPanEnd={(_, i) => go(Math.round(pos.get() - i.velocity.x / 900))}
@@ -207,7 +250,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
           }
         }}
       >
-        <div className="absolute inset-0" style={{ transformStyle: "preserve-3d" }}>
+        <div className="pointer-events-none absolute inset-0 [&>button]:pointer-events-auto" style={{ transformStyle: "preserve-3d" }}>
           {items.map((b, i) => (
             <TurnBook key={b.id} b={b} i={i} pos={pos} focused={i === focus} onClick={() => (i === focus ? onOpen(b.id) : go(i))} />
           ))}
@@ -245,16 +288,21 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
                   )}
                 </p>
               ) : (
-                <p className="mt-4 font-serif text-lg text-ivory-3 italic">Unopened. Its people are waiting to meet you.</p>
+                <p className="mt-3 font-serif text-lg text-ivory-3 italic">Unopened. {waiting(item.genre?.primary)}</p>
               )}
               {spot && (
                 <div className="mx-auto mt-4 h-px w-64 overflow-hidden bg-white/[0.07]">
                   <motion.div className="h-full bg-maroon-3" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
                 </div>
               )}
-              <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
+              <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
                 {spot ? "Step back in" : "Open it"} <ArrowRight size={14} />
               </motion.button>
+              {!spot && (
+                <span className="ml-3 inline-block align-top mt-4">
+                  <HearIt bookId={item.id} />
+                </span>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -278,17 +326,17 @@ function TurnBook({ b, i, pos, focused, onClick }: { b: Item; i: number; pos: Mo
   return (
     <motion.button
       onClick={onClick}
-      className="absolute top-6 left-1/2 -ml-[115px] w-[230px]"
+      className="absolute top-3 left-1/2 -ml-[90px] w-[180px]"
       style={{ x, z, rotateY: ry, opacity: o, filter: bright, zIndex: focused ? 10 : 1 }}
       whileHover={focused ? { y: -8 } : undefined}
       aria-label={b.title}
     >
-      <Cover bookId={b.id} title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(226,100,120,0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
+      <Cover bookId={b.id} category={b.genre?.primary} title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(226,100,120,0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
       {spot && <span className="absolute top-3 right-3 h-2 w-2 rounded-full bg-maroon-3 shadow-[0_0_10px_rgba(226,100,120,0.9)]" />}
       {/* reflection on the floor */}
       <div aria-hidden className="pointer-events-none mt-1 h-16 overflow-hidden opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent)]">
         <div className="-scale-y-100">
-          <Cover title={b.title} author={b.author} className="aspect-[2/3] w-full" />
+          <Cover title={b.title} author={b.author} category={b.genre?.primary} className="aspect-[2/3] w-full" />
         </div>
       </div>
     </motion.button>

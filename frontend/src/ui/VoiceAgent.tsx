@@ -88,6 +88,7 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
   const [err, setErr] = useState("");
   const [level, setLevel] = useState(0);
   const [open, setOpen] = useState(false);
+  useEffect(() => { const on = () => setOpen(true); addEventListener("bb:open-saathi", on); return () => removeEventListener("bb:open-saathi", on); }, []);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);

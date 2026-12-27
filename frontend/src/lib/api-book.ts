@@ -28,7 +28,7 @@ export type Review = {
   at: number;
   edited_at: number | null;
   helpful: number;
-  my_helpful: boolean;
+  my_helpful: boolean; read_all?: boolean;
   mine: boolean;
 };
 export type ReviewSort = "newest" | "helpful";
