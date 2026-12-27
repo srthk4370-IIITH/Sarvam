@@ -4,7 +4,7 @@
     uv run python scripts/seed_forum_demo.py --draft     have sarvam-105b write any post the file lacks
     uv run python scripts/seed_forum_demo.py --remove    take every demo post, reply, vote and account out
 
-The accounts are @demo_..., shown as "Demo: <name>". sarvam-105b wrote each post from the text of one
+The accounts are @demo_..., shown by first name with a "sample reader" tag. sarvam-105b wrote each post from the text of one
 chapter (scripts/demo_posts.json); a post is kept only if every quoted span is at most 25 words, copied exactly from that chapter.
 Removing a demo post removes the replies under it, a real reader's included.
 Uses the same store as the server (MongoDB when MONGODB_URI is set); no restart needed.
@@ -122,7 +122,7 @@ def draft() -> None:
 def seed() -> None:
     drafts = json.loads(DRAFTS.read_text(encoding="utf-8"))
     for name in PEOPLE:
-        store_social.put("profiles", {"id": uid(name), "handle": f"demo_{name}", "display_name": f"Demo: {name.title()}",
+        store_social.put("profiles", {"id": uid(name), "handle": f"demo_{name}", "display_name": name.title(), "sample": True,
                                       "bio": "A demo account, not a real reader.", "avatar_url": None, "public": {},
                                       "at": time.time()})
     books, added = books_by_title(), 0

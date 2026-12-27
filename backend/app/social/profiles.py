@@ -45,6 +45,8 @@ def card(uid: str, viewer: str | None = None, reading: bool = False) -> dict:
     p = get(uid) or {}
     out = {"user_id": uid, "handle": p.get("handle"), "display_name": p.get("display_name") or p.get("handle"),
            "avatar_url": p.get("avatar_url")}
+    if p.get("sample"):
+        out["sample"] = True  # a seeded example reader, marked as one on every screen
     if reading and viewer:
         from app.social import friends
 

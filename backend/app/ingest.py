@@ -43,12 +43,25 @@ def _clean(text: str) -> str:
     return text
 
 
-def _paragraphs(text: str) -> list[str]:
+_SPEAKER = re.compile(r"^([A-Z][A-Z' ]{1,28}\.)[ \t]+(?=\S)", re.MULTILINE)
+
+
+def _is_verse(lines: list[str]) -> bool:
+    """Verse and play text: several lines that stop well short of the width prose is wrapped at."""
+    return len(lines) > 1 and all(len(line) < 60 for line in lines[:-1]) and len(lines[-1]) < 70
+
+
+def _paragraphs(text: str, keep_lines: bool = False) -> list[str]:
     text = _clean(text)
     blocks = re.split(r"\n\s*\n", text)
     paras = []
     for b in blocks:
-        p = re.sub(r"\s*\n\s*", " ", b).strip()
+        lines = [line.strip() for line in b.split("\n") if line.strip()]
+        if keep_lines and (_is_verse(lines) or (lines and _SPEAKER.match(lines[0]))):
+            # keep the poet's and the playwright's line breaks, with each speaker's name on its own line
+            p = _SPEAKER.sub(r"\1\n", "\n".join(lines))
+        else:
+            p = " ".join(lines)
         if p and not re.fullmatch(r"\d{1,4}", p):  # drop bare page numbers
             paras.append(p)
     return paras
@@ -86,7 +99,7 @@ def _split_by_headings(paragraphs: list[str], default_title: str) -> list[RawCha
     chapters: list[RawChapter] = []
     current = RawChapter(default_title)
     for p in paragraphs:
-        if is_heading(p):
+        if is_heading(p.replace("\n", " ")):
             if current.paragraphs:
                 chapters.append(current)
             current = RawChapter(p.strip())
@@ -128,9 +141,48 @@ def gutenberg_meta(text: str) -> tuple[str, str | None, str | None]:
     return text, title, author
 
 
+# What Gutenberg volunteers and printers put before the text: none of it is the book.
+_FRONT = re.compile(r"^\[?\s*(produced by|e-?(text|book) (was )?(prepared|produced)|transcribed (from|by)|transcriber|"
+                    r"this (e-?text|e-?book) (was|is)|prepared by|illustration|dedicated to|dedication\b|copyright|"
+                    r"all rights reserved|printed in)", re.IGNORECASE)
+# Title-page lines: the byline, the publisher and date, bracketed notes. Only dropped when short.
+_TITLE_PAGE = re.compile(r"^(by [A-Z]|\[.*\]$|(new york|london|boston|calcutta)\b.*\d{4})", re.IGNORECASE)
+_DEDICATION = re.compile(r"^to\s+([A-Z]\.\s*)*[A-Z][\w.' -]{0,40}$", re.IGNORECASE)
+
+
+def _drop_front(paragraphs: list[str]) -> list[str]:
+    """Remove producer credits and short dedications near the start."""
+    def front(i: int, p: str) -> bool:
+        flat = " ".join(p.split())
+        if i >= 25:
+            return False
+        return bool(_FRONT.match(flat)) and len(flat) < 600 or len(flat) < 90 and bool(_TITLE_PAGE.match(flat)) or len(flat) < 50 and flat[:2] in ("To", "TO") \
+            and bool(_DEDICATION.match(flat))
+
+    return [p for i, p in enumerate(paragraphs) if not front(i, p)]
+
+
 def parse_txt(data: bytes, title: str) -> list[RawChapter]:
     text, _, _ = gutenberg_meta(decode_text(data))
-    return _split_by_headings(_paragraphs(text), title)
+    return _split_by_headings(_drop_front(_paragraphs(text, keep_lines=True)), title)
+
+
+PART_CHARS = PAGE_CHARS * 6
+
+
+def _split_long(chapters: list[RawChapter]) -> list[RawChapter]:
+    """A book that came out as one endless chapter is cut into readable parts, between paragraphs."""
+    if len(chapters) != 1 or sum(map(len, chapters[0].paragraphs)) <= PART_CHARS * 2:
+        return chapters
+    parts: list[list[str]] = [[]]
+    size = 0
+    for p in chapters[0].paragraphs:
+        if size >= PART_CHARS:
+            parts.append([])
+            size = 0
+        parts[-1].append(p)
+        size += len(p)
+    return [RawChapter(f"Part {i + 1}", ps) for i, ps in enumerate(parts)]
 
 
 def parse_pdf(data: bytes, title: str) -> tuple[list[RawChapter], list[int]]:
@@ -227,7 +279,13 @@ def clean_title(title: str) -> str:
 
 
 def split_sentences(paragraph: str) -> list[str]:
-    return [s.strip() for s in SENTENCE_RE.split(paragraph) if s.strip()]
+    pieces = re.split(f"({SENTENCE_RE.pattern})", paragraph)
+    out = []
+    for i in range(0, len(pieces), 2):
+        if s := pieces[i].strip():
+            # a sentence that ended at a line break keeps it
+            out.append(s + ("\n" if i + 1 < len(pieces) and "\n" in pieces[i + 1] else ""))
+    return out
 
 
 def build_book(raw: list[RawChapter]) -> dict:
@@ -311,7 +369,7 @@ def ingest(filename: str, data: bytes, language: str = "en-IN") -> dict:
         author = author or g_author
     else:
         raise ValueError("Unsupported file type. Upload a PDF, EPUB, TXT or page photos (JPG/PNG, or a ZIP of them).")
-    raw = [c for c in raw if c.paragraphs]
+    raw = _split_long([c for c in raw if c.paragraphs])
     if not raw:
         raise ValueError("No readable text found in this file.")
     book = build_book(raw)

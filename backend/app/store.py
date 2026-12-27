@@ -87,6 +87,13 @@ class JsonBackend:
             except (OSError, ValueError):
                 continue
 
+    def delete_book(self, book_id: str) -> None:
+        """The book and every sidecar beside it."""
+        if not book_id.isalnum():
+            return
+        for p in DATA_DIR.glob(f"{book_id}.*"):
+            p.unlink(missing_ok=True)
+
     # sidecars
     def read_sidecar(self, book_id: str, kind: str):
         return _read(DATA_DIR / f"{book_id}.{kind}.json")
@@ -205,6 +212,12 @@ def save_book(book: dict) -> str:
     backend.save_book(book)
     _touch(book_id)
     return book_id
+
+
+def delete_book(book_id: str) -> None:
+    """Used by scripts/cleanup_shelf.py only."""
+    backend.delete_book(book_id)
+    _touch(book_id)
 
 
 def update_key(book_id: str, key: str, value) -> None:

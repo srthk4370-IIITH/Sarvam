@@ -11,6 +11,8 @@ from app import reviews, you
 
 router = APIRouter()
 User = Depends(you.user_id)
+# Email accounts must be verified before others see what they write (you.require_verified, from the accounts package).
+Verified = [Depends(you.require_verified)] if hasattr(you, "require_verified") else []
 
 
 class Review(BaseModel):
@@ -38,7 +40,7 @@ def list_reviews(work_id: str, sort: Literal["newest", "helpful"] = "newest", ui
     return reviews.listing(work_id, uid, sort)
 
 
-@router.post("/works/{work_id}/reviews")
+@router.post("/works/{work_id}/reviews", dependencies=Verified)
 def post_review(work_id: str, body: Review, uid: str = User) -> dict:
     return reviews.write(work_id, uid, body.rating, body.text)
 

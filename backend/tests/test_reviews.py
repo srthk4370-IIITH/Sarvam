@@ -35,11 +35,11 @@ def api(tmp_path, monkeypatch):
         return {"category": "harassment" if "idiot" in user else "none", "reason": "Be kind."}
 
     monkeypatch.setattr(sarvam, "chat_json", fake)
-    for uid, handle in (("guest-aaaaaaaa", "ann"), ("guest-bbbbbbbb", "bob")):
+    for uid, handle in (("reader-aaaa", "ann"), ("reader-bbbb", "bob")):
         db.put("profiles", {"id": uid, "handle": handle, "public": {}})
     client = TestClient(app)
-    client.ann = {"X-User": "guest-aaaaaaaa"}
-    client.bob = {"X-User": "guest-bbbbbbbb"}
+    client.ann = {"X-User": "reader-aaaa"}
+    client.bob = {"X-User": "reader-bbbb"}
     return client
 
 
@@ -97,7 +97,7 @@ def test_unchecked_reviews_are_not_posted(api, monkeypatch):
 
 
 def test_needs_a_handle_and_a_known_book(api):
-    r = post(api, {"X-User": "guest-cccccccc"})
+    r = post(api, {"X-User": "reader-cccc"})
     assert r.status_code == 409 and r.json()["detail"] == "Pick a handle first."
     assert post(api, api.ann, work="no-such__book").status_code == 404
 
@@ -117,7 +117,7 @@ def test_helpful_delete_and_erase(api):
     assert first["id"] == mine
     assert api.post(f"/reviews/{mine}/helpful", headers=api.bob).json()["helpful"] == 0
     api.post(f"/reviews/{theirs}/helpful", headers=api.ann)
-    reviews.erase("guest-aaaaaaaa")
+    reviews.erase("reader-aaaa")
     left = db.find("reviews")
     assert [d["id"] for d in left] == [theirs] and left[0]["helpful"] == []
     assert api.delete(f"/works/{WORK}/reviews", headers=api.bob).json() == {"ok": True}

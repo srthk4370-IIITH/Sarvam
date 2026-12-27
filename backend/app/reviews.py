@@ -15,7 +15,7 @@ from fastapi import HTTPException
 
 from app import catalogue, store
 from app.sarvam import client as sarvam
-from app.social import friends, moderation, profiles, spoilers, store_social as db
+from app.social import books, friends, moderation, profiles, spoilers, store_social as db
 
 SPOILER_KINDS = {"death", "twist", "ending", "relationship", "identity", "later_event"}
 EXCERPT = 1800  # characters of the book's opening and close that ground the check
@@ -168,7 +168,17 @@ def public(doc: dict, uid: str) -> dict:
     voters = doc.get("helpful") or []
     return {"id": doc["id"], "user": profiles.card(doc["uid"]), "rating": doc["rating"], "text": doc["text"],
             "at": doc["at"], "edited_at": doc.get("edited_at"), "helpful": len(voters),
-            "my_helpful": uid in voters, "mine": doc["uid"] == uid}
+            "my_helpful": uid in voters, "mine": doc["uid"] == uid,
+            "read_all": _finished(doc["uid"], doc["work_id"])}
+
+
+def _finished(uid: str, work_id: str) -> bool:
+    """Did this reviewer read a copy of the work to the end?"""
+    try:
+        row = books.shelf(uid).get(work_id)
+    except HTTPException:  # an id that is no user id
+        return False
+    return bool(row and row["finished"])
 
 
 def summary(work_id: str) -> dict:

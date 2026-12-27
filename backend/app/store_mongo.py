@@ -67,6 +67,12 @@ class MongoBackend:
         self.db.books.update_one({"_id": book_id}, {"$set": {key: _plain(value), "_updated": time.time()}})
         self._mem.pop(("books", book_id), None)
 
+    def delete_book(self, book_id: str) -> None:
+        self.db.books.delete_one({"_id": book_id})
+        self.db.sidecars.delete_many({"book_id": book_id})
+        self.db.vectors.delete_many({"book_id": book_id})
+        self._mem = {}
+
     def get_book(self, book_id: str) -> dict | None:
         if not book_id.isalnum():
             return None

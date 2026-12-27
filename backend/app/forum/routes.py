@@ -71,7 +71,7 @@ def works(q: str = "", uid: str = Depends(you.user_id)) -> dict:
             continue
         if q and q.lower() not in f"{w['title']} {w['author'] or ''}".lower():
             continue
-        out.append({"work": forum.work_card(w), "members": len(doc["members"]), "posts": len(doc["posts"]),
+        out.append({"work": forum.work_card(w), "members": forum.reader_count(w, doc, uid), "posts": len(doc["posts"]),
                     "your_chapter": view.sealer.chapter(w["work_id"])})
     out.sort(key=lambda x: (x["your_chapter"] is None, -x["posts"], -x["members"], x["work"]["title"] or ""))
     return {"works": out}
@@ -94,7 +94,7 @@ def community(work_id: str, uid: str = Depends(you.user_id)) -> dict:
             # a title ahead of the reader can give the plot away
             title = f"Chapter {n}" if view.sealer.sealed(work_id, n) else c["title"]
             threads.append({"chapter": n, "title": title, "comments": counts.get(f"{forum.code_of(work_id)}ch{n}", 0)})
-        return {"work": forum.work_card(w), "members": len(doc["members"]), "posts": len(doc["posts"]),
+        return {"work": forum.work_card(w), "members": forum.reader_count(w, doc, uid), "posts": len(doc["posts"]),
                 "flairs": list(forum.FLAIRS), "joined": uid in doc["members"],
                 "your_chapter": view.sealer.chapter(work_id), "chapter_threads": threads}
 

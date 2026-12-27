@@ -2,6 +2,7 @@
 
 import base64
 import json
+import logging
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
@@ -12,6 +13,7 @@ from app.sarvam import client as sarvam
 from app.sarvam import models
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 def _run(fn, *args):
@@ -25,8 +27,9 @@ def _run(fn, *args):
         raise HTTPException(400, str(e))
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out. Top up the account to continue.")
-    except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+    except sarvam.SarvamError:
+        log.exception("cast failed")
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 @router.get("/books/{book_id}/cast")

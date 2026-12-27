@@ -23,7 +23,7 @@ def search(q: str = Query("", max_length=100), category: str | None = None,
 
 @router.post("/catalogue/{gutenberg_id}/add")
 def add(gutenberg_id: int, uid: str = User) -> dict:
-    return catalogue.add_to_shelf(gutenberg_id)
+    return catalogue.add_to_shelf(gutenberg_id, uid)
 
 
 @router.get("/social/suggest-readers")
