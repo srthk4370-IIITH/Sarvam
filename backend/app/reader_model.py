@@ -210,6 +210,7 @@ def profile(book_id: str, summarise: bool = False) -> dict:
     interests = dict.fromkeys(INTERESTS, 0.0)
     hits = dict.fromkeys(INTERESTS, 0)
     people: dict[str, float] = {}
+    visits: dict[str, int] = {}
     appetite = 0.6
     lingers: list[float] = []
     skips = 0
@@ -226,6 +227,7 @@ def profile(book_id: str, summarise: bool = False) -> dict:
             met = {n for n, rx in _name_patterns_at(patterns, book, e["at_position"]) if rx.search(text)}
             for n in met:
                 people[n] = people.get(n, 0) + w
+                visits[n] = visits.get(n, 0) + 1
             if met:
                 cats.add("people")
             if t == "talk":
@@ -304,6 +306,7 @@ def profile(book_id: str, summarise: bool = False) -> dict:
         "interest_counts": hits,
         "favourite_people": [n for n, _ in sorted(people.items(), key=lambda kv: -kv[1])[:3]],
         "open_curiosities": curiosities,
+        "regulars": [n for n, v in sorted(visits.items(), key=lambda kv: -kv[1]) if v >= 3][:3],  # "you keep coming back"
         "pace": pace,
         "prompt_appetite": round(min(1.0, max(0.1, appetite)), 2),
         "depth": depth,

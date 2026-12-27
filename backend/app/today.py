@@ -19,7 +19,7 @@ INTERVALS = [1, 3, 7, 14, 30]
 
 def _due_item(book_id: str, position: int) -> dict | None:
     v = brain_mod.view(book_id, position)
-    events = v["events"]
+    events = [e for e in v["events"] if not e.get("partial")]  # ids index the finished-chapter events
     if not events:
         return None
     mem = state.load(book_id).setdefault("memory", {})
