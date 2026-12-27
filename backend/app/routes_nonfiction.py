@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app import nonfiction_bio as bio
 from app import nonfiction_selfhelp as sh
+from app import their_world as tw
 from app.sarvam import client as sarvam
 
 router = APIRouter(tags=["nonfiction"])
@@ -38,6 +39,13 @@ def _run(fn, *args, **kwargs):
 
 
 P = "/books/{book_id}/nf"
+
+# ---------- Their world (TW1) ----------
+
+@router.get("/books/{book_id}/their-world")
+def their_world(book_id: str, chapter: int, page: int, position: int) -> dict:
+    return _run(tw.their_world, book_id, chapter, page, position)
+
 
 # ---------- Biography ----------
 

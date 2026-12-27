@@ -18,7 +18,8 @@ from app import store, user_state
 from app.sarvam import client as sarvam
 
 EVENT_TYPES = ("ask", "pin", "seal", "talk", "lens_open", "wisp_open", "wisp_ignore", "ponder_answer",
-               "ponder_skip", "linger", "skip", "word_lookup", "mood", "goal")
+               "ponder_skip", "linger", "skip", "word_lookup", "mood", "goal",
+               "offer_open", "offer_ignore", "offer_mute")
 INTERESTS = ("people", "places", "plot", "ideas", "words", "feelings", "history")
 MAX_EVENTS = 500
 HALF_LIFE = 40  # events
@@ -129,7 +130,14 @@ def add_events(book_id: str, events: list[dict]) -> int:
     """Append events; returns how many were stored (unknown types and instant repeats are dropped)."""
     if store.get_book(book_id) is None:
         raise KeyError(book_id)
-    if not tracking_allowed():
+    allowed = tracking_allowed()
+    for e in events:  # the pace of tool offers (and a mute, even for readers we don't track)
+        kind = e.get("type") or ""
+        if kind.startswith("offer_") and (allowed or kind == "offer_mute"):
+            from app import offers
+
+            offers.feedback(book_id, kind, e.get("data") or {})
+    if not allowed:
         return 0
     added = 0
     with _lock:

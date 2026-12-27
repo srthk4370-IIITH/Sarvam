@@ -5,7 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app import reader_model
+from app import offers, reader_model
+from app.sarvam import client as sarvam
 
 router = APIRouter()
 
@@ -42,3 +43,18 @@ def next_moment(book_id: str, position: int, peek: bool = False, language: str =
 @router.get("/books/{book_id}/reader/hot-seat")
 def hot_seat(book_id: str, position: int) -> dict:
     return reader_model.hot_seat_pick(book_id, position)
+
+
+@router.get("/books/{book_id}/offer")
+def offer(book_id: str, chapter: int, page: int, position: int) -> dict:
+    """At most one tool that the page calls for right now (PRD 7.15 TO1), or {"offer": null}."""
+    try:
+        return offers.next_offer(book_id, chapter, page, position)
+    except KeyError:
+        raise HTTPException(404, "Book not found.")
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except sarvam.CreditsExhausted:
+        raise HTTPException(402, "Sarvam credits have run out.")
+    except sarvam.SarvamError as e:
+        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")

@@ -20,6 +20,7 @@ SEP = "~"  # not allowed in user ids, book ids or kind names
 ALL = None  # the whole sidecar is the reader's
 USER_KEYS: dict[str, frozenset[str] | None] = {
     "reader": ALL,
+    "offers": ALL,
     "state": frozenset({"envelopes", "pins", "echoes", "chats", "talk_memory", "teachback", "teachback_asked",
                         "memory", "episode", "letters", "why", "word_bank", "words"}),
     "reading": frozenset({"sessions", "goal", "wrapups", "wrapup_keys", "chapter_names", "moments_seen", "why",
