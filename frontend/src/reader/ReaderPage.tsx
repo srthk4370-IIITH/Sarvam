@@ -28,6 +28,7 @@ import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
+import { ToolOfferCard, useToolOffer } from "./ToolOffer";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
 import { Dossiers, type PersonMeta } from "./Dossiers";
 import { MomentCaption, useMoments } from "./Moments";
@@ -976,6 +977,14 @@ export function ReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!page]);
 
+  // TO1: tools offer themselves when the page calls for them
+  const toolOffer = useToolOffer(
+    id,
+    page,
+    position,
+    !!(moments.current || tool || askOpen || talk || calling || sealOpen || reveal || cmdOpen || sending || paraAt != null || settingsOpen || ponderOpen || openEnt || picked),
+    setTool,
+  );
   const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
   const lastPage = page && page.page + 1 === page.pages_in_chapter;
@@ -1134,6 +1143,7 @@ export function ReaderPage() {
         } language={language} awake={awake} onAsk={(q) => { setAskSeed({ q, n: Date.now() }); setAskOpen(true); }} />
 
       <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
+      <ToolOfferCard tool={toolOffer} />
       {reticle && <Reticle target={reticle.el} label={reticle.label} onDone={() => setReticle(null)} hold={3200} />}
       <ArrivingEnvelope
         anchor={offer?.rect ?? null}

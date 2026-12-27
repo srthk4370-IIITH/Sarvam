@@ -8,7 +8,7 @@ import { Block, Button, Empty, ErrorLine, Kicker, Loaded, spring, useLoad } from
 import type { FeatureProps } from "../types";
 
 /** C6: kept words come back on a spaced deck (recall, then flip). No scores. */
-export default function WordBank({ bookId, onJump }: FeatureProps) {
+export default function WordBank({ bookId, onJump, language, selection }: FeatureProps) {
   const state = useLoad(() => fictionApi.words(bookId), [bookId]);
   const [flipped, setFlipped] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,6 +16,8 @@ export default function WordBank({ bookId, onJump }: FeatureProps) {
   const [now] = useState(() => Date.now() / 1000);
 
   return (
+    <div className="space-y-4">
+    {selection && <NewWord bookId={bookId} word={selection.text} position={selection.position} language={language} onKept={state.reload} />}
     <Loaded state={state} label="opening your word bank…">
       {(d) => {
         const due = d.words.filter((w) => w.due <= now);
@@ -104,6 +106,41 @@ export default function WordBank({ bookId, onJump }: FeatureProps) {
           </Block>
         );
       }}
+    </Loaded>
+    </div>
+  );
+}
+
+/** The word the page just offered: what it means in this sentence, and one tap to keep it. */
+function NewWord({ bookId, word, position, language, onKept }: { bookId: string; word: string; position: number; language: string; onKept: () => void }) {
+  const state = useLoad(() => fictionApi.word(bookId, word, position, language), [bookId, word, position, language]);
+  const [kept, setKept] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <Loaded state={state} label={`looking up “${word}”…`}>
+      {(w) => (
+        <Block kicker="FROM THIS PAGE" title={w.word}>
+          <p className="font-serif text-[17px] leading-relaxed text-ivory">{language.startsWith("en") ? w.meaning : w.meaning_translated || w.meaning}</p>
+          <p className="font-serif text-[14px] text-ivory-3 italic">“{w.sentence}”</p>
+          <p className="readout normal-case">{w.label}</p>
+          {err && <ErrorLine>{err}</ErrorLine>}
+          <Button
+            tone="wax"
+            disabled={kept || !w.meaning}
+            onClick={() =>
+              void fictionApi
+                .addWord(bookId, w.word, w.meaning, w.sentence, position)
+                .then(() => {
+                  setKept(true);
+                  onKept();
+                })
+                .catch((e) => setErr(errorText(e)))
+            }
+          >
+            {kept ? "Kept: it comes back tomorrow" : "Keep this word"}
+          </Button>
+        </Block>
+      )}
     </Loaded>
   );
 }

@@ -8,9 +8,10 @@ import type { FeatureProps } from "../types";
 import { lastName, Pill } from "./shared";
 
 /** T4: one question, two people you've met; the second hears the first. */
-export default function HotSeat({ bookId, position, language }: FeatureProps) {
+export default function HotSeat({ bookId, position, language, selection }: FeatureProps) {
   const people = useLoad(() => brainApi.view(bookId, position), [bookId, position]);
-  const [pair, setPair] = useState<string[]>([]);
+  // offered from the page: "A|B" are already in the chairs
+  const [pair, setPair] = useState<string[]>(() => selection?.text.split("|").slice(0, 2) ?? []);
   const [question, setQuestion] = useState("");
   const [answers, setAnswers] = useState<HotSeatAnswer[] | null>(null);
   const [busy, setBusy] = useState(false);

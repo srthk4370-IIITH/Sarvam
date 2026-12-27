@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Ear, FlaskConical, Globe, Layers, ListChecks, Mail, MapPin, MessagesSquare, Microscope, Milestone, ScrollText, Signpost } from "lucide-react";
+import { Ear, FlaskConical, Globe, Layers, ListChecks, Mail, MapPin, MessagesSquare, Microscope, Milestone, Hourglass, ScrollText, Signpost } from "lucide-react";
 import type { FeatureDef } from "../types";
 import DecisionPoints from "./DecisionPoints";
 const EraCard = lazy(() => import("./EraCard"));
@@ -12,12 +12,14 @@ const Rulebook = lazy(() => import("./Rulebook"));
 import Takeaways from "./Takeaways";
 const Tellers = lazy(() => import("./Tellers"));
 const TryIt = lazy(() => import("./TryIt"));
+const TheirWorld = lazy(() => import("./TheirWorld"));
 const WhereItHappened = lazy(() => import("./WhereItHappened"));
 
 export { DecisionMoment } from "./DecisionPoints";
 
 export const features: FeatureDef[] = [
   { id: "life_timeline", prd: "B1", title: "Life thread", blurb: "See their life and people so far, and what age they are now.", surface: "brain", genres: ["life_history"], keywords: ["timeline", "people", "who is", "age"], icon: Milestone, component: LifeTimeline },
+  { id: "their_world", prd: "TW1", title: "Their world", blurb: "When this is, what was going on around them, and why it is written like this.", surface: "desk", genres: ["life_history"], keywords: ["when", "history", "why written", "time", "context", "author"], icon: Hourglass, component: TheirWorld },
   { id: "era_card", prd: "B2", title: "The world then", blurb: "Feel the time they lived in, next to their state of mind.", surface: "brain", genres: ["life_history"], keywords: ["era", "history", "what was happening", "context"], icon: Globe, component: EraCard },
   { id: "decision_points", prd: "B4", title: "What would you do", blurb: "Choose before you know what they did.", surface: "desk", genres: ["life_history"], keywords: ["decision", "choice", "ledger"], icon: Signpost, component: DecisionPoints },
   { id: "interview_at_age", prd: "B5", title: "Interview them", blurb: "Talk to them as they are on your page.", surface: "desk", genres: ["life_history"], keywords: ["ask them", "talk", "voice"], icon: MessagesSquare, component: Interview },
