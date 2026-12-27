@@ -46,14 +46,14 @@ export function You() {
         <>
           <div className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
             {[
-              ["MINUTES", stats.minutes],
-              ["PAGES", stats.pages],
-              ["BOOKS FINISHED", stats.books_finished],
-              ["DAYS READ", stats.days_read],
-              ["BOOKS STARTED", stats.books_started],
-              ["WORDS KEPT", stats.words_learned],
-              ["MEMORIES KEPT", stats.memories_kept],
-              ["MIN TODAY", stats.today.minutes],
+              ["Minutes", stats.minutes],
+              ["Pages", stats.pages],
+              ["Books finished", stats.books_finished],
+              ["Days read", stats.days_read],
+              ["Books started", stats.books_started],
+              ["Words kept", stats.words_learned],
+              ["Memories kept", stats.memories_kept],
+              ["Min today", stats.today.minutes],
             ].map(([k, v], i) => (
               <motion.div key={k as string} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.05 }} className="bg-room-2/90 px-5 py-5">
                 <Count value={v as number} className="block font-mono text-3xl text-ivory" />
@@ -83,7 +83,7 @@ export function You() {
 
           {stats.books.length > 0 && (
             <section className="mt-14">
-              <div className="readout mb-4">BOOKS</div>
+              <div className="readout mb-4">Books</div>
               <div className="space-y-3">
                 {stats.books.map((b, i) => (
                   <motion.button key={b.book_id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: i * 0.05 }} whileHover={{ x: 4 }} onClick={() => nav(`/read/${b.book_id}`)} className="flex w-full items-center gap-5 rounded-xl border border-line bg-room-2/60 px-5 py-4 text-left hover:border-line-2">
@@ -103,7 +103,7 @@ export function You() {
               </div>
             </section>
           )}
-          {stats.minor_mode && <p className="readout mt-8">YOUNG READER MODE · NOTHING ABOUT YOUR READING IS TRACKED BEYOND THIS DEVICE</p>}
+          {stats.minor_mode && <p className="readout mt-8">Young reader mode · Nothing about your reading is tracked beyond this device</p>}
         </>
       )}
       <ReadsYou />

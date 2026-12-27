@@ -28,32 +28,52 @@ function lightOf(l?: RoomLight) {
 export function Room({ focus = false, pulse = 0, light }: { focus?: boolean; pulse?: number; light?: RoomLight }) {
   const reduce = useReducedMotion();
   const L = lightOf(light);
-  const glow = (focus ? 0.8 : 1) * (1 + pulse * 0.6) * L.white;
-  const wine = (focus ? 0.8 : 1) * (1 + pulse * 0.4) * L.maroon;
+  const glow = (1 + pulse * 0.6) * L.white;
+  const wine = (1 + pulse * 0.4) * L.maroon;
+  // Living Book pass (Sid): while reading (focus) the room is only a lamp: a warm pool of light from
+  // above whose strength still follows the scene (Saarthak's scene light), no horizon, no stars.
+  // On the home screens the horizon stays, at night only, in the brass accent. Paper/sepia: no sky.
+  if (focus)
+    return (
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `radial-gradient(70% 55% at 50% -8%, rgba(var(--light), ${0.07 * glow}), transparent 70%), radial-gradient(50% 40% at 50% 110%, rgba(var(--glow-deep), ${0.06 * wine}), transparent 70%)`,
+            transition: "background 3s cubic-bezier(.22,1,.36,1)",
+            animation: L.flicker && !reduce ? "candle 3.2s ease-in-out infinite" : undefined,
+          }}
+        />
+        <div className="night-only absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(5,8,18,0.55) 100%)" }} />
+      </div>
+    );
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
-      {/* the horizon */}
+      {/* the horizon (night only) */}
       <div
-        className="absolute left-1/2"
+        className="night-only absolute left-1/2"
         style={{
           bottom: "-122vh",
           width: "230vw",
           height: "142vh",
           transform: "translateX(-50%)",
           borderRadius: "50%",
-          background: "radial-gradient(closest-side, #080506 96%, transparent 100%)",
-          boxShadow: `0 -1px 0 0 rgba(255,250,248,${Math.min(1, 0.7 * glow)}), 0 -4px 18px 0 rgba(255,236,236,${0.3 * glow}), 0 -30px 90px 6px rgba(226,100,120,${0.16 * wine}), 0 -90px 200px 40px rgba(138,28,46,${0.12 * wine})`,
+          background: "radial-gradient(closest-side, #0c1222 96%, transparent 100%)",
+          boxShadow: `0 -1px 0 0 rgba(var(--light),${Math.min(1, 0.55 * glow)}), 0 -4px 18px 0 rgba(var(--light),${0.22 * glow}), 0 -30px 90px 6px rgba(var(--glow),${0.12 * wine}), 0 -90px 200px 40px rgba(var(--glow-deep),${0.1 * wine})`,
           transition: "box-shadow 3s cubic-bezier(.22,1,.36,1)",
           animation: L.flicker && !reduce ? "candle 3.2s ease-in-out infinite" : undefined,
         }}
       />
-      {/* storms: a cold hush, and now and then a far flash along the horizon */}
-      {L.storm && !reduce && <div className="storm-flash absolute inset-x-0 bottom-0 h-1/2" />}
+      {L.storm && !reduce && <div className="night-only storm-flash absolute inset-x-0 bottom-0 h-1/2" />}
       {/* a whisper of light from above */}
-      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% -10%, rgba(255,247,244,0.05), transparent 70%)" }} />
-      {!reduce && <Stars />}
-      <div className="grain" />
-      <div className="absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 38%, transparent 55%, rgba(0,0,0,0.78) 100%)" }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% -10%, rgba(var(--light),0.06), transparent 70%)" }} />
+      {!reduce && (
+        <div className="night-only absolute inset-0">
+          <Stars />
+        </div>
+      )}
+      <div className="night-only grain" />
+      <div className="night-only absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 38%, transparent 55%, rgba(5,8,18,0.7) 100%)" }} />
     </div>
   );
 }
@@ -94,7 +114,7 @@ function Stars() {
         const a = 0.6 * behind * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.p)));
         if (a < 0.03) continue;
         ctx.beginPath();
-        ctx.fillStyle = `rgba(255, 248, 246, ${a})`;
+        ctx.fillStyle = `rgba(255, 246, 228, ${a})`;
         ctx.arc(px, py, s.r, 0, 6.283);
         ctx.fill();
       }

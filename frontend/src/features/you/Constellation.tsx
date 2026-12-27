@@ -156,8 +156,8 @@ export default function Constellation() {
               const title = book.label.length > 22 ? `${book.label.slice(0, 20)}…` : book.label;
               return (
                 <g key={book.id} opacity={near && !layout.stars.some((s) => s.book_id === book.book_id && near.has(s.id)) ? 0.35 : 1}>
-                  <circle cx={x} cy={y} r={R} fill="none" stroke="rgba(255,240,232,0.1)" strokeDasharray="1 5" />
-                  <motion.path d={arc(x, y, R, read)} fill="none" stroke={now ? "#e26478" : "rgba(242,235,227,0.4)"} strokeWidth={now ? 1.6 : 1} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }} />
+                  <circle cx={x} cy={y} r={R} fill="none" stroke="rgba(var(--wash),0.1)" strokeDasharray="1 5" />
+                  <motion.path d={arc(x, y, R, read)} fill="none" stroke={now ? "#e26478" : "rgba(var(--wash),0.4)"} strokeWidth={now ? 1.6 : 1} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }} />
                   {!book.finished && <motion.circle cx={here.x} cy={here.y} r={3.5} fill={now ? "#e26478" : "#bfb2aa"} animate={now && !reduce ? { r: [3, 5, 3] } : undefined} transition={{ duration: 2.4, repeat: Infinity }} />}
                   <circle cx={x} cy={y} r={20} fill={now ? "#b02a40" : "#f2ebe3"} opacity={0.08} />
                   <circle cx={x} cy={y} r={6} fill={now ? "#e26478" : "#f2ebe3"} />

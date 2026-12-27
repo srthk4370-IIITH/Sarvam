@@ -3,10 +3,12 @@
 > **Rough ideas, not final.** A first pass at how we could build this. I'll keep exploring, adding and changing things as we go.
 
 ## Working on now
-- Proposal for the PRD: the system that builds every genre's features from a few shared parts. No code yet.
+- `sid/ui`: the "Living Book" UI pass on top of Saarthak's reader (see `docs/living-book-ui.md`). Waiting for Saarthak's review.
+- Proposal for the PRD: the system that builds every genre's features from a few shared parts.
 
 ## Done
 - 2026-12-26: Read the repo and `team/saarthak.md`. Wrote the proposal below.
+- 2026-12-27: `sid/ui`: Night/Paper/Sepia modes, Literata, character colours, read-along (voiced passage lit in the speaker's colour; `cast-audio` clips now carry `passages`), chapter opening that shows the traits decision, one bottom dock, calmer moments, and five small bug fixes. Details: `docs/living-book-ui.md`.
 
 ## Ideas
 
@@ -70,3 +72,7 @@ A fiction book lights up drama mode and the character reminder. Flip to a self-h
 - [ ] Demo shows two genres to prove the system, not every genre (for: Saarthak, Suhaan)
 - [ ] Test on one real chapter first: 105B speaker labels and the cost of labelling paragraphs (for: everyone)
 - [ ] I'd like to own the voice-cast block / audio drama (for: Saarthak)
+- [ ] Merge `sid/ui` (Living Book look + read-along) into `saarthak/ideas`? It recolours every screen; your mechanisms are untouched. (for: Saarthak)
+- [ ] If yes: rewrite PRD §6.3 from "maroon reading room" to the three reading modes + brass accent, and add a change-log row. (for: Saarthak)
+- [ ] Voice gender is 105B's guess (Mr. Bennet got a female voice). Make the voice sticky per character and check it against pronouns in the text? (for: Saarthak)
+- [ ] Meditations opens at "TWELFTH BOOK" while the counter says 01/23: chapter order bug in ingest? (for: Saarthak)

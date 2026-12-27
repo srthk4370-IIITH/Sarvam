@@ -202,13 +202,13 @@ function Portrait({ name, speaking, thinking }: { name: string; speaking: boolea
         animate={thinking ? { rotate: 360 } : { rotate: 0 }}
         transition={thinking ? { duration: 6, repeat: Infinity, ease: "linear" } : { duration: 0.6 }}
         className="absolute inset-0 rounded-full"
-        style={{ background: "conic-gradient(from 0deg, transparent 0 70%, rgba(226,100,120,0.9) 85%, transparent 100%)", WebkitMask: "radial-gradient(closest-side, transparent 96%, #000 97%)", mask: "radial-gradient(closest-side, transparent 96%, #000 97%)", opacity: thinking ? 1 : 0.25 }}
+        style={{ background: "conic-gradient(from 0deg, transparent 0 70%, rgba(var(--glow),0.9) 85%, transparent 100%)", WebkitMask: "radial-gradient(closest-side, transparent 96%, #000 97%)", mask: "radial-gradient(closest-side, transparent 96%, #000 97%)", opacity: thinking ? 1 : 0.25 }}
       />
       <motion.div
         animate={{ scale: speaking ? [1, 1.03, 1] : [1, 1.012, 1] }}
         transition={{ duration: speaking ? 0.9 : 5, repeat: Infinity, ease: "easeInOut" }}
         className="relative grid h-48 w-48 place-items-center overflow-hidden rounded-full"
-        style={{ background: "radial-gradient(circle at 35% 28%, #3a1a20, #160b0e 62%, #070405)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 40px 90px -30px rgba(138,28,46,0.8)" }}
+        style={{ background: "radial-gradient(circle at 35% 28%, #3a1a20, #160b0e 62%, #070405)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 40px 90px -30px rgba(var(--glow-deep),0.8)" }}
       >
         <span className="font-serif text-7xl text-ivory/90">{initial(name)}</span>
         <span className="absolute inset-x-8 top-3 h-12 rounded-full bg-white/[0.06] blur-xl" />
@@ -297,8 +297,8 @@ export function TalkStage({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 overflow-hidden bg-[rgba(6,3,4,0.9)] backdrop-blur-xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div aria-hidden className="pointer-events-none absolute -bottom-[62vh] left-1/2 h-[80vh] w-[140vw] -translate-x-1/2 rounded-[50%]" style={{ boxShadow: "0 -1px 0 rgba(255,250,248,0.4), 0 -40px 120px rgba(138,28,46,0.35)" }} />
+        <motion.div className="fixed inset-0 z-50 overflow-hidden bg-[rgba(18,26,46,0.9)] backdrop-blur-xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div aria-hidden className="pointer-events-none absolute -bottom-[62vh] left-1/2 h-[80vh] w-[140vw] -translate-x-1/2 rounded-[50%]" style={{ boxShadow: "0 -1px 0 rgba(255,250,248,0.4), 0 -40px 120px rgba(var(--glow-deep),0.35)" }} />
           <button onClick={onClose} className="readout absolute top-6 right-7 z-10 inline-flex items-center gap-2 hover:text-ivory" aria-label="Back to the page">
             BACK TO THE PAGE <X size={14} />
           </button>
@@ -433,7 +433,7 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
       animate={{ opacity: 1, x: 0, rotate: 0, filter: "blur(0px)" }}
       exit={{ opacity: 0, x: 30, filter: "blur(8px)" }}
       transition={softSpring}
-      className="fixed right-6 bottom-28 z-40 w-[min(380px,calc(100vw-2rem))] xl:right-[max(1.5rem,calc((100vw-44rem)/2-25rem))] xl:bottom-auto xl:top-1/3"
+      className="fixed bottom-20 left-1/2 z-40 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 xl:left-auto xl:translate-x-0 xl:w-[min(340px,calc(100vw-2rem))] xl:right-[max(1.5rem,calc((100vw-44rem)/2-23rem))] xl:bottom-auto xl:top-1/3"
     >
       <div className="relative overflow-hidden rounded-2xl border border-line-2 bg-room-2/95 p-5 shadow-[0_40px_90px_-30px_rgba(0,0,0,1)] backdrop-blur-xl">
         <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-maroon/40 blur-3xl" />

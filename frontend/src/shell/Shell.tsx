@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Moon, Settings2, Sun } from "lucide-react";
+import { BookOpen, Moon, Settings2, Sun } from "lucide-react";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
@@ -21,15 +21,25 @@ const NAV = [
   { to: "/you", label: "You" },
 ];
 
+export type Mode = "dark" | "light" | "sepia";
+const MODES: Mode[] = ["dark", "light", "sepia"];
+export const MODE_LABEL: Record<Mode, string> = { dark: "Night", light: "Paper", sepia: "Sepia" };
+
+/** Night → Paper → Sepia (Living Book pass): the three ways people read. Remembered per device. */
 export function useMode() {
-  const [mode, setMode] = useState<"dark" | "light">(() => (document.documentElement.dataset.mode as "dark" | "light") ?? "dark");
+  const [mode, setMode] = useState<Mode>(() => (document.documentElement.dataset.mode as Mode) ?? "dark");
   const toggle = useCallback(() => {
-    const next = mode === "dark" ? "light" : "dark";
+    const next = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
     document.documentElement.dataset.mode = next;
     local.set("mode", next);
     setMode(next);
   }, [mode]);
   return { mode, toggle };
+}
+
+/** The icon for the mode you'd switch to next. */
+export function ModeIcon({ mode, size = 16 }: { mode: Mode; size?: number }) {
+  return mode === "dark" ? <Sun size={size} /> : mode === "light" ? <BookOpen size={size} /> : <Moon size={size} />;
 }
 
 /** The outside of the book: a quiet top line, the room, and the page below it. */
@@ -56,7 +66,8 @@ export function Shell() {
   const [onboard, setOnboard] = useState(false);
   const [settings, setSettings] = useState(false);
   useEffect(() => {
-    youApi.profile().then((p) => setOnboard(!p.onboarded)).catch(() => {});
+    // once finished or skipped on this device, never ask again even if the server profile was reset
+    if (!local.get<boolean>("onboarded", false)) youApi.profile().then((p) => setOnboard(!p.onboarded)).catch(() => {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
 
@@ -67,7 +78,7 @@ export function Shell() {
         <header className="sticky top-0 z-30 flex items-center justify-between px-5 py-4 sm:px-10">
           <NavLink to="/" className="group flex items-center gap-2.5">
             <motion.span
-              className="h-2.5 w-2.5 rounded-full bg-maroon-2 shadow-[0_0_14px_rgba(212,96,111,0.8)]"
+              className="h-2.5 w-2.5 rounded-full bg-maroon-2 shadow-[0_0_14px_rgba(var(--glow),0.8)]"
               animate={{ scale: [1, 1.18, 1] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
             />
@@ -92,8 +103,8 @@ export function Shell() {
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
               {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : "waking"}
             </span>
-            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={mode === "dark" ? "Light mode" : "Dark mode"} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
-              {mode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Reading mode: ${MODE_LABEL[mode]}. Switch`} title={`${MODE_LABEL[mode]} · tap to switch`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
+              <ModeIcon mode={mode} />
             </motion.button>
             <button onClick={() => setSettings(true)} aria-label="Settings" className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <Settings2 size={16} />
@@ -108,7 +119,7 @@ export function Shell() {
         </Panel>
         <AnimatePresence>
           {onboard && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[rgba(6,3,4,0.94)] p-6 backdrop-blur-xl">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">
                 <Onboarding onDone={() => setOnboard(false)} />
               </div>

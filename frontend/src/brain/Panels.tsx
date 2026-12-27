@@ -76,7 +76,7 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
         })}
         {jpath && (
           <g key={who}>
-            <motion.path d={jpath} fill="none" stroke="rgba(226,100,120,0.9)" strokeWidth={1.6} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 3, ease: "easeInOut" }} />
+            <motion.path d={jpath} fill="none" stroke="rgba(var(--glow),0.9)" strokeWidth={1.6} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 3, ease: "easeInOut" }} />
             <motion.circle r={5} fill="rgb(226,100,120)" style={{ offsetPath: `path("${jpath}")` }} animate={{ offsetDistance: ["0%", "100%"] }} transition={{ duration: 3, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.5 }} />
           </g>
         )}
@@ -236,7 +236,7 @@ function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => voi
         className={cx(
           "relative block w-full rounded-sm px-5 pt-6 pb-4 text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,0.95)] transition-shadow",
           n.tone === "yours" ? "bg-[linear-gradient(160deg,#5a1424,#2e0a13)]" : n.tone === "done" ? "bg-[linear-gradient(160deg,#1d1416,#120c0e)] opacity-75" : "bg-[linear-gradient(160deg,#efe6dc,#d9cbbd)]",
-          hover && "shadow-[0_26px_60px_-18px_rgba(0,0,0,1),0_0_40px_-12px_rgba(226,100,120,0.55)]",
+          hover && "shadow-[0_26px_60px_-18px_rgba(0,0,0,1),0_0_40px_-12px_rgba(var(--glow),0.55)]",
         )}
       >
         {/* pushpin */}

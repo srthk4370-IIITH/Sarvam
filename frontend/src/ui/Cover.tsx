@@ -30,7 +30,7 @@ export function Cover({ title, author, className, small = false }: { title: stri
         {kind === 2 && (
           <>
             <ellipse cx="100" cy="300" rx="170" ry="120" fill="#050203" stroke="rgba(255,246,244,0.7)" strokeWidth="0.8" />
-            <ellipse cx="100" cy="300" rx="170" ry="126" fill="none" stroke="rgba(226,100,120,0.35)" strokeWidth="6" style={{ filter: "blur(4px)" }} />
+            <ellipse cx="100" cy="300" rx="170" ry="126" fill="none" stroke="rgba(var(--glow),0.35)" strokeWidth="6" style={{ filter: "blur(4px)" }} />
           </>
         )}
         {kind === 3 && Array.from({ length: n + 3 }, (_, i) => <line key={i} x1="30" x2="170" y1={70 + i * 12} y2={70 + i * 12} stroke="rgba(255,240,236,0.14)" strokeWidth={i % 3 === 0 ? 1.2 : 0.5} />)}

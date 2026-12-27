@@ -55,7 +55,7 @@ export function Ticks({ value, count = 32, className }: { value: number; count?:
           key={i}
           className="w-[2px] rounded-full"
           initial={false}
-          animate={{ height: i < on ? 10 : 6, backgroundColor: i === on - 1 ? "rgba(226,100,120,1)" : i < on ? "rgba(255,248,246,0.85)" : "rgba(255,248,246,0.18)" }}
+          animate={{ height: i < on ? 10 : 6, backgroundColor: i === on - 1 ? "rgba(var(--glow),1)" : i < on ? "rgba(255,248,246,0.85)" : "rgba(255,248,246,0.18)" }}
           transition={{ delay: i * 0.012, duration: 0.3 }}
         />
       ))}
@@ -114,7 +114,7 @@ export function Spark({ values, width = 150, height = 18, live = false }: { valu
   const d = values.length > 1 ? `M${pts.join(" L")}` : `M0,${height - 1} L${width},${height - 1}`;
   return (
     <svg width={width} height={height} className="overflow-visible">
-      <motion.path d={d} fill="none" stroke={live ? "rgba(226,100,120,1)" : "rgba(255,248,246,0.55)"} strokeWidth={1.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} />
+      <motion.path d={d} fill="none" stroke={live ? "rgba(var(--glow),1)" : "rgba(255,248,246,0.55)"} strokeWidth={1.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} />
       {values.length > 1 && (
         <motion.circle
           cx={width}

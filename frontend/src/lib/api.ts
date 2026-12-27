@@ -166,7 +166,7 @@ export type Envelope = {
 export const pct = (c: number) => Math.round(c <= 1 ? c * 100 : c);
 export type Pin = { id: string; question: string; answered: boolean; answer_position?: number | null; position?: number };
 export type PhotoMatch = { chapter: number; page: number; chapter_title: string; position: number; confidence: number };
-export type CastClip = { speaker: string; voice: string; text: string; audio: string };
+export type CastClip = { speaker: string; voice: string; text: string; audio: string; /** page-local passage indexes this clip voices (read-along) */ passages?: number[] };
 export type Traits = {
   genre?: string;
   traits?: string[] | Record<string, unknown>;

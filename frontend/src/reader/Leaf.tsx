@@ -3,6 +3,7 @@ import { Fragment, forwardRef, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 import type { Entity, Ponder } from "@/lib/api-living";
 import { cx } from "@/ui/kit";
+import { whoColor } from "@/ui/who";
 
 /**
  * The page (PRD 6.3 "The book is a book"). Turning forward lifts the old page from its right
@@ -50,7 +51,7 @@ export function Leaf({
           className={cx(
             "group/leaf relative touch-pan-y rounded-[22px]",
             "bg-leaf px-7 pt-12 pb-16 sm:px-14 sm:pt-16 sm:pb-20",
-            "shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_0_0_1px_rgba(255,240,232,0.05),0_60px_120px_-60px_rgba(0,0,0,0.95),0_20px_60px_-40px_rgba(124,29,42,0.5)]",
+            "shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_0_0_1px_rgba(var(--wash),0.05),0_60px_120px_-60px_rgba(0,0,0,0.95),0_20px_60px_-40px_rgba(var(--glow-deep),0.5)]",
             "[[data-mode=light]_&]:text-ink",
           )}
         >
@@ -137,8 +138,10 @@ export const LivingText = forwardRef<
     side?: Record<number, string>;
     /** wrap a passage (fold stub, 2.18) */
     wrap?: (start: number, node: ReactNode) => ReactNode;
+    /** read-along (Living Book pass): the passages being voiced now, and who is speaking */
+    voicing?: { starts: number[]; who: string | null } | null;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -147,9 +150,20 @@ export const LivingText = forwardRef<
       byPassage.set(sp.passage_start, l);
     }
   const ponderAt = ponder ? page.passages.findIndex((p) => p.start === ponder.passage_start) : -1;
+  // scanned-edition leftovers ("[Illustration: …]", "[Copyright 1894 …]") are not the story: hide them
+  // (the cast already keeps them silent). Positions are untouched: only rendering skips them.
+  let inPlate = false;
+  const plate = page.passages.map((p) => {
+    const t = p.sentences.join(" ").trim();
+    const starts = /^\[(Illustration|Copyright)/i.test(t);
+    const hide = starts || inPlate;
+    if (starts || inPlate) inPlate = !/\]\s*\]?$/.test(t);
+    return hide;
+  });
   return (
     <div ref={ref} className="book" lang={lang.slice(0, 2)}>
       {page.passages.map((p, i) => {
+        if (plate[i]) return null;
         const text = p.sentences.join(" ");
         const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
         const parts: ReactNode[] = [];
@@ -159,6 +173,7 @@ export const LivingText = forwardRef<
           if (seg.s > at) parts.push(...italics(text.slice(at, seg.s), `${p.start}:${at}`));
           const ent = seg.ent;
           const isCalling = calling.some((c) => c.toLowerCase() === ent.name.toLowerCase());
+          const hue = ent.kind === "place" ? null : whoColor(ent.name);
           parts.push(
             <button
               key={`${p.start}:n${seg.s}`}
@@ -169,14 +184,16 @@ export const LivingText = forwardRef<
                 onName(ent, e.currentTarget);
               }}
               onPointerDown={(e) => e.stopPropagation()}
+              style={hue ? ({ "--who": hue } as React.CSSProperties) : undefined}
               className={cx(
-                "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow] duration-300",
+                "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow,color] duration-300",
+                hue && speaking !== ent.name && !isCalling && "who-name",
                 ent.kind === "place" ? "decoration-dashed" : "decoration-dotted",
                 speaking === ent.name
-                  ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(212,96,111,0.5)]"
+                  ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(var(--glow),0.5)]"
                   : isCalling
                     ? "animate-pulse decoration-maroon-3 decoration-solid"
-                    : "decoration-[rgba(242,235,227,0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(212,96,111,0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
+                    : "decoration-[rgba(var(--wash),0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(var(--glow),0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
               )}
               aria-label={`${text.slice(seg.s, seg.e)}: who is this so far`}
             >
@@ -188,18 +205,35 @@ export const LivingText = forwardRef<
         if (at < text.length) parts.push(...italics(text.slice(at), `${p.start}:${at}`));
         const isPonder = i === ponderAt;
         const voice = side?.[p.start];
+        const voiced = !!voicing?.starts.includes(p.start);
+        const voicedHue = voiced ? whoColor(voicing?.who) : null;
+        const firstVoiced = voiced && voicing!.starts[0] === p.start;
         const node = (
           <p
             key={p.start}
             data-start={p.start}
+            style={voicedHue ? ({ "--who": voicedHue } as React.CSSProperties) : undefined}
             className={cx(
-              "group/p relative transition-opacity duration-[1400ms]",
+              "group/p relative transition-[opacity,background,box-shadow] duration-[600ms]",
+              voiced && "voicing -ml-4 pl-4",
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
-              isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(212,96,111,0.8)]",
+              isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(var(--glow),0.8)]",
               voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >
             {voice && <span className="readout absolute -top-3.5 left-3 text-[9px] text-ivory-2">{voice}</span>}
+            {firstVoiced && voicing?.who && voicedHue && (
+              <motion.span
+                key={voicing.who}
+                initial={{ opacity: 0, x: 6 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="absolute top-[0.35em] right-[calc(100%+1.25rem)] hidden w-28 text-right font-sans text-[12px] leading-tight font-semibold md:block"
+                style={{ color: voicedHue }}
+                aria-hidden
+              >
+                {voicing.who}
+              </motion.span>
+            )}
             {parts}
             {margin?.(p.start)}
           </p>

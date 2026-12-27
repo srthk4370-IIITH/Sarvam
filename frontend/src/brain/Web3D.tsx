@@ -251,12 +251,12 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
               <stop offset="100%" stopColor="#0a0305" />
             </radialGradient>
             <radialGradient id="halo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(138,28,46,0.22)" />
-              <stop offset="100%" stopColor="rgba(138,28,46,0)" />
+              <stop offset="0%" stopColor="rgba(var(--glow-deep),0.22)" />
+              <stop offset="100%" stopColor="rgba(var(--glow-deep),0)" />
             </radialGradient>
             <radialGradient id="core" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(138,28,46,0.28)" />
-              <stop offset="100%" stopColor="rgba(138,28,46,0)" />
+              <stop offset="0%" stopColor="rgba(var(--glow-deep),0.28)" />
+              <stop offset="100%" stopColor="rgba(var(--glow-deep),0)" />
             </radialGradient>
             {[1, 2, 3].map((b) => (
               <filter key={b} id={`dof${b}`} x="-50%" y="-50%" width="200%" height="200%">
@@ -283,7 +283,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
                 return (
                   <g key={f} style={{ pointerEvents: "none" }}>
                     <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#halo)" opacity={lit ? 1 : 0.7} />
-                    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke={`rgba(226,100,120,${lit ? 0.4 : 0.16})`} strokeDasharray="2 6" />
+                    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke={`rgba(var(--glow),${lit ? 0.4 : 0.16})`} strokeDasharray="2 6" />
                     <text x={cx} y={cy - ry - 8} textAnchor="middle" className="fill-maroon-3 font-mono uppercase" style={{ fontSize: 11, letterSpacing: "0.25em" }}>
                       {f}
                     </text>
@@ -339,7 +339,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
                   setPicked((x) => (x === n.id ? null : n.id));
                 }}
               >
-                {(isFocus || fav) && <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke={isFocus ? "rgba(226,100,120,0.9)" : "rgba(226,100,120,0.45)"} strokeWidth={1} strokeDasharray={fav && !isFocus ? "2 4" : undefined} />}
+                {(isFocus || fav) && <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke={isFocus ? "rgba(var(--glow),0.9)" : "rgba(var(--glow),0.45)"} strokeWidth={1} strokeDasharray={fav && !isFocus ? "2 4" : undefined} />}
                 <ellipse cx={p.x} cy={p.y + r * 1.25} rx={r * 0.75} ry={r * 0.16} fill="rgba(0,0,0,0.55)" />
                 <circle cx={p.x} cy={p.y} r={r} fill={fav ? "url(#sphereFav)" : "url(#sphere)"} />
                 {/* rim light from above */}
@@ -457,7 +457,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
             if (!playing && at >= maxPos) setAt(minPos);
             setPlaying((p) => !p);
           }}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-maroon text-ivory shadow-[0_0_30px_-6px_rgba(226,100,120,0.8)]"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-maroon text-ivory shadow-[0_0_30px_-6px_rgba(var(--glow),0.8)]"
           aria-label={playing ? "Pause" : "Replay the story"}
         >
           {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
@@ -503,7 +503,7 @@ function HoverCard({ x, y, w, h, cy, children }: { x: number; y: number; w: numb
       animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
       transition={{ type: "spring", stiffness: 380, damping: 28 }}
-      className="pointer-events-none absolute z-20 w-[340px] overflow-hidden rounded-2xl border border-maroon-3/30 bg-[rgba(18,6,9,0.94)] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,1),0_0_60px_-20px_rgba(176,42,64,0.6)] backdrop-blur-2xl"
+      className="pointer-events-none absolute z-20 w-[340px] overflow-hidden rounded-2xl border border-maroon-3/30 bg-[rgba(18,6,9,0.94)] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,1),0_0_60px_-20px_rgba(var(--glow-deep),0.6)] backdrop-blur-2xl"
       style={{ left: left ? x - 360 : x + 22, maxHeight, ...(up ? { bottom: h - y - 30 } : { top: y - 30 }), transformOrigin: `${left ? "100%" : "0"} ${up ? "100%" : "0"}` }}
     >
       <div aria-hidden className="absolute -top-16 left-1/2 h-32 w-52 -translate-x-1/2 rounded-full bg-maroon/50 blur-3xl" />

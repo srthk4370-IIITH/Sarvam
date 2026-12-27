@@ -113,7 +113,7 @@ export function Library() {
       {extra.length > 0 && (
         <section className="mt-10">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mx-auto max-w-6xl px-6 sm:px-10">
-            <div className="readout text-maroon-3">CLASSICS · READY TO READ</div>
+            <div className="readout text-maroon-3">Classics · Ready to read</div>
             <h2 className="mt-2 font-serif text-4xl text-ivory">Waiting for you</h2>
           </motion.div>
           <div className="scroll-thin mt-8 flex gap-6 overflow-x-auto px-6 pb-6 sm:px-10" style={{ perspective: 1200 }}>
@@ -131,7 +131,7 @@ export function Library() {
                 <Cover title={c.title} author={c.author} className="aspect-[2/3] w-full shadow-[0_30px_60px_-25px_rgba(0,0,0,1)]" />
                 <div className="readout mt-3 flex justify-between text-[9.5px]">
                   <span>{(c.classic?.genre ?? "classic").toUpperCase()}</span>
-                  {c.classic?.warm && <span className="text-maroon-3">BRAIN READY</span>}
+                  {c.classic?.warm && <span className="text-maroon-3">Brain ready</span>}
                 </div>
                 {c.classic?.blurb && <p className="mt-1 line-clamp-2 text-xs text-ivory-3 group-hover:text-ivory-2">{c.classic.blurb}</p>}
               </motion.button>
@@ -155,7 +155,7 @@ export function Library() {
             <div className="text-center">
               <Upload className="mx-auto text-maroon-3" />
               <div className="mt-3 font-serif text-3xl text-ivory">Let go to add it to the shelf</div>
-              <div className="readout mt-1">EPUB · PDF · TXT</div>
+              <div className="readout mt-1">Epub · Pdf · Txt</div>
             </div>
           </motion.div>
         )}
@@ -205,7 +205,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
           ))}
         </div>
         {/* the plinth light */}
-        <div aria-hidden className="pointer-events-none absolute bottom-6 left-1/2 h-24 w-[520px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(226,100,120,0.22),transparent)]" />
+        <div aria-hidden className="pointer-events-none absolute bottom-6 left-1/2 h-24 w-[520px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(var(--glow),0.22),transparent)]" />
       </motion.div>
 
       <div className="mx-auto flex max-w-3xl items-start gap-6 px-6">
@@ -243,7 +243,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
                   <motion.div className="h-full bg-maroon-3" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
                 </div>
               )}
-              <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
+              <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(var(--glow),0.8)] hover:bg-maroon-2">
                 {spot ? "Step back in" : "Open it"} <ArrowRight size={14} />
               </motion.button>
             </motion.div>
@@ -274,8 +274,8 @@ function TurnBook({ b, i, pos, focused, onClick }: { b: Item; i: number; pos: Mo
       whileHover={focused ? { y: -8 } : undefined}
       aria-label={b.title}
     >
-      <Cover title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(226,100,120,0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
-      {spot && <span className="absolute top-3 right-3 h-2 w-2 rounded-full bg-maroon-3 shadow-[0_0_10px_rgba(226,100,120,0.9)]" />}
+      <Cover title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(var(--glow),0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
+      {spot && <span className="absolute top-3 right-3 h-2 w-2 rounded-full bg-maroon-3 shadow-[0_0_10px_rgba(var(--glow),0.9)]" />}
       {/* reflection on the floor */}
       <div aria-hidden className="pointer-events-none mt-1 h-16 overflow-hidden opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent)]">
         <div className="-scale-y-100">

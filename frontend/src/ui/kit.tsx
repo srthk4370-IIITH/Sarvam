@@ -26,7 +26,7 @@ export function Button({
       transition={bouncy}
       className={cx(
         "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-40",
-        tone === "wax" && "bg-maroon text-ivory shadow-[0_8px_30px_-10px_rgba(163,43,60,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-maroon-2",
+        tone === "wax" && "bg-maroon text-ivory shadow-[0_8px_30px_-10px_rgba(var(--glow-deep),0.8),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-maroon-2",
         tone === "ghost" && "border border-line-2 text-ivory-2 hover:border-ivory-3 hover:text-ivory",
         tone === "quiet" && "text-ivory-3 hover:text-ivory",
         className,

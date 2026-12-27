@@ -181,7 +181,7 @@ export function BrainPage() {
         <div className="scroll-thin flex max-w-[60vw] gap-1 overflow-x-auto rounded-full border border-maroon-3/20 bg-[rgba(30,8,13,0.6)] p-1 backdrop-blur-md">
           {scenes.map((s, i) => (
             <button key={s.id} onClick={() => go(i)} className={cx("relative shrink-0 rounded-full px-3.5 py-1 text-xs transition-colors", idx === i ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
-              {idx === i && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_24px_-4px_rgba(226,100,120,0.8)]" transition={spring} />}
+              {idx === i && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_24px_-4px_rgba(var(--glow),0.8)]" transition={spring} />}
               <span className="relative">{s.title}</span>
             </button>
           ))}
@@ -229,7 +229,7 @@ export function BrainPage() {
           animate={{ y: dir > 0 ? "-100%" : "100%" }}
           transition={{ duration: 1.05, ease: [0.65, 0, 0.35, 1] }}
           className="pointer-events-none absolute inset-x-0 z-20 h-[60vh]"
-          style={{ top: "20vh", background: "linear-gradient(180deg, transparent, rgba(138,28,46,0.55) 35%, rgba(226,100,120,0.35) 50%, rgba(138,28,46,0.55) 65%, transparent)", filter: "blur(30px)", opacity: idx === 0 && dir < 0 ? 0.6 : 1 }}
+          style={{ top: "20vh", background: "linear-gradient(180deg, transparent, rgba(var(--glow-deep),0.55) 35%, rgba(var(--glow),0.35) 50%, rgba(var(--glow-deep),0.55) 65%, transparent)", filter: "blur(30px)", opacity: idx === 0 && dir < 0 ? 0.6 : 1 }}
         />
       </AnimatePresence>
 
@@ -259,10 +259,10 @@ function Stage({ idx }: { idx: number }) {
         animate={{ x: `${(idx % 3) * 12 - 12}vw`, opacity: [0.75, 1, 0.75] }}
         transition={{ x: { duration: 1.6, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 6, repeat: Infinity } }}
         className="absolute -top-[30vh] left-1/2 h-[120vh] w-[70vw] -translate-x-1/2"
-        style={{ background: "conic-gradient(from 180deg at 50% 0%, transparent 42%, rgba(255,236,236,0.07) 47%, rgba(226,100,120,0.12) 50%, rgba(255,236,236,0.07) 53%, transparent 58%)", filter: "blur(18px)" }}
+        style={{ background: "conic-gradient(from 180deg at 50% 0%, transparent 42%, rgba(255,236,236,0.07) 47%, rgba(var(--glow),0.12) 50%, rgba(255,236,236,0.07) 53%, transparent 58%)", filter: "blur(18px)" }}
       />
       <div className="absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t from-[rgba(60,8,18,0.6)] to-transparent" />
-      <div className="absolute inset-x-[8%] bottom-[9vh] h-px bg-gradient-to-r from-transparent via-[rgba(255,236,236,0.35)] to-transparent shadow-[0_0_30px_4px_rgba(226,100,120,0.35)]" />
+      <div className="absolute inset-x-[8%] bottom-[9vh] h-px bg-gradient-to-r from-transparent via-[rgba(255,236,236,0.35)] to-transparent shadow-[0_0_30px_4px_rgba(var(--glow),0.35)]" />
       {/* grain + vignette */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.75))]" />
     </div>
@@ -277,7 +277,7 @@ function ActCard({ s }: { s: Sec }) {
         initial={{ opacity: 0, x: -60, letterSpacing: "0.3em" }}
         animate={{ opacity: 1, x: 0, letterSpacing: "-0.04em" }}
         transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-        className="font-mono text-[clamp(4rem,9vw,8rem)] leading-[0.8] text-transparent [-webkit-text-stroke:1px_rgba(226,100,120,0.6)]"
+        className="font-mono text-[clamp(4rem,9vw,8rem)] leading-[0.8] text-transparent [-webkit-text-stroke:1px_rgba(var(--glow),0.6)]"
       >
         {s.n}
       </motion.span>

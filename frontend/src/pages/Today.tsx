@@ -86,7 +86,7 @@ export function Today() {
           >
             <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-maroon/25 blur-3xl transition-opacity group-hover:opacity-150" />
             <div className="readout flex justify-between">
-              <span>WHERE YOU LEFT IT</span>
+              <span>Where you left it</span>
               <span>{Math.round(progress * 100)}% THROUGH</span>
             </div>
             <div className="mt-4 flex items-start gap-5">
@@ -121,7 +121,7 @@ export function Today() {
           <div className="space-y-6">
             {/* how long you have */}
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.25 }} className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-              <div className="readout">HOW LONG DO YOU HAVE?</div>
+              <div className="readout">How long do you have?</div>
               <div className="mt-3 flex gap-1 rounded-full border border-line p-1">
                 {[5, 15, 30].map((m) => (
                   <button key={m} onClick={() => setMins(m)} className={cx("relative flex-1 rounded-full py-1.5 text-sm", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
@@ -141,7 +141,7 @@ export function Today() {
             {thought && (
               <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.35 }} className="rounded-2xl border border-maroon-3/30 bg-maroon/10 p-6">
                 <div className="readout inline-flex items-center gap-1.5 text-maroon-3">
-                  <Feather size={11} /> YOU WERE WONDERING
+                  <Feather size={11} /> You were wondering
                 </div>
                 <p className="mt-2 font-serif text-[17px] text-ivory-2 italic">{thought.question}</p>
                 <p className="mt-2 font-serif text-lg text-ivory">“{thought.text}”</p>
@@ -151,7 +151,7 @@ export function Today() {
 
             {(profile || pins.length > 0 || envs.length > 0) && (
               <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.42 }} className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-                <div className="readout">WAITING FOR YOU IN THERE</div>
+                <div className="readout">Waiting for you in there</div>
                 <ul className="mt-3 space-y-2 font-serif text-[16px] leading-snug text-ivory-2">
                   {pins.filter((p) => p.answered).length > 0 && (
                     <li>
@@ -172,9 +172,9 @@ export function Today() {
             {stats && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="flex gap-8 px-1">
                 {[
-                  ["MIN TODAY", stats.today.minutes],
-                  ["DAYS READ", stats.days_read],
-                  ["WORDS KEPT", stats.words_learned],
+                  ["Min today", stats.today.minutes],
+                  ["Days read", stats.days_read],
+                  ["Words kept", stats.words_learned],
                 ].map(([k, v]) => (
                   <span key={k as string}>
                     <Count value={v as number} className="block font-mono text-2xl text-ivory" />
@@ -188,12 +188,12 @@ export function Today() {
       )}
       <motion.section initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={softSpring} className="mt-14 grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-          <div className="readout mb-3">TODAY'S EPISODE</div>
+          <div className="readout mb-3">Today's episode</div>
           {episode ? <TodayEpisode /> : <button onClick={() => setEpisode(true)} className="font-serif text-xl text-ivory-2 hover:text-ivory">Make today's episode <span className="text-maroon-3">→</span><span className="readout mt-1 block">YESTERDAY'S CLIFF · ONE RECALL · ONE REVEAL · 2 MIN</span></button>}
         </div>
         <div className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
-          <div className="readout mb-3">WORTH REMEMBERING TODAY</div>
-          {queue ? <TodayQueue /> : <button onClick={() => setQueue(true)} className="font-serif text-xl text-ivory-2 hover:text-ivory">Gather what's due <span className="text-maroon-3">→</span><span className="readout mt-1 block">SPACED RECALL FROM ALL YOUR BOOKS</span></button>}
+          <div className="readout mb-3">Worth remembering today</div>
+          {queue ? <TodayQueue /> : <button onClick={() => setQueue(true)} className="font-serif text-xl text-ivory-2 hover:text-ivory">Gather what's due <span className="text-maroon-3">→</span><span className="readout mt-1 block">Spaced recall from all your books</span></button>}
         </div>
       </motion.section>
     </div>

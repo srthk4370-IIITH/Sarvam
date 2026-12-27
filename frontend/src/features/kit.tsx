@@ -3,7 +3,7 @@ import { Quote, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { errorText } from "@/lib/api";
 import { VoiceQueue } from "@/lib/sound";
-import { Scramble } from "@/ui/fx";
+import { sentence } from "@/reader/Moments";
 import { Button, ErrorLine, Ink, cx, spring } from "@/ui/kit";
 
 /**
@@ -13,9 +13,18 @@ import { Button, ErrorLine, Ink, cx, spring } from "@/ui/kit";
 
 export { Button, ErrorLine, Ink, cx, spring };
 
-/** Mono kicker line (instrument readout), optionally decoding into place. */
+/**
+ * A feature's small label. Living Book pass: a quiet sentence ("Who's who"), not tracked capitals,
+ * so every one of the 60+ features reads like a book, not an instrument panel. `decode` is kept for
+ * compatibility and now just fades in.
+ */
 export function Kicker({ children, tone, decode }: { children: string; tone?: "accent"; decode?: boolean }) {
-  return <div className={cx("readout tracking-[0.12em] uppercase", tone === "accent" && "text-maroon-3")}>{decode ? <Scramble text={children.toUpperCase()} /> : children}</div>;
+  const text = sentence(children);
+  return (
+    <div className={cx("text-[12.5px] font-medium text-ivory-3", tone === "accent" && "text-maroon-3")}>
+      {decode ? <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{text}</motion.span> : text}
+    </div>
+  );
 }
 
 /** A titled block inside a feature. */

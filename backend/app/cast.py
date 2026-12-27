@@ -364,10 +364,16 @@ def _tts(text: str, language: str, speaker: str, pace: float, delivery: dict | N
 
 
 def cast_audio(book_id: str, chapter: int, page: int, language: str | None = None, pace: float = 1.0) -> dict:
-    """Ordered clips {speaker, voice, text, audio} for a page, read by the full cast."""
+    """Ordered clips {speaker, voice, text, audio, passages} for a page, read by the full cast.
+
+    `passages` (Living Book pass, Sid): the page-local passage indexes a clip covers, so the reader
+    can light up the passage being voiced (read-along) in the speaker's colour."""
     c = cast(book_id, chapter, page, language)
     language = c["language"]
-    source = store.get_book(book_id).get("language", "en-IN")
+    book = store.get_book(book_id)
+    source = book.get("language", "en-IN")
+    # chapter-level passage index -> index on this page (what the reader's page.passages uses)
+    local = {pi: k for k, pi in enumerate(book["chapters"][chapter]["pages"][page])}
 
     # Merge consecutive segments of the same speaker (narration across passages, a split quote, ...).
     merged: list[dict] = []
@@ -383,8 +389,12 @@ def cast_audio(book_id: str, chapter: int, page: int, language: str | None = Non
             continue
         if merged and merged[-1]["speaker"] == s["speaker"]:
             merged[-1]["text"] += " " + text
+            k = local.get(s.get("passage"))
+            if k is not None and k not in merged[-1]["passages"]:
+                merged[-1]["passages"].append(k)
         else:
-            merged.append({"speaker": s["speaker"], "text": text})
+            k = local.get(s.get("passage"))
+            merged.append({"speaker": s["speaker"], "text": text, "passages": [] if k is None else [k]})
 
     from app import page_engine
 
@@ -397,7 +407,8 @@ def cast_audio(book_id: str, chapter: int, page: int, language: str | None = Non
         chunks = sarvam.split_text(text, 1500)
         # the narrator follows the scene's mood; characters keep their own voice
         d = delivery if m["speaker"] == NARRATOR else None
-        return [{"speaker": m["speaker"], "voice": voice, "text": ch_, "audio": _tts(ch_, language, voice, pace, d)} for ch_ in chunks]
+        return [{"speaker": m["speaker"], "voice": voice, "text": ch_, "audio": _tts(ch_, language, voice, pace, d), "passages": m["passages"]}
+                for ch_ in chunks]
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(build, merged))
