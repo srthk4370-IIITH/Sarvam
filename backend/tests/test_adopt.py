@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app import adopt, reading, reviews, store, user_state, you
 from app.forum import store as forum
 from app.main import app
+from app.you import guest_key_ok as REAL_GUEST_KEY_OK  # captured before conftest relaxes it
 from app.social import chats, moderation, store_social as db
 from app.store_mongo import MongoBackend
 
@@ -196,6 +197,15 @@ def test_route_rules(data, monkeypatch):
     for guest_id in ("local", "fb_someone", "guest-short", "guest-AAAAAAAAAAAA", GUEST + "\n", "guest-../../etc"):
         assert client.post("/you/adopt-guest", json={"guest_id": guest_id}, headers=signed_in).status_code == 400
     read_to(GUEST, 10)
+    # guest ids are public: adopting needs this guest's own key, and an unknown guest fails closed
+    monkeypatch.setattr(you, "guest_key_ok", REAL_GUEST_KEY_OK)
+    monkeypatch.setattr(you, "_keys", {})
+    key = "k" * 40
+    assert client.post("/you/adopt-guest", json=body, headers=signed_in).status_code == 403
+    assert client.post("/you/adopt-guest", json=body, headers={**signed_in, "X-Guest-Key": key}).status_code == 403
+    assert you.guest_key_ok(GUEST, key)  # this browser's key is registered on first use
+    assert client.post("/you/adopt-guest", json=body, headers={**signed_in, "X-Guest-Key": "w" * 40}).status_code == 403
+    signed_in = {**signed_in, "X-Guest-Key": key}
     ok = client.post("/you/adopt-guest", json=body, headers=signed_in)
     assert ok.status_code == 200 and ok.json()["moved"]["books"] == 1
     assert you.load_user(UID)["books"][BOOK]["position"] == 10

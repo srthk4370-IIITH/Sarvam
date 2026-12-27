@@ -39,6 +39,9 @@ def adopt_guest(body: AdoptGuestBody, request: Request) -> dict:
         raise HTTPException(403, "Sign in first.")
     if not re.fullmatch(r"guest-[a-f0-9]{8,32}", body.guest_id):
         raise HTTPException(400, "That isn't a guest id.")
+    # guest ids are public (they appear on cards), so prove this browser holds the guest's key
+    if not you.guest_key_ok(body.guest_id, request.headers.get("x-guest-key"), register=False):
+        raise HTTPException(403, "That guest reading isn't from this browser.")
     return adopt.adopt(body.guest_id, ident["user_id"])
 
 

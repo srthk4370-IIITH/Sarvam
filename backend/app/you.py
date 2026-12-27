@@ -128,7 +128,9 @@ _keys: dict[str, str] = {}
 _keys_lock = threading.Lock()
 
 
-def guest_key_ok(guest_id: str, key: str | None) -> bool:
+def guest_key_ok(guest_id: str, key: str | None, register: bool = True) -> bool:
+    """True if `key` is this guest's key. With register=False an unknown guest fails closed
+    (used where proof of an existing guest is needed, e.g. moving it into an account)."""
     if not key or not _KEY.match(key):
         return False
     digest = hashlib.sha256(key.encode()).hexdigest()
@@ -138,6 +140,8 @@ def guest_key_ok(guest_id: str, key: str | None) -> bool:
             from app.social import store_social as db
 
             doc = db.get("guest_keys", guest_id)
+            if doc is None and not register:
+                return False
             if doc is None:
                 db.put("guest_keys", {"id": guest_id, "hash": digest})  # first use: this browser's key
                 known = digest

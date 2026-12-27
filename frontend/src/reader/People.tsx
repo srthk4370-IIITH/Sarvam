@@ -10,7 +10,8 @@ const TITLE = /^(mr|mrs|ms|miss|dr|sir|lady|lord|captain|colonel)\.?\s+/i;
 export const initial = (n: string) => (n.replace(TITLE, "")[0] ?? n[0] ?? "?").toUpperCase();
 export function shortName(n: string) {
   const m = n.match(/^(Mr|Mrs|Ms|Miss|Dr|Sir|Lady|Lord|Captain|Colonel)\.?\s+(.+)$/i);
-  return m ? `${m[1]} ${m[2].split(" ").pop()}` : n.split(" ")[0];
+  // "Mrs. Bennet" keeps its full stop; "Miss", "Sir", "Lady" never had one
+  return m ? `${m[1]}${/^(mr|mrs|ms|dr)$/i.test(m[1]) ? "." : ""} ${m[2].split(" ").pop()}` : n.split(" ")[0];
 }
 
 /** A cameo: a small lit portrait (the initial on warm velvet). */

@@ -1,93 +1,103 @@
-# The Living Book pass (Sid, 27 Dec): what changed in the UI and why
+# `sid/ui`: aims, brief and every change (Sid, 27–29 Dec)
 
-Branch `sid/ui`, cut from `saarthak/ideas` at 050877c. **A proposal for Saarthak to review, not merged.**
-Every mechanism is Saarthak's: room, leaf, LivingText, moments, pins, desk, dossiers, CommandLine, traits, cast and scene light.
-This pass changes how they look and adds one new thing, read-along. Nothing was removed from the feature set.
+Branch `sid/ui`, built on Saarthak's latest `saarthak/ideas` (merged at c43d608). **A proposal for Saarthak to review, not merged to main.**
+Every mechanism is Saarthak's (room, leaf, moments, pins, desk, dossiers, CommandLine, traits, cast, scene light). This branch changes how they look and behave on phones and adds a few things on top. Nothing was removed from the feature set.
 
-## What readers asked for (research)
+## Aims
 
-Reddit threads, App Store reviews and reading-app roundups kept asking for the same things:
+The framework the team agreed (see `team/sid.md`, `UX_PLAN.md`): **one Book Brain per book, behind a spoiler wall, where the book decides which tools appear.** Five pillars, one for each reason people quit books:
 
-1. **Three reading modes.** Light, sepia and dark, with a few good serif fonts. Literata, Lora and EB Garamond come up again and again.
-2. **Calm, distraction-free pages.** No nagging and no busy chrome.
-3. **Read-along.** The text lights up as narration plays, like Audible's immersion reading. People love this feature.
-4. **Tap a name to see who it is.** Kindle X-Ray style, with a strong fear of spoilers.
+| Pillar | Reason people quit | What answers it in the app |
+| --- | --- | --- |
+| Reach | Can't get in | Listen in your language with a full cast; onboarding remembers your language |
+| Follow | Get lost | Tap a name for who they are so far; Book Brain |
+| Pull | Lose the pull | Guesses you seal and open later; the 3D book on Today that opens at your page |
+| Keep | Forget after a break | "You left it in…, with…" on Today; resumes at your page |
+| Share | Nobody to share with | Community, chats, sending a line |
 
-Our product already has the hard parts: spoiler-safe "who is this", the full cast and the traits decision.
-What it lacked was looking and behaving like a book people want to sit with.
+The engine runs in four steps: Understand → Detect (Prism traits) → Decide (rules, at most 4 tools active, each with a reason shown) → Protect (spoiler wall).
+Tagline: *hooked between sessions, calm inside the book.*
+
+## Brief for this branch
+
+1. **Make it an app, not a website.** Phone first: thumb-reach navigation, touch page turns, installable.
+2. **Don't look like a generic AI build.** One signature element, book typography, no tracked-caps labels, no scramble effects, no card grids. (Checked against the anti-patterns in [impeccable](https://github.com/pbakaus/impeccable).)
+3. **Keep Saarthak's look.** His maroon palette stays; Sid liked his Today screen and asked that its layout not change.
+4. **Calm inside the book.** Nothing pops up until the reader has turned a page.
+5. **Fix what the five-reader review found** (`UX_PLAN.md`, P0 items).
 
 ## Changes
 
-| Area | Before | After | Files |
+### Look
+
+| Area | Before (main / live site) | Now on `sid/ui` | Files |
 | --- | --- | --- | --- |
-| Palette | Maroon-black room, maroon accent | Three modes: **Night** (ink blue, not black), **Paper**, **Sepia**. Brass accent. Wax red kept for sealed envelopes. Token *names* unchanged, so every component recolours itself. | `src/index.css` |
-| Hard-coded colours | Many hard-coded maroon `rgba(...)` glows | `rgba(var(--glow), a)` / `--glow-deep` / `--wash`, defined per mode | many (sed) |
-| Type | EB Garamond book face, mono readouts, tracked caps | **Literata** (made for long reading on screens) with optical sizing and line-height 1.72. Labels in sentence case, in the UI face. | `index.css`, `main.tsx`, `features/kit.tsx` (Kicker), `reader/Moments.tsx`, `pages/*` |
-| Modes | Dark/light toggle | Night → Paper → Sepia, remembered in `bb:mode` | `shell/Shell.tsx` (`useMode`, `ModeIcon`), `main.tsx` |
-| Room | Horizon, stars and grain everywhere | Reader: only a lamp pool, still driven by the scene light (`RoomLight`). Home: horizon and stars at night only. | `ui/Room.tsx` |
-| **Read-along** (the one bold thing) | Speaker shown as a tiny label | The passage being voiced gets a wash in the **speaker's colour** and their name in the margin, like a play script. A Listen button and a "who's speaking" chip sit in the dock. | `backend/app/cast.py` (clips now carry `passages`), `lib/api.ts` (`CastClip.passages`), `reader/Leaf.tsx` (`voicing` prop), `ReaderPage.tsx` |
-| Character colours | All names the same | Each person keeps one colour all book long: name, margin label, voice chip. Assigned in the order the Book Brain met them. | `ui/who.ts`, `.who-name` in `index.css` |
-| Chapter opening | "A NEW CHAPTER" kicker, title in caps "CHAPTER I.]" | "Chapter I", then what the system noticed: `traits.active[].why`, each tappable to open that tool. When full cast is on, a "Hear this chapter with the full cast" button. This makes PRD 5.3's decision visible. | `ReaderPage.tsx` (`ChapterOpening`, `cleanTitle`) |
-| Bottom chrome | Bottom-left readout, bottom-right counter, floating speaking caption | One dock: Listen + speaker · Ask the book (CommandLine, unchanged) · page + Book Brain | `ReaderPage.tsx` |
-| Moments | Dropped in at the top with scrambled caps | A quiet note bottom-left (bottom sheet on phones), in sentence case | `reader/Moments.tsx` |
-| Ponder card | Popped up 2.2 s after the passage, even while listening | Waits 9 s and never interrupts listening. Bottom sheet below `xl`. | `ReaderPage.tsx`, `reader/Conversations.tsx` |
+| Default mode | Dark | **Light**: deep maroon room around white pages; a saved choice still wins. Dark and Sepia one tap away. | `src/main.tsx`, `src/index.css` |
+| Palette | Saarthak's maroon | **Unchanged.** Sepia added as a third mode, with the maroon accent. One colour per character (`--who-*`), darker on the white page. | `src/index.css` |
+| Type | EB Garamond (book), Manrope (interface), monospace labels | **Libre Baskerville for everything**: book, headings, buttons, labels. Reads like a printed novel. Book text set slightly smaller because Baskerville runs large. | `src/index.css`, `src/main.tsx` |
+| Light-mode headings | "Still up?" and the genre intro title were dark on maroon, nearly invisible | Readable | `src/index.css` |
+| Drop cap | Lost whenever a page starts with a name ("Mr. Bennet") | Kept: the first letter stays plain, the rest of the name is the link | `reader/Leaf.tsx` |
+| App icon | Vite logo / a dot | A maroon ribbon bookmark (favicon, home-screen icons) | `public/favicon.svg`, `public/icon-*.png` |
 
-## Bugs fixed on the way
+### Today
 
-- `[Illustration: …]` and `[Copyright …]` plates were shown as story text. They are now hidden when rendered; positions are untouched, and the cast already kept them silent.
-- Chapter titles like "CHAPTER I.]" are now "Chapter I".
-- The opening card could show the same person twice. It now shows each person once.
-- Onboarding could come back after "Skip" if the server profile was reset. The device flag `bb:onboarded` is now respected.
-- High contrast now gives black text on Paper and Sepia, not white.
-
-## Honest limits: what is not perfect yet
-
-This pass makes the app look and feel much better. It is not finished.
-
-### Text to speech and the full cast (the weakest part)
-
-| Problem | What you'll notice | Why |
+| Change | What it does | Files |
 | --- | --- | --- |
-| Slow start | About 20 s between pressing Listen and hearing anything ("Finding voices…") | `cast-audio` asks 105B who speaks each line, then makes every clip with Bulbul before playing the first one |
-| Wrong voice gender sometimes | Mr. Bennet was read once in a female voice | The voice comes from 105B's guess of the character's gender; nothing checks it against the text, and it isn't fixed per character |
-| Highlight is per passage, not per word | The whole paragraph lights up, not the word being spoken | Clips map to passages; Bulbul gives no word timings |
-| "Pause" is really "stop" | Pressing Listen again starts the page from the top | `listen()` calls `voice.stop()`; there is no resume position |
-| One page at a time | Audio stops at the end of the page; you turn the page and press Listen again | Nothing queues the next page's cast |
-| Silent fallback | If the cast fails, you hear a single narrator voice with **no highlight**, and no message says why | `listen()` swallows the cast error and falls back to `readAloud` |
-| Uses credits | Every new page costs 105B + Bulbul calls | Clips are cached once made, so replaying a page is free |
+| **3D book** | The book you're reading is a real 3D volume: covers, spine with the title, page edges. Drag to spin it (a flick keeps it turning), arrow keys too. Tap it: it turns to face you, the cover opens on its spine, and you land on the page where you left off. | `ui/Book3D.tsx`, `pages/Today.tsx` |
+| **Designed demo covers** | Pride and Prejudice: green cloth with a gilt peacock tail, after the 1894 peacock edition tradition. Meditations: oxblood leather with a gilt laurel wreath. Original SVG art; used everywhere `Cover` is (Today, Library). Other books keep the generated cover. | `ui/ClassicCovers.tsx`, `ui/Cover.tsx` |
+| "You left…" line | Long names jumped to their own lines | Wraps word by word like prose | `pages/Today.tsx` |
 
-### Look and layout
+### Phone and touch
 
-- Only Pride and Prejudice was checked properly: three modes, desktop, and 375 px phone width. Most of the 60+ desk tools, the Brain page and the 3D web were **not** opened in Paper or Sepia, so some may have low contrast or leftover dark colours.
-- There are six character colours. In a book with more people, two characters can share a colour.
-- The speaker's name in the margin is hidden on phones, where there is no margin; the dock chip still shows it.
-- The chapter-opening "why" lines are Prism's own short phrases. They are sometimes clunky, for example "A story with characters → talk to one, as of your page".
-- The opening card ("Before you begin") once failed with "105B returned malformed JSON twice"; a retry worked.
+| Change | What it does | Files |
+| --- | --- | --- |
+| Installable app | Manifest, icons, `viewport-fit=cover`, safe areas, no sideways scroll, no pull-to-refresh bounce | `index.html`, `public/manifest.webmanifest`, `src/index.css` |
+| Bottom tabs | Today, Library, Community, Chats, You in thumb reach; the ribbon marks where you are | `shell/Shell.tsx`, `ui/Ribbon.tsx` |
+| Reader bar | ◀ · **Listen** (shows who is speaking, in their colour) · Ask · Brain · ▶, with "Page 3 of 4 · 1 to the chapter's end" and a chapter-progress line | `reader/ReaderPage.tsx` |
+| Page turns | Swipe, or tap the outer edge (Kindle style). Each new page opens at the top | `reader/ReaderPage.tsx` |
+| Press and hold a line | Opens the line menu: Ask, Explain, Pin, Send, **Comment**, **Hear it**, favourite | `reader/ReaderPage.tsx`, `reader/Tools.tsx` |
 
-### Other known bugs
+### Calm start and first run
 
-- Meditations opens at "TWELFTH BOOK" while the counter says 01/23. This looks like a chapter-order or start-position bug in ingest; not investigated.
-- The app is still one 969 KB JS file, as before this pass.
-- PRD §6.3 still describes the maroon reading room. If this branch is merged, §6.3 and the change log need updating; that is a real PRD change, so it needs the team's yes first.
+| Change | What it does | Files |
+| --- | --- | --- |
+| Nothing pops up on open | The genre intro, wonder card, guess offer and tool offers wait until the first page turn; the wonder card hides behind open panels | `reader/ReaderPage.tsx` |
+| Right tools for the book | The genre intro lists the tools the traits engine picked (`traits.active`), so a romance no longer gets mystery tools | `reader/ReaderPage.tsx` |
+| Reader tour | 3 steps (names, Listen, hold a line), centred when its target is off screen, no scramble | `tour/Tour.tsx` |
+| Onboarding | The language you pick sticks for reading and talking; the grid fits phones | `features/you/Onboarding.tsx` |
+| Library | "Hear how it begins" on books you haven't opened: reads the first real sentence aloud (Translate + Bulbul) and shows it | `ui/Opening.tsx`, `pages/Library.tsx` |
 
-## Improvements worth doing next (most useful first)
+### Smaller fixes
 
-1. **Play the first clip as soon as it's ready**: stream clips instead of waiting for all of them. This takes the start from about 20 s to a few seconds.
-2. **Make each character's voice fixed and checked**: choose it once per book, check it against the text (Mr./Mrs., he/she), store it, and let the reader swap it on the name card.
-3. **Real pause and resume**, plus **auto-continue to the next page** (prefetch the next page's cast while this one plays; Saarthak's page prefetch already exists).
-4. **Say when the full cast failed**: a short note such as "Full cast unavailable, reading in one voice", rather than falling back silently.
-5. **Word-level highlight**: split clips per sentence and highlight sentence by sentence, without needing word timings.
-6. A pass through every desk tool in Paper and Sepia, and a check of colour contrast (WCAG AA).
-7. Split the JS bundle per feature, so the reader loads faster.
+- Community: no duplicate books, the book you're reading listed first, counts in plain words ("1 reader", "Quiet so far. Start the first thread.").
+- Streak chip: sentence case ("3-day streak"), closes on a tap outside, explains the streak and the daily goal separately.
+- The "??" confusion mark in the margin is an icon.
+- Characters are addressed properly: "How are you feeling, Mrs. Bennet?", "Talk to Mrs. Bennet" (was "Bennet" / "Mrs Bennet").
+
+### Security (in Saarthak's code; Saarthak to review)
+
+- `POST /you/adopt-guest` now needs the guest's own key (`X-Guest-Key`). Before, anyone signed in who knew a guest id could take that guest's reading, and guest ids are public on cards. An unknown guest fails closed. Files: `backend/app/routes_you.py`, `backend/app/you.py`; test in `backend/tests/test_adopt.py`.
+- Still open, not changed: the guest key also travels in URLs (`?key=` for audio and the socket), and `/social/audio/{id}` has no access check.
+
+## Checked
+
+- Phone (375 px) and desktop (1280 px) in the browser: tabs, reader bar, swipe and tap turns, hold menu, tour, onboarding in Hindi, Community, the opening line in Library, the 3D book (spin, then tap opens Chapter II page 1, the saved spot), the drop cap, light mode.
+- `tsc` clean, `pnpm build` OK, 80 backend tests pass.
+
+## Not checked or not perfect
+
+- **Not tried on a real phone**: vibration on hold, the iOS long-press popup, installing to the home screen.
+- The cover-opening animation was too quick to capture in a screenshot; watch it once.
+- Only the two demo books have designed covers.
+- Most of the 60+ desk tools weren't opened in light or Sepia mode, so some may have low contrast.
+- Six character colours: in a big cast two people can share one.
+- Text to speech limits from the first pass still apply (voice gender is sometimes wrong, the highlight is per passage, every new page costs credits); not rechecked against Saarthak's latest streaming cast.
 
 ## How to see it
 
 ```bash
 git fetch origin && git checkout sid/ui
-cd frontend && pnpm install          # once: this branch adds @fontsource-variable/literata
+cd frontend && pnpm install   # this branch adds @fontsource/libre-baskerville
 ```
 
-Then run both servers as usual (README): `uv run uvicorn app.main:app --port 8000` in `backend/`, `pnpm dev` in `frontend/`. Your existing `backend/.env` works unchanged. Open http://localhost:3000, open a book, then:
-
-- Press "Hear this chapter with the full cast", or the Listen button bottom-left.
-- Switch modes with the sun/book/moon button in the header (Night, Paper, Sepia).
+Run both servers as usual (README): `uv run uvicorn app.main:app --port 8000` in `backend/`, `pnpm dev` in `frontend/`. Open http://localhost:3000. Compare with the live site at https://the-reading-room-336.pages.dev (switch it to light mode with the moon/sun icon).

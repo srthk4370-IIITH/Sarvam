@@ -365,7 +365,8 @@ export function TalkStage({
     }
   }
 
-  const short = who ? shortName(who).split(" ").pop() : "";
+  // how you'd address them: a titled name keeps its title ("Mrs. Bennet", not "Bennet"), anyone else by first name
+  const short = who ? shortName(who) : "";
   // openers come from what *you* have been wondering, then a few that suit anyone
   const key = (short ?? "").toLowerCase();
   // a question *about* them becomes a question *to* them
@@ -665,3 +666,4 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
     </motion.div>
   );
 }
+

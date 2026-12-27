@@ -259,3 +259,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Sid's call.
 - **Result:** works. On the live site in light mode the "Still up?" heading and the genre intro's title are dark-on-maroon and barely readable; on `sid/ui` both are readable.
 - **Next:** nothing.
+
+## 2026-12-29 01:15 IST | Sid | sid/ui wrap-up: drop cap, names, guest-key fix, docs
+- **Did:** Drop cap kept when a page starts with a name (`reader/Leaf.tsx`). Characters addressed with their title and full stop ("Mrs. Bennet") in the name card and chat starters (`reader/People.tsx` `shortName`). Security: `POST /you/adopt-guest` now requires the guest's own key and fails closed for unknown guests (`backend/app/routes_you.py`, `backend/app/you.py` `guest_key_ok(register=False)`; `tests/test_adopt.py` extended, conftest stub takes the new argument). PRD §6.3 and the tech stack row now say light first and Libre Baskerville, with a change-log row marked as needing Saarthak's yes. `frontend/LIVING_BOOK_UI.md` rewritten as the branch's aims, brief and full change list.
+- **Why:** Open items from Sid's comparison with the live site, plus the security finding raised earlier.
+- **Result:** works. Drop cap and "Mrs. Bennet" checked in the browser at 375 px; 80 backend tests pass; tsc and build OK.
+- **Next:** Saarthak to review `sid/ui` and decide on merging; the guest key in URLs and `/social/audio` access are still open.

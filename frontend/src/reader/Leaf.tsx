@@ -169,7 +169,12 @@ export const LivingText = forwardRef<
       {page.passages.map((p, i) => {
         if (plate[i]) return null;
         const text = p.sentences.join(" ");
-        const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
+        // the page's first paragraph carries the drop cap (CSS ::first-letter), which can't reach inside a
+        // name button: when the page opens on a name, its first letter stays plain text and the rest is the link
+        const dropCap = i === plate.indexOf(false);
+        const segs = (byPassage.get(p.start) ?? [])
+          .sort((a, b) => a.s - b.s)
+          .map((seg) => (dropCap && seg.s === 0 && seg.e > 1 ? { ...seg, s: 1, full: 0 } : { ...seg, full: seg.s }));
         const parts: ReactNode[] = [];
         let at = 0;
         // A3: the sentence being read glows, the rest of the passage dims a little
@@ -225,7 +230,7 @@ export const LivingText = forwardRef<
                     ? "animate-pulse decoration-maroon-3 decoration-solid"
                     : "decoration-[rgba(var(--wash),0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(var(--glow),0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
               )}
-              aria-label={`${text.slice(seg.s, seg.e)}: who is this so far`}
+              aria-label={`${text.slice(seg.full, seg.e)}: who is this so far`}
             >
               {text.slice(seg.s, seg.e)}
             </button>,

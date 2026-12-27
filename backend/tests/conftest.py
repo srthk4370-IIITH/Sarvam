@@ -13,7 +13,7 @@ def _relax_guest_keys(request, monkeypatch):
         return
     from app import you
 
-    monkeypatch.setattr(you, "guest_key_ok", lambda guest_id, key: True)
+    monkeypatch.setattr(you, "guest_key_ok", lambda guest_id, key, register=True: True)
 
 
 def pytest_configure(config):
