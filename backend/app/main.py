@@ -23,7 +23,15 @@ app.add_middleware(
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "sarvam_key_set": bool(os.getenv("SARVAM_API_KEY"))}
+    from app import graph, store as _store
+
+    backend = _store.backend
+    return {
+        "ok": True,
+        "sarvam_key_set": bool(os.getenv("SARVAM_API_KEY")),
+        "documents": "mongodb" if type(backend).__name__ == "MongoBackend" else "json",
+        "graph": "neo4j" if graph.enabled() else "off",
+    }
 
 
 @app.get("/languages")
