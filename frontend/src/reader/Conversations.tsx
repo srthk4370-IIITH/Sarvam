@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Feather, Lock, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { companionApi, errorText, type AskResponse, type ChatTurn, type HelpLevel } from "@/lib/api";
+import { api, companionApi, errorText, type AskResponse, type ChatTurn, type HelpLevel } from "@/lib/api";
+import { VoiceQueue as Voices } from "@/lib/sound";
+import { local } from "@/lib/local";
 import type { Ponder } from "@/lib/api-living";
 import type { VoiceQueue } from "@/lib/sound";
 import { ErrorLine, Ink, Panel, bouncy, cx, softSpring, spring } from "@/ui/kit";
@@ -59,6 +61,24 @@ export function AskPanel({
   // D3: on a why-question, offer "let me guess first" before the answer
   const [fork, setFork] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  // IM4: the answer is a note in the margin, in the narrator's voice
+  const narrator = useRef<Voices | null>(null);
+  const [voiceOn, setVoiceOn] = useState(() => local.get<boolean>("askVoice", true));
+  const [gutter, setGutter] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!open) {
+      narrator.current?.stop();
+      return;
+    }
+    const art = document.querySelector("article")?.getBoundingClientRect();
+    const room = art ? innerWidth - art.right - 80 : 0;
+    setGutter(art && room >= 340 ? { left: art.right + 24, width: Math.min(420, room) } : null);
+  }, [open]);
+  const speak = (text: string) => {
+    if (!voiceOn || !text) return;
+    narrator.current ??= new Voices();
+    api.readAloud(text, language, language, 1).then((r) => narrator.current?.play(r.audios)).catch(() => {});
+  };
 
   useEffect(() => {
     if (!seed) return;
@@ -85,6 +105,7 @@ export function AskPanel({
       const a = await companionApi.ask(bookId, question, position, level, language);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.kind === "pin") onPinned();
+      else speak(a.text);
     } catch (e) {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: errorText(e) } : x)));
     } finally {
@@ -92,14 +113,7 @@ export function AskPanel({
     }
   }
 
-  return (
-    <Panel
-      open={open}
-      onClose={onClose}
-      kicker="ask the book · only what you've read"
-      title="What are you wondering?"
-      width="min(480px, 100vw)"
-      footer={
+  const footer = (
         <div className="space-y-3">
           <div className="flex gap-1 rounded-full border border-line p-1">
             {LEVELS.map((l) => (
@@ -123,8 +137,9 @@ export function AskPanel({
             </motion.button>
           </form>
         </div>
-      }
-    >
+  );
+  const body = (
+    <>
       {!turns.length && <p className="font-serif text-lg text-ivory-3 italic">The book answers only from the pages you've turned. Ask about a person, a word, a moment.</p>}
       <div className="space-y-7">
         {turns.map((t, i) => (
@@ -177,7 +192,52 @@ export function AskPanel({
         {busy && <Ink label="reading back through your pages…" />}
         <div ref={end} />
       </div>
-    </Panel>
+    </>
+  );
+
+  if (!gutter)
+    return (
+      <Panel open={open} onClose={onClose} kicker="ask the book · only what you've read" title="What are you wondering?" width="min(480px, 100vw)" footer={footer}>
+        {body}
+      </Panel>
+    );
+  // wide screens: marginalia beside the page; the page, light and sound stay
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.aside
+          initial={{ opacity: 0, x: 30, filter: "blur(10px)" }}
+          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, x: 20, filter: "blur(8px)" }}
+          transition={softSpring}
+          className="fixed top-16 bottom-24 z-50 flex flex-col"
+          style={{ left: gutter.left, width: gutter.width }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="readout text-maroon-3">IN THE MARGIN · ONLY WHAT YOU'VE READ</span>
+            <span className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  local.set("askVoice", !voiceOn);
+                  setVoiceOn(!voiceOn);
+                  if (voiceOn) narrator.current?.stop();
+                }}
+                className={cx("rounded-full p-1.5", voiceOn ? "text-maroon-3" : "text-ivory-3")}
+                aria-label={voiceOn ? "Narrator voice on" : "Narrator voice off"}
+                title="The narrator reads answers aloud"
+              >
+                <Volume2 size={14} />
+              </button>
+              <button onClick={onClose} aria-label="Close" className="text-ivory-3 hover:text-ivory">
+                <X size={15} />
+              </button>
+            </span>
+          </div>
+          <div className="scroll-thin relative min-h-0 flex-1 overflow-y-auto border-l border-maroon-3/40 pr-2 pl-5 [&_p.font-serif]:italic [&_p.font-serif]:text-[#efe3d6]">{body}</div>
+          <div className="mt-3 pl-5">{footer}</div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }
 

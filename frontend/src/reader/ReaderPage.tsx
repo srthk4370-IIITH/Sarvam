@@ -973,7 +973,7 @@ export function ReaderPage() {
         </span>
       </motion.button>
 
-      <VoiceAgent className="bottom-24 right-6" />
+      {!askOpen && <VoiceAgent className="bottom-24 right-6" />}
       <CommandLine
         open={cmdOpen}
         setOpen={setCmdOpen}
