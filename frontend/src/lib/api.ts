@@ -134,12 +134,14 @@ export function uploadWithProgress(
   language: string,
   onProgress: (fraction: number) => void,
 ): Promise<BookSummary> {
-  return new Promise((resolve, reject) => {
+  // XHR (for progress) doesn't go through the patched fetch, so it signs itself
+  return identityHeaders().then((headers) => new Promise((resolve, reject) => {
     const form = new FormData();
     form.append("file", file);
     form.append("language", language);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API}/books`);
+    headers.forEach((v, k) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.upload.onload = () => onProgress(1);
     xhr.onerror = () => reject(new ApiError("Can't reach the server. Is the backend running?", 0));
@@ -148,11 +150,12 @@ export function uploadWithProgress(
       try {
         data = JSON.parse(xhr.responseText);
       } catch {}
+      if (xhr.status === 402) dispatchEvent(new CustomEvent("bb:credits-out"));
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as BookSummary);
       else reject(new ApiError(data.detail ?? `Upload failed (${xhr.status}).`, xhr.status));
     };
     xhr.send(form);
-  });
+  }));
 }
 
 export type BrainView = {

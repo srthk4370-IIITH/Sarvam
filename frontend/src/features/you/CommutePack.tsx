@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
 import { CloudDownload, WifiOff } from "lucide-react";
 import { useState } from "react";
-import { errorText } from "@/lib/api";
-import { abs, youApi, type CommutePack as Pack } from "@/lib/api-you";
+import { ApiError, errorText } from "@/lib/api";
+import { abs, identityHeaders, youApi, type CommutePack as Pack } from "@/lib/api-you";
 import type { FeatureProps } from "../types";
 import { Button, Empty, ErrorLine, Kicker, cx } from "../kit";
 import { readingLanguage, target } from "./common";
@@ -25,6 +25,7 @@ export default function CommutePack(props: FeatureProps) {
       setPack(p);
       const urls = p.urls.map(abs);
       await swReady();
+      const headers = Object.fromEntries(await identityHeaders()); // the worker fetches, so it needs the sign-in
       const worker = navigator.serviceWorker?.controller;
       if (worker) {
         await new Promise<void>((resolve, reject) => {
@@ -34,12 +35,14 @@ export default function CommutePack(props: FeatureProps) {
             if (typeof e.data.done === "number") setDone(e.data.done);
             if (e.data.finished) resolve();
           };
-          worker.postMessage({ type: "cache-pack", cache: p.cache_name, urls }, [ch.port2]);
+          worker.postMessage({ type: "cache-pack", cache: p.cache_name, urls, headers }, [ch.port2]);
         });
       } else {
         const cache = await caches.open(p.cache_name);
         for (let i = 0; i < urls.length; i++) {
-          await cache.add(urls[i]);
+          const res = await fetch(urls[i]); // signed by lib/api; cache.add would not be
+          if (!res.ok) throw new ApiError("Couldn't download the pack.", res.status);
+          await cache.put(urls[i], res);
           setDone(i + 1);
         }
       }

@@ -51,7 +51,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const { age_band: _age, ...settings } = heard.settings;
+      const { age_band: _age, name: _name, ...settings } = heard.settings;
       const p = await youApi.patchProfile({ ...settings, onboarded: true, onboarded_by: heard.typed ? "typed" : "voice" });
       local.set("lang:reading", p.reading_language);
       local.set("lang:talk", p.talk_language);

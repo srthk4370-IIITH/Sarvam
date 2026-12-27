@@ -79,7 +79,7 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
           )}
         </>
       ) : (
-        // MOUNT: FirstPick onPicked={(bookId) => location.assign(`/read/${bookId}`)}
+        // MOUNT: FirstPick from "@/shelf/FirstPick"; onPicked={(bookId) => location.assign(`/read/${bookId}`)}
         // (a step of its own after this language tap: save the language first, then show the three covers)
         <>
           <h1 className="font-serif text-3xl text-ivory italic">Which language do you like?</h1>

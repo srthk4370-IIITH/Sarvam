@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { freshMediaToken } from "@/lib/api-you";
+import { clearMediaToken, freshMediaToken } from "@/lib/api-you";
 import { errorText } from "@/lib/api";
 import { reconnect } from "@/lib/api-social";
 import { firebaseOn, watchAccount, type Account } from "@/social/auth";
@@ -37,6 +37,7 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
       .catch((e) => setError(errorText(e, "Can't reach the reading room. Try again in a moment.")));
   }, []);
   useEffect(() => {
+    clearMediaToken(); // never carry the last account's token over (signed out in another tab)
     load();
     reconnect();
     // media URLs are built while rendering, so keep a token at hand
