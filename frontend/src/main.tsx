@@ -17,6 +17,7 @@ import { Shell } from "@/shell/Shell";
 import { AuthGate } from "@/auth/AuthGate";
 import { initAuth } from "@/social/auth";
 import { HandleHost } from "@/social/HandleHost";
+import { I18nProvider } from "@/i18n";
 // B6: each screen loads when it's opened, so the first page is quick
 const Today = lazy(() => import("@/pages/Today").then((m) => ({ default: m.Today })));
 const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.Library })));
@@ -30,6 +31,8 @@ const PostPage = lazy(() => import("@/social/PostPage"));
 const Chats = lazy(() => import("@/social/Chats"));
 const Profile = lazy(() => import("@/social/Profile"));
 const Join = lazy(() => import("@/social/Join"));
+const RoomGuide = lazy(() => import("@/moments/RoomGuide"));
+const MemoryPage = lazy(() => import("@/memory/MemoryPage"));
 const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
 import { NoteProvider } from "@/ui/kit";
 
@@ -45,9 +48,8 @@ const router = createBrowserRouter([
       { path: "/community", element: wait(<Community />) },
       { path: "/community/:workId", element: wait(<CommunityWork />) },
       { path: "/post/:id", element: wait(<PostPage />) },
-      // MOUNT: route /room-guide -> @/moments/RoomGuide (default export)
-      // MOUNT: route /you/memory -> @/memory/MemoryPage (default export)
-      // MOUNT: NotedChip (only if Shell can't host it; Shell is the default host)
+      { path: "/room-guide", element: wait(<RoomGuide />) },
+      { path: "/you/memory", element: wait(<MemoryPage />) },
       // /chats stays working for old links; chats belong to Community
       { path: "/chats", element: wait(<Chats />) },
       { path: "/chats/:id", element: wait(<Chats />) },
@@ -84,10 +86,12 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <NoteProvider>
       <AuthGate>
-        <A11yRoot>
-          <RouterProvider router={router} />
-          <HandleHost />
-        </A11yRoot>
+        <I18nProvider>
+          <A11yRoot>
+            <RouterProvider router={router} />
+            <HandleHost />
+          </A11yRoot>
+        </I18nProvider>
       </AuthGate>
     </NoteProvider>
   </StrictMode>,

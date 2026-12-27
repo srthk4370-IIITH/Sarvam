@@ -39,7 +39,6 @@ export function ChapterEndFlow({ bookId, chapter, position, genre, subgenre, onN
 
   return (
     <div className="my-10 space-y-5 font-sans">
-      {/* MOUNT: BrainReveal bookId position open={chapter is the first story chapter's end} onClose */}
       {show && !done && env && (
         open ? (
           <EnvelopeCard

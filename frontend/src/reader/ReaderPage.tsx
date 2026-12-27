@@ -22,6 +22,12 @@ import { bookStyle, READING, usePref, type ReadingPrefs } from "./bar/prefs";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
 import { seedWho } from "@/ui/who";
 import { Room } from "@/ui/Room";
+import { StillThinking } from "@/ui/Slow";
+import { BookEndRitual, ChapterEndFlow, MomentsLayer } from "@/moments";
+import { BrainCounter } from "@/brain/BrainCounter";
+import { BrainReveal } from "@/brain/BrainReveal";
+import { maybeAsk } from "@/memory/ask";
+import { NotedChip } from "@/memory/NotedChip";
 import { ErrorLine, Panel, softSpring } from "@/ui/kit";
 import { useReadingTracker } from "@/features/you";
 import { FoldablePassage, useFold } from "@/features/reading";
@@ -116,6 +122,24 @@ export function ReaderPage() {
     return { first: !spot, awayMs: spot ? Date.now() - spot.at : 0, at: Date.now() };
   });
   const [arrivalShown, setArrivalShown] = useState(true);
+  const [brainReveal, setBrainReveal] = useState(false);
+  const [bookEndDone, setBookEndDone] = useState(false);
+  // pages shown in this visit; 0 only on the very first page of a book never opened before
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageKey = page ? `${page.chapter}:${page.page}` : "";
+  const firstKey = useRef("");
+  useEffect(() => {
+    if (!pageKey) return;
+    if (!firstKey.current) {
+      firstKey.current = pageKey;
+      setPageIndex(arrival.first ? 0 : 1);
+    } else if (pageKey !== firstKey.current) setPageIndex((i) => i + 1);
+  }, [pageKey, arrival.first]);
+  // a chapter's end is the moment to ask when they like to read (memory-language)
+  const atChapterEnd = !!page && page.page + 1 === page.pages_in_chapter;
+  useEffect(() => {
+    if (atChapterEnd) void maybeAsk("reading_time", { bookId: id });
+  }, [atChapterEnd, id]);
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -153,7 +177,7 @@ export function ReaderPage() {
     return () => {
       off();
       voice.onEnd = () => {};
-      // MOUNT: maybeAsk("reading_time")  (on leaving after the first sitting)
+      // maybeAsk("reading_time") waits for the first chapter end: here nobody would see it
     };
   }, [voice, id]);
 
@@ -505,7 +529,6 @@ export function ReaderPage() {
     const meta = { bookId: id, title: book.title, language, sourceLanguage: book.language, pageKey };
     following.current = true;
     player.preparing(true);
-    // MOUNT: StillThinking (pending = preparing)
     try {
       try {
         // A1: the first clip plays as soon as it's made; the rest queue up behind it
@@ -715,7 +738,7 @@ export function ReaderPage() {
     return () => removeEventListener("keydown", k);
   });
 
-  // MOUNT: MomentsLayer owns new people, new tools, scene changes, guesses and chapter news
+  // MomentsLayer (below) owns new people, new tools, scene changes, guesses and chapter news
 
   const commands: Command[] = [
     { id: "listen", label: speaking ? "Stop listening" : "Listen to this page", hint: "voices of the cast", icon: <Headphones size={16} />, keys: "L", run: () => void listen() },
@@ -884,6 +907,14 @@ export function ReaderPage() {
   const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
   const lastPage = page && page.page + 1 === page.pages_in_chapter;
+  const bookEnd = !!lastPage && !!book && page.chapter + 1 >= book.toc.length;
+  // after the first story chapter the Brain shows what it gathered, once per book
+  const chapterNext = () => {
+    if (page && page.chapter >= 1 && !local.get(`brain-revealed:${id}`, false)) {
+      local.set(`brain-revealed:${id}`, true);
+      setBrainReveal(true);
+    } else turn(1);
+  };
   const canBack = !!page && (page.page > 0 || page.chapter > 0);
   const canNext = !!page && !!book && (!lastPage || page.chapter + 1 < book.toc.length);
   const quick = [
@@ -1014,9 +1045,21 @@ export function ReaderPage() {
               )}
               lang={language}
             />
-            {/* MOUNT: ChapterEndFlow bookId chapter position genre subgenre onNext onStop (show when lastPage) */}
+            {lastPage && !bookEnd && (
+              <ChapterEndFlow
+                key={`end:${page.chapter}`}
+                bookId={id}
+                chapter={page.chapter}
+                position={position}
+                genre={genre}
+                subgenre={traits?.genre?.subgenre ?? null}
+                onNext={chapterNext}
+                onStop={() => nav("/library")}
+              />
+            )}
+            {bookEnd && !bookEndDone && <BookEndRitual bookId={id} onClose={() => setBookEndDone(true)} />}
+            <StillThinking pending={preparing} />
             {OfflineTonightChip && lastPage && <OfflineTonightChip {...momentProps} />}
-            {/* MOUNT: OfflineTonightChip (resolved with named() above) */}
             {canNext && (
               <button type="button" onClick={() => turn(1)} className="mx-auto mt-12 flex min-h-11 items-center gap-2 rounded-full border border-line-2 px-6 text-ivory-2 hover:text-ivory">
                 <span className="font-serif italic">{lastPage ? "Next chapter" : "Next page"}</span>
@@ -1042,12 +1085,26 @@ export function ReaderPage() {
         toolsOpen={toolsOpen}
         aaOpen={aaOpen}
         big={kids}
+        brain={<BrainCounter bookId={id} position={position} chapter={page?.chapter ?? 0} />}
       />
       <AaMenu open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && genre === "academic" && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
       <NowPlayingBar />
-      {/* MOUNT: MomentsLayer bookId chapter page position genre subgenre pageIndex rightPanelOpen onOpenTool={openTool} onJump={jumpTo} */}
-      {/* MOUNT: BrainReveal bookId position open onClose */}
-      {/* MOUNT: BookEndRitual bookId onClose */}
+      <NotedChip />
+      {page && (
+        <MomentsLayer
+          bookId={id}
+          chapter={page.chapter}
+          page={page.page}
+          position={position}
+          genre={genre}
+          subgenre={traits?.genre?.subgenre ?? null}
+          pageIndex={pageIndex}
+          rightPanelOpen={!!tool || askOpen || toolsOpen}
+          onOpenTool={(tid, selection) => void openTool(tid, selection)}
+          onJump={jumpTo}
+        />
+      )}
+      <BrainReveal bookId={id} position={position} open={brainReveal} onClose={() => (setBrainReveal(false), turn(1))} />
 
       {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
       {/* PE7 screen readers hear where they are */}

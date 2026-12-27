@@ -1,5 +1,6 @@
 import { API } from "@/lib/api";
 import { ApiError } from "@/lib/api";
+import { announceNoted } from "@/lib/api-memory";
 import { call, identityHeaders, send } from "@/lib/api-you";
 
 /** FY1 For-you feed, CR1 characters remember you, V2 call a character. */
@@ -40,6 +41,6 @@ export const feedApi = {
     if (!r) throw new ApiError("Can't reach the server.", 0);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(typeof d.detail === "string" ? d.detail : `Call failed (${r.status}).`, r.status);
-    return d as CallTurn;
+    return announceNoted(d as CallTurn); // shows "Noted" when the character learnt something about the reader
   },
 };

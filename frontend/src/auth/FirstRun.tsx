@@ -8,6 +8,7 @@ import { local } from "@/lib/local";
 import type { Account } from "@/social/auth";
 import { Choice, Kicker } from "@/features/kit";
 import { Button, ErrorLine, Ink } from "@/ui/kit";
+import { FirstPick } from "@/shelf/FirstPick";
 import { inputCls } from "./SignIn";
 
 export type FirstRunState = { handle: boolean; age: boolean; language: boolean };
@@ -32,6 +33,7 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [young, setYoung] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   async function save(work: () => Promise<unknown>, step: keyof FirstRunState) {
     setBusy(true);
@@ -39,7 +41,11 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
     try {
       await work();
       const next = { ...need, [step]: false };
-      if (next.handle || next.age || next.language) setNeed(next);
+      if (step === "language") {
+        // a new reader: offer three books before the shelf
+        setNeed(next);
+        setPicking(true);
+      } else if (next.handle || next.age || next.language) setNeed(next);
       else onDone();
     } catch (e) {
       setError(errorText(e));
@@ -64,7 +70,13 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-xl content-center gap-5 p-6">
       <Kicker>Before the first page</Kicker>
-      {need.handle ? (
+      {picking ? (
+        <>
+          <h1 className="font-serif text-3xl text-ivory italic">Pick your first book</h1>
+          <FirstPick onPicked={(bookId) => location.assign(`/read/${bookId}`)} />
+          <button type="button" onClick={onDone} className="justify-self-start text-sm text-ivory-3 underline hover:text-ivory">I'll look around first</button>
+        </>
+      ) : need.handle ? (
         <Handle account={account} busy={busy} onPick={(h) => void save(() => social.patchMe({ handle: h }), "handle")} />
       ) : need.age ? (
         <>
@@ -79,8 +91,6 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
           )}
         </>
       ) : (
-        // MOUNT: FirstPick from "@/shelf/FirstPick"; onPicked={(bookId) => location.assign(`/read/${bookId}`)}
-        // (a step of its own after this language tap: save the language first, then show the three covers)
         <>
           <h1 className="font-serif text-3xl text-ivory italic">Which language do you like?</h1>
           <div className="grid grid-cols-3 gap-2">

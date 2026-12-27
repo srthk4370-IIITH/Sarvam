@@ -15,6 +15,7 @@ import { GuessFirstFork } from "@/features/reading";
 import { Adapted } from "@/ui/Adapted";
 import { PinHead } from "./Pins";
 import { Remembers } from "./Call";
+import { maybeAsk } from "@/memory/ask";
 
 /** The newest words arrive one by one, out of a soft blur. */
 function Typed({ text }: { text: string }) {
@@ -103,7 +104,7 @@ export function AskPanel({
       return;
     }
     setText("");
-    // MOUNT: maybeAsk("talk_language")
+    void maybeAsk("talk_language", { bookId, position });
     setTurns((t) => [...t, { q: question }]);
     setBusy(true);
     try {

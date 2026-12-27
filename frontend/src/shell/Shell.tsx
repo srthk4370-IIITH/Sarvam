@@ -1,5 +1,7 @@
 import { motion } from "motion/react";
 import { Coffee, Moon, Settings2, Sun } from "lucide-react";
+import { NowPlayingBar } from "@/player";
+import { NotedChip } from "@/memory/NotedChip";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
 import { AccountButton } from "@/social/AccountButton";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
@@ -268,8 +270,8 @@ export function Shell() {
           <Outlet />
         </main>
         <InstallCard />
-        {/* MOUNT: NowPlayingBar (from @/player) */}
-        {/* MOUNT: NotedChip (from @/memory/NotedChip) */}
+        <NowPlayingBar />
+        <NotedChip />
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
           <button

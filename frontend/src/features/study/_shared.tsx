@@ -5,6 +5,7 @@ import { errorText } from "@/lib/api";
 import type { Source } from "@/lib/api-study";
 import { VoiceQueue } from "@/lib/sound";
 import { BookQuote, ErrorLine, Ink, cx, spring } from "../kit";
+import { StillThinking } from "@/ui/Slow";
 
 /** One on-demand call with visible busy / error state and retry. */
 export function useRun<T>() {
@@ -42,8 +43,12 @@ export function Wait({ state, steps }: { state: { busy: boolean; error: string; 
     const t = setInterval(() => setI((n) => Math.min(n + 1, steps.length - 1)), 3000);
     return () => clearInterval(t);
   }, [state.busy, steps.length]);
-  // MOUNT: <StillThinking pending={state.busy} />
-  if (state.busy) return <Ink label={steps[i]} />;
+  if (state.busy) return (
+    <>
+      <Ink label={steps[i]} />
+      <StillThinking pending />
+    </>
+  );
   if (state.error) return <ErrorLine onRetry={state.retry}>{state.error}</ErrorLine>;
   return null;
 }

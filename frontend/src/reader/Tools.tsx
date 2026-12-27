@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
+import { Link } from "react-router";
 import { Brain, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Envelope, Pin } from "@/lib/api";
@@ -439,6 +440,9 @@ export function Desk({
             </ul>
           </section>
         )}
+        <Link to="/room-guide" className="mt-8 block text-sm text-ivory-3 underline hover:text-ivory">
+          Room guide: every tool, what it does, and when it appears
+        </Link>
       </motion.div>
     </>
   );

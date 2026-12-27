@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Mic, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { API } from "@/lib/api";
 import { identityHeaders } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
@@ -459,7 +459,10 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
       {intro && (
         <div role="note" className="w-60 rounded-2xl border border-line-2 bg-room-2/95 p-3 text-[13px] text-ivory-2 shadow-xl">
           This is Saathi. Hold to ask about what you have read, or say where to go.
-          <button onClick={seen} className="mt-1 block text-maroon-3 underline">Got it</button>
+          <span className="mt-1 flex gap-3">
+            <button onClick={seen} className="text-maroon-3 underline">Got it</button>
+            <Link to="/room-guide" onClick={seen} className="text-ivory-3 underline hover:text-ivory">Room guide</Link>
+          </span>
         </div>
       )}
       {(hands || (!open && state !== "idle")) && heard && (

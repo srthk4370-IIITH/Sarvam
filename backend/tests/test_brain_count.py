@@ -20,7 +20,7 @@ def _book():
                                  for n, p in (("Ann", 2), ("Bo", 35))}}}
 
 
-def test_current_chapter_counts_up_to_the_line(tmp_path, monkeypatch):
+def test_current_chapter_counts_up_to_the_line(tmp_path, monkeypatch, auth_headers):
     monkeypatch.setattr(store, "DATA_DIR", tmp_path)
     monkeypatch.setattr(store, "backend", store.JsonBackend())
     store.save_book(_book())
@@ -45,6 +45,6 @@ def test_current_chapter_counts_up_to_the_line(tmp_path, monkeypatch):
     assert "Why now?" in [t["question"] for t in brain.view("abc123", 40)["threads"]]
 
     monkeypatch.setattr(brain, "ensure_ahead", lambda *a, **k: None)
-    res = TestClient(app).get("/books/abc123/brain/count?position=20")
+    res = TestClient(app, headers=auth_headers("fb_test")).get("/books/abc123/brain/count?position=20")
     assert res.status_code == 200
     assert {k: res.json()[k] for k in ("people", "places", "threads", "bonds")} == {"people": 1, "places": 0, "threads": 1, "bonds": 0}

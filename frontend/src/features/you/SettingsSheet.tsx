@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
 import { local } from "@/lib/local";
-import { firebaseOn, signIn, signOutNow, watchAccount, type Account } from "@/social/auth";
+import { firebaseOn, signInGoogle, signOutNow, watchAccount, type Account } from "@/social/auth";
 import { SpoilerSettings } from "@/social/Spoilers";
 import { Skeleton, StillThinking } from "@/ui/Slow";
 import { ReadingData } from "@/foryou/ReadingData";
@@ -161,7 +161,7 @@ function AccountSettings() {
     return (
       <Section title="Account">
         <p className="text-sm text-ivory">Not signed in</p>
-        <Button onClick={() => void signIn().then((r) => setError(r.error ?? ""))}>Sign in</Button>
+        <Button onClick={() => void signInGoogle().then((r) => setError(r.error ?? ""))}>Sign in</Button>
         {error && <ErrorLine>{error}</ErrorLine>}
       </Section>
     );

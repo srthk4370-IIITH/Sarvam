@@ -10,7 +10,7 @@ export function NowPlayingBar() {
   const translated = !!s.meta.language && !!s.meta.sourceLanguage && s.meta.language.slice(0, 2) !== s.meta.sourceLanguage.slice(0, 2);
   const nextSpeed = SPEEDS.find((x) => x > s.speed + 0.01) ?? SPEEDS[0];
   return (
-    <div role="region" aria-label="Now playing" className="fixed inset-x-0 bottom-[5.25rem] z-40 mx-auto w-fit max-w-[min(44rem,94vw)] rounded-2xl border border-line-2 bg-room-2/95 px-3 py-2 text-ivory shadow-xl backdrop-blur-xl">
+    <div data-now-playing role="region" aria-label="Now playing" className="fixed inset-x-0 bottom-[5.25rem] z-40 mx-auto w-fit max-w-[min(44rem,94vw)] rounded-2xl border border-line-2 bg-room-2/95 px-3 py-2 text-ivory shadow-xl backdrop-blur-xl">
       {(captions || translated) && s.line && (
         <p role="status" className="mb-2 line-clamp-3 px-1 text-center text-[15px]">
           {s.line}

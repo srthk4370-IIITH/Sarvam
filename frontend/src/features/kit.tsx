@@ -5,6 +5,7 @@ import { errorText } from "@/lib/api";
 import { VoiceQueue } from "@/lib/sound";
 import { sentence } from "@/reader/Moments";
 import { Button, ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { StillThinking } from "@/ui/Slow";
 
 /**
  * Building blocks for ported features. Look: the reading room (see features/STYLE.md).
@@ -170,7 +171,7 @@ export function Loaded<T>({ state, label, children }: { state: { data: T | null;
     <div className="space-y-2" role="status">
       <Ink label={label ?? "reading only up to your page…"} />
       {[100, 85, 70].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/[0.06]" style={{ width: `${w}%` }} />)}
-      {/* MOUNT: <StillThinking pending /> */}
+      <StillThinking pending />
     </div>
   );
   if (state.error) return <ErrorLine onRetry={state.reload}>{state.error}</ErrorLine>;

@@ -15,6 +15,7 @@ import { planSitting } from "@/lib/sitting";
 import { useShell } from "@/shell/Shell";
 import { Count, Scramble } from "@/ui/fx";
 import { Button, cx, softSpring, spring } from "@/ui/kit";
+import { maybeAsk } from "@/memory/ask";
 
 type LastRoom = { scene?: { place?: string; time?: string; mood?: string }; present?: string[]; chapter?: string };
 
@@ -237,7 +238,7 @@ export function Today() {
     const first = local.get<string>("first-day", "");
     if (!first) local.set("first-day", day);
     else if (first !== day) {
-      // MOUNT: maybeAsk("goal")
+      void maybeAsk("goal");
     }
   }, [last]);
 

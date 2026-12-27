@@ -2,6 +2,7 @@ import { MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { youApi } from "@/lib/api-you";
 import { fictionApi } from "@/lib/api-fiction";
+import { maybeAsk } from "@/memory/ask";
 import { Block, BookQuote, Button, Card, Empty, Field, Kicker, Loaded, Outside, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
 
@@ -24,7 +25,10 @@ export default function ThenVsCity({ bookId, chapter, position }: FeatureProps) 
       alive = false;
     };
   }, []);
-  // MOUNT: maybeAsk("city")
+  useEffect(() => {
+    if (!asked) void maybeAsk("city", { bookId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const go = () => {
     const c = city.trim();
     if (!c) return;
