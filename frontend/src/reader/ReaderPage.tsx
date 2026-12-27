@@ -39,6 +39,8 @@ import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
+import { GenreIntro, READER_TOUR, Spotlight } from "@/tour/Tour";
+import { FEATURES } from "@/features/registry";
 import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
 import { FavouriteButton } from "@/foryou/FavouriteButton";
@@ -120,6 +122,7 @@ export function ReaderPage() {
   const [askSeed, setAskSeed] = useState<{ q: string; n: number } | null>(null);
   const [talk, setTalk] = useState<{ who: string | null } | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
+  const [deskTour, setDeskTour] = useState(false);
   const [sealOpen, setSealOpen] = useState(false);
   const [ponderOpen, setPonderOpen] = useState(false);
   const [awake, setAwake] = useState(true);
@@ -1223,6 +1226,23 @@ export function ReaderPage() {
       <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
+      {/* first-time guidance: the spotlight tour once, then a short intro the first time you open each kind of book */}
+      {page && book && <Spotlight id="reader" steps={READER_TOUR} delay={2600} />}
+      {page && (
+        <GenreIntro
+          genre={traits?.genre?.primary}
+          tools={FEATURES.filter((f) => f.surface === "desk" && f.genres.includes((traits?.genre?.primary ?? "") as never)).map((f) => ({ id: f.id, title: f.title, blurb: f.blurb }))}
+          onShow={() => setDeskTour(true)}
+        />
+      )}
+      {deskTour && (
+        <Spotlight
+          id={`desk-${traits?.genre?.primary}`}
+          delay={150}
+          onDone={() => setDeskTour(false)}
+          steps={[{ target: () => document.querySelector('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "YOUR DESK", title: "Hover here for this book's tools", body: "The tools for this kind of book live on the right edge. Hover it, or press / and type what you want." }]}
+        />
+      )}
       <CallScreen who={calling} bookId={id} position={position} language={language} voice={voice} speaking={speaking} onEnd={() => setCalling(null)} />
       <TalkStage
         onCall={(w) => {

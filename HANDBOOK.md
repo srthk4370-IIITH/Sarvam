@@ -177,3 +177,16 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** privacy (several guests / Firebase users on one server).
 - **Result:** works: two guest ids on a test server could not see each other's pins, envelopes, talk memory, ask history, journal, why, notes or feed pins. `pytest tests/test_databases.py` passes, tsc passes. Old per-book reader data is now hidden (kept on disk/Mongo until the wipe script backs it up).
 - **Next:** restart :8000 to apply; run the wipe script. Signed-in (Firebase) users: journal/why audio links only carry the guest id.
+
+## 2026-12-27 19:00 IST | Saarthak | Social build, privacy fix, fresh shelf, first-time guidance
+- **Did:**
+  - Social (4 agents, contract `backend/SOCIAL_API.md`): `backend/app/social/*` (handles, friends, DMs/clubs over /ws, voice notes + translation, lines, favourites, moderation), `backend/app/forum/*` (communities, posts, votes, comments, chapter threads, paragraph comments, AI chapter check), feed additions + reels; frontend `src/social/*`, `src/foryou/*`, You page reworked, analytics in Settings → Your data.
+  - Spoiler rule: items carry work + furthest chapter; `app/social/spoilers.py`; opt-out per book / global / per item.
+  - Moderation now refuses only named harms (book theories were refused). Account erase removes forum content.
+  - Privacy: reader-owned state per user (`app/user_state.py`); every API call sends X-User.
+  - Wipe run (`scripts/wipe_reader_data.py`), backup `backend/data/backup-20261227-181837` (private, gitignored).
+  - Shelf: Alice added (children); genre classifier cross-checks Gutenberg catalogue subjects (`traits.catalogue_subjects`). All 7 categories covered.
+  - First-time guidance `src/tour/Tour.tsx`: home tour, 6-step reader spotlight, genre intro on first book of each kind (lists that genre's tools, "Show me the desk"), What's new card, Settings → "Show me around again". Page moments wait while the tour runs.
+- **Result:** checked in Chrome as a fresh reader: onboarding → home tour → reader tour on Alice → children's intro → desk spotlight. Social APIs tested by agents on test ports; not yet clicked through end to end in the browser.
+- **Known:** "Scan Page" test upload still on the shelf (classified as fiction). Voice swaps are per book, shared by all readers. AI chapter check sometimes over-seals.
+- **Next:** click-test social with two guests; Firebase when ready; deploy.

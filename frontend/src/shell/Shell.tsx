@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { Moon, Settings2, Sun } from "lucide-react";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
+import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
 import { Panel } from "@/ui/kit";
@@ -136,10 +137,22 @@ export function Shell() {
         </main>
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
+          <button
+            onClick={() => {
+              resetGuidance();
+              setSettings(false);
+              location.assign("/");
+            }}
+            className="mt-6 w-full rounded-full border border-line-2 py-2.5 text-sm text-ivory-2 hover:border-maroon-3 hover:text-ivory"
+          >
+            Show me around again
+          </button>
         </Panel>
         {/* the chat composer sits where the voice button floats */}
         {!pathname.startsWith("/chats") && <VoiceAgent />}
         <AnimatePresence>
+          {!onboard && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
+          {!onboard && <WhatsNew />}
           {onboard && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[rgba(6,3,4,0.94)] p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">

@@ -52,7 +52,7 @@ export function useMoments() {
   useEffect(() => {
     if (current || !queue.length) return;
     const t = setInterval(() => {
-      if (performance.now() - busy.current < 1600) return;
+      if (performance.now() - busy.current < 1600 || (window as unknown as { __bbTour?: boolean }).__bbTour) return; // not during the tour
       clearInterval(t);
       const [next, ...rest] = queue;
       setQueue(rest);
