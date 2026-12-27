@@ -120,6 +120,10 @@ Rule: **no feature gets killed for lack of creativity.** Every feature stays; it
 - **Build:** "Workflow, ~6 parallel agents by area (Recommended)"
 - **Coordination:** "Update PRD + team file first (Recommended), "Make this, deploy it everywhere with main""
 
+### Round 21: handles (supersedes "Handle asked when it's first needed")
+- **Handles:** "give handles and ask for them first thing after sign in"
+- Meaning: the first screen after sign-in asks for a public handle, with 3 suggested handles from the reader's name (tap one or type your own; checked for availability live), before language and pick a book. Every account (Google, email, demo) has a handle, so Community, reviews, friends and clubs never hit a "pick a handle" dead end.
+
 ### Round 20: verify, sign-in page, cleanup, extras
 - **Verify:** "Read freely, verify to post (Recommended)"
 - **Sign-in page:** "Living cover + 3 promises (Recommended)"
@@ -131,7 +135,7 @@ Rule: **no feature gets killed for lack of creativity.** Every feature stays; it
 ## The plan, by the four laws
 
 ### Make it obvious
-- First screen: sign-in with a living cover and three promises. Then one tap for language, then pick from the best three covers (Hear it plays the first line in full cast).
+- First screen: sign-in with a living cover and three promises. Then pick your handle (three suggestions), then one tap for language, then pick from the best three covers (Hear it plays the first line in full cast).
 - In the book, only the page plus one bottom bar: `◀ · Listen · Ask · Tools · Aa · ▶`. Same on laptop and phone; keys still work.
 - Glowing names. The Brain counter in the bar grows as you read; at the end of chapter 1 the Brain reveals itself.
 - Just-in-time tips, one at a time. The first glimpse asks whether to keep notes and questions, notes only, or neither.
