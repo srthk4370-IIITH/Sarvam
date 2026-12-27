@@ -23,6 +23,7 @@ import { getOtherVoice } from "@/lib/api-genre";
 import { studyApi } from "@/lib/api-study";
 import { WispEmber, QueryMark } from "./Margin";
 import { Adapted } from "@/ui/Adapted";
+import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
@@ -722,6 +723,75 @@ export function ReaderPage() {
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
+  // ---------- V1: the voice agent's steps, carried out on this page ----------
+  useEffect(() => {
+    setAgentContext({ book_id: id, position, chapter: page?.chapter ?? null, page: page?.page ?? null, screen: "reader", language });
+  }, [id, position, page, language]);
+  const agentRef = useRef<(s: AgentStep) => boolean>(() => false);
+  agentRef.current = (s: AgentStep) => {
+    const a = s.args ?? {};
+    switch (s.tool) {
+      case "next_page": turn(1); return true;
+      case "prev_page": turn(-1); return true;
+      case "jump_to": jumpTo(Number(a.position)); return true;
+      case "go_chapter": {
+        const c = book?.toc.find((t) => t.index === Number(a.chapter));
+        if (c) jumpTo(c.start);
+        return true;
+      }
+      case "open_feature": {
+        const def = byId(String(a.id));
+        if (!def) return false;
+        if (def.surface === "settings") setSettingsOpen(true);
+        else setTool({ def });
+        return true;
+      }
+      case "translate": {
+        const def = byId("translation");
+        if (def) setTool({ def });
+        return true;
+      }
+      case "open_screen":
+        if (a.screen === "brain") { nav(`/read/${id}/brain`); return true; }
+        return a.screen === "reader";
+      case "brain_act": nav(`/read/${id}/brain#${a.act}`); return true;
+      case "read_aloud": {
+        const lang = a.language ? String(a.language) : null;
+        const pace = a.pace ? Number(a.pace) : 1;
+        if (lang && book && page && lang !== book.language) {
+          const text = page.passages.map((p) => p.sentences.join(" ")).join("\n\n");
+          setPreparing(true);
+          api.readAloud(text, lang, book.language, pace).then((r) => voice.play(r.audios)).catch(() => {}).finally(() => setPreparing(false));
+        } else {
+          voice.rate = pace;
+          if (!speaking) void listen();
+        }
+        return true;
+      }
+      case "pause": voice.stop(); return true;
+      case "faster": voice.rate = Math.min(2, voice.rate + 0.15); return true;
+      case "slower": voice.rate = Math.max(0.6, voice.rate - 0.15); return true;
+      case "open_talk": setTalk({ who: a.character ? String(a.character) : null }); return true;
+      case "open_settings": setSettingsOpen(true); return true;
+      case "pin": if (a.question) void addPin(String(a.question), position); return true;
+      case "seal_guess": setSealOpen(true); return true;
+      default: return false;
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => {
+      if (agentRef.current((e as CustomEvent<AgentStep>).detail)) e.preventDefault();
+    };
+    addEventListener("bb:agent-step", on);
+    return () => removeEventListener("bb:agent-step", on);
+  }, []);
+  useEffect(() => {
+    if (!page) return;
+    const s = takePendingStep();
+    if (s) setTimeout(() => agentRef.current(s), 600);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!page]);
+
   const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
   const lastPage = page && page.page + 1 === page.pages_in_chapter;
@@ -852,6 +922,7 @@ export function ReaderPage() {
         </span>
       </motion.button>
 
+      <VoiceAgent className="bottom-24 right-6" />
       <CommandLine
         open={cmdOpen}
         setOpen={setCmdOpen}

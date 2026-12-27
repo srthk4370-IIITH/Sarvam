@@ -13,6 +13,7 @@ import { worldApi, type ChapterTraits } from "@/lib/api-world";
 import { forSurface } from "@/features/registry";
 import { Mount } from "@/features/Host";
 import { Web3D } from "./Web3D";
+import { VoiceAgent, setAgentContext, type AgentStep } from "@/ui/VoiceAgent";
 
 /**
  * The Book Brain (PRD 6.3, R4) as a theatre in acts: what the book has told you, and nothing it
@@ -82,6 +83,34 @@ export function BrainPage() {
     },
     [idx, scenes.length],
   );
+
+  // the voice agent: "show me the map" moves to that act; a #act in the URL opens on it
+  useEffect(() => {
+    setAgentContext({ book_id: id, position, screen: "brain", language: book?.language ?? "en-IN" });
+  }, [id, position, book]);
+  useEffect(() => {
+    const want = location.hash.slice(1);
+    const i = scenes.findIndex((s) => s.id === want);
+    if (i > 0) {
+      setDir(1);
+      setIdx(i);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rel, traits]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const st = (e as CustomEvent<AgentStep>).detail;
+      if (st.tool !== "brain_act") return;
+      const i = scenes.findIndex((s) => s.id === String(st.args.act));
+      if (i >= 0) {
+        e.preventDefault();
+        lock.current = 0;
+        go(i);
+      }
+    };
+    addEventListener("bb:agent-step", on);
+    return () => removeEventListener("bb:agent-step", on);
+  }, [go, scenes]);
 
   // one wheel turn / swipe / key = one act; inner scrollers get their own scroll first
   useEffect(() => {
@@ -173,6 +202,7 @@ export function BrainPage() {
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#070204] text-ivory">
       <Stage idx={idx} />
+      <VoiceAgent className="bottom-14 right-6" />
 
       <nav className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-6 py-4 sm:px-10">
         <Link to={`/read/${id}`} className="readout inline-flex items-center gap-2 hover:text-ivory">
