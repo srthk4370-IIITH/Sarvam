@@ -12,7 +12,7 @@ import threading
 import time
 
 from app import brain as brain_mod
-from app import companion, define, reader_model, search, state, store
+from app import companion, define, memory, reader_model, search, state, store
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
@@ -34,6 +34,8 @@ def remember(book_id: str, character: str, position: int, said: str) -> None:
         return
     key = character.lower()
     short = " ".join(said.split())
+    if memory.about_self(short) and memory.sensitive_words(short):  # never keep sensitive things about them
+        return
     entry = {"id": state.new_id(), "at": time.time(), "position": position, "said": short[:500],
              "summary": f'said: "{short[:160]}"'}
 
@@ -130,6 +132,7 @@ def _candidates(book: dict, position: int, person: dict, topics: list[str]) -> l
 
 
 def teachback(book_id: str, character: str, position: int, language: str = "en-IN") -> dict:
+    language = sarvam.reply_language(language)
     book, person = _person(book_id, character, position)
     name = person["name"]
     talked = [m["said"] for m in memories(book_id, name, position)][-IN_PROMPT:]
@@ -177,6 +180,7 @@ def teachback(book_id: str, character: str, position: int, language: str = "en-I
 
 def teachback_answer(book_id: str, character: str, question: str, answer: str, position: int,
                      language: str = "en-IN") -> dict:
+    language = sarvam.reply_language(language)
     book, person = _person(book_id, character, position)
     name = person["name"]
     docs = {d["position"]: d for d in search.readable(book, position)}
@@ -224,9 +228,11 @@ def call(book_id: str, audio: bytes, filename: str, character: str, position: in
         raise ValueError("Didn't catch that. Hold the button and speak a little longer.")
     if language not in models.NARRATOR_VOICES:
         language = stt.get("language") if stt.get("language") in models.NARRATOR_VOICES else "en-IN"
+    language = sarvam.reply_language(language)
     out = reading_voice.talk_in(book_id, character, heard[:1000], position, history, language, speak=False)
     person = companion.known_person(book_id, out["character"], position)
     name = person["name"] if person else out["character"]
     audios, voice = _speak(book_id, person or {"name": name}, out["reply"], language)
     return {"heard": heard, "reply": out["reply"], "audios": audios, "refused_spoiler": out["refused_spoiler"],
-            "character": name, "voice": voice, "language": language}
+            "character": name, "voice": voice, "language": language,
+            "noted": out.get("noted", [])}
