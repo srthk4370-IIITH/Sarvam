@@ -6,7 +6,6 @@ import "@fontsource/libre-baskerville/400.css";
 import "@fontsource/libre-baskerville/400-italic.css";
 import "@fontsource/libre-baskerville/600.css";
 import "@fontsource/libre-baskerville/700.css";
-import "@fontsource-variable/jetbrains-mono";
 import "./index.css";
 import { a11y, applyAccessibility } from "./features/you/a11y";
 import { youApi } from "@/lib/api-you";

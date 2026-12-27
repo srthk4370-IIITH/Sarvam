@@ -135,8 +135,8 @@
   --color-who-4: var(--who-4);
   --color-who-5: var(--who-5);
   --font-serif: "Libre Baskerville", Baskerville, "Times New Roman", Georgia, serif;
-  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-sans: "Libre Baskerville", Baskerville, "Times New Roman", Georgia, serif; /* one book face for everything */
+  --font-mono: "Libre Baskerville", Baskerville, "Times New Roman", Georgia, serif; /* labels read like a book's running heads */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -280,10 +280,11 @@ input[type="range"] {
 
 /* small readouts: the UI face with tabular figures (was a mono "instrument" voice) */
 .readout {
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  font-variant-numeric: oldstyle-nums;
   font-variant-numeric: tabular-nums;
   color: var(--ivory-3);
 }

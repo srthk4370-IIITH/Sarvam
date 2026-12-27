@@ -247,3 +247,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Sid liked Saarthak's look and wanted fonts readers know from printed books.
 - **Result:** works. Checked Today and the reader at 1280 and 375 px; build OK.
 - **Next:** the "where you left off" ideas (torn page, ribbon at your line, open threads) are on hold until Sid picks them up.
+
+## 2026-12-29 00:30 IST | Sid | Today: a 3D book you can turn; book type everywhere
+- **Did:** On `sid/ui`. `ui/Book3D.tsx`: the Today book is now a real 3D volume (front and back boards, spine with the title, page edges). Drag to spin it (a flick keeps it turning), arrow keys too; a tap turns it to face you, opens the front board on its spine and goes to the reader at the saved page. `ui/ClassicCovers.tsx`: designed covers for the demo books, used everywhere `Cover` is (Today, Library): Pride and Prejudice in green cloth with a gilt peacock tail, after the 1894 peacock edition tradition; Meditations in oxblood leather with a gilt laurel wreath. All original SVG artwork. Type: Libre Baskerville for everything (book, interface, labels); Manrope, Helvetica and JetBrains Mono are no longer used. Phone tab labels are smaller so they fit, and names in "You left…" now wrap word by word.
+- **Why:** Sid wanted the book as an object you can turn, an attractive demo cover, a tap that resumes reading, and book fonts throughout.
+- **Result:** works. Checked at 1280 and 375 px: drag spins it, the spine shows, a tap lands on Chapter II page 1 (the saved spot). tsc and build OK. The board-opening animation wasn't captured on screen (too quick for the browser tool), so watch it once.
+- **Next:** nothing.

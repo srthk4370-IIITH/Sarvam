@@ -153,7 +153,7 @@ export function Shell() {
           {NAV.map((n) => {
             const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
             return (
-              <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex flex-col items-center gap-1 py-1.5 text-[12px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3")}>
+              <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex min-w-0 flex-col items-center gap-1 py-1.5 text-[10.5px] tracking-[-0.01em] transition-colors", active ? "text-ivory" : "text-ivory-3")}>
                 <span className="relative grid h-[18px] place-items-center">
                   {active ? (
                     <motion.span layoutId="tab-ribbon" transition={spring} className="block">

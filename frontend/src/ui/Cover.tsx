@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { local } from "@/lib/local";
 import { cx } from "./kit";
+import { classicArt } from "./ClassicCovers";
 
 /** What the reader page leaves behind for the cover (LC1): where the story is for this reader. */
 export type CoverState = { mood?: string; place?: string | null; time?: string | null; chapter: number; chapters: number; people: string[]; fav?: string | null; progress: number };
@@ -36,6 +37,16 @@ export function Cover({ title, author, className, small = false, bookId }: { tit
   const [a, b] = GROUNDS[h % GROUNDS.length];
   const kind = (h >> 3) % 4;
   const n = 3 + ((h >> 6) % 5);
+  const art = classicArt(title);
+  if (art)
+    return (
+      <div className={cx("relative overflow-hidden rounded-[4px]", className)} style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06), inset 6px 0 10px -6px rgba(0,0,0,0.8)" }}>
+        {art.cover}
+        {live && <span className="absolute top-0 left-[6%] w-[2px] bg-[#e6c77c]/80" style={{ height: `${Math.round(live.progress * 100)}%` }} />}
+        <span className="absolute inset-y-0 left-[5%] w-px bg-black/45" />
+        <span className="absolute inset-y-0 left-[5.6%] w-px bg-white/[0.07]" />
+      </div>
+    );
   return (
     <div className={cx("relative overflow-hidden rounded-[6px]", className)} style={{ background: `linear-gradient(160deg, ${a}, ${b})`, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06), inset 6px 0 10px -6px rgba(0,0,0,0.8)" }}>
       <svg viewBox="0 0 200 300" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
