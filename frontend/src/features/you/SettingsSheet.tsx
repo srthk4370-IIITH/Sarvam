@@ -1,7 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
 import { local } from "@/lib/local";
+import { firebaseOn, signIn, signOutNow, watchAccount, type Account } from "@/social/auth";
+import { SpoilerSettings } from "@/social/Spoilers";
+import { Skeleton, StillThinking } from "@/ui/Slow";
 import { ReadingData } from "@/foryou/ReadingData";
 import { Button, Choice, ErrorLine, Field, Ink, Kicker, useLoad } from "../kit";
 import { LANG_OPTIONS, Select, Switch, useProfile } from "./common";
@@ -22,11 +26,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Draft({ value, placeholder, onSave }: { value: string; placeholder: string; onSave: (v: string) => void }) {
+function Draft({ label, value, placeholder, onSave }: { label: string; value: string; placeholder: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
     <div onBlur={() => v.trim() !== value && onSave(v.trim())}>
+      <span className="mb-1 block text-xs text-ivory-3">{label}</span>
       <Field value={v} onChange={setV} placeholder={placeholder} onSubmit={() => (document.activeElement as HTMLElement | null)?.blur()} />
     </div>
   );
@@ -70,10 +75,101 @@ function HelpDial({ bookId }: { bookId: string }) {
   return (
     <>
       <Choice id="help-book" value={state.data.level} onChange={(v) => void set(v)} options={HELP} />
-      <p className="text-xs text-ivory-3">{HELP.find((h) => h.id === state.data?.level)?.hint}</p>
+      {HELP.map((h) => (
+        <p key={h.id} className={h.id === state.data?.level ? "text-xs text-ivory-2" : "text-xs text-ivory-3"}>{h.label}: {h.hint}</p>
+      ))}
       {state.data.level !== state.data.default && <button onClick={() => void set(null)} className="text-xs text-ivory-3 underline">Use my usual setting</button>}
       {error && <ErrorLine>{error}</ErrorLine>}
     </>
+  );
+}
+
+type MomentPrefs = { glimpses: boolean; questions: boolean; frequency: "rarely" | "sometimes" | "often"; firstTipAnswered?: boolean; never?: string[] };
+type ReadingPrefs = { size: number; spacing: "snug" | "normal" | "airy"; font: "serif" | "sans" | "easier"; exam?: boolean };
+const MOMENTS: MomentPrefs = { glimpses: true, questions: true, frequency: "often" };
+const READING: ReadingPrefs = { size: 1, spacing: "normal", font: "serif" };
+
+/** A device preference, kept in step with whoever else writes it. */
+function usePref<T>(key: string, fallback: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => local.get(key, fallback));
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ key: string }>).detail?.key === key) setValue((v) => local.get(key, v));
+    };
+    addEventListener("bb:prefs", on);
+    return () => removeEventListener("bb:prefs", on);
+  }, [key]);
+  const set = (v: T) => {
+    setValue(v);
+    local.set(key, v);
+    dispatchEvent(new CustomEvent("bb:prefs", { detail: { key, value: v } }));
+  };
+  return [value, set];
+}
+
+function ReadingSettings() {
+  const [theme, setTheme] = usePref<"dark" | "light" | "sepia">("mode", (document.documentElement.dataset.mode as "dark") ?? "dark");
+  const [reading, setReading] = usePref<ReadingPrefs>("reading-prefs", READING);
+  const [speed, setSpeed] = usePref("narration-speed", 1);
+  const [turn, setTurn] = usePref("auto-turn", false);
+  return (
+    <Section title="Reading">
+      <p className="text-sm text-ivory">Theme</p>
+      <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: "Night" }, { id: "light", label: "Paper" }, { id: "sepia", label: "Sepia" }]} />
+      <p className="text-sm text-ivory">Font</p>
+      <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: "Serif" }, { id: "sans", label: "Sans" }, { id: "easier", label: "Easier letters" }]} />
+      <Range label="Narration speed" value={speed} min={0.8} max={1.5} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={setSpeed} />
+      <Switch checked={turn} onChange={setTurn} label="Auto-turn the page" hint="Turns when read-aloud reaches the end of a page." />
+    </Section>
+  );
+}
+
+function MomentSettings({ onClose }: { onClose: () => void }) {
+  const [m, setM] = usePref<MomentPrefs>("moments-prefs", MOMENTS);
+  return (
+    <Section title="While you read">
+      <Switch checked={m.glimpses} onChange={(glimpses) => setM({ ...m, glimpses })} label="Glimpses" hint="Small notes about the world of the page." />
+      <Switch checked={m.questions} onChange={(questions) => setM({ ...m, questions })} label="Questions" hint="A question now and then, to help it stick." />
+      <p className="text-sm text-ivory">How often</p>
+      <Choice id="frequency" value={m.frequency} onChange={(frequency) => setM({ ...m, frequency })} options={[{ id: "rarely", label: "Rarely" }, { id: "sometimes", label: "Sometimes" }, { id: "often", label: "Often" }]} />
+      <Link to="/room-guide" onClick={onClose} className="block text-sm text-maroon-3 underline">What can this room do?</Link>
+    </Section>
+  );
+}
+
+function Reminder() {
+  const [r, setR] = usePref("reminder", { on: false, time: "21:00" });
+  return (
+    <>
+      <Switch checked={r.on} onChange={(on) => setR({ ...r, on })} label="Reading reminder" hint="A nudge at this time while the app is open." />
+      {r.on && (
+        <label className="flex items-center justify-between text-sm text-ivory">
+          Remind me at
+          <input type="time" value={r.time} onChange={(e) => e.target.value && setR({ ...r, time: e.target.value })} className="rounded-lg border border-line-2 bg-room-2 px-3 py-1.5 text-ivory" />
+        </label>
+      )}
+    </>
+  );
+}
+
+function AccountSettings() {
+  const [acct, setAcct] = useState<Account>(null);
+  const [error, setError] = useState("");
+  useEffect(() => (firebaseOn ? watchAccount(setAcct) : undefined), []);
+  if (!firebaseOn) return null;
+  if (!acct)
+    return (
+      <Section title="Account">
+        <p className="text-sm text-ivory">Not signed in</p>
+        <Button onClick={() => void signIn().then((r) => setError(r.error ?? ""))}>Sign in</Button>
+        {error && <ErrorLine>{error}</ErrorLine>}
+      </Section>
+    );
+  return (
+    <Section title="Account">
+      <p className="truncate text-sm text-ivory">Signed in as {acct.email ?? acct.name ?? "you"}</p>
+      <Button onClick={() => void signOutNow()}>Sign out</Button>
+    </Section>
   );
 }
 
@@ -116,7 +212,7 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
     setFailed("");
     try {
       await youApi.erase();
-      Object.keys(localStorage).filter((k) => k.startsWith("bb:") ).forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).filter((k) => k.startsWith("bb:")).forEach((k) => localStorage.removeItem(k));
       window.location.assign("/");
     } catch (e) {
       setFailed(errorText(e));
@@ -124,13 +220,26 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
     }
   }
 
-  if (!p) return error ? <ErrorLine onRetry={reload}>{error}</ErrorLine> : <Ink label="opening your settings…" />;
+  if (!p)
+    return error ? (
+      <ErrorLine onRetry={reload}>{error}</ErrorLine>
+    ) : (
+      <div className="space-y-3">
+        <Skeleton lines={6} />
+        <StillThinking pending />
+      </div>
+    );
   const a = p.accessibility;
   const acc = (x: Partial<Accessibility>) => void patch({ accessibility: x });
   const toggle = (k: keyof Accessibility, label: string, hint?: string) => <Switch checked={Boolean(a[k])} onChange={(v) => acc({ [k]: v })} label={label} hint={hint} />;
 
   return (
     <div className="space-y-5">
+      <ReadingSettings />
+      <MomentSettings onClose={onClose} />
+      <Section title="Spoiler shield">
+        <SpoilerSettings />
+      </Section>
       <Section title="Languages">
         <Select label="Reading in" value={p.reading_language} onChange={(v) => { pref("lang:reading", v); void patch({ reading_language: v }); }} options={LANG_OPTIONS} />
         <Select label="Talking in" value={p.talk_language} onChange={(v) => { pref("lang:talk", v); void patch({ talk_language: v }); }} options={LANG_OPTIONS} />
@@ -142,11 +251,13 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
         ) : (
           <>
             <Choice id="help-all" value={p.help_dial} onChange={(v) => void patch({ help_dial: v })} options={HELP} />
-            <p className="text-xs text-ivory-3">{HELP.find((h) => h.id === p.help_dial)?.hint}</p>
+            {HELP.map((h) => (
+              <p key={h.id} className={h.id === p.help_dial ? "text-xs text-ivory-2" : "text-xs text-ivory-3"}>{h.label}: {h.hint}</p>
+            ))}
           </>
         )}
       </Section>
-      <Section title="Narrator voice">{children ?? <p className="font-serif text-ivory-3 italic">Voices for this book will be auditioned here.</p>}</Section>
+      {children && <Section title="Narrator voice">{children}</Section>}
       <Section title="Sound and voice">
         <Switch checked={music} onChange={(v) => { setMusic(v); pref("atmosphere", v); }} label="Music and atmosphere" />
         <Switch checked={magic} onChange={(v) => { setMagic(v); pref("magicWord", v); }} label="Magic word" hint="Listens for it only while this tab is in front." />
@@ -156,31 +267,33 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
       <Section title="Habit">
         <Range label="Daily goal" value={p.daily_goal_minutes} min={5} max={60} step={5} format={(v) => `${v} min`} onSave={(v) => void patch({ daily_goal_minutes: v })} />
         <Switch checked={Boolean(streak.data?.opt_in)} disabled={!streak.data} onChange={(v) => youApi.setStreak(v).then(streak.setData).catch((e) => setFailed(errorText(e)))} label="Keep a streak" hint="Freezes are earned by reading." />
+        <Reminder />
         <NudgeToggle />
       </Section>
       <Section title="About you, for examples that fit">
-        <Draft value={p.name ?? ""} placeholder="Your name" onSave={(v) => void patch({ name: v || null })} />
-        <Draft value={p.city ?? ""} placeholder="Your city" onSave={(v) => void patch({ city: v || null })} />
-        <Draft value={p.job ?? ""} placeholder="What you do" onSave={(v) => void patch({ job: v || null })} />
-        <Draft value={p.interests.join(", ")} placeholder="Things you enjoy, with commas" onSave={(v) => void patch({ interests: v })} />
+        <Draft label="Name" value={p.name ?? ""} placeholder="Your name" onSave={(v) => void patch({ name: v || null })} />
+        <Draft label="City" value={p.city ?? ""} placeholder="Your city" onSave={(v) => void patch({ city: v || null })} />
+        <Draft label="Work" value={p.job ?? ""} placeholder="What you do" onSave={(v) => void patch({ job: v || null })} />
+        <Draft label="Interests" value={p.interests.join(", ")} placeholder="Things you enjoy, with commas" onSave={(v) => void patch({ interests: v })} />
       </Section>
       <Section title="Accessibility">
         {toggle("large_text", "Large text")}
         <Range label="Text size" value={a.text_scale} min={0.85} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onSave={(v) => acc({ text_scale: v })} />
         <Range label="Line spacing" value={a.line_spacing} min={1} max={2} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={(v) => acc({ line_spacing: v })} />
-        {toggle("high_contrast", "High contrast")}
+        {toggle("high_contrast", "High contrast", "Brighter text and stronger edges.")}
         {toggle("reduce_motion", "Less motion")}
-        {toggle("dyslexia_font", "Easier letters")}
+        {toggle("dyslexia_font", "Easier letters", "Wider, clearer shapes across the whole app.")}
         {toggle("voice_navigation", "Voice navigation", "Move around the app by speaking.")}
         {toggle("screen_reader_hints", "Screen reader labels")}
-        {toggle("captions", "Captions")}
-        {toggle("audio_first", "Listen first")}
+        {toggle("captions", "Captions", "Shows the words of anything spoken aloud.")}
+        {toggle("audio_first", "Listen first", "Pages start as audio; the text stays on screen.")}
       </Section>
       <Section title="Age">
         <Choice<AgeBand> id="age" value={p.age_band ?? ("" as AgeBand)} onChange={(v) => void patch({ age_band: v })} options={[{ id: "under13", label: "Under 13" }, { id: "13to17", label: "13 to 17" }, { id: "18plus", label: "18+" }]} />
         {p.age_band === "under13" && <Switch checked={p.guardian_consent} onChange={(v) => void patch({ guardian_consent: v })} label="A parent or guardian agrees" />}
         <p className="text-xs text-ivory-3">{p.policy.explain}</p>
       </Section>
+      <AccountSettings />
       <Section title="Your data">
         <ReadingData show={showData} onLeave={onClose} />
         {!confirm ? (

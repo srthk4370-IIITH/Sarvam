@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { BookOpen, Moon, Settings2, Sun } from "lucide-react";
+import { Coffee, Moon, Settings2, Sun } from "lucide-react";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
 import { AccountButton } from "@/social/AccountButton";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
@@ -7,13 +7,14 @@ import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
 import { Panel } from "@/ui/kit";
 import { VoiceAgent } from "@/ui/VoiceAgent";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
-import { api, type BookSummary } from "@/lib/api";
-import { local } from "@/lib/local";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { API, api, type BookSummary } from "@/lib/api";
+import { lastSpot, local } from "@/lib/local";
 import { Room } from "@/ui/Room";
-import { cx, spring } from "@/ui/kit";
+import { cx, spring, useNote } from "@/ui/kit";
 import { useUnread } from "@/social/common";
+import { useSlow } from "@/ui/Slow";
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
 const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () => {} });
@@ -23,29 +24,130 @@ const NAV = [
   { to: "/", label: "Today" },
   { to: "/library", label: "Library" },
   { to: "/community", label: "Community" },
-  { to: "/chats", label: "Chats" },
   { to: "/you", label: "You" },
 ];
 
 export type Mode = "dark" | "light" | "sepia";
-const MODES: Mode[] = ["dark", "light", "sepia"];
 export const MODE_LABEL: Record<Mode, string> = { dark: "Night", light: "Paper", sepia: "Sepia" };
+const NEXT_MODE: Record<Mode, Mode> = { dark: "light", light: "sepia", sepia: "dark" };
+export function ModeIcon({ mode, size = 16 }: { mode: Mode; size?: number }) {
+  const Icon = mode === "dark" ? Moon : mode === "light" ? Sun : Coffee;
+  return <Icon size={size} aria-hidden />;
+}
+const currentMode = () => (document.documentElement.dataset.mode as Mode | undefined) ?? "dark";
 
-/** Night → Paper → Sepia (Living Book pass): the three ways people read. Remembered per device. */
 export function useMode() {
-  const [mode, setMode] = useState<Mode>(() => (document.documentElement.dataset.mode as Mode) ?? "dark");
+  const [mode, setMode] = useState<Mode>(currentMode);
+  useEffect(() => {
+    const on = () => {
+      const next = local.get<Mode>("mode", currentMode());
+      document.documentElement.dataset.mode = next;
+      setMode(next);
+    };
+    addEventListener("bb:prefs", on);
+    return () => removeEventListener("bb:prefs", on);
+  }, []);
   const toggle = useCallback(() => {
-    const next = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    const next = NEXT_MODE[currentMode()];
     document.documentElement.dataset.mode = next;
     local.set("mode", next);
     setMode(next);
-  }, [mode]);
+    dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "mode" } }));
+  }, []);
   return { mode, toggle };
 }
 
-/** The icon for the mode you'd switch to next. */
-export function ModeIcon({ mode, size = 16 }: { mode: Mode; size?: number }) {
-  return mode === "dark" ? <Sun size={size} /> : mode === "light" ? <BookOpen size={size} /> : <Moon size={size} />;
+// Any 402 from our API means Sarvam credits are out: say so once, on every screen.
+let creditsOut = false;
+addEventListener("bb:credits-out", () => (creditsOut = true));
+const plainFetch = window.fetch.bind(window);
+const apiRoot = new URL(API || "/", location.origin).href;
+window.fetch = async (...args) => {
+  const res = await plainFetch(...args);
+  if (res.status === 402 && res.url.startsWith(apiRoot)) dispatchEvent(new CustomEvent("bb:credits-out"));
+  return res;
+};
+
+// the browser offers installing early; keep the offer until a reading session is done
+type InstallPrompt = Event & { prompt: () => Promise<void> };
+let installPrompt: InstallPrompt | null = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e as InstallPrompt;
+  dispatchEvent(new Event("bb:installable"));
+});
+
+function InstallCard() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      // a saved place past the first line means a sitting has happened
+      if (installPrompt && !local.get("install-asked", false) && (lastSpot()?.spot.position ?? 0) > 0) {
+        local.set("install-asked", true); // offered once, answered or not
+        setShow(true);
+      }
+    };
+    check();
+    addEventListener("bb:installable", check);
+    return () => removeEventListener("bb:installable", check);
+  }, []);
+  if (!show) return null;
+  const done = () => setShow(false);
+  return (
+    <div role="note" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[92vw] flex-wrap items-center gap-3 rounded-2xl border border-line-2 bg-room-2/95 px-4 py-2.5 text-sm text-ivory-2">
+      <span>Keep your place one tap away.</span>
+      <button onClick={() => { done(); void installPrompt?.prompt(); }} className="rounded-full bg-maroon px-3 py-1 text-ivory">Install the app</button>
+      <button onClick={done} className="text-ivory-3 underline">Not now</button>
+    </div>
+  );
+}
+
+/** The daily reminder from Settings, shown while the app is open. */
+function useReminder() {
+  const note = useNote();
+  useEffect(() => {
+    const id = setInterval(() => {
+      const r = local.get<{ on: boolean; time: string }>("reminder", { on: false, time: "21:00" });
+      const now = new Date();
+      const day = now.toDateString();
+      if (r.on && now.toTimeString().slice(0, 5) === r.time && local.get("reminder-shown", "") !== day) {
+        local.set("reminder-shown", day);
+        note("Your reading time. The book is where you left it.", "wax");
+      }
+    }, 20_000);
+    return () => clearInterval(id);
+  }, [note]);
+}
+
+/** Header popovers close on an outside click, Escape and scrolling. */
+function useHeader() {
+  const header = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    // press the toggle of any popover still open; deferred so one that closed itself isn't reopened
+    const dismiss = (target?: Node) =>
+      setTimeout(() => {
+        header.current?.querySelectorAll<HTMLElement>('[aria-expanded="true"]').forEach((b) => {
+          if (!target || !b.parentElement?.contains(target)) b.click();
+        });
+      });
+    const outside = (e: MouseEvent) => dismiss(e.target as Node);
+    const scroll = () => {
+      setScrolled(scrollY > 4);
+      dismiss();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
+    setScrolled(scrollY > 4);
+    addEventListener("scroll", scroll, { passive: true });
+    addEventListener("keydown", key);
+    addEventListener("mousedown", outside);
+    return () => {
+      removeEventListener("mousedown", outside);
+      removeEventListener("scroll", scroll);
+      removeEventListener("keydown", key);
+    };
+  }, []);
+  return { header, scrolled };
 }
 
 /** The outside of the book: a quiet top line, the room, and the page below it. */
@@ -55,6 +157,15 @@ export function Shell() {
   const { pathname } = useLocation();
   const { mode, toggle } = useMode();
   const unread = useUnread();
+  const { header, scrolled } = useHeader();
+  useReminder();
+  const slow = useSlow(books === null);
+  const [noCredits, setNoCredits] = useState(creditsOut);
+  useEffect(() => {
+    const on = () => setNoCredits(true);
+    addEventListener("bb:credits-out", on);
+    return () => removeEventListener("bb:credits-out", on);
+  }, []);
 
   const refresh = useCallback(() => {
     api
@@ -102,8 +213,8 @@ export function Shell() {
     <Ctx.Provider value={{ books, online, refresh }}>
       <Room />
       <div className="relative flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 px-3 py-4 sm:px-10 lg:flex-nowrap">
-          <NavLink to="/" className="group flex items-center gap-2.5">
+        <header ref={header} className={cx("sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 border-b px-3 py-4 transition-colors sm:px-10 lg:flex-nowrap", scrolled ? "border-line bg-room/85 backdrop-blur-xl" : "border-transparent")}>
+          <NavLink to="/" aria-label="The Reading Room, home" className="group flex items-center gap-2.5">
             <motion.span
               className="h-2.5 w-2.5 rounded-full bg-maroon-2 shadow-[0_0_14px_rgba(var(--glow),0.8)]"
               animate={{ scale: [1, 1.18, 1] }}
@@ -112,14 +223,14 @@ export function Shell() {
             <span className="hidden font-serif text-xl tracking-tight whitespace-nowrap text-ivory italic sm:inline">the reading room</span>
           </NavLink>
 
-          <nav className="relative order-last mx-auto flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
+          <nav aria-label="Main" className="relative order-last mx-auto flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
             {NAV.map((n) => {
               const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
               return (
                 <NavLink key={n.to} to={n.to} className={cx("relative rounded-full px-2.5 py-1.5 sm:px-4 text-[13px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
                   {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-white/[0.07] ring-1 ring-white/10" transition={spring} />}
                   <span className="relative">{n.label}</span>
-                  {n.to === "/chats" && unread > 0 && (
+                  {n.to === "/community" && unread > 0 && (
                     <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={spring} className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>
                       {unread}
                     </motion.span>
@@ -129,13 +240,15 @@ export function Shell() {
             })}
           </nav>
 
-          <div className="flex items-center gap-4">
-            <StreakChip />
-            <span className="hidden items-center gap-2 text-xs text-ivory-3 xl:flex">
-              <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
-              {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : "waking"}
+          <div className="flex items-center gap-2 sm:gap-4">
+            <span className="flex justify-end sm:min-w-[9.5rem]">
+              <StreakChip />
             </span>
-            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Reading mode: ${MODE_LABEL[mode]}. Switch`} title={`${MODE_LABEL[mode]} · tap to switch`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
+            <Link to="/library" className="hidden min-w-[8.5rem] items-center gap-2 text-xs text-ivory-3 hover:text-ivory xl:flex">
+              <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
+              {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : slow ? "Still thinking..." : "waking"}
+            </Link>
+            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <ModeIcon mode={mode} />
             </motion.button>
             <button onClick={() => setSettings(true)} aria-label="Settings" className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
@@ -144,9 +257,19 @@ export function Shell() {
             <AccountButton />
           </div>
         </header>
-        <main className="relative flex-1">
+        {noCredits && (
+          <div role="alert" className="mx-3 mb-2 flex items-center gap-3 rounded-xl border border-maroon-3/50 bg-maroon/90 px-4 py-2.5 text-sm text-ivory sm:mx-10">
+            <span className="flex-1">Sarvam credits have run out, so AI features are paused. Your books and notes still open.</span>
+            <button onClick={() => { creditsOut = false; setNoCredits(false); }} className="underline">Dismiss</button>
+          </div>
+        )}
+        {/* bottom room for the horizon curve and the floating voice button */}
+        <main className="relative flex-1 pb-[calc(var(--curve)+4rem)]">
           <Outlet />
         </main>
+        <InstallCard />
+        {/* MOUNT: NowPlayingBar (from @/player) */}
+        {/* MOUNT: NotedChip (from @/memory/NotedChip) */}
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
           <button
@@ -166,7 +289,7 @@ export function Shell() {
           {!onboard && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && <WhatsNew />}
           {onboard && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
+            <motion.div role="dialog" aria-modal="true" aria-label="Welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">
                 <Onboarding onDone={() => { local.set("onboarded", true); setOnboard(false); }} />
               </div>

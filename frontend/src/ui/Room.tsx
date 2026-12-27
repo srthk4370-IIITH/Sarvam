@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 
 /**
  * The room, lit the way tryfarsight.space is lit, in our colours: near-black, light only where an
@@ -26,7 +26,10 @@ function lightOf(l?: RoomLight) {
 }
 
 export function Room({ focus = false, pulse = 0, light }: { focus?: boolean; pulse?: number; light?: RoomLight }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotion() || document.documentElement.dataset.motion === "reduce";
+  // the horizon belongs to the top of the page: it fades as the reader scrolls into the content
+  const { scrollY } = useScroll();
+  const horizon = useTransform(scrollY, [0, 220], [1, 0]);
   const L = lightOf(light);
   const glow = (1 + pulse * 0.6) * L.white;
   const wine = (1 + pulse * 0.4) * L.maroon;
@@ -49,14 +52,15 @@ export function Room({ focus = false, pulse = 0, light }: { focus?: boolean; pul
     );
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
-      {/* the horizon (night only) */}
-      <div
-        className="night-only absolute left-1/2"
+      {/* the horizon (night only); fades as the reader scrolls */}
+      <motion.div
+        className="night-only horizon absolute left-1/2"
         style={{
-          bottom: "-122vh",
+          opacity: horizon,
+          bottom: "calc(var(--curve) - 142vh)",
           width: "230vw",
           height: "142vh",
-          transform: "translateX(-50%)",
+          x: "-50%",
           borderRadius: "50%",
           background: "radial-gradient(closest-side, #0c1222 96%, transparent 100%)",
           boxShadow: `0 -1px 0 0 rgba(var(--light),${Math.min(1, 0.55 * glow)}), 0 -4px 18px 0 rgba(var(--light),${0.22 * glow}), 0 -30px 90px 6px rgba(var(--glow),${0.12 * wine}), 0 -90px 200px 40px rgba(var(--glow-deep),${0.1 * wine})`,

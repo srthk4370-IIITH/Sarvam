@@ -1,7 +1,7 @@
 /* Service worker (PRD 9.1 PWA): offline commute pack (G8), cliffhanger push (G4), offline shell.
  * Register from the layout: navigator.serviceWorker.register("/sw.js")  (see components/blocks/you/hooks.ts).
  */
-const SHELL = "shell-v2-vite";
+const SHELL = "shell-v3";
 const PACK_PREFIX = "commute-";
 
 self.addEventListener("install", (event) => {

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app import ingest as ingest_mod
 from app import store
+from app.errors import FRIENDLY, friendly_502
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
@@ -63,7 +64,7 @@ def read_aloud(req: ReadAloudRequest) -> ReadAloudResponse:
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out. Top up the account to continue.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, str(e))
+        raise friendly_502(e)
     return ReadAloudResponse(
         text=text, language=req.language, voice=models.NARRATOR_VOICES[req.language], audios=audios
     )
@@ -149,7 +150,7 @@ def build_brain(book_id: str, upto_chapter: int = 0) -> dict:
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, str(e))
+        raise friendly_502(e)
     return {"built_chapters": sorted(b["chapters_done"])}
 
 
@@ -210,8 +211,12 @@ def _thread_sources(book_id: str, position: int, view: dict) -> None:
 
 # ---------- Companion, hooks and voice (PRD 2.9-2.12, T1-T3, F2) ----------
 
+import logging
+
 from fastapi import Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 @app.exception_handler(KeyError)
@@ -226,7 +231,17 @@ async def _credits(_: Request, exc: Exception):
 
 @app.exception_handler(sarvam.SarvamError)
 async def _sarvam_error(_: Request, exc: Exception):
-    return JSONResponse(status_code=502, content={"detail": f"Sarvam is having trouble right now: {exc}"})
+    logging.error("Sarvam call failed: %s", exc)
+    return JSONResponse(status_code=502, content={"detail": FRIENDLY})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException):
+    """Routers that put the model's error text in a 502 are cleaned up here."""
+    if exc.status_code == 502 and "having trouble" in str(exc.detail):
+        logging.error("Sarvam call failed: %s", exc.detail)
+        exc = StarletteHTTPException(502, FRIENDLY)
+    return await http_exception_handler(request, exc)
 
 
 class AskRequest(BaseModel):

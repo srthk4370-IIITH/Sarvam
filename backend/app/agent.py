@@ -14,6 +14,12 @@ from app import reading_voice as voice
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
+try:
+    from app.memory import hints as memory_hints
+except ImportError:  # the memory package is built separately
+    def memory_hints(uid: str) -> str:
+        return ""
+
 SCREENS = ("reader", "brain", "today", "library", "you")
 BRAIN_ACTS = ("web", "map", "threads", "timeline")
 SERVER_TOOLS = ("ask_book", "talk_character", "who_is", "rewind_to")
@@ -60,6 +66,7 @@ Rules:
   Use rewind_to or go_chapter only when the reader asks to move to another place in the book.
 - "Who is <person>?" is always who_is, never ask_book.
 - Use open_feature only when a feature in the list fits.
+- Hands-busy phrases: "next" is next_page, "go back" is prev_page, "who's that" is who_is, "slower", "faster", "pause".
 - If the request is unclear, ask one short question in "say" with no steps.
 
 Feature list (id: title - blurb):
@@ -137,6 +144,9 @@ def _llm_plan(text: str, ctx: dict, b: dict | None, language: str) -> dict:
     features = "\n".join(f"{f.get('id')}: {f.get('title')} - {f.get('blurb')}" for f in ctx["features"]) or "(none)"
     chapters = "\n".join(f"{c['index']}: {c['title'][:60]}" for c in b["chapters"][:120]) if b else "(no book open)"
     system = PLAN_SYSTEM.replace("{language}", language).replace("{features}", features[:6000]).replace("{chapters}", chapters)
+    hints = memory_hints(ctx["uid"]) if ctx.get("uid") else ""
+    if hints:
+        system += f"\n\nAbout this reader (for tone and examples only):\n{hints[:1500]}"
     history = "\n".join(f"{h.get('role')}: {str(h.get('content', ''))[:300]}" for h in ctx["history"][-6:])
     # Plain text, not JSON: given a JSON user message the model sometimes just echoes it back.
     user = (f"Screen: {ctx['screen']}. Book: {b['title'] if b else 'none open'}. Position: {ctx['position']}. "

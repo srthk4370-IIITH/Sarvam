@@ -44,6 +44,9 @@
   --who-3: #b9c46a;
   --who-4: #c39af0;
   --who-5: #eba65d;
+
+  --horizon: #080506;
+  --curve: 9vh;              /* how much of the screen the horizon may use; pages pad by it */
 }
 
 [data-mode="light"] {
@@ -129,7 +132,18 @@ html,
 body,
 #root {
   min-height: 100%;
+  overflow-x: clip;
 }
+/* large text never breaks words */
+h1, h2, h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+@media (max-width: 480px) {
+  h1.chrome { font-size: clamp(2.25rem, 11vw, 3.5rem); }
+}
+html[data-scaled] h1.chrome { font-size: clamp(2.25rem, 9vw, 5rem); }
 html {
   background: var(--room);
   color-scheme: dark;
@@ -203,6 +217,10 @@ button {
 }
 .who-name:hover {
   color: var(--who);
+}
+[data-mode="light"] .book p:first-of-type::first-letter,
+[data-mode="sepia"] .book p:first-of-type::first-letter {
+  color: var(--maroon);
 }
 
 /* film grain, very fine */

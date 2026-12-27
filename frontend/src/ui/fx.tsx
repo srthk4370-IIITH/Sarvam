@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "./kit";
 
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·/—";
@@ -7,9 +7,12 @@ const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·/—";
 /** Text that decodes into place, letter by letter, like an instrument resolving a signal. */
 export function Scramble({ text, className, duration = 700, delay = 0 }: { text: string; className?: string; duration?: number; delay?: number }) {
   const reduce = useReducedMotion();
-  const [out, setOut] = useState(reduce ? text : "");
+  // text is there on load; it only decodes when it changes afterwards
+  const [out, setOut] = useState(text);
+  const seen = useRef(text);
   useEffect(() => {
-    if (reduce) return setOut(text);
+    if (reduce || seen.current === text) return setOut(text);
+    seen.current = text;
     let raf = 0;
     const t0 = performance.now() + delay;
     const tick = (now: number) => {

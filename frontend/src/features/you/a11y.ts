@@ -8,6 +8,12 @@ html[data-scaled] .book { font-size: calc(clamp(1.18rem, 1rem + 0.5vw, 1.38rem) 
 html[data-spaced] .book { line-height: calc(1.62 * var(--a11y-line, 1)); }
 html[data-contrast="high"] { --ivory: #ffffff; --ivory-2: #ece5e0; --ivory-3: #c4b8b2; --line: rgba(var(--wash),.28); --line-2: rgba(var(--wash),.45); }
 html[data-contrast="high"][data-mode="light"], html[data-contrast="high"][data-mode="sepia"] { --ivory: #000000; --ivory-2: #1a1a1a; --ivory-3: #3a3a3a; }
+html[data-contrast="high"][data-mode] .bg-leaf { --ivory: #000; --ivory-2: #111; --ivory-3: #2a1f1d; --line-2: rgba(0,0,0,.55); }
+html[data-contrast="high"][data-mode="dark"] .bg-leaf { --ivory: #fff; --ivory-2: #ece5e0; --ivory-3: #c4b8b2; --line-2: rgba(255,240,232,.45); }
+html[data-contrast="high"] .chrome { background: none; color: var(--ivory); filter: none; }
+html[data-contrast="high"] .grain { display: none; }
+html[data-contrast="high"] :is(button, input, select, textarea, nav) { border-color: var(--line-2); }
+html[data-contrast="high"] :focus-visible { outline: 3px solid var(--ivory); }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 html[data-font="dyslexia"] body, html[data-font="dyslexia"] .book, html[data-font="dyslexia"] .font-serif { font-family: "OpenDyslexic", "Atkinson Hyperlegible", Verdana, sans-serif; letter-spacing: .02em; word-spacing: .12em; }
 `;
