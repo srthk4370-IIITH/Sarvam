@@ -190,6 +190,11 @@ def delete_user(uid: str) -> bool:
     """One-tap erase (PRD 4.3: obstruction-free)."""
     with _lock(f"user:{uid}"):
         _user_path(uid)  # rejects bad ids
+        voice = (store.read_user(uid) or {}).get("voice")
+        if voice:  # a cloned voice lives at Sarvam too, so erase it there first
+            from app.sarvam import client as sarvam
+
+            sarvam.delete_voice(voice["id"])
         return store.delete_user(uid)
 
 

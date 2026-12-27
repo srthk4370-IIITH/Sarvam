@@ -5,6 +5,7 @@ import type { Scene, SoundKind } from "@/lib/api-living";
 import { local } from "@/lib/local";
 import { music } from "@/lib/sound";
 import { soundscape } from "@/lib/audio/soundscape";
+import { score, type Score } from "@/lib/score";
 
 const MOOD: Record<string, Mood> = {
   calm: "calm", tense: "tense", sad: "sad", joyful: "joyful", mysterious: "mysterious",
@@ -20,10 +21,12 @@ const LAYER: Record<SoundKind, AmbientLayer> = {
  * first tap (browsers block autoplay), mutes for good with one tap, ducks under voices and stops
  * when the tab is hidden.
  */
-export function useAtmosphere(scene: Scene | null, speaking: boolean) {
+export function useAtmosphere(scene: Scene | null, speaking: boolean, composed: Score | null = null) {
   const [on, setOn] = useState(() => local.get<boolean>("atmosphere", true));
   const [armed, setArmed] = useState(false);
   const last = useRef(scene);
+  const comp = useRef(composed);
+  comp.current = composed;
 
   useEffect(() => {
     if (armed) return;
@@ -38,7 +41,14 @@ export function useAtmosphere(scene: Scene | null, speaking: boolean) {
 
   const apply = useCallback((s: Scene | null) => {
     if (!s) return;
-    music.play(MOOD[s.mood] ?? "calm");
+    // SC1: the page's composed score when there is one; the mood pad otherwise
+    if (comp.current) {
+      music.stop();
+      score.play(comp.current);
+    } else {
+      score.stop();
+      music.play(MOOD[s.mood] ?? "calm");
+    }
     const layers = new Map<AmbientLayer, number>();
     for (const l of s.sound.layers) {
       const k = LAYER[l.kind];
@@ -52,16 +62,18 @@ export function useAtmosphere(scene: Scene | null, speaking: boolean) {
   useEffect(() => {
     last.current = scene;
     if (on && armed) apply(scene);
-  }, [scene, on, armed, apply]);
+  }, [scene, composed, on, armed, apply]);
 
   useEffect(() => {
     soundscape.duck(speaking);
+    score.duck(speaking);
   }, [speaking]);
 
   useEffect(() => {
     const vis = () => {
       if (document.hidden) {
         music.stop();
+        score.stop();
         soundscape.stop();
       } else if (on && armed) apply(last.current);
     };
@@ -72,6 +84,7 @@ export function useAtmosphere(scene: Scene | null, speaking: boolean) {
   useEffect(
     () => () => {
       music.stop();
+      score.stop();
       soundscape.stop();
     },
     [],
@@ -83,6 +96,7 @@ export function useAtmosphere(scene: Scene | null, speaking: boolean) {
     setOn(next);
     if (!next) {
       music.stop();
+      score.stop();
       soundscape.stop();
     } else {
       setArmed(true);

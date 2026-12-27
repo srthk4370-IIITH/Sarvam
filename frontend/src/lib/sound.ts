@@ -255,12 +255,17 @@ export class VoiceQueue {
   onState: (playing: boolean) => void = () => {};
   /** Called with the index of each clip as it starts (for showing the speaker). */
   onClip: (index: number) => void = () => {};
+  /** Called only when the queue plays to its end (not on stop): lets listening turn the page. */
+  onEnd: () => void = () => {};
 
   /** Listen for playback state and clip changes. */
   subscribe(onState: (playing: boolean) => void, onClip?: (index: number) => void) {
     this.onState = onState;
     if (onClip) this.onClip = onClip;
   }
+
+  private open = false;
+  paused = false;
 
   play(audios: string[]) {
     this.stop();
@@ -269,12 +274,53 @@ export class VoiceQueue {
     this.next();
   }
 
+  /** Streaming: start an empty queue that clips are appended to as the server makes them. */
+  begin() {
+    this.stop();
+    this.open = true;
+    this.index = -1;
+    this.onState(true);
+  }
+  append(audios: string[]) {
+    this.queue.push(...audios);
+    if (!this.current && !this.paused && (this.open || this.queue.length)) this.next();
+  }
+  /** No more clips are coming; ends the queue if it has already played everything. */
+  close() {
+    this.open = false;
+    if (!this.current && !this.queue.length && !this.paused) this.next();
+  }
+
+  /** Pause keeps the place; resume carries on from the same clip. */
+  pause() {
+    if (!this.current && !this.open) return;
+    this.paused = true;
+    this.current?.pause();
+    this.onState(false);
+    music.duck(false);
+  }
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    if (this.current) {
+      music.duck(true);
+      this.onState(true);
+      void this.current.play().catch(() => {});
+    } else this.next();
+  }
+
   private next() {
     const b64 = this.queue.shift();
     if (!b64) {
+      if (this.open) {
+        // waiting for the server's next clip: stay "speaking"
+        this.current = null;
+        return;
+      }
       this.current = null;
       this.onState(false);
       music.duck(false);
+      if (this.index >= 0) this.onEnd();
       return;
     }
     this.index += 1;
@@ -293,6 +339,8 @@ export class VoiceQueue {
 
   stop() {
     this.queue = [];
+    this.open = false;
+    this.paused = false;
     if (this.current) {
       this.current.onended = null;
       this.current.pause();

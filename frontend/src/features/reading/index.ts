@@ -1,25 +1,29 @@
+import { lazy } from "react";
 /** General reading features (PRD 7.1, 7.2, 7.9). */
-import { AudioLines, BookPlus, Camera, Download, DoorOpen, FileCheck, FoldVertical, Gauge, HeartPulse, History, Languages, Link2, Mic2, NotebookPen, Rewind, Shuffle, Speech, Users, WholeWord } from "lucide-react";
+import { AudioLines, BookPlus, BookAudio, Fingerprint, SlidersHorizontal, Camera, Download, DoorOpen, FileCheck, FoldVertical, Gauge, HeartPulse, History, Languages, Link2, Mic2, NotebookPen, Rewind, Shuffle, Speech, Users, WholeWord } from "lucide-react";
 import type { FeatureDef } from "../types";
 import AddBook from "./AddBook";
-import BookJournal from "./BookJournal";
-import CharacterCards from "./CharacterCards";
-import CodeSwitchDial from "./CodeSwitchDial";
-import ExportBook from "./ExportBook";
-import FoldToggle from "./FoldToggle";
-import HeartbeatLine from "./HeartbeatLine";
+const BookJournal = lazy(() => import("./BookJournal"));
+const CharacterCards = lazy(() => import("./CharacterCards"));
+const CodeSwitchDial = lazy(() => import("./CodeSwitchDial"));
+const ExportBook = lazy(() => import("./ExportBook"));
+const FoldToggle = lazy(() => import("./FoldToggle"));
+const HeartbeatLine = lazy(() => import("./HeartbeatLine"));
 import LanguageMix from "./LanguageMix";
-import LibraryLinks from "./LibraryLinks";
-import NarratorAudition from "./NarratorAudition";
-import PageReport from "./PageReport";
+const LibraryLinks = lazy(() => import("./LibraryLinks"));
+const NarratorAudition = lazy(() => import("./NarratorAudition"));
+const PageReport = lazy(() => import("./PageReport"));
+const ReadAloudYourself = lazy(() => import("./ReadAloudYourself"));
+const RegisterDial = lazy(() => import("./RegisterDial"));
 import Recap from "./Previously";
-import RewindBox from "./RewindBox";
+const RewindBox = lazy(() => import("./RewindBox"));
 import SnapMyPage from "./SnapMyPage";
-import SpoilerUnlock from "./SpoilerUnlock";
-import SyncedNarration from "./SyncedNarration";
-import Translation from "./Translation";
-import VoiceAsk from "./VoiceAsk";
+const SpoilerUnlock = lazy(() => import("./SpoilerUnlock"));
+const SyncedNarration = lazy(() => import("./SyncedNarration"));
+const Translation = lazy(() => import("./Translation"));
+const VoiceAsk = lazy(() => import("./VoiceAsk"));
 import YourSitting from "./YourSitting";
+const YourVoice = lazy(() => import("./YourVoice"));
 
 export { AddBookSheet } from "./AddBook";
 export { CaptureCheckCard } from "./CaptureCheck";
@@ -43,6 +47,9 @@ const any = ["any"] as const;
 const def = (id: string, prd: string, title: string, blurb: string, surface: FeatureDef["surface"], icon: FeatureDef["icon"], component: FeatureDef["component"], keywords: string[], genres: FeatureDef["genres"] = [...any]): FeatureDef => ({ id, prd, title, blurb, surface, icon, component, keywords, genres });
 
 export const features: FeatureDef[] = [
+  def("read_aloud_yourself", "RA1", "Read it aloud yourself", "Read the page in your voice and see which words landed", "desk", BookAudio, ReadAloudYourself, ["read aloud", "pronunciation", "fluency", "practice"]),
+  def("register_dial", "TR1", "Tone dial", "This page in your language, formal to mixed, in either script", "desk", SlidersHorizontal, RegisterDial, ["translate", "roman", "hinglish", "tone", "formal"]),
+  def("your_voice", "VC1", "Your voice", "Have pages read to you in your own voice", "settings", Fingerprint, YourVoice, ["clone", "narrator", "my voice"]),
   def("translation", "2.7", "Read it in my language", "This page translated, side by side or tap to flip", "command", Languages, Translation, ["translate", "parallel", "hindi", "tamil"]),
   def("code_switch", "2.8", "Code-switch dial", "Ease into a weaker language, a little at a time", "command", Shuffle, CodeSwitchDial, ["mix", "hinglish", "learn language"]),
   def("narrator_audition", "2.2", "Narrator audition", "Pick who reads to you", "settings", Mic2, NarratorAudition, ["voice", "narrator"], ["life_history", "self_help", "ideas"]),

@@ -197,7 +197,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <Choice id="ob-age" value={age ?? ("" as AgeBand)} onChange={setAge} options={AGES} />
               {age === "under13" && (
                 <label className="flex items-center gap-3 text-sm text-ivory-2">
-                  <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="h-4 w-4 accent-[#b02a40]" />
+                  <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="h-4 w-4 accent-[var(--maroon-2)]" />
                   A parent or guardian says this is fine
                 </label>
               )}

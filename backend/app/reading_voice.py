@@ -93,8 +93,18 @@ def choose_narrator(book_id: str, language: str, voice: str) -> dict:
     return {"language": language, "voice": voice}
 
 
-def narrator_for(book_id: str, language: str) -> str:
-    return rd.load(book_id).get("narrator", {}).get(language) or models.NARRATOR_VOICES[language]
+def narrator_for(book_id: str, language: str, mood: str | None = None, taken: set[str] | tuple = ()) -> str:
+    """The reader's pick; else a storytelling voice for the genre and mood that no character is using; else the default."""
+    from app import your_voice
+
+    mine = your_voice.narrator_voice()  # VC1: the requesting reader's own voice, only if they switched it on
+    if mine:
+        return mine
+    chosen = rd.load(book_id).get("narrator", {}).get(language)
+    if chosen:
+        return chosen
+    suited = cast_mod.genre_voices(rd.book(book_id), language, mood)
+    return next((v for v in suited if v not in taken), models.NARRATOR_VOICES[language])
 
 
 # ---------- 2.5 Sentence-timed narration ----------
@@ -146,7 +156,7 @@ def narrate(book_id: str, chapter: int, page: int, language: str | None = None, 
     language = language or src_lang
     if language not in models.NARRATOR_VOICES:
         raise ValueError(f"Language {language} is not supported yet.")
-    voice = narrator_for(book_id, language)
+    voice = narrator_for(book_id, language, mood)
     ch = rd.chapter(b, chapter)
     units: list[tuple[int, str]] = []  # (position, sentence as spoken in `language`)
     approximate = language != src_lang
@@ -252,17 +262,18 @@ def ask_in(book_id: str, question: str, position: int, help_level: str = "compan
     return out
 
 
-def talk_in(book_id: str, character: str, message: str, position: int, history: list[dict], language: str) -> dict:
+def talk_in(book_id: str, character: str, message: str, position: int, history: list[dict], language: str,
+            speak: bool = True) -> dict:
     from app import companion
     from app.reading_follow import resolve_character, resolve_nicknames
 
     real = resolve_character(book_id, character)
     msg, used = resolve_nicknames(book_id, message, position)
-    out = companion.talk(book_id, real, msg, position, history, language)
+    out = companion.talk(book_id, real, msg, position, history, language, speak=speak)
     reply, fixed = _ensure_language(out.get("reply", ""), language)
     if fixed:
         out["reply"] = reply
-        out["audios"] = _sarvam_error_ok(sarvam.speak, reply, language) or [] if language in models.NARRATOR_VOICES else []
+        out["audios"] = _sarvam_error_ok(sarvam.speak, reply, language) or [] if speak and language in models.NARRATOR_VOICES else []
     out.update(character=real, language=language, translated_after=fixed, nicknames_used=used)
     return out
 

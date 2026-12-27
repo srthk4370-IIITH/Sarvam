@@ -301,7 +301,8 @@ def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
             while True:
                 goal = _status[book_id]["target"]
                 done = set(store.get_book(book_id).get("brain", {}).get("chapters_done", []))
-                if all(i in done for i in range(_first_story_chapter(store.get_book(book_id)), goal + 1)):
+                b = store.get_book(book_id)
+                if all(c["index"] in done or not c["passages"] for c in b["chapters"][_first_story_chapter(b) : goal + 1]):
                     break
                 build(book_id, goal)
             _status[book_id]["error"] = None

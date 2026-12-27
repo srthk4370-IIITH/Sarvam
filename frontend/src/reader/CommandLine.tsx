@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Brain, CornerDownLeft, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2 } from "lucide-react";
+import { ArrowUp, Brain, CornerDownLeft, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cx, softSpring, spring } from "@/ui/kit";
 import { Mic } from "./Mic";
@@ -50,7 +50,9 @@ export function CommandLine({
     if (!t) return commands;
     const own = commands.filter((c) => c.label.toLowerCase().includes(t) || c.hint?.toLowerCase().includes(t));
     const more = (extra?.(t) ?? []).filter((c) => !own.some((o) => o.id === c.id));
-    return [...own, ...more].slice(0, 9);
+    // anything typed can also go to the voice agent, which can do several things at once
+    const agent: Command = { id: "agent", label: `Ask Saathi: “${q.trim()}”`, hint: "the voice agent · does it for you", icon: <Sparkles size={16} />, run: () => window.dispatchEvent(new CustomEvent("bb:agent-text", { detail: q.trim() })) };
+    return [...[...own, ...more].slice(0, 8), agent];
   }, [q, commands, extra]);
 
   return (

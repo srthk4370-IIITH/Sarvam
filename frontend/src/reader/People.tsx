@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { VoiceSwap } from "./VoiceSwap";
 import { MapPin, MessageCircleQuestion, MessagesSquare, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Entity, Present } from "@/lib/api-living";
@@ -93,7 +94,9 @@ export function PresenceCard({
   onAsk,
   onPin,
   yours,
+  language,
 }: {
+  language?: string;
   entity: Entity | null;
   anchor: HTMLElement | null;
   bookId: string;
@@ -202,6 +205,7 @@ export function PresenceCard({
                 ))}
               </div>
             )}
+            {person && language && <VoiceSwap bookId={bookId} name={entity.name} language={language} position={position} />}
             {person && <FirstImpression key={entity.id} bookId={bookId} position={position} name={entity.name} ask={!!entity.impression_prompt} impression={impression} onDone={onImpression} />}
             <div className="mt-4 flex flex-wrap gap-2">
               {person && entity.can_talk && (

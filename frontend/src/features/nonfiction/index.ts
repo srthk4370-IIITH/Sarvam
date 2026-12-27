@@ -1,17 +1,18 @@
+import { lazy } from "react";
 import { Ear, FlaskConical, Globe, Layers, ListChecks, Mail, MapPin, MessagesSquare, Microscope, Milestone, ScrollText, Signpost } from "lucide-react";
 import type { FeatureDef } from "../types";
 import DecisionPoints from "./DecisionPoints";
-import EraCard from "./EraCard";
-import HeardIt from "./HeardIt";
+const EraCard = lazy(() => import("./EraCard"));
+const HeardIt = lazy(() => import("./HeardIt"));
 import Interview from "./Interview";
 import Letters from "./Letters";
-import LifeTimeline from "./LifeTimeline";
-import ResearchBehind from "./ResearchBehind";
-import Rulebook from "./Rulebook";
+const LifeTimeline = lazy(() => import("./LifeTimeline"));
+const ResearchBehind = lazy(() => import("./ResearchBehind"));
+const Rulebook = lazy(() => import("./Rulebook"));
 import Takeaways from "./Takeaways";
-import Tellers from "./Tellers";
-import TryIt from "./TryIt";
-import WhereItHappened from "./WhereItHappened";
+const Tellers = lazy(() => import("./Tellers"));
+const TryIt = lazy(() => import("./TryIt"));
+const WhereItHappened = lazy(() => import("./WhereItHappened"));
 
 export { DecisionMoment } from "./DecisionPoints";
 

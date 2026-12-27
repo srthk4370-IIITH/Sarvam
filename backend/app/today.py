@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 from app import brain as brain_mod
-from app import reader_model, search, state, store
+from app import reader_model, search, state, store, you
 from app.sarvam import client as sarvam
 
 DAY = 86400
@@ -88,6 +88,11 @@ def episode(books: list[dict], language: str = "en-IN") -> dict:
         cache=False,
     )
     script = data.get("script", "")
+    if script:  # kept (text only) so the For-you feed can show today's episode
+        made = {b["book_id"]: int(b["position"]) for b in books[:3] if store.get_book(b["book_id"])}
+        ep = {"id": state.new_id(), "day": you.today_ist(), "at": time.time(), "script": script, "books": made}
+        for book_id in made:
+            state.update(book_id, lambda s: s.__setitem__("episode", ep))
     try:
         audios = sarvam.speak(script, language) if script else []
     except sarvam.SarvamError:

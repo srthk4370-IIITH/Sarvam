@@ -18,8 +18,23 @@ def _plain(value):
 
 
 class MongoBackend:
+    """Documents in MongoDB, with a write-through copy in memory (one server process): reads of books and
+    sidecars skip the round trip to Atlas. Each read gets its own copy, as the JSON backend does."""
+
     def __init__(self, db) -> None:
         self.db = db
+        self._mem: dict[tuple[str, str], bytes] = {}
+
+    def _remember(self, collection: str, _id: str, value) -> None:
+        import pickle
+
+        self._mem[(collection, _id)] = pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL)
+
+    def _recall(self, collection: str, _id: str):
+        import pickle
+
+        raw = self._mem.get((collection, _id))
+        return None if raw is None else pickle.loads(raw)
 
     @classmethod
     def connect(cls, uri: str, db_name: str) -> "MongoBackend":
@@ -44,16 +59,26 @@ class MongoBackend:
         return doc
 
     def save_book(self, book: dict, updated: float | None = None) -> None:
-        self._put("books", book["id"], {**_plain(book), "_updated": updated or time.time()})
+        plain = _plain(book)
+        self._put("books", book["id"], {**plain, "_updated": updated or time.time()})
+        self._remember("books", book["id"], plain)
 
     def update_key(self, book_id: str, key: str, value) -> None:
         self.db.books.update_one({"_id": book_id}, {"$set": {key: _plain(value), "_updated": time.time()}})
+        self._mem.pop(("books", book_id), None)
 
     def get_book(self, book_id: str) -> dict | None:
         if not book_id.isalnum():
             return None
+        hit = self._recall("books", book_id)
+        if hit is not None:
+            return hit
         doc = self.db.books.find_one({"_id": book_id})
-        return None if doc is None else self._book(doc)
+        if doc is None:
+            return None
+        book = self._book(doc)
+        self._remember("books", book_id, book)
+        return book
 
     def list_books(self) -> list[dict]:
         return [store.summary(self._book(d)) for d in self.db.books.find({}, {"brain": 0}).sort("_updated", -1)]
@@ -67,13 +92,20 @@ class MongoBackend:
     def read_sidecar(self, book_id: str, kind: str):
         if kind == "vec":
             return {str(d["pos"]): d["vec"] for d in self.db.vectors.find({"book_id": book_id}).sort("pos", 1)} or None
-        return self._data("sidecars", f"{book_id}:{kind}")
+        key = f"{book_id}:{kind}"
+        if ("sidecars", key) in self._mem:
+            return self._recall("sidecars", key)
+        data = self._data("sidecars", key)
+        self._remember("sidecars", key, data)
+        return data
 
     def write_sidecar(self, book_id: str, kind: str, data, indent: int | None = None) -> None:
         if kind == "vec":
             self._write_vectors(book_id, _plain(data))
         else:
-            self._put("sidecars", f"{book_id}:{kind}", {"book_id": book_id, "kind": kind, "data": _plain(data)})
+            plain = _plain(data)
+            self._put("sidecars", f"{book_id}:{kind}", {"book_id": book_id, "kind": kind, "data": plain})
+            self._remember("sidecars", f"{book_id}:{kind}", plain)
 
     def _write_vectors(self, book_id: str, data: dict) -> None:
         """Only send what changed: the index grows chapter by chapter."""
@@ -90,6 +122,7 @@ class MongoBackend:
             self.db.vectors.delete_many({"_id": {"$in": gone}})
 
     def delete_sidecars(self, kind: str) -> None:
+        self._mem = {k: v for k, v in self._mem.items() if not (k[0] == "sidecars" and k[1].endswith(f":{kind}"))}
         if kind == "vec":
             self.db.vectors.delete_many({})
         else:

@@ -469,7 +469,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
               .map((c) => (
                 <span key={c.index} className="absolute top-0 h-6 w-px bg-line-2" style={{ left: `${((c.start - minPos) / Math.max(maxPos - minPos, 1)) * 100}%` }} />
               ))}
-            <input type="range" min={minPos} max={maxPos} value={at} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} className="absolute inset-0 w-full accent-[#e26478]" aria-label="Move through the story" />
+            <input type="range" min={minPos} max={maxPos} value={at} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} className="absolute inset-0 w-full accent-[var(--maroon-3)]" aria-label="Move through the story" />
           </div>
           <div className="readout mt-1 flex justify-between text-[10px]">
             <span>FIRST MEETING</span>

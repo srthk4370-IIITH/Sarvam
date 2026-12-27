@@ -140,8 +140,12 @@ export const LivingText = forwardRef<
     wrap?: (start: number, node: ReactNode) => ReactNode;
     /** read-along (Living Book pass): the passages being voiced now, and who is speaking */
     voicing?: { starts: number[]; who: string | null } | null;
+    /** the passage being read aloud right now (IM3) */
+    reading?: number | null;
+    /** A3: which sentences of that passage are being voiced, [first, last] inclusive */
+    readingSentences?: [number, number] | null;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing, reading, readingSentences }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -168,9 +172,34 @@ export const LivingText = forwardRef<
         const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
         const parts: ReactNode[] = [];
         let at = 0;
+        // A3: the sentence being read glows, the rest of the passage dims a little
+        let hl: [number, number] | null = null;
+        if (reading === p.start && readingSentences) {
+          let off = 0;
+          const [i0, i1] = readingSentences;
+          let a = 0, b = text.length;
+          p.sentences.forEach((snt, k) => {
+            if (k === i0) a = off;
+            if (k === i1) b = off + snt.length;
+            off += snt.length + 1;
+          });
+          hl = [a, b];
+        }
+        const textPart = (from: number, to: number) => {
+          if (!hl) return italics(text.slice(from, to), `${p.start}:${from}`);
+          const cuts = [from, ...hl.filter((x) => x > from && x < to), to];
+          return cuts.slice(0, -1).map((c, k) => {
+            const on = c >= hl![0] && c < hl![1];
+            return (
+              <span key={`${p.start}:h${c}`} className={cx("transition-[opacity,color,text-shadow] duration-500", on ? "text-ivory [text-shadow:0_0_18px_rgba(var(--glow),0.35)]" : "opacity-60")}>
+                {italics(text.slice(c, cuts[k + 1]), `${p.start}:${c}`)}
+              </span>
+            );
+          });
+        };
         for (const seg of segs) {
           if (seg.s < at) continue;
-          if (seg.s > at) parts.push(...italics(text.slice(at, seg.s), `${p.start}:${at}`));
+          if (seg.s > at) parts.push(...textPart(at, seg.s));
           const ent = seg.ent;
           const isCalling = calling.some((c) => c.toLowerCase() === ent.name.toLowerCase());
           const hue = ent.kind === "place" ? null : whoColor(ent.name);
@@ -189,6 +218,7 @@ export const LivingText = forwardRef<
                 "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow,color] duration-300",
                 hue && speaking !== ent.name && !isCalling && "who-name",
                 ent.kind === "place" ? "decoration-dashed" : "decoration-dotted",
+                hl && !(seg.s >= hl[0] && seg.s < hl[1]) && "opacity-60",
                 speaking === ent.name
                   ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(var(--glow),0.5)]"
                   : isCalling
@@ -202,7 +232,7 @@ export const LivingText = forwardRef<
           );
           at = seg.e;
         }
-        if (at < text.length) parts.push(...italics(text.slice(at), `${p.start}:${at}`));
+        if (at < text.length) parts.push(...textPart(at, text.length));
         const isPonder = i === ponderAt;
         const voice = side?.[p.start];
         const voiced = !!voicing?.starts.includes(p.start);
@@ -218,6 +248,7 @@ export const LivingText = forwardRef<
               voiced && "voicing -ml-4 pl-4",
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
               isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(var(--glow),0.8)]",
+              reading != null && (reading === p.start ? (hl ? "" : "text-ivory [text-shadow:0_0_22px_rgba(var(--glow),0.35)] ") + "before:absolute before:top-[0.35em] before:bottom-[0.35em] before:-left-4 before:w-[2px] before:rounded before:bg-ivory/80 before:shadow-[0_0_12px_rgba(255,236,236,0.9)]" : "opacity-55"),
               voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >
@@ -247,3 +278,4 @@ export const LivingText = forwardRef<
 function italics(text: string, key: string): ReactNode[] {
   return text.split(/_([^_\n]+)_/g).map((t, i) => (i % 2 ? <em key={`${key}:${i}`}>{t}</em> : <span key={`${key}:${i}`}>{t}</span>));
 }
+

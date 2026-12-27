@@ -85,7 +85,7 @@ export default function Suspects({ bookId, position }: FeatureProps) {
                     }}
                     onPointerUp={(e) => void save(s.name, Number(e.currentTarget.value))}
                     onKeyUp={(e) => void save(s.name, Number(e.currentTarget.value))}
-                    className="w-full accent-[#e26478]"
+                    className="w-full accent-[var(--maroon-3)]"
                   />
                 </motion.li>
               ))}

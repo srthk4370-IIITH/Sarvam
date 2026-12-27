@@ -122,6 +122,8 @@ def translate(text: str, target: str, source: str = "en-IN") -> str:
 def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: float | None = None,
               loudness: float | None = None, temperature: float | None = None) -> str:
     """One Bulbul request (one base64 WAV). Unset delivery params stay out of the cache key and the call."""
+    if speaker.startswith(models.CLONED_VOICE_PREFIX):  # the reader's own voice (VC1): no pitch/loudness controls
+        return clone_speak(text, language, speaker, pace)
     extra = {k: v for k, v in (("pitch", pitch), ("loudness", loudness), ("temperature", temperature)) if v is not None}
     payload = {"text": text, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS, **extra}
 
@@ -148,6 +150,38 @@ def speak(text: str, language: str, pace: float = 1.0, pitch: float | None = Non
     return [speak_one(chunk, language, speaker, pace, pitch, loudness, temperature) for chunk in split_text(text, 1500)]
 
 
+def extract_json(content: str) -> dict:
+    """The first {...} block of a model reply, tolerating trailing commas, raw newlines in strings and text around it.
+    Raises json.JSONDecodeError when there is no usable object."""
+    start = content.find("{")
+    if start < 0:
+        raise json.JSONDecodeError("no JSON object", content, 0)
+    depth, in_string, escaped, end = 0, False, False, len(content)
+    for i in range(start, len(content)):
+        c = content[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif c == "\\":
+                escaped = True
+            elif c == '"':
+                in_string = False
+        elif c == '"':
+            in_string = True
+        elif c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                break
+    block = content[start:end]
+    try:
+        return json.loads(block, strict=False)
+    except json.JSONDecodeError:
+        return json.loads(re.sub(r",(\s*[}\]])", r"\1", block), strict=False)
+
+
 def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = True) -> dict:
     """Ask sarvam-105b for a JSON object. Cached by prompt during development."""
     payload = {"system": system, "user": user, "model": models.LLM, "max_tokens": max_tokens}
@@ -162,11 +196,7 @@ def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = Tru
             temperature=0.2,
         )
         content = resp.choices[0].message.content or "{}"
-        content = content.strip()
-        if content.startswith("```"):
-            content = content.strip("`").removeprefix("json").strip()
-        start, end = content.find("{"), content.rfind("}")
-        return json.loads(content[start : end + 1]) if start >= 0 else {}
+        return extract_json(content) if "{" in content else {}
 
     def call_with_repair() -> dict:
         for _ in range(2):  # the model occasionally returns cut-off or malformed JSON
@@ -198,12 +228,8 @@ def chat(messages: list[dict], model: str = models.LLM, tools: list[dict] | None
 
 
 def parse_json(content: str | None) -> dict:
-    content = (content or "").strip()
-    start, end = content.find("{"), content.rfind("}")
-    if start < 0:
-        return {}
     try:
-        return json.loads(content[start : end + 1])
+        return extract_json(content or "")
     except json.JSONDecodeError:
         return {}
 
@@ -416,3 +442,91 @@ def translate_paragraphs(paragraphs: list[str], target: str, source: str) -> lis
     return result
 
 
+
+
+# ---------- Read aloud yourself (RA1): Saaras word timestamps ----------
+
+def transcribe_words(audio: bytes, filename: str, language: str = "unknown") -> dict:
+    """One Saaras v4 request (30 s at most) with per-word times. Verbatim, so numbers stay as spoken. Not cached."""
+    def call() -> dict:
+        resp = _get_client().speech_to_text.transcribe(
+            file=(filename, audio), model=models.STT, mode="verbatim", language_code=language,
+            timestamp_granularity="word",
+        )
+        words = [{"text": w.text, "start": w.start, "end": w.end} for w in (getattr(resp, "words", None) or [])]
+        return {"text": resp.transcript, "words": words}
+
+    return _with_retry(call)
+
+
+# ---------- Register dial (TR1): Mayura tones and roman script ----------
+
+def translate_styled(text: str, target: str, source: str, mode: str, roman: bool = False) -> str:
+    """Mayura translation in a chosen register, optionally in roman script. Cached per chunk."""
+    parts = []
+    for chunk in split_text(text, models.MAYURA_MAX_CHARS - 50):
+        payload = {"input": chunk, "source": source, "target": target, "mode": mode, "roman": roman,
+                   "model": models.TRANSLATE_COLLOQUIAL}
+
+        def call(chunk: str = chunk) -> str:
+            extra: dict[str, Any] = {"output_script": "roman"} if roman else {}
+            return _get_client().text.translate(
+                input=chunk, source_language_code=source, target_language_code=target,
+                model=models.TRANSLATE_COLLOQUIAL, mode=mode, **extra,
+            ).translated_text
+
+        parts.append(_cached("register", payload, call))
+    return " ".join(parts)
+
+
+# ---------- Instant voice cloning, beta (VC1). Callers must have recorded explicit consent. ----------
+
+def create_voice(audio_wav: bytes, name: str, language: str) -> str:
+    """Save a cloned voice from a WAV reference clip; returns its voice_id."""
+    def call() -> str:
+        resp = _get_client().voice_cloning.create_voice(
+            file=("reference.wav", audio_wav, "audio/wav"), name=name, language=language, style="audiobooks",
+        )
+        return resp.data.voice_id
+
+    return _with_retry(call)
+
+
+def delete_voice(voice_id: str) -> None:
+    def call() -> None:
+        try:
+            _get_client().voice_cloning.delete_voice(voice_id)
+        except ApiError as e:
+            if getattr(e, "status_code", None) != 404:  # already gone
+                raise
+
+    _with_retry(call)
+
+
+def clone_speak(text: str, language: str, voice_id: str, pace: float = 1.0) -> str:
+    """One base64 WAV in a cloned voice. Splits at the 1000-character request limit and joins the clips."""
+    import base64
+    import io
+    import wave
+
+    def one(chunk: str) -> str:
+        payload = {"text": chunk, "lang": language, "voice": voice_id, "pace": pace}
+
+        def call() -> str:
+            return _get_client().voice_cloning.convert(
+                text=chunk, voice_id=voice_id, language_code=language, pace=pace, output_audio_codec="wav",
+            ).audio_b64
+
+        return _cached("clone", payload, call)
+
+    clips = [one(c) for c in split_text(text, models.CLONE_MAX_CHARS - 20)]
+    if len(clips) == 1:
+        return clips[0]
+    out = io.BytesIO()
+    with wave.open(out, "wb") as joined:
+        for i, clip in enumerate(clips):
+            with wave.open(io.BytesIO(base64.b64decode(clip))) as w:
+                if i == 0:
+                    joined.setparams(w.getparams())
+                joined.writeframes(w.readframes(w.getnframes()))
+    return base64.b64encode(out.getvalue()).decode("ascii")

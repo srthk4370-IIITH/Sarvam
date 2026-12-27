@@ -13,6 +13,7 @@ import { worldApi, type ChapterTraits } from "@/lib/api-world";
 import { forSurface } from "@/features/registry";
 import { Mount } from "@/features/Host";
 import { Web3D } from "./Web3D";
+import { VoiceAgent, setAgentContext, type AgentStep } from "@/ui/VoiceAgent";
 
 /**
  * The Book Brain (PRD 6.3, R4) as a theatre in acts: what the book has told you, and nothing it
@@ -82,6 +83,34 @@ export function BrainPage() {
     },
     [idx, scenes.length],
   );
+
+  // the voice agent: "show me the map" moves to that act; a #act in the URL opens on it
+  useEffect(() => {
+    setAgentContext({ book_id: id, position, screen: "brain", language: book?.language ?? "en-IN" });
+  }, [id, position, book]);
+  useEffect(() => {
+    const want = location.hash.slice(1);
+    const i = scenes.findIndex((s) => s.id === want);
+    if (i > 0) {
+      setDir(1);
+      setIdx(i);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rel, traits]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const st = (e as CustomEvent<AgentStep>).detail;
+      if (st.tool !== "brain_act") return;
+      const i = scenes.findIndex((s) => s.id === String(st.args.act));
+      if (i >= 0) {
+        e.preventDefault();
+        lock.current = 0;
+        go(i);
+      }
+    };
+    addEventListener("bb:agent-step", on);
+    return () => removeEventListener("bb:agent-step", on);
+  }, [go, scenes]);
 
   // one wheel turn / swipe / key = one act; inner scrollers get their own scroll first
   useEffect(() => {
@@ -173,6 +202,7 @@ export function BrainPage() {
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#070204] text-ivory">
       <Stage idx={idx} />
+      <VoiceAgent className="bottom-14 right-6" />
 
       <nav className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-6 py-4 sm:px-10">
         <Link to={`/read/${id}`} className="readout inline-flex items-center gap-2 hover:text-ivory">
@@ -194,7 +224,7 @@ export function BrainPage() {
         {scenes.map((s, i) => (
           <button key={s.id} onClick={() => go(i)} className="group flex items-center gap-3" aria-label={s.title}>
             <span className={cx("readout text-[9px] opacity-0 transition-opacity group-hover:opacity-100", idx === i && "text-maroon-3 opacity-100")}>{s.n}</span>
-            <motion.span animate={{ height: idx === i ? 26 : 6, backgroundColor: idx === i ? "#e26478" : "rgba(255,248,246,0.25)" }} transition={spring} className="w-[3px] rounded-full" />
+            <motion.span animate={{ height: idx === i ? 26 : 6, backgroundColor: idx === i ? "var(--maroon-3)" : "rgba(255,248,246,0.25)" }} transition={spring} className="w-[3px] rounded-full" />
           </button>
         ))}
       </div>

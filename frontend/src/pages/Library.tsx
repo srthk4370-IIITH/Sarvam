@@ -9,6 +9,7 @@ import { useShell } from "@/shell/Shell";
 import { Cover } from "@/ui/Cover";
 import { Scramble, Ticks } from "@/ui/fx";
 import { AddBookSheet } from "@/features/reading";
+import { LibraryBrain } from "./LibraryBrain";
 import { Panel } from "@/ui/kit";
 import { ErrorLine, Ink, cx, softSpring, spring } from "@/ui/kit";
 
@@ -109,6 +110,8 @@ export function Library() {
       ) : (
         <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">The shelf is empty. Drop a book here, or take a classic below.</p>
       )}
+
+      {books && <LibraryBrain books={books} />}
 
       {extra.length > 0 && (
         <section className="mt-10">
@@ -274,7 +277,7 @@ function TurnBook({ b, i, pos, focused, onClick }: { b: Item; i: number; pos: Mo
       whileHover={focused ? { y: -8 } : undefined}
       aria-label={b.title}
     >
-      <Cover title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(var(--glow),0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
+      <Cover bookId={b.id} title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(var(--glow),0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
       {spot && <span className="absolute top-3 right-3 h-2 w-2 rounded-full bg-maroon-3 shadow-[0_0_10px_rgba(var(--glow),0.9)]" />}
       {/* reflection on the floor */}
       <div aria-hidden className="pointer-events-none mt-1 h-16 overflow-hidden opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent)]">

@@ -148,3 +148,37 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** so teammates and their Claude sessions can actually read the change notes.
 - **Result:** works; file is tracked and pushed on `sid/ui`.
 - **Next:** nothing.
+## 2026-12-27 15:50 IST | Saarthak | R3, R6, R6a part 1 (voice agent, immersion fixes, score)
+- **Did:**
+  - R3: RM1-RM5 + animated "adapted" chips (`ui/Adapted.tsx`) + "How it reads you" (`pages/ReadsYou.tsx`).
+  - R6: data migrated to MongoDB (32 docs, 0 failed); server on Mongo + Neo4j; memory cache in `store_mongo.py`.
+  - V1 voice agent: `backend/app/agent.py`, `routes_agent.py`; `ui/VoiceAgent.tsx` (hold Space / orb / magic word), steps handled by reader, Brain, shell; "Ask Saathi" in the command line.
+  - IM1-IM5 in `reader/Moments.tsx`, `Conversations.tsx`, `ReaderPage.tsx`, `Leaf.tsx`, `lib/sound.ts` (onEnd).
+  - SC1 `backend/app/score.py` + `lib/score.ts`; SC2 genre narrators (`sarvam/models.py`, `cast.py`).
+  - Ask no longer waits for Brain builds; tolerant JSON (`client.extract_json`); fixed false "answers later" (spoiler check saw cut sources).
+- **Result:** works, checked in Chrome: agent opens tools, chains pin + page turn, answers "who is Darcy" in voice; listening highlight; margin moments/talk/answers; score endpoint 200 (audio not heard by me, no console errors). tsc + build pass.
+- **Dead end:** Mongo "bad auth" was a stale password in `.env`; fixed after reset. Chrome tool key presses don't reach the page; JS-dispatched keys do.
+- **Not tested:** real mic audio into `/agent/voice`, magic word in a real room, Hindi speech, auto page turn at the end of a page's audio.
+- **Next:** beta deploy (Fly + Vercel), then FY1, LC1, CR1, MM1, V2, AN1.
+
+## 2026-12-27 17:30 IST | Saarthak | Feed, covers, memory, call, Sarvam extras, library brain, accessibility
+- **Did:**
+  - FY1 `pages/Feed.tsx` on Today (server `feed.py`, `GET /feed`): character posts (like/reply/call), answered pins, sealed/opened guesses, quotes, recall, episode.
+  - LC1 `ui/Cover.tsx` living covers (reader saves `cover:<id>`). G5 `pages/LibraryBrain.tsx`.
+  - CR1 `talk_memory.py`, `routes_talk.py`; `reader/Call.tsx` `Remembers` (memories + "let them quiz you"). V2 `POST /books/{id}/call`, `CallScreen` (hold Space/button, barge-in).
+  - RA1/TR1/VC1 (agent): `read_myself.py`, `register.py`, `your_voice.py`, `routes_voiceroom.py`; desk tools in `features/reading/`. Narration calls send `X-User` so a chosen cloned voice narrates.
+  - PE7: `A11yRoot` in `main.tsx` (reader is outside Shell); less motion via MotionConfig; voice navigation turns on the magic word; listen-first; screen-reader page announcements; captions only when listening language differs from the book.
+- **Result:** checked in Chrome: feed, covers, library brain, talk with quiz-back (question spoken; judge correctly used ch 6's "four dances"), call screen opens. Not tested: real mic (call, read aloud yourself, voice clone), register dial UI, cloned narration in the reader (agent saw 130 s for one page).
+- **Dead end:** a11y settings never applied in the reader because it isn't under Shell; fixed with a root wrapper.
+- **Next:** mic tests by a human, docs/DEMO, then deploy.
+
+## 2026-12-27 17:00 IST | Saarthak | Sid's pitfalls (sid/ui LIVING_BOOK_UI.md) fixed on saarthak/ideas
+- **Did:**
+  - A1 fast start: `POST /books/{id}/cast-audio/stream` (ndjson), `lib/api.ts streamCast`, `VoiceQueue.begin/append/close`. First sound 1.5 s on an unvoiced page (was ~20 s).
+  - A3 sentence clips (dialogue per sentence, narration up to 2) + sentence glow in `Leaf.tsx` (`readingSentences`).
+  - A2 gender checked against titles/pronouns (Jane was male, now female); `GET/POST /books/{id}/voices`, `/voices/sample`; `reader/VoiceSwap.tsx` on the person card and in Settings.
+  - A4 pause/resume in place (`VoiceQueue.pause/resume`), A6 "Full cast unavailable" note.
+  - B1 illustration plates hidden; B2 chapter titles cleaned at ingest + `scripts/fix_chapter_titles.py` (90 titles fixed in Mongo); B3 onboarding device flag; B4 ingest skips contents pages (stored Meditations unchanged, re-upload to get it); B5 opening card dedupe; B6 lazy routes + lazy tools (main JS 1.06 MB -> 660 KB); L2 light-mode contrast (index.css).
+- **Result:** checked in Chrome: stream 1.5 s, sentence glow, pause/resume, voice swap list + samples, lazy tool opens, light reader readable.
+- **Known:** Brain has "Elizabeth" and "Elizabeth Bennet" as two people (two voices). A3 short translated bits ("he replied,") may read oddly in Hindi. Person card can run off the bottom on low names (page scroll fixes it). Command line Enter sent "tone dial" to Ask instead of opening the tool.
+- **Next:** Sid's look on sid/ui (updated with main) for comparison.

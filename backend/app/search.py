@@ -82,7 +82,7 @@ def _save_vecs(book_id: str) -> None:
     from app import store
 
     vecs = _VECS.get(book_id, {})
-    data = {str(pos): base64.b64encode(array("f", v).tobytes()).decode("ascii") for pos, v in vecs.items()}
+    data = {str(pos): base64.b64encode(array("f", v).tobytes()).decode("ascii") for pos, v in list(vecs.items())}
     store.write_sidecar(book_id, "vec", data)
 
 
@@ -97,6 +97,28 @@ def _vectors(book: dict, docs: list[dict]) -> dict[int, list[float]]:
             vecs[d["position"]] = v
         _save_vecs(book["id"])
     return vecs
+
+
+MAX_INLINE_EMBED = 96  # more than this is embedded in the background; the request ranks by keywords
+_embedding: set[str] = set()
+
+
+def _embed_later(book: dict, docs: list[dict]) -> None:
+    import threading
+
+    if book["id"] in _embedding:
+        return
+    _embedding.add(book["id"])
+
+    def run() -> None:
+        try:
+            _vectors(book, docs)
+        except Exception:
+            pass  # keyword search still works
+        finally:
+            _embedding.discard(book["id"])
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def index_chapter(book: dict, chapter_index: int) -> None:
@@ -121,6 +143,10 @@ def search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
     try:
         from app.sarvam import client as sarvam
 
+        have = _load_vecs(book["id"])
+        if sum(d["position"] not in have for d in docs) > MAX_INLINE_EMBED:
+            _embed_later(book, docs)
+            raise LookupError("index still building")
         vecs = _vectors(book, docs)
         q = sarvam.embed([query], query=True)[0]
         sem = [sum(a * b for a, b in zip(q, vecs[d["position"]])) for d in docs]

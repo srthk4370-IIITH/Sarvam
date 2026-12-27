@@ -32,7 +32,19 @@ export function applyAccessibility(a: Accessibility | null | undefined) {
   el.style.setProperty("--a11y-scale", String(scale));
   el.style.setProperty("--a11y-ui", String(1 + (scale - 1) / 3));
   el.style.setProperty("--a11y-line", String(a.line_spacing));
+  // voice navigation turns the "Saathi" magic word on (and off) when it changes
+  const prev = local.get<Accessibility | null>("a11y", null);
+  if (prev && prev.voice_navigation !== a.voice_navigation) {
+    local.set("magicWord", a.voice_navigation);
+    dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "magicWord", value: a.voice_navigation } }));
+  }
   local.set("a11y", a);
+  dispatchEvent(new CustomEvent("bb:a11y", { detail: a }));
+}
+
+/** Read the saved settings anywhere (the profile may not have loaded yet). */
+export function a11y(): Partial<Accessibility> {
+  return local.get<Accessibility | null>("a11y", null) ?? {};
 }
 
 // Re-apply what was chosen last time, before the profile has loaded.

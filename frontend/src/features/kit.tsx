@@ -121,7 +121,7 @@ export function Slider({ value, min = 0, max = 10, step = 1, onChange, label }: 
   return (
     <label className="flex items-center gap-3">
       {label && <span className="readout w-24 shrink-0">{label}</span>}
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="flex-1 accent-[#e26478]" />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="flex-1 accent-[var(--maroon-3)]" />
       <span className="w-8 text-right font-mono text-sm text-ivory">{value}</span>
     </label>
   );
