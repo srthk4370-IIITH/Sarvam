@@ -1,3 +1,4 @@
+import { guestId } from "@/lib/api-you";
 /**
  * Client for the general reading tools (PRD 7.1, 7.2, 7.9): backend/app/routes_reading.py.
  * Every call throws ApiError (with the HTTP status) so the UI can show 402 / 502 plainly.
@@ -457,7 +458,7 @@ export const readingApi = {
   chooseNarrator: (bookId: string, language: string, voice: string) =>
     request<{ language: string; voice: string }>(`/books/${bookId}/narrator`, post({ language, voice })),
   narrate: (bookId: string, chapter: number, page: number, language: string, pace = 1) =>
-    request<Narration>(`/books/${bookId}/narrate`, post({ chapter, page, language, pace })),
+    request<Narration>(`/books/${bookId}/narrate`, { ...post({ chapter, page, language, pace }), headers: { "Content-Type": "application/json", "X-User": guestId() } }),
   codeswitch: (bookId: string, chapter: number, page: number, level: 20 | 60 | 100, language: string) =>
     request<CodeSwitchPage>(`/books/${bookId}/codeswitch?${q({ chapter, page, level, language })}`),
   askIn: (bookId: string, question: string, position: number, helpLevel: string, language: string) =>

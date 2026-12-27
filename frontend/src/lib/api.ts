@@ -50,6 +50,14 @@ export function errorText(e: unknown, fallback = "Something went wrong."): strin
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
+function withUser(init: RequestInit): RequestInit {
+  let id = "local";
+  try {
+    id = localStorage.getItem("bb:guest-id") ?? "local";
+  } catch {}
+  return { ...init, headers: { ...(init.headers as Record<string, string>), "X-User": id } };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -209,7 +217,8 @@ export const companionApi = {
   },
 
   castAudio: (id: string, chapter: number, page: number, language: string) =>
-    request<{ clips: CastClip[] }>(`/books/${id}/cast-audio`, json({ chapter, page, language })),
+    // X-User: the server uses the reader's own cloned voice as narrator if they chose it (VC1)
+    request<{ clips: CastClip[] }>(`/books/${id}/cast-audio`, withUser(json({ chapter, page, language }))),
 
   traits: (id: string, chapter: number) => request<Traits>(`/books/${id}/traits?chapter=${chapter}`),
   genre: (id: string) => request<Record<string, unknown>>(`/books/${id}/genre`),

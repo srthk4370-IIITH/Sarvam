@@ -4,6 +4,7 @@
 - Beta deploy (Fly + Vercel) before 21:00 27 Dec; then FY1, LC1, CR1, MM1, V2, AN1.
 
 ## Done
+- 2026-12-27: FY1 feed, LC1 covers, CR1 memory + teach-back, V2 call, RA1/TR1/VC1, G5 library brain, PE7 accessibility.
 - 2026-12-27: R3 reader model, R6 Mongo + Neo4j live, V1 voice agent, IM1-IM5, SC1 score, SC2 narrators.
 - 2026-12-27: Pass 1 (84 features ported + registry), R1 living page, Brain as acts + thread board, R2 page engine (wisps, prefetch, mood narration).
 - 2026-12-27: Rewrote the frontend from scratch (Vite + React): reading room, moments, dossiers, flying envelope, command line, Book Brain with time scrubber.

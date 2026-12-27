@@ -149,3 +149,14 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Dead end:** Mongo "bad auth" was a stale password in `.env`; fixed after reset. Chrome tool key presses don't reach the page; JS-dispatched keys do.
 - **Not tested:** real mic audio into `/agent/voice`, magic word in a real room, Hindi speech, auto page turn at the end of a page's audio.
 - **Next:** beta deploy (Fly + Vercel), then FY1, LC1, CR1, MM1, V2, AN1.
+
+## 2026-12-27 17:30 IST | Saarthak | Feed, covers, memory, call, Sarvam extras, library brain, accessibility
+- **Did:**
+  - FY1 `pages/Feed.tsx` on Today (server `feed.py`, `GET /feed`): character posts (like/reply/call), answered pins, sealed/opened guesses, quotes, recall, episode.
+  - LC1 `ui/Cover.tsx` living covers (reader saves `cover:<id>`). G5 `pages/LibraryBrain.tsx`.
+  - CR1 `talk_memory.py`, `routes_talk.py`; `reader/Call.tsx` `Remembers` (memories + "let them quiz you"). V2 `POST /books/{id}/call`, `CallScreen` (hold Space/button, barge-in).
+  - RA1/TR1/VC1 (agent): `read_myself.py`, `register.py`, `your_voice.py`, `routes_voiceroom.py`; desk tools in `features/reading/`. Narration calls send `X-User` so a chosen cloned voice narrates.
+  - PE7: `A11yRoot` in `main.tsx` (reader is outside Shell); less motion via MotionConfig; voice navigation turns on the magic word; listen-first; screen-reader page announcements; captions only when listening language differs from the book.
+- **Result:** checked in Chrome: feed, covers, library brain, talk with quiz-back (question spoken; judge correctly used ch 6's "four dances"), call screen opens. Not tested: real mic (call, read aloud yourself, voice clone), register dial UI, cloned narration in the reader (agent saw 130 s for one page).
+- **Dead end:** a11y settings never applied in the reader because it isn't under Shell; fixed with a root wrapper.
+- **Next:** mic tests by a human, docs/DEMO, then deploy.

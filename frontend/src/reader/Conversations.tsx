@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Feather, Lock, Volume2, X } from "lucide-react";
+import { ArrowUp, Feather, Lock, Phone, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, companionApi, errorText, type AskResponse, type ChatTurn, type HelpLevel } from "@/lib/api";
 import { VoiceQueue as Voices } from "@/lib/sound";
@@ -12,6 +12,7 @@ import { Cameo, initial, shortName } from "./People";
 import { GuessFirstFork } from "@/features/reading";
 import { Adapted } from "@/ui/Adapted";
 import { PinHead } from "./Pins";
+import { Remembers } from "./Call";
 
 /** The newest words arrive one by one, out of a soft blur. */
 function Typed({ text }: { text: string }) {
@@ -247,7 +248,7 @@ type Line = ChatTurn & { audios?: string[]; refused?: boolean; error?: boolean }
 export type StagePerson = { name: string; about?: string; first_chapter?: number; bonds?: { name: string; label: string }[] };
 
 /** A portrait that breathes, and ripples outward while the person speaks. */
-function Portrait({ name, speaking, thinking }: { name: string; speaking: boolean; thinking: boolean }) {
+export function Portrait({ name, speaking, thinking }: { name: string; speaking: boolean; thinking: boolean }) {
   return (
     <div className="relative grid h-56 w-56 place-items-center">
       {[0, 1, 2].map((k) => (
@@ -300,6 +301,7 @@ export function TalkStage({
   speaking,
   curiosities = [],
   favourites = [],
+  onCall,
 }: {
   who: string | null;
   people: StagePerson[];
@@ -312,6 +314,7 @@ export function TalkStage({
   speaking: boolean;
   curiosities?: string[];
   favourites?: string[];
+  onCall?: (who: string) => void;
 }) {
   const [chats, setChats] = useState<Record<string, Line[]>>({});
   const [text, setText] = useState("");
@@ -384,6 +387,11 @@ export function TalkStage({
               <div className="truncate font-serif text-2xl text-ivory">{who}</div>
               <div className="readout text-[9px]">{speaking ? <span className="text-maroon-3">◉ SPEAKING</span> : busy ? "THINKING…" : "STEPPED INTO YOUR MARGIN · KNOWS ONLY WHAT YOU'VE READ"}</div>
             </div>
+            {onCall && (
+              <button onClick={() => onCall(who)} className="grid h-7 w-7 place-items-center rounded-full bg-maroon text-ivory hover:bg-maroon-2" title={`Call ${short}`} aria-label={`Call ${who}`}>
+                <Phone size={12} />
+              </button>
+            )}
             <button onClick={() => setStage(true)} className="readout rounded-full border border-line-2 px-2.5 py-1 text-[9px] hover:text-ivory" title="Open the full stage">
               FULL STAGE
             </button>
@@ -392,6 +400,7 @@ export function TalkStage({
             </button>
           </div>
           <div className="scroll-thin min-h-0 flex-1 space-y-5 overflow-y-auto py-4 pr-2">
+            <Remembers bookId={bookId} who={who} position={position} language={language} voice={voice} />
             {!lines.length && (
               <div className="flex flex-col items-start gap-2">
                 <div className="readout mb-1">{yours.length ? "FROM WHAT YOU'VE BEEN WONDERING" : "START WITH"}</div>
@@ -476,7 +485,13 @@ export function TalkStage({
                 <Portrait name={who} speaking={speaking} thinking={busy} />
                 <h2 className="chrome mt-12 text-center font-serif text-4xl leading-tight">{who}</h2>
                 <div className="readout mt-2 text-center">{speaking ? <span className="text-maroon-3">◉ SPEAKING</span> : busy ? "THINKING…" : `KNOWS UP TO WHERE YOU ARE${person?.first_chapter != null ? ` · MET CH ${person.first_chapter}` : ""}`}</div>
+                {onCall && (
+                  <button onClick={() => onCall(who)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-maroon px-4 py-2 text-sm text-ivory hover:bg-maroon-2">
+                    <Phone size={14} /> Call {short}
+                  </button>
+                )}
                 {person?.about && <p className="mt-5 text-center font-serif text-[15px] leading-relaxed text-ivory-3">{person.about}</p>}
+                <div className="mt-5 w-full"><Remembers bookId={bookId} who={who} position={position} language={language} voice={voice} /></div>
                 {!!person?.bonds?.length && (
                   <div className="mt-5 w-full space-y-1.5">
                     {person.bonds.slice(0, 4).map((b) => (

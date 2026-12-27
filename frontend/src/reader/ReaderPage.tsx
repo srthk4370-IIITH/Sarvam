@@ -38,6 +38,7 @@ import { PresenceCard } from "./People";
 import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
+import { CallScreen } from "./Call";
 import { a11y } from "@/features/you/a11y";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
@@ -109,6 +110,7 @@ export function ReaderPage() {
   const [askOpen, setAskOpen] = useState(false);
   const [askSeed, setAskSeed] = useState<{ q: string; n: number } | null>(null);
   const [talk, setTalk] = useState<{ who: string | null } | null>(null);
+  const [calling, setCalling] = useState<string | null>(null);
   const [sealOpen, setSealOpen] = useState(false);
   const [ponderOpen, setPonderOpen] = useState(false);
   const [awake, setAwake] = useState(true);
@@ -160,6 +162,8 @@ export function ReaderPage() {
         else setAt({ chapter: b.toc.length > 1 ? 1 : 0, page: 0 });
         const t = params.get("talk");
         if (t) setTalk({ who: t });
+        const c = params.get("call");
+        if (c) setCalling(c);
       })
       .catch((e) => setFatal(errorText(e, "Couldn't open this book.")));
   }, [id, params]);
@@ -1052,7 +1056,7 @@ export function ReaderPage() {
         </span>
       </motion.button>
 
-      {!askOpen && !talk && <VoiceAgent className="bottom-24 right-6" />}
+      {!askOpen && !talk && !calling && <VoiceAgent className="bottom-24 right-6" />}
       {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
       {speaking && book && language.slice(0, 2) !== (book.language ?? "en").slice(0, 2) && clips.current?.[clipIdx] && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 mx-auto w-fit max-w-[min(760px,92vw)] rounded-xl bg-black/80 px-5 py-3 text-center backdrop-blur">
@@ -1156,7 +1160,13 @@ export function ReaderPage() {
       <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
+      <CallScreen who={calling} bookId={id} position={position} language={language} voice={voice} speaking={speaking} onEnd={() => setCalling(null)} />
       <TalkStage
+        onCall={(w) => {
+          setTalk(null);
+          voice.stop();
+          setCalling(w);
+        }}
         who={talk?.who ?? null}
         people={talk ? stagePeople : []}
         curiosities={profile?.open_curiosities ?? []}
