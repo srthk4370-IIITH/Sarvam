@@ -357,6 +357,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | M4 | Fair-play check (mystery) | P2 | L | "3 clues pointed here, you pinned 2" | Competence |
 | RD1 | Relationship map (romance) | P1 | R | Uses F10 | Visual memory |
 | RD2 | Relationship weather (romance) | P2 | R+L | Sun/cloud/storm per link; forecasts as envelopes | Pretesting |
+| RD3 | First impressions (all fiction) | P1 | L | At a character's first scenes, tap one word for them; at a turning point the presence card shows your old word beside now ("you said *proud*. Still?") | Self-reference, hypercorrection |
 | C1-C2 | Old words inline, historical background (classics) | P1 | R | Tap for meaning; era context labelled | Flow, elaboration |
 | C3 | Then-and-now converter (classics) | P1 | R | "Four annas ≈ ₹X today" | Self-reference |
 | C4 | Author's world card (classics) | P2 | R | The author's own era, labelled | Elaboration |
@@ -394,6 +395,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | A3 | Teach the curious kid | P2 | L | Explain to a persona; one follow-up on what you missed | Self-explanation |
 | A4 | Confusion pin | P1 | L | "??" on a paragraph; comes back later, often resolved | Desirable difficulty |
 | A5 | Exam mode | P2 | L | Spacing planned back from a test date | Spacing |
+| A6 | Shaky map | P1 | L | In the Brain tab a concept glows steadily only once you have explained or used it after a delay; read-but-untested flickers; confident misses are marked. Growth, never a score | Metacomprehension, delayed self-test |
 
 ### 7.7 Ideas, philosophy, essays
 | ID | Feature | Tier | Type | What it does | Principle |
@@ -402,6 +404,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | I2 | Debate the author + mind-shift meter | P1 | L | Agreement 0-10 before/after; your view's line over the book | Self-reference |
 | I3 | Steelman me | P2 | L | Strongest author-side case from the book; you rebut | Elaboration |
 | I4 | Thinkers' table | P2 | L | A thinker from another book you read answers this author | Relatedness |
+| I5 | The other voice | P1 | R+L | Passages voicing the opponent get a second voice and a side-lit margin; on the first few: "Who is speaking: the author or the one they will answer?" | Pretesting, signalling |
 
 ### 7.8 Poetry and plays
 | ID | Feature | Tier | Type | What it does | Principle |
@@ -409,6 +412,12 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | P1 | Line meanings, expressive recital, voice per role, read one role yourself | P1 | R | As named | Transportation |
 | P2 | Many readings of a line | P1 | R | Several interpretations; pick or add your own | Autonomy |
 | P3 | The line that hit you | P2 | L | Your anthology; a "morning line" in Today | Self-reference |
+
+### 7.8a Indian epics and mythology
+| ID | Feature | Tier | Type | What it does | Principle |
+| --- | --- | --- | --- | --- | --- |
+| EP1 | Who is telling this | P1 | R | A thin nested thread shows the frame (narrator inside narrator); the narrator's voice shifts per layer | Structure signalling |
+| EP2 | The way I heard it | P1 | L | Before a famous episode, optionally say how you know it (voice, any language); afterwards see where *this* telling differs, comparing only your words with this text. Never invents other tellings or ranks them; respectful tone | Self-reference, prediction error |
 
 ### 7.9 During reading
 | ID | Feature | Tier | Type | What it does | Principle |
@@ -639,3 +648,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Texture of tryfarsight.space with Sutra only where meaningful; new Today; UI psychology | Saarthak wants Farsight's feel and texture (not its UI); the thread was forced everywhere; the old Today page didn't make sense; UI needed its own evidence base | 6.3 rewritten; Today = "your next sitting" (time-boxed, composed session ending on a knot or cliff); `ui-psychology.md` added (aesthetic-usability, isolation effect, Hick, labor illusion, positive polarity, peak-end, implementation intentions) |
 | 2026-12-27 | Saarthak | Open questions settled: night ink always; wrap-up after 10+ min; farewell card optional; curated sources for S2; magic word with a settings toggle; read-along glow with timing choice; hybrid spines; Brain extras pre-built on import; Mongo + Neo4j before the demo | ~30 open questions waited in team/saarthak.md | Answers recorded here and in team/saarthak.md; team-level items moved to vote.md (non-binding) |
 | 2026-12-27 | Saarthak | Living page (6.4) + strict roadmap R1-R8; soundscape on by default; ambient light behind the page allowed | Features worked but their benefit wasn't felt: Brain unseen, talk hidden, reader page mundane | Calm-technology layers (light, sound, living names, presence rail, wisps, pondering stops, Brain tab), a reader model steering every feature, roadmap followed strictly |
+| 2026-12-27 | Saarthak | R5 genre pieces: RD3 First impressions, A6 Shaky map, I5 The other voice, EP1-2 epics; Mongo Atlas + Neo4j Aura free tiers | Research (research/living-page.md) found these missing pieces fit existing parts; mystery, biography, self-help need nothing new | Built on Brain, presence card, Brain tab, voice cast, pondering stops; databases hosted so Fly deploy works |
