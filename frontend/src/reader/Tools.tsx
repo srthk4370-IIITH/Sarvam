@@ -256,6 +256,12 @@ export const DockIcons = { Headphones, Square, MessageCircleQuestion, MessagesSq
 
 const GROUPS = { understand: "Understand", play: "Play", remember: "Remember", share: "Share", more: "More" } as const;
 
+// an unknown group must not make a tool vanish
+function groupOf(d: FeatureDef): keyof typeof GROUPS {
+  const g = (d as { group?: string }).group;
+  return g && g in GROUPS ? (g as keyof typeof GROUPS) : "more";
+}
+
 export function Desk({
   open,
   onClose,
@@ -301,7 +307,7 @@ export function Desk({
   const others = tools.map((t) => t.def).filter((d) => !picks.some((p) => p.def.id === d.id));
   const grouped = simple
     ? [["more", others] as const]
-    : (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((g) => [g, others.filter((d) => ((d as { group?: string }).group ?? "more") === g)] as const);
+    : (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((g) => [g, others.filter((d) => groupOf(d) === g)] as const);
   const row = (def: FeatureDef, why: string, picked: boolean) => (
     <button
       key={def.id}

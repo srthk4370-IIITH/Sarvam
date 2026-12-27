@@ -51,8 +51,9 @@ function mediaSession() {
 }
 if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
   const command = (cmd: string) => () => dispatchEvent(new CustomEvent("bb:reader-command", { detail: { cmd } }));
-  navigator.mediaSession.setActionHandler("play", () => queue.resume());
-  navigator.mediaSession.setActionHandler("pause", () => queue.pause());
+  // a press on the lock screen means the listener is awake
+  navigator.mediaSession.setActionHandler("play", () => (awake(), queue.resume()));
+  navigator.mediaSession.setActionHandler("pause", () => (awake(), queue.pause()));
   navigator.mediaSession.setActionHandler("nexttrack", command("next"));
   navigator.mediaSession.setActionHandler("previoustrack", command("back"));
 }
@@ -60,10 +61,13 @@ if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
 // ---------- fell asleep listening ----------
 let position = 0;
 let awakeAt = { position: 0, time: Date.now() };
-let timer: ReturnType<typeof setInterval> | null = null;
+let timer: ReturnType<typeof setInterval> | null = null; // one for the app's life, idle while silent
 let giveUp: ReturnType<typeof setTimeout> | null = null;
 
+// set when the sleep check gave up: nothing may restart listening by itself until the reader is back
+let slept = false;
 function awake() {
+  slept = false;
   awakeAt = { position, time: Date.now() };
   if (giveUp) clearTimeout(giveUp);
   giveUp = null;
@@ -72,12 +76,15 @@ function awake() {
 }
 if (typeof window !== "undefined") for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(e, awake, { passive: true });
 
+let quietSince = 0;
 function watch(playing: boolean) {
   if (!playing) {
-    if (timer) clearInterval(timer);
-    timer = null;
+    quietSince ||= Date.now();
     return;
   }
+  // only a real break starts the clock again, not the gap between two pages
+  if (quietSince && Date.now() - quietSince > 120_000) awakeAt = { position, time: Date.now() };
+  quietSince = 0;
   if (timer) return;
   awakeAt = { position, time: Date.now() };
   timer = setInterval(() => {
@@ -97,6 +104,7 @@ function fadeOut() {
     queue.setVolume(v);
     if (v > 0) return;
     clearInterval(step);
+    slept = true;
     queue.pause();
     queue.setVolume(1);
     if (state.meta.bookId) local.set("drifted", { bookId: state.meta.bookId, position: awakeAt.position, at: Date.now() } satisfies Drifted);
@@ -138,9 +146,7 @@ export const player = {
     const language = opts.language ?? "en-IN";
     try {
       const r = await api.readAloud(text, language, opts.sourceLanguage ?? language, 1);
-      // the spoken words are only known when they are the words we sent
-      const same = language === (opts.sourceLanguage ?? language) && r.audios.length === 1;
-      player.playClips(r.audios.map((audio) => ({ audio, speaker: opts.speaker ?? "narrator", text: same ? text : "" })), opts);
+      player.playClips(r.audios.map((audio) => ({ audio, speaker: opts.speaker ?? "narrator", text: r.text })), opts);
     } finally {
       player.preparing(false);
     }
@@ -171,9 +177,20 @@ export const player = {
     position = p;
   },
   awake,
+  get slept() {
+    return slept;
+  },
 };
 
 state.speed = local.get<number>("narration-speed", 1);
+// speed changed elsewhere in the app (settings)
+if (typeof window !== "undefined")
+  addEventListener("bb:prefs", () => {
+    const speed = local.get<number>("narration-speed", 1);
+    if (speed === state.speed) return;
+    queue.refreshSpeed();
+    set({ speed });
+  });
 
 export function usePlayer(): PlayerState {
   return useSyncExternalStore(player.subscribe, () => state);

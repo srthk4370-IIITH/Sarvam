@@ -15,7 +15,7 @@ import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
 import { moment as playMoment } from "@/lib/sound";
 import { NowPlayingBar, player, usePlayer, type Drifted } from "@/player";
-import { toggleFavourite } from "@/foryou/favStore";
+import { toggleFavourite, useFavourites } from "@/foryou/favStore";
 import { BottomBar } from "./bar/BottomBar";
 import { AaMenu } from "./bar/AaMenu";
 import { bookStyle, READING, usePref, type ReadingPrefs } from "./bar/prefs";
@@ -76,6 +76,7 @@ export function ReaderPage() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const moments = useMoments();
+  const favourites = useFavourites();
 
   const [book, setBook] = useState<BookContents | null>(null);
   const [fatal, setFatal] = useState("");
@@ -143,7 +144,7 @@ export function ReaderPage() {
     });
     // IM3: listening follows the book: at the end of the page's audio, the page turns and reading goes on
     voice.onEnd = () => {
-      if (following.current && player.clips.length) autoTurn.current?.();
+      if (following.current && !player.slept && player.clips.length) autoTurn.current?.();
     };
     // back in a book that is still being read aloud: pages keep turning with it
     if (player.state.playing && player.state.meta.bookId === id && player.state.meta.pageKey) following.current = true;
@@ -530,7 +531,7 @@ export function ReaderPage() {
       }
       const text = page.passages.map((p) => p.sentences.join(" ")).join("\n\n");
       const r = await api.readAloud(text, language, book.language, 1);
-      player.playClips(r.audios.map((audio) => ({ audio, speaker: "narrator" })), meta);
+      player.playClips(r.audios.map((audio) => ({ audio, speaker: "narrator", text: r.text })), meta);
     } catch (e) {
       moments.push({ id: `err:${Date.now()}`, kicker: "VOICE · UNAVAILABLE", line: errorText(e, "Couldn't read this page aloud.") });
     } finally {
@@ -593,6 +594,9 @@ export function ReaderPage() {
   };
   const lineActions = {
     keep: (p: Picked) => {
+      // Keep only ever adds: toggling would drop a line that is already kept
+      if (favourites.items?.some((f) => f.kind === "line" && f.ref === `${id}:${p.position}`))
+        return void moments.push({ id: `kept:${p.position}`, kicker: "KEPT", line: "Already in your favourites.", ms: 2500 });
       moments.push({ id: `kept:${p.position}`, kicker: "KEPT", line: "This line is in your favourites.", ms: 2500 });
       // toggleFavourite shows the heart at once and rolls back by itself
       toggleFavourite({ kind: "line", ref: `${id}:${p.position}`, book_id: id, work_id: book ? workIdFor(book) : undefined, chapter: chapterAt(p.position), text: p.text.split(/\s+/).slice(0, 25).join(" "), title: book?.title }).catch(failed("KEEP"));
@@ -604,6 +608,7 @@ export function ReaderPage() {
       fictionApi
         .word(id, word, p.position, language)
         .then((d) => fictionApi.addWord(id, word, d.meaning, d.sentence, p.position))
+        .then(() => moments.push({ id: `word-ok:${word}`, kicker: "WORD BANK", line: `“${word}” is in your word bank.`, ms: 2500 }))
         .catch(failed("KEEP WORD"));
     },
     voiceNote: (p: Picked) => void openTool("voice_notes", p),
@@ -748,7 +753,7 @@ export function ReaderPage() {
   useEffect(() => {
     if (!page || !listenNext.current) return;
     listenNext.current = false;
-    const t = setTimeout(() => following.current && void listen(), 700); // a breath between pages
+    const t = setTimeout(() => following.current && !player.slept && void listen(), 700); // a breath between pages
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
@@ -1028,7 +1033,7 @@ export function ReaderPage() {
         aaOpen={aaOpen}
         big={kids}
       />
-      <AaMenu open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
+      <AaMenu open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && genre === "academic" && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
       <NowPlayingBar />
       {/* MOUNT: MomentsLayer bookId chapter page position genre subgenre pageIndex rightPanelOpen onOpenTool={openTool} onJump={jumpTo} */}
       {/* MOUNT: BrainReveal bookId position open onClose */}
@@ -1056,7 +1061,7 @@ export function ReaderPage() {
       <FeatureSheet
         def={tool?.def ?? null}
         onClose={() => setTool(null)}
-        props={{ bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, selection: tool?.selection }}
+        props={{ bookId: id, book, position: tool?.def.id === "voice_notes" && tool.selection ? tool.selection.position : position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, selection: tool?.selection }}
       />
       <Panel open={settingsOpen} onClose={() => setSettingsOpen(false)} kicker="settings · this book and you" title="Make it yours" width="min(480px, 100vw)">
         {SettingsSheet && (

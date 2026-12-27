@@ -15,9 +15,14 @@ export function writePref(key: string, value: unknown) {
 
 /** A stored pref that follows 'bb:prefs' from anywhere in the app. */
 export function usePref<T>(key: string, fallback: T): [T, (v: T) => void] {
-  const [v, setV] = useState<T>(() => local.get(key, fallback));
+  // a partly saved object keeps the defaults for what it leaves out
+  const read = (): T => {
+    const s = local.get(key, fallback);
+    return typeof fallback === "object" ? { ...fallback, ...s } : s;
+  };
+  const [v, setV] = useState<T>(read);
   useEffect(() => {
-    const on = () => setV(local.get(key, fallback));
+    const on = () => setV(read());
     addEventListener("bb:prefs", on);
     return () => removeEventListener("bb:prefs", on);
     // the fallback is a constant at every call site

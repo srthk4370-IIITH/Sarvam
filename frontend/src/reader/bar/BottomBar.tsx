@@ -39,20 +39,20 @@ export function BottomBar({
       <Item big={big} label={preparing ? "Preparing" : listening ? "Pause" : "Listen"} icon={listening ? <Pause size={big ? 26 : 19} /> : <Headphones size={big ? 26 : 19} />} onClick={onListen} active={listening} disabled={preparing} />
       <Item big={big} label="Ask" icon={<MessageCircleQuestion size={big ? 26 : 19} />} onClick={onAsk} />
       <Item big={big} label="Tools" icon={<Shapes size={big ? 26 : 19} />} onClick={onTools} active={toolsOpen} />
-      <Item big={big} label="Aa" icon={<Type size={big ? 26 : 19} />} onClick={onAa} active={aaOpen} />
+      <Item big={big} label="Aa" name="Aa: text and theme" icon={<Type size={big ? 26 : 19} />} onClick={onAa} active={aaOpen} />
       {/* MOUNT: BrainCounter bookId position chapter */}
       <Item big={big} label="Next page" hide icon={<ChevronRight size={big ? 28 : 20} />} onClick={onNext} disabled={!canNext} />
     </nav>
   );
 }
 
-function Item({ label, icon, onClick, disabled, active, hide, big }: { label: string; icon: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean; hide?: boolean; big?: boolean }) {
+function Item({ label, name, icon, onClick, disabled, active, hide, big }: { label: string; name?: string; icon: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean; hide?: boolean; big?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={label}
+      aria-label={name ?? label}
       aria-pressed={active}
       className={cx("flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-3 text-[11px] sm:flex-none sm:px-4", big ? "min-h-16 min-w-14" : "min-h-12 min-w-11", active ? "text-maroon-3" : "text-ivory-2 hover:bg-white/[0.06] hover:text-ivory", disabled && "opacity-30")}
     >
