@@ -9,10 +9,13 @@ features show, never what they are, and never adds book facts.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
-import uuid
+
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 
 from app import store, user_state
 from app.sarvam import client as sarvam
@@ -62,20 +65,32 @@ STOP = set("the a an and or of to in on at is are was were be been do does did w
 _lock = threading.RLock()
 log = logging.getLogger(__name__)
 
-# The user named on this request (X-User or Firebase token); None when the request names nobody.
+# The user named on this request (see app.you.identify); None when the request names nobody.
 _uid = user_state.uid_var
 
 
+def _public(method: str, path: str) -> bool:
+    return method == "OPTIONS" or (method in ("GET", "HEAD") and (
+        path in ("/health", "/languages", "/docs", "/openapi.json")
+        or path.startswith(("/i18n/", "/you/cards/"))))  # share cards are public by their code
+
+
 async def identify_reader(request, call_next):
-    """HTTP middleware: remember who is asking, so each reader sees only their own data (app.user_state)
-    and the under-18 gate applies to the right profile."""
+    """HTTP middleware: sign-in first. Turns away anyone not signed in, then remembers who is asking, so each
+    reader sees only their own data (app.user_state) and the under-18 gate applies to the right profile."""
     from app import you
 
-    try:
-        who = you.identify(request)
-        token = _uid.set(who["user_id"] if who["auth"] != "local" else None)
-    except Exception:  # an expired sign-in must not fall back to another reader's notes
-        token = _uid.set(f"anon-{uuid.uuid4().hex}")
+    uid = None
+    if not _public(request.method, request.url.path):
+        try:
+            uid = you.identify(request)["user_id"]
+        except HTTPException as e:  # this middleware sits outside CORS, so add its header by hand
+            origin = request.headers.get("origin", "")
+            allowed = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+            headers = ({"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+                       if origin and (origin in allowed or "*" in allowed) else None)
+            return JSONResponse({"detail": e.detail}, e.status_code, headers)
+    token = _uid.set(uid)
     try:
         return await call_next(request)
     finally:

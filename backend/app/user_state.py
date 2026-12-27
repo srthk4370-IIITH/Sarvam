@@ -36,7 +36,7 @@ USER_KEYS: dict[str, frozenset[str] | None] = {
                         "readings"}),
 }
 
-# The user named on this request (X-User or Firebase token); None when the request names nobody.
+# The user named on this request (see app.you.identify); None when the request names nobody.
 uid_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("reader_uid", default=None)
 
 

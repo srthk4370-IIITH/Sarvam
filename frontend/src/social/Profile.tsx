@@ -5,7 +5,7 @@ import { social, type Me, type MePatch, type ProfileView, type PublicLine } from
 import { Button, Ink, Panel, cx, useNote } from "@/ui/kit";
 import { firebaseOn, signOutNow } from "./auth";
 import { Avatar, Oops, PageHead, SafetyMenu, Sealed, inputCls, useAct, useFetch, useMe } from "./common";
-import { HandleForm, SignIn } from "./HandleHost";
+import { HandleForm } from "./HandleHost";
 import { PostCard } from "./posts";
 import { SpoilerSettings } from "./Spoilers";
 
@@ -233,7 +233,7 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
         <div className="kicker mb-2">Spoiler wall</div>
         <SpoilerSettings />
       </div>
-      <div className="border-t border-line pt-4">{firebaseOn && me.signed_in ? <Button type="button" onClick={() => void signOutNow().then(() => dispatchEvent(new Event("bb:me")))}>Sign out</Button> : <SignIn />}</div>
+      <div className="border-t border-line pt-4">{firebaseOn && me.signed_in ? <Button type="button" onClick={() => void signOutNow().then(() => dispatchEvent(new Event("bb:me")))}>Sign out</Button> : null}</div>
     </form>
   );
 }

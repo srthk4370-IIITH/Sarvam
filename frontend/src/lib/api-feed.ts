@@ -1,6 +1,6 @@
 import { API } from "@/lib/api";
 import { ApiError } from "@/lib/api";
-import { call, guestId, send } from "@/lib/api-you";
+import { call, send } from "@/lib/api-you";
 
 /** FY1 For-you feed, CR1 characters remember you, V2 call a character. */
 type Base = { id: string; book_id: string | null; book_title: string | null; at: number };
@@ -36,7 +36,7 @@ export const feedApi = {
     f.append("position", String(position));
     f.append("language", language);
     f.append("history", JSON.stringify(history));
-    const r = await fetch(`${API}/books/${bookId}/call`, { method: "POST", body: f, headers: { "X-User": guestId() } }).catch(() => null);
+    const r = await fetch(`${API}/books/${bookId}/call`, { method: "POST", body: f }).catch(() => null);
     if (!r) throw new ApiError("Can't reach the server.", 0);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(typeof d.detail === "string" ? d.detail : `Call failed (${r.status}).`, r.status);

@@ -19,6 +19,7 @@ from app.social import (books, chats, clubs, favourites, friends, lines, profile
 router = APIRouter()
 router.include_router(ws.router)
 User = Depends(you.user_id)
+Verified = [Depends(you.require_verified)]  # anything other readers will see
 
 
 # ---------- profile ----------
@@ -31,6 +32,8 @@ def get_me(request: Request) -> dict:
 
 @router.patch("/social/me")
 def patch_me(body: dict[str, Any], request: Request) -> dict:
+    if set(body) - {"handle"}:  # a handle is picked right after sign-in; anything published needs a verified email
+        you.require_verified(request)
     profiles.patch(you.identify(request)["user_id"], body)
     return get_me(request)
 
@@ -66,12 +69,12 @@ class Report(BaseModel):
     reason: str = ""
 
 
-@router.post("/social/friends/request")
+@router.post("/social/friends/request", dependencies=Verified)
 def friend_request(body: Handle, uid: str = User) -> dict:
     return {"status": friends.request(uid, body.handle)}
 
 
-@router.post("/social/friends/respond")
+@router.post("/social/friends/respond", dependencies=Verified)
 def friend_respond(body: Respond, uid: str = User) -> dict:
     return {"status": friends.respond(uid, body.handle, body.accept)}
 
@@ -87,12 +90,12 @@ def friend_list(uid: str = User) -> dict:
     return friends.listing(uid)
 
 
-@router.post("/social/invite")
+@router.post("/social/invite", dependencies=Verified)
 def invite(uid: str = User) -> dict:
     return friends.invite(uid)
 
 
-@router.post("/social/invite/{code}/accept")
+@router.post("/social/invite/{code}/accept", dependencies=Verified)
 def accept_invite(code: str, uid: str = User) -> dict:
     return {"friend": friends.accept_invite(uid, code)}
 
@@ -205,7 +208,7 @@ def chat_list(uid: str = User) -> dict:
     return chats.listing(uid)
 
 
-@router.post("/social/chats/dm")
+@router.post("/social/chats/dm", dependencies=Verified)
 def chat_dm(body: Handle, uid: str = User) -> dict:
     return chats.open_dm(uid, body.handle)
 
@@ -215,7 +218,7 @@ def messages(chat_id: str, before: str | None = None, limit: int = 50, uid: str 
     return {"messages": chats.history(uid, chat_id, before, limit)}
 
 
-@router.post("/social/chats/{chat_id}/messages")
+@router.post("/social/chats/{chat_id}/messages", dependencies=Verified)
 async def send_message(chat_id: str, request: Request) -> dict:
     uid = await run_in_threadpool(you.user_id, request)
     data, audio = await _body(request)
@@ -232,12 +235,41 @@ def read(chat_id: str, uid: str = User) -> dict:
     return {"ok": True}
 
 
+def _unsealed_by(uid: str, item_id: str) -> bool:
+    return bool(db.find("unseals", {"by": uid, "item": item_id}))
+
+
+def _may_hear(uid: str, audio_id: str) -> bool:
+    """A member of the chat it was sent in, or a reader who can see the line or post and isn't sealed from it."""
+    shared = db.find("messages", {"audio_id": audio_id})
+    shared += [m for t in db.find("translations", {"audio_id": audio_id}) if (m := db.get("messages", t["message_id"]))]
+    for m in shared:
+        chat = db.get("chats", m["chat_id"])
+        if chat and uid in chat["members"] and not friends.blocked(uid, m["author_id"]):
+            return True
+    for line in db.find("lines", {"audio_id": audio_id}):
+        if lines.visible_to(uid, line) and (not spoilers.is_sealed(uid, line["work_id"], line["chapter"], line["author_id"])
+                                            or _unsealed_by(uid, line["id"])):
+            return True
+    ref = db.get("post_audio", audio_id)
+    if ref:
+        from app.forum import store as forum
+
+        post = forum.get_item(ref["post_id"])
+        if post and not friends.blocked(uid, post["author_id"]) and (
+                not spoilers.is_sealed(uid, post["work_id"], post["chapter"], post["author_id"])
+                or _unsealed_by(uid, post["id"])):
+            return True
+    return False
+
+
 @router.get("/social/audio/{audio_id}")
-def audio(audio_id: str) -> Response:
-    # No identity check: <audio src> can't send headers. The id is random and only shown to unsealed readers.
+def audio(audio_id: str, uid: str = User) -> Response:
     hit = db.get_audio(audio_id)
     if not hit:
         raise HTTPException(404, "Recording not found.")
+    if not _may_hear(uid, audio_id):
+        raise HTTPException(403, "You can't play this recording.")
     return Response(hit[0], media_type=hit[1], headers={"Cache-Control": "private, max-age=86400",
                                                         "X-Content-Type-Options": "nosniff"})
 
@@ -258,7 +290,7 @@ class Line(BaseModel):
     chapter: int | None = None
 
 
-@router.post("/social/lines")
+@router.post("/social/lines", dependencies=Verified)
 async def send_line(request: Request) -> dict:
     uid = await run_in_threadpool(you.user_id, request)
     data, recording = await _body(request)
@@ -294,7 +326,7 @@ class ClubPatch(BaseModel):
     name: str | None = None
 
 
-@router.post("/social/clubs")
+@router.post("/social/clubs", dependencies=Verified)
 def club_create(body: Club, uid: str = User) -> dict:
     return clubs.create(uid, body.work_id, body.name, body.pace, body.invite)
 
@@ -304,13 +336,13 @@ def club(club_id: str, uid: str = User) -> dict:
     return clubs.get(uid, club_id)
 
 
-@router.post("/social/clubs/{club_id}/invite")
+@router.post("/social/clubs/{club_id}/invite", dependencies=Verified)
 def club_invite(club_id: str, body: Handle, uid: str = User) -> dict:
     clubs.invite(uid, club_id, body.handle)
     return {"ok": True}
 
 
-@router.post("/social/clubs/{club_id}/join")
+@router.post("/social/clubs/{club_id}/join", dependencies=Verified)
 def club_join(club_id: str, uid: str = User) -> dict:
     return clubs.join(uid, club_id)
 
@@ -321,7 +353,7 @@ def club_leave(club_id: str, uid: str = User) -> dict:
     return {"ok": True}
 
 
-@router.patch("/social/clubs/{club_id}")
+@router.patch("/social/clubs/{club_id}", dependencies=Verified)
 def club_patch(club_id: str, body: ClubPatch, uid: str = User) -> dict:
     return clubs.patch(uid, club_id, body.pace, body.name)
 

@@ -1,7 +1,6 @@
 import { Mic, Play, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { API, ApiError, errorText } from "@/lib/api";
-import { guestId } from "@/lib/api-you";
 import { Button, Empty, ErrorLine, Ink, Kicker, Loaded, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
 import { usePlayer } from "./lib";
@@ -11,7 +10,6 @@ type Status = { exists: boolean; use_as_narrator: boolean; consented_at: number 
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("X-User", guestId());
   const res = await fetch(`${API}${path}`, { ...init, headers }).catch(() => {
     throw new ApiError("Can't reach the server. Is the backend running?", 0);
   });

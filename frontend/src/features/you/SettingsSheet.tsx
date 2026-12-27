@@ -116,7 +116,7 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
     setFailed("");
     try {
       await youApi.erase();
-      Object.keys(localStorage).filter((k) => k.startsWith("bb:") && k !== "bb:guest-id").forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).filter((k) => k.startsWith("bb:") ).forEach((k) => localStorage.removeItem(k));
       window.location.assign("/");
     } catch (e) {
       setFailed(errorText(e));

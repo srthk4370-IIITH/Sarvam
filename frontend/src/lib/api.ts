@@ -1,15 +1,37 @@
-import { identityHeaders } from "@/lib/api-you";
+import { identityHeaders, mediaQuery } from "@/lib/api-you";
 
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-// The server keeps every reader's notes apart, so every call to it must say who is asking. Done once
-// here, for all callers: any fetch to the API gets X-User (and the sign-in token when there is one).
+/** Exactly what the server says when an unverified email account tries to post. */
+export const VERIFY_MESSAGE = "Verify your email to post.";
+const CREDITS_MESSAGE = "Sarvam credits have run out. Top up the account to continue.";
+const BROKEN_MESSAGE = "Couldn't prepare this. Try again in a moment.";
+const BUSY_MESSAGE = "Sarvam is busy right now. Try again in a moment.";
+
+/** The plain words for a failed status, or "" when the server's own message is the right one. */
+function friendly(status: number): string {
+  if (status === 401) return "Please sign in again.";
+  if (status === 402) return CREDITS_MESSAGE;
+  if (status === 429 || status === 503) return BUSY_MESSAGE;
+  return status >= 500 && status !== 501 ? BROKEN_MESSAGE : "";
+}
+
+// The server only answers signed-in readers. Done once here, for all callers: any fetch to the API gets
+// the sign-in token, and the failures that need the app's attention are announced.
 if (typeof window !== "undefined") {
   const plain = window.fetch.bind(window);
-  window.fetch = async (input, init) =>
-    typeof input === "string" && input.startsWith(`${API}/`)
-      ? plain(input, { ...init, headers: await identityHeaders(init?.headers) })
-      : plain(input, init);
+  window.fetch = async (input, init) => {
+    if (!(typeof input === "string" && input.startsWith(`${API}/`))) return plain(input, init);
+    const res = await plain(input, { ...init, headers: await identityHeaders(init?.headers) });
+    if (res.status === 402) dispatchEvent(new CustomEvent("bb:credits-out"));
+    if (res.status === 403)
+      void res
+        .clone()
+        .json()
+        .then((d) => d?.detail === VERIFY_MESSAGE && dispatchEvent(new CustomEvent("bb:verify-needed")))
+        .catch(() => {});
+    return res;
+  };
 }
 
 export type BookSummary = {
@@ -42,11 +64,12 @@ export type Page = {
 
 export type Language = { code: string; name: string };
 
-/** An API failure that keeps the HTTP status, so the UI can tell "not built yet" from "broken". */
+/** An API failure that keeps the HTTP status, so the UI can tell "not built yet" from "broken".
+ * The message is always fit to show: server and model errors are swapped for plain words. */
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
-    super(message);
+    super(friendly(status) || message);
     this.status = status;
   }
 }
@@ -58,17 +81,9 @@ export function isComingSoon(e: unknown): boolean {
 }
 
 export function errorText(e: unknown, fallback = "Something went wrong."): string {
-  if (e instanceof ApiError && e.status === 402) return "Sarvam credits have run out. Top up the account to continue.";
-  if (e instanceof ApiError && (e.status === 429 || e.status === 503)) return "Sarvam is busy right now. Try again in a moment.";
-  return e instanceof Error && e.message ? e.message : fallback;
-}
-
-function withUser(init: RequestInit): RequestInit {
-  let id = "local";
-  try {
-    id = localStorage.getItem("bb:guest-id") ?? "local";
-  } catch {}
-  return { ...init, headers: { ...(init.headers as Record<string, string>), "X-User": id } };
+  if (e instanceof ApiError) return e.message || fallback;
+  // only messages we wrote ourselves; a TypeError or SyntaxError is nothing a reader can use
+  return e instanceof Error && e.constructor === Error && e.message ? e.message : fallback;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -230,8 +245,8 @@ export const companionApi = {
   },
 
   castAudio: (id: string, chapter: number, page: number, language: string) =>
-    // X-User: the server uses the reader's own cloned voice as narrator if they chose it (VC1)
-    request<{ clips: CastClip[] }>(`/books/${id}/cast-audio`, withUser(json({ chapter, page, language }))),
+    // The server uses the reader's own cloned voice as narrator if they chose it (VC1)
+    request<{ clips: CastClip[] }>(`/books/${id}/cast-audio`, json({ chapter, page, language })),
 
   traits: (id: string, chapter: number) => request<Traits>(`/books/${id}/traits?chapter=${chapter}`),
   genre: (id: string) => request<Record<string, unknown>>(`/books/${id}/genre`),
@@ -239,7 +254,7 @@ export const companionApi = {
   exportBook: (id: string, language: string, format: "epub" | "pdf") =>
     request<{ job_id: string }>(`/books/${id}/export`, json({ language, format })),
   exportStatus: (jobId: string) => request<ExportJob>(`/exports/${jobId}`),
-  exportUrl: (jobId: string) => `${API}/exports/${jobId}/download`,
+  exportUrl: (jobId: string) => `${API}/exports/${jobId}/download?${mediaQuery()}`,
 
   stt: (audio: Blob, language: string) => {
     const form = new FormData();
@@ -271,7 +286,7 @@ export const todayApi = {
 export async function streamCast(id: string, chapter: number, page: number, language: string, onClip: (c: CastClip) => void, signal?: AbortSignal): Promise<number> {
   let res: Response;
   try {
-    res = await fetch(`${API}/books/${id}/cast-audio/stream`, { ...withUser(json({ chapter, page, language })), signal });
+    res = await fetch(`${API}/books/${id}/cast-audio/stream`, { ...json({ chapter, page, language }), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") return 0;
     throw new ApiError("Can't reach the server. Is the backend running?", 0);

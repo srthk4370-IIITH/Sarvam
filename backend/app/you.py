@@ -1,10 +1,9 @@
 """The reader ("You" tab): identity, profile, age bands, accessibility (PRD G11, PE2-PE4, PE7, section 10).
 
-Identity (G11): designed for Firebase Auth (Google sign-in) but works without it.
-- If FIREBASE_PROJECT_ID is set and the request carries `Authorization: Bearer <Firebase ID token>`,
-  the token is verified with firebase-admin and the user id is `fb_<uid>`.
-- Otherwise the user id comes from the `X-User` header (letters, digits, `-`, `_`), or "local".
-  When Firebase is on, header ids must start with `guest-` so nobody can pose as a signed-in user.
+Identity (G11): sign in first, no guests. Every request carries `Authorization: Bearer <Firebase ID token>`;
+the user id is `fb_<uid>`. Media URLs the browser loads itself (<audio>, <img>) carry `?mt=<media token>`
+(GET only, short-lived HMAC, from GET /auth/media-token). Local dev and tests only: with ALLOW_DEV_USER=1 the
+`X-User` header is accepted instead.
 
 Profiles live in backend/data/users/<user_id>.json (JSON store until MongoDB, PRD 9.1).
 
@@ -19,6 +18,7 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 import threading
 import time
 import uuid
@@ -119,60 +119,77 @@ def _verify_firebase(token: str) -> dict:
     return auth.verify_id_token(token)
 
 
-# ---------------------------------------------------------------- guest keys
-# A guest id is public: it shows in user cards (forum authors, friends, search). So the id alone must not
-# act as the guest. Each browser also holds a private random key (X-Guest-Key, or ?key= for URLs the browser
-# loads itself); the first key seen for a guest id is kept (as a SHA-256 hash) and later requests must match.
-_KEY = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
-_keys: dict[str, str] = {}
-_keys_lock = threading.Lock()
+# ---------------------------------------------------------------- media tokens and posting rights
+
+MEDIA_TOKEN_TTL = 3600
+VERIFY_MESSAGE = "Verify your email to post."
+SIGN_IN_MESSAGE = "Please sign in again."
+_media_secret = secrets.token_bytes(32)  # used when MEDIA_TOKEN_SECRET is unset: tokens end with the process
 
 
-def guest_key_ok(guest_id: str, key: str | None) -> bool:
-    if not key or not _KEY.match(key):
-        return False
-    digest = hashlib.sha256(key.encode()).hexdigest()
-    with _keys_lock:
-        known = _keys.get(guest_id)
-        if known is None:
-            from app.social import store_social as db
+def dev_users_allowed() -> bool:
+    return os.getenv("ALLOW_DEV_USER") == "1"
 
-            doc = db.get("guest_keys", guest_id)
-            if doc is None:
-                db.put("guest_keys", {"id": guest_id, "hash": digest})  # first use: this browser's key
-                known = digest
-            else:
-                known = doc["hash"]
-            _keys[guest_id] = known
-    return hmac.compare_digest(known, digest)
+
+def _sign(body: str) -> str:
+    key = (os.getenv("MEDIA_TOKEN_SECRET") or "").encode() or _media_secret
+    return hmac.new(key, f"media:{body}".encode(), hashlib.sha256).hexdigest()
+
+
+def media_token(uid: str) -> dict:
+    exp = int(time.time()) + MEDIA_TOKEN_TTL
+    body = f"{uid}.{exp}"
+    return {"token": f"{body}.{_sign(body)}", "exp": exp}
+
+
+def media_user(token: str) -> str | None:
+    """The user a media token was made for, or None if it is forged or expired."""
+    try:
+        uid, exp, sig = token.split(".")
+        good = hmac.compare_digest(sig.encode(), _sign(f"{uid}.{exp}").encode()) and int(exp) > time.time()
+    except ValueError:
+        return None
+    return uid if good and _SAFE_ID.match(uid) else None
+
+
+def firebase_uid(claims: dict) -> str:
+    return "fb_" + re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
 
 
 def identify(request: Request) -> dict:
-    """{user_id, auth: firebase|header|local, name?, email?}. Raises 401 on a bad Firebase token."""
+    """{user_id, auth: firebase|dev, name, email, email_verified}. Raises 401 when nobody is signed in."""
     authz = request.headers.get("authorization", "")
     if firebase_enabled() and authz.lower().startswith("bearer "):
         try:
             claims = _verify_firebase(authz[7:].strip())
         except Exception:
-            raise HTTPException(401, "Your sign-in has expired. Please sign in again.")
-        uid = re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
-        return {"user_id": f"fb_{uid}", "auth": "firebase", "name": claims.get("name"), "email": claims.get("email")}
-    # ?user= is for URLs the browser loads itself (<audio>, <img>), which cannot send headers
-    header = (request.headers.get("x-user") or request.query_params.get("user") or "").strip()
-    if header and _SAFE_ID.match(header) and not header.startswith("fb_"):
-        if header.startswith("guest-"):
-            key = request.headers.get("x-guest-key") or request.query_params.get("key")
-            if not guest_key_ok(header, key):
-                raise HTTPException(401, "This browser's guest pass doesn't match. Reload the page, or sign in.")
-            return {"user_id": header, "auth": "header"}
-        if not firebase_enabled():
-            return {"user_id": header, "auth": "header"}
-    return {"user_id": "local", "auth": "local"}
+            raise HTTPException(401, SIGN_IN_MESSAGE)
+        google = (claims.get("firebase") or {}).get("sign_in_provider") == "google.com"
+        return {"user_id": firebase_uid(claims), "auth": "firebase", "name": claims.get("name"),
+                "email": claims.get("email"), "email_verified": bool(claims.get("email_verified")) or google}
+    if dev_users_allowed():
+        header = request.headers.get("x-user", "").strip()
+        if _SAFE_ID.match(header):
+            return {"user_id": header, "auth": "dev", "name": None, "email": None, "email_verified": True}
+    if request.method in ("GET", "HEAD"):
+        uid = media_user(request.query_params.get("mt", ""))
+        if uid:  # read-only: never counts as verified
+            return {"user_id": uid, "auth": "firebase" if uid.startswith("fb_") else "dev", "name": None,
+                    "email": None, "email_verified": False}
+    raise HTTPException(401, SIGN_IN_MESSAGE)
 
 
 def user_id(request: Request) -> str:
     """FastAPI dependency: the current user's id."""
     return identify(request)["user_id"]
+
+
+def require_verified(request: Request) -> None:
+    """FastAPI dependency for anything others will see: email accounts must be verified first."""
+    ident = identify(request)
+    demo = {e.strip().lower() for e in os.getenv("DEMO_EMAILS", "").split(",") if e.strip()}
+    if not ident["email_verified"] and (ident["email"] or "").lower() not in demo:
+        raise HTTPException(403, VERIFY_MESSAGE)
 
 
 # ---------------------------------------------------------------- per-user JSON store

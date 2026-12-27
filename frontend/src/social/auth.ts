@@ -1,7 +1,7 @@
-/** Firebase Google sign-in, only when VITE_FIREBASE_* are set; otherwise everyone is a guest. */
-import { call, guestId, setAuthTokenProvider } from "@/lib/api-you";
-import { reconnect, setSocketToken } from "@/lib/api-social";
-import type { Auth } from "firebase/auth";
+/** Firebase sign-in (Google, or email and password). Sign-in comes first: there are no guests. */
+import { clearMediaToken, setAuthTokenProvider } from "@/lib/api-you";
+import { reconnect } from "@/lib/api-social";
+import type { Auth, User } from "firebase/auth";
 
 const env = import.meta.env;
 const config = {
@@ -23,22 +23,22 @@ export function initAuth(): Promise<Auth> | null {
     await auth.authStateReady();
     return auth;
   })();
-  const token = async () => (await (await ready!).currentUser?.getIdToken()) ?? null;
-  setAuthTokenProvider(token);
-  setSocketToken(token);
+  setAuthTokenProvider(async () => (await (await ready!).currentUser?.getIdToken()) ?? null);
   return ready;
 }
 
-export type Account = { name: string | null; photo: string | null; email: string | null } | null;
+export type Account = { name: string | null; photo: string | null; email: string | null; emailVerified: boolean } | null;
 
-/** Who is signed in, now and whenever it changes (null = guest). */
+const account = (u: User | null): Account => (u ? { name: u.displayName, photo: u.photoURL, email: u.email, emailVerified: u.emailVerified } : null);
+
+/** Who is signed in, now and whenever it changes (null = signed out). */
 export function watchAccount(fn: (a: Account) => void): () => void {
   let off = () => {};
   let dead = false;
   initAuth()?.then(async (auth) => {
     const { onAuthStateChanged } = await import("firebase/auth");
     if (dead) return;
-    off = onAuthStateChanged(auth, (u) => fn(u ? { name: u.displayName, photo: u.photoURL, email: u.email } : null));
+    off = onAuthStateChanged(auth, (u) => fn(account(u)));
   });
   return () => {
     dead = true;
@@ -46,39 +46,63 @@ export function watchAccount(fn: (a: Account) => void): () => void {
   };
 }
 
-/**
- * Google sign-in. What the reader did as a guest in this browser (progress, pins, guesses, notes, their
- * handle and friends) moves into the account, so signing in never loses anything.
- */
-export async function signIn(): Promise<{ moved?: Record<string, number>; error?: string }> {
+export type AuthResult = { error?: string };
+
+const MESSAGES: [string, string][] = [
+  ["popup-blocked", "Your browser blocked the sign-in window. Allow pop-ups for this site and try again."],
+  ["unauthorized-domain", "This site isn't on the sign-in allow list yet."],
+  ["invalid-credential", "That email and password don't match."],
+  ["wrong-password", "That email and password don't match."],
+  ["user-not-found", "That email and password don't match."],
+  ["email-already-in-use", "That email already has an account. Sign in instead."],
+  ["weak-password", "Use a password with at least 6 characters."],
+  ["invalid-email", "That doesn't look like an email address."],
+  ["too-many-requests", "Too many tries. Wait a minute and try again."],
+  ["network-request-failed", "Can't reach the sign-in service. Check your connection."],
+  ["operation-not-allowed", "This way of signing in isn't switched on yet."],
+];
+
+async function attempt(run: (auth: Auth, fb: typeof import("firebase/auth")) => Promise<unknown>): Promise<AuthResult> {
   const auth = await initAuth();
   if (!auth) return { error: "Sign-in isn't set up on this server yet." };
-  const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
   try {
-    await signInWithPopup(auth, new GoogleAuthProvider());
+    await run(auth, await import("firebase/auth"));
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
     if (code.includes("popup-closed") || code.includes("cancelled")) return {};
-    if (code.includes("popup-blocked")) return { error: "Your browser blocked the sign-in window. Allow pop-ups for this site and try again." };
-    if (code.includes("unauthorized-domain")) return { error: "This site isn't on the sign-in allow list yet." };
-    return { error: "Sign-in didn't work. Try again in a moment." };
+    return { error: MESSAGES.find(([k]) => code.includes(k))?.[1] ?? "Sign-in didn't work. Try again in a moment." };
   }
-  reconnect();
-  const guest = guestId();
-  if (!guest.startsWith("guest-") || localStorage.getItem(`bb:adopted:${guest}`)) return {};
-  try {
-    const r = await call<{ moved: Record<string, number> }>("/you/adopt-guest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest_id: guest }) });
-    localStorage.setItem(`bb:adopted:${guest}`, "1");
-    dispatchEvent(new CustomEvent("bb:account-changed"));
-    return { moved: r.moved };
-  } catch {
-    return { error: "You're signed in, but your guest reading didn't move across yet. It will try again next time you sign in." };
-  }
+  dispatchEvent(new CustomEvent("bb:account-changed"));
+  return {};
+}
+
+export const signInGoogle = () => attempt((a, fb) => fb.signInWithPopup(a, new fb.GoogleAuthProvider()));
+export const signInEmail = (email: string, password: string) => attempt((a, fb) => fb.signInWithEmailAndPassword(a, email, password));
+export const signUpEmail = (email: string, password: string) =>
+  attempt(async (a, fb) => {
+    const { user } = await fb.createUserWithEmailAndPassword(a, email, password);
+    await fb.sendEmailVerification(user).catch(() => {}); // the verify sheet can send it again
+  });
+export const resetPassword = (email: string) => attempt((a, fb) => fb.sendPasswordResetEmail(a, email));
+export const resendVerification = () =>
+  attempt(async (a, fb) => {
+    if (a.currentUser) await fb.sendEmailVerification(a.currentUser);
+  });
+
+/** Has the link in the email been opened? Fetches a fresh token so the server sees it too. */
+export async function checkVerified(): Promise<boolean> {
+  const user = (await initAuth())?.currentUser;
+  if (!user) return false;
+  await user.reload();
+  await user.getIdToken(true);
+  return user.emailVerified;
 }
 
 export async function signOutNow() {
   const auth = await initAuth();
   await auth?.signOut();
+  clearMediaToken();
+  localStorage.removeItem("bb:onboarded");
   reconnect();
   dispatchEvent(new CustomEvent("bb:account-changed"));
 }

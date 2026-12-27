@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { setHandleAsker, social } from "@/lib/api-social";
 import { Button } from "@/ui/kit";
-import { firebaseOn, signIn } from "./auth";
 import { Dialog, inputCls, socialError } from "./common";
 
 /** "Pick your handle", with a live availability check. */
@@ -57,33 +56,12 @@ export function HandleForm({ onDone }: { onDone: () => void }) {
         {state === "checking" ? "CHECKING…" : state === "free" ? <span className="text-maroon-3">@{handle} IS FREE</span> : state === "taken" ? `@${handle} IS TAKEN` : ""}
       </div>
       {error && <p className="text-sm text-maroon-3">{error}</p>}
-      <div className="flex items-center justify-between gap-2">
-        <SignIn />
+      <div className="flex justify-end">
         <Button tone="wax" type="submit" disabled={state !== "free" || busy}>
           Take it
         </Button>
       </div>
     </form>
-  );
-}
-
-export function SignIn() {
-  const [error, setError] = useState("");
-  if (!firebaseOn) return <span className="readout text-[9.5px]">READING AS A GUEST ON THIS DEVICE</span>;
-  return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <Button
-        type="button"
-        onClick={() =>
-          signIn()
-            .then(() => dispatchEvent(new Event("bb:me")))
-            .catch(() => setError("Sign-in didn't finish."))
-        }
-      >
-        Sign in with Google
-      </Button>
-      {error && <span className="text-xs text-maroon-3">{error}</span>}
-    </span>
   );
 }
 
