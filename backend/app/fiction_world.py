@@ -16,6 +16,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from app import fiction_core as fc
+from app import graph
 from app import reader_model
 from app.sarvam import client as sarvam
 
@@ -207,6 +208,7 @@ def ensure(book_id: str, position: int, part: str = "people") -> dict:
                     cur["parts"] = sorted(set(cur.get("parts", [])) | {part})
                     w[str(r["chapter"])] = cur
             fc.side_update(book_id, save)
+            graph.project_async(book_id)
             if error and not recs:
                 raise error if isinstance(error, sarvam.SarvamError) else sarvam.SarvamError(str(error))
         world = fc.side_load(book_id).get("world", {})
@@ -247,7 +249,17 @@ def _favourites_first(book_id: str, position: int, nodes: dict) -> list[dict]:
 
 
 def relations(book_id: str, position: int) -> dict:
-    rels = items(book_id, position, "relations")
+    rels = items(book_id, position, "relations")  # extracts any chapter not read yet
+    if graph.enabled():
+        stored = graph.relations_upto(book_id, position, expect=len(rels))
+        if stored is not None:
+            return stored
+        graph.project_async(book_id)  # behind or unreachable: serve from the store this time
+    return web(book_id, position, rels)
+
+
+def web(book_id: str, position: int, rels: list[dict]) -> dict:
+    """Nodes and links from relation snapshots already cut off at the reader's position."""
     people = fc.people_at(book_id, position, build=False)
     first = {p["name"]: p for p in people}
     merge = fold_people({n for r in rels for n in (r["a"], r["b"])} | set(first))

@@ -12,7 +12,6 @@ Feature modules: study_academic.py (A1-A5), study_ideas.py (I1-I4), study_verse.
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
@@ -219,15 +218,9 @@ def numbered(sents: list[dict], limit: int = 22000) -> str:
 
 # ---------- Sidecar storage ----------
 
-def _path(book_id: str):
-    return store.DATA_DIR / f"{book_id}.study.json"
-
-
 def load(book_id: str) -> dict:
-    p = _path(book_id)
-    if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
-    return {}
+    data = store.read_sidecar(book_id, "study")
+    return {} if data is None else data
 
 
 def update(book_id: str, fn):
@@ -235,7 +228,7 @@ def update(book_id: str, fn):
     with _lock:
         s = load(book_id)
         result = fn(s)
-        _path(book_id).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        store.write_sidecar(book_id, "study", s)
         return result
 
 

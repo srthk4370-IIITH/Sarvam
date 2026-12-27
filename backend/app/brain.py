@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import threading
 
-from app import store
+from app import graph, store
 from app.sarvam import client as sarvam
 
 _locks: dict[str, threading.Lock] = {}
@@ -216,6 +216,7 @@ def _build(book_id: str, upto_chapter: int) -> dict:
         brain["people"] = dedupe_people(brain["people"])
         brain["chapters_done"].append(ch["index"])
         store.update_key(book_id, "brain", brain)
+        graph.project_async(book_id)  # background; no-op without Neo4j
         try:  # semantic index for ask/rewind (embeddinggemma-2), built as the Brain advances
             from app import search as search_mod
             search_mod.index_chapter(book, ch["index"])

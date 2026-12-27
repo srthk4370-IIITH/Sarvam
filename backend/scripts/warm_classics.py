@@ -17,7 +17,6 @@ Usage (from backend/):
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import time
@@ -66,10 +65,7 @@ def body(raw: str) -> str:
 
 
 def find_existing(gid: int, title: str, adopt: bool) -> dict | None:
-    for p in store.DATA_DIR.glob("*.json"):
-        if p.name.count(".") != 1:
-            continue
-        b = json.loads(p.read_text(encoding="utf-8"))
+    for b in store.iter_books():
         if b.get("gutenberg_id") == gid:
             return b
         if adopt and b.get("title", "").strip().lower() == title.strip().lower():

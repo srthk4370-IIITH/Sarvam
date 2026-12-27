@@ -58,38 +58,32 @@ def readable(book: dict, position: int) -> list[dict]:
 _VECS: dict[str, dict[int, list[float]]] = {}  # book_id -> passage start -> embedding (in memory)
 
 
-def _vec_path(book_id: str):
-    from app.store import DATA_DIR
-
-    return DATA_DIR / f"{book_id}.vec.json"
-
-
 def _load_vecs(book_id: str) -> dict[int, list[float]]:
     import base64
-    import json
     from array import array
+
+    from app import store
 
     if book_id in _VECS:
         return _VECS[book_id]
     vecs: dict[int, list[float]] = {}
-    p = _vec_path(book_id)
-    if p.exists():
-        for pos, b64 in json.loads(p.read_text(encoding="utf-8")).items():
-            a = array("f")
-            a.frombytes(base64.b64decode(b64))
-            vecs[int(pos)] = a.tolist()
+    for pos, b64 in (store.read_sidecar(book_id, "vec") or {}).items():
+        a = array("f")
+        a.frombytes(base64.b64decode(b64))
+        vecs[int(pos)] = a.tolist()
     _VECS[book_id] = vecs
     return vecs
 
 
 def _save_vecs(book_id: str) -> None:
     import base64
-    import json
     from array import array
+
+    from app import store
 
     vecs = _VECS.get(book_id, {})
     data = {str(pos): base64.b64encode(array("f", v).tobytes()).decode("ascii") for pos, v in vecs.items()}
-    _vec_path(book_id).write_text(json.dumps(data), encoding="utf-8")
+    store.write_sidecar(book_id, "vec", data)
 
 
 def _vectors(book: dict, docs: list[dict]) -> dict[int, list[float]]:

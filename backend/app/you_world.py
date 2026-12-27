@@ -419,13 +419,7 @@ def page_audio(book_id: str, chapter: int, page: int, language: str) -> Path:
 
 def classics() -> list[dict]:
     out = []
-    for p in sorted(store.DATA_DIR.glob("*.json")):
-        if p.name.count(".") != 1:
-            continue
-        try:
-            b = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+    for b in store.iter_books():
         if not b.get("public"):
             continue
         brain = b.get("brain") or {}

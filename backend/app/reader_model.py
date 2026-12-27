@@ -9,9 +9,7 @@ features show, never what they are, and never adds book facts.
 from __future__ import annotations
 
 import contextvars
-import json
 import logging
-import os
 import re
 import threading
 import time
@@ -92,7 +90,7 @@ def tracking_allowed() -> bool:
 
     try:
         uid = _uid.get()
-        uids = [uid] if uid else [p.stem for p in you.USERS_DIR.glob("*.json")]
+        uids = [uid] if uid else store.user_ids()
         return not any(you.is_minor(you.load_user(u)["profile"]) for u in uids)
     except Exception:
         log.exception("age check failed; not tracking")
@@ -102,29 +100,27 @@ def tracking_allowed() -> bool:
 def forget_all() -> None:
     """Delete every book's reader file (a profile just became a minor's)."""
     with _lock:
-        for p in store.DATA_DIR.glob("*.reader.json"):
-            p.unlink(missing_ok=True)
+        store.delete_sidecars("reader")
 
 
-def _path(book_id: str):
+def _check(book_id: str) -> str:
     if not book_id.isalnum():
         raise KeyError(book_id)
-    return store.DATA_DIR / f"{book_id}.reader.json"
+    return book_id
 
 
 def load(book_id: str) -> dict:
-    p = _path(book_id)
+    _check(book_id)
     with _lock:
-        if tracking_allowed() and p.exists():
-            return json.loads(p.read_text(encoding="utf-8"))
+        if tracking_allowed():
+            data = store.read_sidecar(book_id, "reader")
+            if data is not None:
+                return data
     return {"events": [], "new_asks": 0, "summary": []}
 
 
 def _save(book_id: str, data: dict) -> None:
-    p = _path(book_id)
-    tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
+    store.write_sidecar(_check(book_id), "reader", data)
 
 
 def add_events(book_id: str, events: list[dict]) -> int:

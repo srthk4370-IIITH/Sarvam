@@ -19,7 +19,6 @@ import threading
 import uuid
 
 from app import store
-from app.store import DATA_DIR
 
 _locks: dict[str, threading.Lock] = {}
 _extract_locks: dict[str, threading.Lock] = {}
@@ -30,19 +29,13 @@ MAX_CHUNK_CHARS = 22000
 
 # ---------- Sidecar store ----------
 
-def _path(book_id: str):
-    return DATA_DIR / f"{book_id}.nonfiction.json"
-
-
 def _lock(book_id: str) -> threading.Lock:
     return _locks.setdefault(book_id, threading.Lock())
 
 
 def load(book_id: str) -> dict:
-    p = _path(book_id)
-    if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
-    return {}
+    data = store.read_sidecar(book_id, "nonfiction")
+    return {} if data is None else data
 
 
 def update(book_id: str, fn):
@@ -50,7 +43,7 @@ def update(book_id: str, fn):
     with _lock(book_id):
         data = load(book_id)
         result = fn(data)
-        _path(book_id).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        store.write_sidecar(book_id, "nonfiction", data)
         return result
 
 

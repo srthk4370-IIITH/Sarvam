@@ -15,7 +15,6 @@ Under-13 needs a guardian's consent for nudges and for sharing with friends.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import threading
@@ -26,6 +25,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import HTTPException, Request
+
+from app import store
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 USERS_DIR = DATA / "users"
@@ -162,9 +163,9 @@ def _blank_user(uid: str) -> dict:
 
 
 def load_user(uid: str) -> dict:
-    p = _user_path(uid)
-    if p.exists():
-        data = json.loads(p.read_text(encoding="utf-8"))
+    _user_path(uid)  # rejects bad ids
+    data = store.read_user(uid)
+    if data is not None:
         blank = _blank_user(uid)
         for k, v in blank.items():
             data.setdefault(k, v)
@@ -181,18 +182,15 @@ def update_user(uid: str, fn: Callable[[dict], Any]) -> Any:
     with _lock(f"user:{uid}"):
         data = load_user(uid)
         result = fn(data)
-        _user_path(uid).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        store.write_user(uid, data)
         return result
 
 
 def delete_user(uid: str) -> bool:
     """One-tap erase (PRD 4.3: obstruction-free)."""
     with _lock(f"user:{uid}"):
-        p = _user_path(uid)
-        if p.exists():
-            p.unlink()
-            return True
-        return False
+        _user_path(uid)  # rejects bad ids
+        return store.delete_user(uid)
 
 
 # ---------------------------------------------------------------- shared store (cards, duels, notes, recs)
@@ -206,14 +204,16 @@ def shared_path(kind: str, code: str) -> Path:
 
 
 def load_shared(kind: str, code: str) -> dict:
-    p = shared_path(kind, code)
-    if not p.exists():
+    shared_path(kind, code)  # rejects bad codes
+    data = store.read_shared(kind, code)
+    if data is None:
         raise HTTPException(404, "That share code doesn't exist.")
-    return json.loads(p.read_text(encoding="utf-8"))
+    return data
 
 
 def save_shared(kind: str, code: str, data: dict) -> None:
-    shared_path(kind, code).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    shared_path(kind, code)  # rejects bad codes
+    store.write_shared(kind, code, data)
 
 
 def update_shared(kind: str, code: str, fn: Callable[[dict], Any]) -> Any:

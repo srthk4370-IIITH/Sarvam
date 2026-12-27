@@ -13,7 +13,6 @@ Unsure attribution always falls back to the narrator (PRD 15, risks).
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -81,19 +80,15 @@ _locks: dict[str, threading.Lock] = {}
 
 # ---------- Persistence ----------
 
-def _cast_path(book_id: str):
-    return store.DATA_DIR / f"{book_id}.cast.json"
-
-
 def _load(book_id: str) -> dict:
-    path = _cast_path(book_id)
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+    data = store.read_sidecar(book_id, "cast")
+    if data is not None:
+        return data
     return {"traits": {}, "voices": {}, "pages": {}}
 
 
 def _save(book_id: str, data: dict) -> None:
-    _cast_path(book_id).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    store.write_sidecar(book_id, "cast", data, indent=1)
 
 
 # ---------- Page text and quote splitting ----------

@@ -155,18 +155,12 @@ def verbatim(ch: dict, quote: str, upto: int | None = None) -> bool:
 
 # ---------- Sidecar state ----------
 
-def _side_path(book_id: str):
-    return store.DATA_DIR / f"{book_id}.fiction.json"
-
-
 def side_load(book_id: str) -> dict:
-    p = _side_path(book_id)
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return {}
-    return {}
+    try:
+        data = store.read_sidecar(book_id, "fiction")
+    except json.JSONDecodeError:
+        return {}
+    return {} if data is None else data
 
 
 def side_update(book_id: str, fn: Callable[[dict], Any]) -> Any:
@@ -175,7 +169,7 @@ def side_update(book_id: str, fn: Callable[[dict], Any]) -> Any:
     with lock_for(f"side:{book_id}"):
         s = side_load(book_id)
         result = fn(s)
-        _side_path(book_id).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        store.write_sidecar(book_id, "fiction", s)
         return result
 
 

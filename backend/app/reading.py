@@ -19,7 +19,6 @@ from typing import Any, Callable
 from app import search, store
 
 _lock = threading.Lock()
-LIBRARY_PATH = store.DATA_DIR.parent / "reading_library.json"  # outside books/ so list_books never reads it
 MEDIA_DIR = store.DATA_DIR.parent / "reading_media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -28,34 +27,29 @@ WPM = 200  # average silent reading speed used for time estimates
 
 # ---------- Sidecar state ----------
 
-def _path(book_id: str) -> Path:
-    return store.DATA_DIR / f"{book_id}.reading.json"
-
-
 def load(book_id: str) -> dict:
-    p = _path(book_id)
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return {}
-    return {}
+    try:
+        data = store.read_sidecar(book_id, "reading")
+    except json.JSONDecodeError:
+        return {}
+    return {} if data is None else data
 
 
 def update(book_id: str, fn: Callable[[dict], Any]) -> Any:
     with _lock:
         s = load(book_id)
         result = fn(s)
-        _path(book_id).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        store.write_sidecar(book_id, "reading", s)
         return result
 
 
 def library_load() -> dict:
-    if LIBRARY_PATH.exists():
-        try:
-            return json.loads(LIBRARY_PATH.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            pass
+    try:
+        data = store.read_library()
+        if data is not None:
+            return data
+    except json.JSONDecodeError:
+        pass
     return {"hashes": {}, "fingerprints": {}}
 
 
@@ -63,7 +57,7 @@ def library_update(fn: Callable[[dict], Any]) -> Any:
     with _lock:
         s = library_load()
         result = fn(s)
-        LIBRARY_PATH.write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        store.write_library(s)
         return result
 
 

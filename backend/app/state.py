@@ -6,23 +6,18 @@ building. Single reader for now; per-user state arrives with Firebase Auth + Mon
 
 from __future__ import annotations
 
-import json
 import threading
 import uuid
 
-from app.store import DATA_DIR
+from app import store
 
 _lock = threading.Lock()
 
 
-def _path(book_id: str):
-    return DATA_DIR / f"{book_id}.state.json"
-
-
 def load(book_id: str) -> dict:
-    p = _path(book_id)
-    if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
+    data = store.read_sidecar(book_id, "state")
+    if data is not None:
+        return data
     return {"envelopes": [], "pins": [], "echoes": {}, "chats": {}}
 
 
@@ -30,7 +25,7 @@ def update(book_id: str, fn) -> dict:
     with _lock:
         s = load(book_id)
         result = fn(s)
-        _path(book_id).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        store.write_sidecar(book_id, "state", s)
         return result
 
 

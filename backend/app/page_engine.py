@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 
 from app import brain as brain_mod
@@ -92,13 +91,9 @@ def _scene(raw: dict) -> dict:
 
 CACHE_VERSION = 2  # bump when the prompts or the cached shape change
 
-def _path(book_id: str):
-    return store.DATA_DIR / f"{book_id}.page.json"
-
-
 def _load(book_id: str) -> dict:
     try:
-        data = json.loads(_path(book_id).read_text(encoding="utf-8"))
+        data = store.read_sidecar(book_id, "page") or {}
     except (OSError, json.JSONDecodeError):
         return {}
     return data if data.get("v") == CACHE_VERSION else {}
@@ -109,9 +104,7 @@ def _save(book_id: str, section: str, key: str, value) -> None:
         data = _load(book_id)
         data["v"] = CACHE_VERSION
         data.setdefault(section, {})[key] = value
-        tmp = _path(book_id).with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, _path(book_id))
+        store.write_sidecar(book_id, "page", data)
 
 
 def cached_mood(book_id: str, chapter: int, page: int) -> str | None:
@@ -543,11 +536,19 @@ def annotations(book_id: str, chapter: int, page: int = 0, position: int | None 
     except Exception:
         log.warning("wisp failed", exc_info=True)
         wisp = None
+    try:  # RD3 first impressions: which characters to offer a one-word tag on
+        from app import genre_pieces
+
+        flagged = genre_pieces.impression_flags(book, chapter, page, [e for e in entities if e["id"] in spans])
+    except Exception:
+        log.warning("impression flags failed", exc_info=True)
+        flagged = set()
     n = narration_for(scene["mood"])
     out = {
         "scene": scene,
         "entities": [{"id": e["id"], "name": e["name"], "kind": e["kind"], "spans": spans[e["id"]],
-                      "summary_so_far": _summary(book, e, position), "can_talk": e["kind"] == "person"}
+                      "summary_so_far": _summary(book, e, position), "can_talk": e["kind"] == "person",
+                      "impression_prompt": e["id"] in flagged}
                      for e in entities if e["id"] in spans],
         "present": _present(book, chapter, page, ai["present"], entities),
         "ponder": ponder,

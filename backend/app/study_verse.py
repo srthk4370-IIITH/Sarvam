@@ -8,7 +8,6 @@ shared Bulbul cache). Recital is the narrator voice at a slower pace.
 
 from __future__ import annotations
 
-import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -249,13 +248,10 @@ def delete_line(book_id: str, line_id: str) -> dict:
 
 def morning_line(book_ids: list[str] | None = None, language: str = "en-IN", voice: bool = False) -> dict:
     """Today's "morning line": one saved line, least recently shown first, never the same line two days running."""
-    paths = [store.DATA_DIR / f"{bid}.study.json" for bid in book_ids if bid.isalnum()] if book_ids else list(store.DATA_DIR.glob("*.study.json"))
+    ids = [bid for bid in book_ids if bid.isalnum()] if book_ids else store.sidecar_ids("study")
     pool = []
-    for p in paths:
-        if not p.exists():
-            continue
-        bid = p.name.split(".")[0]
-        for l in json.loads(p.read_text(encoding="utf-8")).get("anthology", []):
+    for bid in ids:
+        for l in (store.read_sidecar(bid, "study") or {}).get("anthology", []):
             pool.append((bid, l))
     if not pool:
         return {"kind": "morning_line", "available": False, "reason": "Save a line that hits you, and it comes back here some morning."}

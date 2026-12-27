@@ -1,7 +1,11 @@
-"""Book storage.
+"""Book storage (PRD 9.1, 9.3).
 
-Development store: JSON files in backend/data/. MongoDB replaces this in roadmap step 3
-(PRD 9.1); the functions below are the interface the rest of the code uses.
+The functions at the bottom are the interface the rest of the code uses. Two backends sit behind them:
+`JsonBackend` (files in backend/data/, the default) and `MongoBackend` (store_mongo.py), used when
+MONGODB_URI is set. Binary files (audio, scans, covers, exports) stay on disk with either backend.
+
+A "sidecar" is a per-book document next to the book, named by kind: cast, fiction, nonfiction, page,
+reader, reading, state, study, vec.
 """
 
 from __future__ import annotations
@@ -13,18 +17,18 @@ import time
 import uuid
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()  # before MONGODB_URI is read below
+
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "books"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
-_write_lock = threading.RLock()
-
-
-def _write(book: dict) -> None:
+def _atomic_write(path: Path, data, indent: int | None = None) -> None:
     """Atomic write: readers never see a half-written file."""
-    path = DATA_DIR / f"{book['id']}.json"
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(book, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=indent), encoding="utf-8")
     for attempt in range(20):  # Windows refuses the swap while another process is reading the file
         try:
             os.replace(tmp, path)
@@ -35,37 +39,113 @@ def _write(book: dict) -> None:
             time.sleep(0.05 * (attempt + 1))
 
 
-def save_book(book: dict) -> str:
-    book_id = book.get("id") or uuid.uuid4().hex[:12]
-    book["id"] = book_id
-    with _write_lock:
-        _write(book)
-    return book_id
-
-
-def update_key(book_id: str, key: str, value) -> None:
-    """Set one top-level key on the stored book without clobbering keys other modules wrote meanwhile."""
-    with _write_lock:
-        fresh = get_book(book_id)
-        if fresh is None:
-            return
-        fresh[key] = value
-        _write(fresh)
-
-
-def get_book(book_id: str) -> dict | None:
-    path = DATA_DIR / f"{book_id}.json"
-    if not path.exists() or not book_id.isalnum():
+def _read(path: Path):
+    """The parsed file, or None if it doesn't exist. Corrupt files raise json.JSONDecodeError."""
+    if not path.exists():
         return None
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def list_books() -> list[dict]:
-    books = []
-    for path in sorted((p for p in DATA_DIR.glob("*.json") if p.name.count(".") == 1), key=lambda p: p.stat().st_mtime, reverse=True):
-        b = json.loads(path.read_text(encoding="utf-8"))
-        books.append(summary(b))
-    return books
+class JsonBackend:
+    """Development store. Paths derive from DATA_DIR at call time."""
+
+    def __init__(self) -> None:
+        self._write_lock = threading.RLock()
+
+    # books
+    def save_book(self, book: dict) -> None:
+        with self._write_lock:
+            _atomic_write(DATA_DIR / f"{book['id']}.json", book)
+
+    def update_key(self, book_id: str, key: str, value) -> None:
+        with self._write_lock:
+            fresh = self.get_book(book_id)
+            if fresh is None:
+                return
+            fresh[key] = value
+            self.save_book(fresh)
+
+    def get_book(self, book_id: str) -> dict | None:
+        path = DATA_DIR / f"{book_id}.json"
+        if not path.exists() or not book_id.isalnum():
+            return None
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _book_paths(self) -> list[Path]:
+        return [p for p in DATA_DIR.glob("*.json") if p.name.count(".") == 1]
+
+    def list_books(self) -> list[dict]:
+        paths = sorted(self._book_paths(), key=lambda p: p.stat().st_mtime, reverse=True)
+        return [summary(json.loads(p.read_text(encoding="utf-8"))) for p in paths]
+
+    def iter_books(self):
+        for p in sorted(self._book_paths()):
+            try:
+                yield json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+
+    # sidecars
+    def read_sidecar(self, book_id: str, kind: str):
+        return _read(DATA_DIR / f"{book_id}.{kind}.json")
+
+    def write_sidecar(self, book_id: str, kind: str, data, indent: int | None = None) -> None:
+        _atomic_write(DATA_DIR / f"{book_id}.{kind}.json", data, indent)
+
+    def delete_sidecars(self, kind: str) -> None:
+        for p in DATA_DIR.glob(f"*.{kind}.json"):
+            p.unlink(missing_ok=True)
+
+    def sidecar_ids(self, kind: str) -> list[str]:
+        return sorted(p.name.split(".")[0] for p in DATA_DIR.glob(f"*.{kind}.json"))
+
+    # users
+    def _user(self, uid: str) -> Path:
+        return DATA_DIR.parent / "users" / f"{uid}.json"
+
+    def read_user(self, uid: str) -> dict | None:
+        return _read(self._user(uid))
+
+    def write_user(self, uid: str, data: dict) -> None:
+        self._user(uid).parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(self._user(uid), data)
+
+    def delete_user(self, uid: str) -> bool:
+        p = self._user(uid)
+        if not p.exists():
+            return False
+        p.unlink()
+        return True
+
+    def user_ids(self) -> list[str]:
+        return sorted(p.stem for p in (DATA_DIR.parent / "users").glob("*.json"))
+
+    # shared documents (cards, duels, circles, ...)
+    def _shared(self, kind: str, code: str) -> Path:
+        return DATA_DIR.parent / "shared" / kind / f"{code}.json"
+
+    def read_shared(self, kind: str, code: str) -> dict | None:
+        return _read(self._shared(kind, code))
+
+    def write_shared(self, kind: str, code: str, data: dict) -> None:
+        self._shared(kind, code).parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(self._shared(kind, code), data)
+
+    # library index (upload hashes and fingerprints); outside books/ so list_books never reads it
+    def read_library(self) -> dict | None:
+        return _read(DATA_DIR.parent / "reading_library.json")
+
+    def write_library(self, data: dict) -> None:
+        _atomic_write(DATA_DIR.parent / "reading_library.json", data)
+
+
+def _select_backend():
+    uri = os.getenv("MONGODB_URI")
+    if not uri:
+        return JsonBackend()
+    from app.store_mongo import MongoBackend
+
+    return MongoBackend.connect(uri, os.getenv("MONGODB_DB") or "reading_companion")
 
 
 def summary(b: dict) -> dict:
@@ -79,3 +159,83 @@ def summary(b: dict) -> dict:
         "total_positions": b["total_positions"],
         "image_pages": b.get("image_pages", []),
     }
+
+
+backend = _select_backend()
+
+
+def save_book(book: dict) -> str:
+    book_id = book.get("id") or uuid.uuid4().hex[:12]
+    book["id"] = book_id
+    backend.save_book(book)
+    return book_id
+
+
+def update_key(book_id: str, key: str, value) -> None:
+    """Set one top-level key on the stored book without clobbering keys other modules wrote meanwhile."""
+    backend.update_key(book_id, key, value)
+
+
+def get_book(book_id: str) -> dict | None:
+    return backend.get_book(book_id)
+
+
+def list_books() -> list[dict]:
+    return backend.list_books()
+
+
+def iter_books():
+    """Every full book, ordered by id."""
+    return backend.iter_books()
+
+
+def read_sidecar(book_id: str, kind: str):
+    """The sidecar document, or None if there isn't one."""
+    return backend.read_sidecar(book_id, kind)
+
+
+def write_sidecar(book_id: str, kind: str, data, indent: int | None = None) -> None:
+    """Replace the sidecar. Callers hold their own lock around read-modify-write."""
+    backend.write_sidecar(book_id, kind, data, indent)
+
+
+def delete_sidecars(kind: str) -> None:
+    """Delete this kind of sidecar for every book."""
+    backend.delete_sidecars(kind)
+
+
+def sidecar_ids(kind: str) -> list[str]:
+    """Book ids that have this kind of sidecar."""
+    return backend.sidecar_ids(kind)
+
+
+def read_user(uid: str) -> dict | None:
+    return backend.read_user(uid)
+
+
+def write_user(uid: str, data: dict) -> None:
+    backend.write_user(uid, data)
+
+
+def delete_user(uid: str) -> bool:
+    return backend.delete_user(uid)
+
+
+def user_ids() -> list[str]:
+    return backend.user_ids()
+
+
+def read_shared(kind: str, code: str) -> dict | None:
+    return backend.read_shared(kind, code)
+
+
+def write_shared(kind: str, code: str, data: dict) -> None:
+    backend.write_shared(kind, code, data)
+
+
+def read_library() -> dict | None:
+    return backend.read_library()
+
+
+def write_library(data: dict) -> None:
+    backend.write_library(data)

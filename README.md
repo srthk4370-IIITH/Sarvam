@@ -46,6 +46,20 @@ Optional: set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the backend isn'
 | `saaras:v4` | Hold-to-talk speech-to-text (codemix) | `backend/app/sarvam/client.py` (`transcribe`) |
 | `sarvam-vision-v1` (Document AI) | Scanned PDFs, page photos, companion mode | `backend/app/sarvam/client.py` (`parse_document`), `backend/app/ingest.py`, `backend/app/search.py` |
 
+## Databases
+By default everything is stored as JSON files in `backend/data/`. Setting env vars in `backend/.env` switches it: MongoDB for documents (`backend/app/store_mongo.py`), Neo4j for the relationship graph (`backend/app/graph.py`). Each works without the other. Audio, scans, covers and exports stay on disk either way.
+
+1. **MongoDB Atlas (free M0):** sign up at [mongodb.com/atlas](https://www.mongodb.com/atlas), create a free cluster (Mumbai region), add a database user, and under Network Access allow your IP (the Fly machine has no fixed IP, so deployment needs `0.0.0.0/0` with a long password). Copy Connect > Drivers into `MONGODB_URI`. `MONGODB_DB` defaults to `reading_companion`.
+2. **Neo4j AuraDB Free:** at [console.neo4j.io](https://console.neo4j.io) create a free instance and download the credentials file. Set `NEO4J_URI`, `NEO4J_USER` (the file's `NEO4J_USERNAME`) and `NEO4J_PASSWORD`. Free instances pause after a few idle days: resume in the console; meanwhile the app reads from the store.
+3. **Copy existing data** (from `backend/`):
+   ```bash
+   uv run python scripts/migrate_json_to_mongo.py --dry-run
+   uv run python scripts/migrate_json_to_mongo.py              # --overwrite replaces what Mongo already has
+   ```
+4. Restart the backend. On Fly: `fly secrets set MONGODB_URI=... NEO4J_URI=... NEO4J_USER=... NEO4J_PASSWORD=...`, then run the script there once (`fly ssh console`) if the data to copy is on the volume.
+
+Tests (no servers needed): `uv run pytest`.
+
 ## Deploy (PRD 9.5a)
 Backend on **Fly.io, Mumbai** (always on, one volume for book data and the Sarvam cache); frontend on **Vercel**.
 

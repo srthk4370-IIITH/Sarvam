@@ -47,6 +47,8 @@ TRAITS: dict[str, str] = {
     "verse": "This text is written in verse (poetry lines, meter or rhyme), not prose.",
     "historical_context": "This text depends on a real historical period, customs or events the reader may need context for.",
     "many_characters": "Many different named people or characters (five or more) appear or are mentioned in this text.",
+    "frame_narrative": "This text is told inside a frame: a narrator or character relates a long story to a listener (a story within a story).",
+    "epic_or_myth": "This text tells an episode from an epic, mythology or legend that many people already know from oral retellings (for example the Ramayana or Mahabharata).",
 }
 
 SECONDARY_THRESHOLD = 0.25  # second category counts only when Prism gives it at least this much
@@ -159,6 +161,11 @@ FEATURES: list[dict] = [
     {"feature": "recital", "prd": "P1", "block": "voice", "tier": 1, "label": "Expressive recital", "needs": [{"genre": ["poetry_plays"]}, {"traits": ["verse"]}], "why": ["Verse → hear it recited slowly"]},
     {"feature": "play_roles", "prd": "P1", "block": "voice", "tier": 1, "label": "Voices per role", "needs": [{"genre": ["poetry_plays"], "traits": ["dialogue_heavy"]}], "why": ["A play → a voice per role; read one role yourself"]},
     {"feature": "anthology", "prd": "P3", "block": "recall", "tier": 2, "label": "The line that hit you", "needs": [{"genre": ["poetry_plays"]}, {"traits": ["verse"]}], "why": ["Lines that hit you → your anthology and a morning line"]},
+    {"feature": "first_impressions", "prd": "RD3", "block": "moment", "tier": 1, "label": "First impressions", "needs": [{"genre": ["fiction"]}], "why": ["A story → one word for each new character; we ask again when they turn"]},
+    {"feature": "shaky_map", "prd": "A6", "block": "lens", "tier": 1, "label": "Shaky map", "needs": [{"genre": ["academic", "ideas"]}], "why": ["Ideas to hold on to → see which ones you can explain later"]},
+    {"feature": "other_voice", "prd": "I5", "block": "voice", "tier": 1, "label": "The other voice", "needs": [{"genre": ["ideas", "academic"], "traits": ["argues_a_case"]}, {"genre": ["ideas"]}], "why": ["The author answers opponents → their passages get a second voice", "A book of ideas → hear who is speaking"]},
+    {"feature": "who_is_telling", "prd": "EP1", "block": "lens", "tier": 1, "label": "Who is telling this", "needs": [{"traits": ["frame_narrative"]}, {"genre": ["fiction", "poetry_plays"], "traits": ["epic_or_myth"]}], "why": ["A story inside a story → a thread shows who is telling", "An epic → a thread shows who is telling"]},
+    {"feature": "way_i_heard_it", "prd": "EP2", "block": "moment", "tier": 1, "label": "The way I heard it", "needs": [{"traits": ["epic_or_myth"]}], "why": ["A story you may already know → say how you heard it, then compare"]},
 ]
 
 _locks: dict[str, threading.Lock] = {}
