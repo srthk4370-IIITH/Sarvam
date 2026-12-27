@@ -10,7 +10,7 @@ import time
 
 from app import brain as brain_mod
 from app import reading as rd
-from app import search
+from app import reader_model, search
 from app.sarvam import client as sarvam
 
 # ---------- Sessions (shared by progress, wrap-up, heartbeat) ----------
@@ -142,7 +142,8 @@ def recap_depth(book_id: str, position: int, depth: str = "medium", language: st
         f"Write a 'Previously in {b['title']}' recap for a returning reader: {shape}. Use ONLY these notes of what the reader "
         f"has read; add no facts, names or quotes that are not in them. End on the most recent moment. "
         f"Write it in the language with code {language}. Reply JSON: {{\"recap\": str"
-        + (", \"chapters\": [{\"title\": str, \"recap\": str}]" if depth == "full" else "") + "}",
+        + (", \"chapters\": [{\"title\": str, \"recap\": str}]" if depth == "full" else "") + "}"
+        + reader_model.focus_hint(book_id, position),
         listing, max_tokens=6000,
     )
     text = data.get("recap") or "\n\n".join(c.get("recap", "") for c in data.get("chapters", []) if isinstance(c, dict))
@@ -437,7 +438,7 @@ PRIORITY = ["why_line", "envelope_reveal", "pin_chime", "echo", "prediction", "w
 
 
 def moment(book_id: str, position: int, event: str = "chapter_end", chapter: int | None = None,
-           language: str = "en-IN", peek: bool = False) -> dict:
+           language: str = "en-IN", peek: bool = False, allow_prompts: bool = True) -> dict:
     """At most ONE moment (PRD 4.2a): envelope reveal > echo > prediction > wrap-up.
 
     Reactions to the reader's own actions (envelope reveals, pin chimes) may fire on any page turn;
@@ -473,7 +474,7 @@ def moment(book_id: str, position: int, event: str = "chapter_end", chapter: int
     for p in moments_mod.list_pins(book_id, position):
         if p.get("answered") and f"pin:{p['id']}" not in seen:
             return done("pin_chime", f"pin:{p['id']}", {"pin": p, "message": "The book just answered your question."})
-    if event in ("page_turn",):
+    if event == "page_turn" or not allow_prompts:
         return {"moment": None, "waiting": [], "event": event}
     if event == "chapter_end":
         if f"echo:{chapter}" not in seen:

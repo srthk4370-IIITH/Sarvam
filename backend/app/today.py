@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 from app import brain as brain_mod
-from app import search, state, store
+from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
 
 DAY = 86400
@@ -24,15 +24,19 @@ def _due_item(book_id: str, position: int) -> dict | None:
         return None
     mem = state.load(book_id).setdefault("memory", {})
     now = time.time()
-    best = None
+    due = []
     for i, e in enumerate(events[:-3] or events):  # prefer older events: spacing
         key = f"event:{i}"
         m = mem.get(key, {"level": 0, "due": 0})
-        if m["due"] <= now and (best is None or m["due"] < best[1]["due"]):
-            best = (key, m, e)
-    if best is None:
+        if m["due"] <= now:
+            due.append((key, m, e))
+    if not due:
         return None
-    key, _, e = best
+    due.sort(key=lambda d: d[1]["due"])
+    # Among due memories, ask first about what this reader asked, pinned or follows.
+    oldest = [d for d in due if d[1]["due"] == due[0][1]["due"]]  # never-reviewed items tie at 0
+    pick, why = reader_model.best_match(book_id, position, [d[2]["summary"] for d in oldest])
+    key, _, e = oldest[pick or 0]
     q = sarvam.chat_json(
         "Turn this story event into ONE short recall question about its meaning: why it happened, what it showed about "
         "someone, or what it changed. Never ask for a name, a place, a date or a number (no 'who', 'where', 'when', 'how many'). "
@@ -40,7 +44,7 @@ def _due_item(book_id: str, position: int) -> dict | None:
         "'What did Darcy's remark at the ball show about him, and how did Elizabeth take it?'. Reply JSON: {\"question\": str}",
         e["summary"],
     ).get("question")
-    return {"id": key, "question": q, "answer": e["summary"], "chapter": e["chapter"]}
+    return {"id": key, "question": q, "answer": e["summary"], "chapter": e["chapter"], "why": why}
 
 
 def episode(books: list[dict], language: str = "en-IN") -> dict:
@@ -68,7 +72,7 @@ def episode(books: list[dict], language: str = "en-IN") -> dict:
         tease = next((t["question"] for t in reversed(v["threads"]) if not t["resolved"]), None)
         item = _due_item(book["id"], pos)
         if item:
-            items.append({"book_id": book["id"], **{k: item[k] for k in ("id", "question", "chapter")}})
+            items.append({"book_id": book["id"], **{k: item[k] for k in ("id", "question", "chapter", "why")}})
         parts.append({"title": book["title"], "last_line": last_line, "your_words": your_words,
                       "reveal": reveal and {"question": reveal["question"], "guess": reveal["guess"], "outcome": reveal.get("outcome"), "correct": reveal.get("correct")},
                       "recall_question": item and item["question"], "tease": tease})

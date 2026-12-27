@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 
 from app import brain as brain_mod
-from app import search, state, store
+from app import define
+from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
@@ -66,7 +67,7 @@ def _run_tool(book: dict, position: int, name: str, args: dict) -> str:
                            "open_questions": [t["question"] for t in v["threads"] if not t["resolved"]]}, ensure_ascii=False)
     if name == "read_around":
         pos = min(int(args.get("position", position)), position)
-        docs = search.passages_upto(book, position)
+        docs = search.readable(book, position)
         near = [d for d in docs if abs(d["position"] - pos) <= 12]
         return json.dumps([{"position": d["position"], "text": d["text"][:700]} for d in near[:6]], ensure_ascii=False)
     return "unknown tool"
@@ -110,11 +111,19 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
     if book is None:
         raise KeyError(book_id)
     brain_mod.build(book_id, search.locate(book, position)["chapter"])
+    defined = define.answer(book, question, position, help_level, language)
+    if defined:
+        if defined["kind"] == "pin":
+            defined["text"] = PIN_TEXT.get(language[:2], PIN_TEXT["en"])
+            defined["pin"] = {"id": None, "question": question}
+        reader_model.record(book_id, "ask", position, text=question, kind=defined["kind"])
+        return defined
     style = HELP_STYLE.get(help_level, HELP_STYLE["companion"])
-    result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language), question)
+    result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language)
+                    + reader_model.ask_context(book_id, position), question)
 
     positions = [p for p in result.get("source_positions", []) if isinstance(p, int) and p <= position]
-    docs = {d["position"]: d for d in search.passages_upto(book, position)}
+    docs = {d["position"]: d for d in search.readable(book, position)}
     sources = []
     for p in positions[:3]:
         d = docs.get(p) or next((docs[k] for k in sorted(docs) if k >= p), None)
@@ -125,13 +134,15 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
     text = result.get("text", "")
     if kind == "pointer" and result.get("answer"):
         text = f"{text}\n\n{result['answer']}"
-    if kind != "pin" and _spoiler_check(book, position, text, sources):
+    if kind != "pin" and (define.future_names(book, position, text, question)
+                          or _spoiler_check(book, position, text, sources)):
         kind, text = "pin", "That's something the book answers later. Want to keep it as your question? I'll tell you when you reach the answer."
 
     if kind == "pin":
         # Never trust the model's wording for a future question: it may hint at what happens (spoiler eval, Derbyshire).
         text = PIN_TEXT.get(language[:2], PIN_TEXT["en"])
         sources = []
+    reader_model.record(book_id, "ask", position, text=question, kind=kind)
     out = {"kind": kind, "text": text, "sources": sources}
     if kind == "pin":
         out["pin"] = {"id": None, "question": question}
@@ -159,17 +170,22 @@ def talk(book_id: str, character: str, message: str, position: int, history: lis
 
     # Characters remember you (T3): earlier chats with this character are kept per book.
     character = known[character.lower()]["name"]  # aliases resolve to one person (one memory, one voice)
-    memory = state.load(book_id)["chats"].get(character.lower(), [])[-6:]
+    memory = state.load(book_id)["chats"].get(character.lower(), [])[-12:]
     system = TALK_SYSTEM.format(name=known[character.lower()]["name"], title=book["title"], language=language)
     system += f"\nWho you are so far: {known[character.lower()]['about']}"
     if memory:
-        system += "\nThings this reader asked you in earlier sessions: " + "; ".join(m["content"] for m in memory if m["role"] == "user")
+        system += ("\nThings this reader asked you in earlier sessions (you remember them; mention one only if it fits): "
+                   + "; ".join(m["content"] for m in memory if m["role"] == "user"))
+    system += reader_model.talk_context(book_id)
     convo = "\n".join(f"{h.get('role')}: {h.get('content')}" for h in history[-8:])
     result = _agent(book, position, system, f"{convo}\nreader: {message}" if convo else message, model=models.LLM)
 
     reply = result.get("reply") or result.get("text") or ""
+    if define.future_names(book, position, reply, message):
+        reply, result = "Ah, you run ahead of me. Ask me once you have read a little further.", {"refused_spoiler": True}
     state.update(book_id, lambda s: s["chats"].setdefault(character.lower(), []).extend(
         [{"role": "user", "content": message}, {"role": "assistant", "content": reply}]))
+    reader_model.record(book_id, "talk", position, text=message, character=character)
     try:
         audios = sarvam.speak(reply, language) if reply else []
     except sarvam.SarvamError:

@@ -32,6 +32,29 @@ def passages_upto(book: dict, position: int) -> list[dict]:
     return out
 
 
+def _story_start(book: dict) -> int:
+    """Prefaces and introductions often discuss the whole plot, so story books never retrieve from them."""
+    if (book.get("genre") or {}).get("primary") not in (None, "fiction", "children", "poetry_plays"):
+        return 0
+    from app.brain import _first_story_chapter
+
+    return book["chapters"][_first_story_chapter(book)]["start"]
+
+
+def _clip(d: dict, book: dict, position: int) -> dict:
+    """The passage as far as the reader has got: a passage can straddle the current position."""
+    ch = book["chapters"][d["chapter"]]
+    p = next(p for p in ch["passages"] if p["start"] == d["position"])
+    sentences = p["sentences"][: position - p["start"] + 1]
+    return {**d, "text": " ".join(sentences), "sentences": sentences}
+
+
+def readable(book: dict, position: int) -> list[dict]:
+    """What may be quoted or shown to a model: story passages, cut at the reader's position."""
+    start = _story_start(book)
+    return [_clip(d, book, position) for d in passages_upto(book, position) if d["position"] >= start]
+
+
 _VECS: dict[str, dict[int, list[float]]] = {}  # book_id -> passage start -> embedding (in memory)
 
 
@@ -97,9 +120,9 @@ def search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
 
     Falls back to keywords alone if embeddings fail, so a Sarvam outage never breaks ask.
     """
-    docs = passages_upto(book, position)
+    docs = [d for d in passages_upto(book, position) if d["position"] >= _story_start(book)]
     if not docs or not query.strip():
-        return docs[-k:]
+        return [_clip(d, book, position) for d in docs[-k:]]
     kw = _keyword_scores(docs, query)
     try:
         from app.sarvam import client as sarvam
@@ -117,7 +140,7 @@ def search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
         span = (hi - lo) or 1.0
         scored = [(0.65 * (sem[i] - lo) / span + 0.35 * kw[i] / kmax, d) for i, d in enumerate(docs)]
     scored.sort(key=lambda x: -x[0])
-    return [d for _, d in scored[:k]]
+    return [_clip(d, book, position) for _, d in scored[:k]]
 
 
 def _keyword_scores(docs: list[dict], query: str) -> list[float]:
@@ -135,7 +158,7 @@ def _keyword_scores(docs: list[dict], query: str) -> list[float]:
 
 
 def keyword_search(book: dict, position: int, query: str, k: int = 5) -> list[dict]:
-    docs = passages_upto(book, position)
+    docs = readable(book, position)
     q = _tokens(query)
     if not docs or not q:
         return docs[-k:]

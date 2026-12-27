@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from app import brain as brain_mod
-from app import search, state, store
+from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
 
 MOODS = {
@@ -46,13 +46,16 @@ def suggest_prediction(book_id: str, chapter: int) -> dict:
     open_q = [t for t in v["threads"] if not t["resolved"] and t["question"] not in taken]
     if not open_q:
         return {"question": None}
-    return {"question": open_q[-1]["question"]}
+    recent = [t["question"] for t in open_q[-8:]]
+    i, why = reader_model.best_match(book_id, pos, recent)  # what this reader wonders about, else the newest
+    return {"question": recent[i] if i is not None else recent[-1], "why": why}
 
 
 def create_envelope(book_id: str, question: str, guess: str, confidence: float, position: int) -> dict:
     env = {"id": state.new_id(), "question": question, "guess": guess, "confidence": max(0.0, min(1.0, confidence)),
            "position": position, "status": "sealed"}
     state.update(book_id, lambda s: s["envelopes"].append(env))
+    reader_model.record(book_id, "seal", position, question=question, text=guess)
     return env
 
 
@@ -104,6 +107,7 @@ def _open(book: dict, env: dict, resolved_pos: int) -> dict:
 def create_pin(book_id: str, question: str, position: int) -> dict:
     pin = {"id": state.new_id(), "question": question, "position": position, "answered": False, "answer_position": None}
     state.update(book_id, lambda s: s["pins"].append(pin))
+    reader_model.record(book_id, "pin", position, text=question)
     return pin
 
 
@@ -162,7 +166,8 @@ def echo(book_id: str, chapter: int) -> dict:
         "You write one memory prompt for a reader at the end of a chapter. From the EARLIER EVENTS list, pick the one that "
         "matters most in the NEXT CHAPTER. Write a warm question asking the reader to recall that earlier event, e.g. "
         "'Something from chapter 2 is about to matter. Do you remember what happened at the ball?'. "
-        "NEVER reveal anything from the next chapter. Reply JSON: {\"index\": int, \"prompt\": str}",
+        "NEVER reveal anything from the next chapter. Reply JSON: {\"index\": int, \"prompt\": str}"
+        + reader_model.focus_hint(book_id, book["chapters"][chapter]["end"] - 1),
         f"EARLIER EVENTS:\n{listing}\n\nNEXT CHAPTER (secret, never reveal):\n{_chapter_text(book['chapters'][chapter + 1], 8000)}",
     )
     idx = data.get("index")
@@ -191,6 +196,7 @@ def echo_answer(book_id: str, chapter: int, answer: str) -> dict:
     else:
         fb = f"Here's what happened: {e['event']} Watch for it."
     state.update(book_id, lambda s: s["echoes"][str(chapter)].__setitem__("reader_answer", answer))
+    reader_model.record(book_id, "ponder_answer", _book(book_id)["chapters"][chapter]["end"] - 1, text=answer, source="echo")
     return {"feedback": fb}
 
 
@@ -205,7 +211,8 @@ def recap(book_id: str, position: int, language: str = "en-IN") -> dict:
         return {"recap": "You're just getting started.", "audios": []}
     data = sarvam.chat_json(
         f"Write a 'Previously in {book['title']}' recap of 4-6 sentences, like a TV series recap, from these events only. "
-        f"Warm, vivid, no new facts. End on the most recent unresolved moment. Write it in the language with code {language}. Reply JSON: {{\"recap\": str}}",
+        f"Warm, vivid, no new facts. End on the most recent unresolved moment. Write it in the language with code {language}. Reply JSON: {{\"recap\": str}}"
+        + reader_model.focus_hint(book_id, position),
         "\n".join(events),
     )
     text = data.get("recap", "")

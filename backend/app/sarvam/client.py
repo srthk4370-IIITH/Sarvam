@@ -119,27 +119,33 @@ def translate(text: str, target: str, source: str = "en-IN") -> str:
     return " ".join(parts)
 
 
-def speak(text: str, language: str, pace: float = 1.0) -> list[str]:
+def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: float | None = None,
+              loudness: float | None = None, temperature: float | None = None) -> str:
+    """One Bulbul request (one base64 WAV). Unset delivery params stay out of the cache key and the call."""
+    extra = {k: v for k, v in (("pitch", pitch), ("loudness", loudness), ("temperature", temperature)) if v is not None}
+    payload = {"text": text, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS, **extra}
+
+    def call() -> str:
+        resp = _get_client().text_to_speech.convert(
+            text=text,
+            language_code=language,
+            speaker=speaker,
+            pace=pace,
+            model=models.TTS,
+            **extra,
+        )
+        return resp.audios[0]
+
+    return _cached("tts", payload, call)
+
+
+def speak(text: str, language: str, pace: float = 1.0, pitch: float | None = None, loudness: float | None = None,
+          temperature: float | None = None, speaker: str | None = None) -> list[str]:
     """Read text aloud with Bulbul. Returns base64 WAV clips, one per chunk, in order."""
-    speaker = models.NARRATOR_VOICES.get(language)
+    speaker = speaker or models.NARRATOR_VOICES.get(language)
     if speaker is None:
         raise SarvamError(f"No narrator voice configured for {language}.")
-    clips = []
-    for chunk in split_text(text, 1500):
-        payload = {"text": chunk, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS}
-
-        def call(chunk: str = chunk) -> str:
-            resp = _get_client().text_to_speech.convert(
-                text=chunk,
-                language_code=language,
-                speaker=speaker,
-                pace=pace,
-                model=models.TTS,
-            )
-            return resp.audios[0]
-
-        clips.append(_cached("tts", payload, call))
-    return clips
+    return [speak_one(chunk, language, speaker, pace, pitch, loudness, temperature) for chunk in split_text(text, 1500)]
 
 
 def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = True) -> dict:

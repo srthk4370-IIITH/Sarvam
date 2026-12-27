@@ -16,6 +16,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from app import fiction_core as fc
+from app import reader_model
 from app.sarvam import client as sarvam
 
 VERSION = 4
@@ -237,6 +238,14 @@ def fold_people(names: set[str]) -> dict[str, str]:
     return merge
 
 
+def _favourites_first(book_id: str, position: int, nodes: dict) -> list[dict]:
+    """The people this reader follows lead the relationship lens."""
+    fav = reader_model.known_favourites(book_id, position)
+    for n in nodes.values():
+        n["favourite"] = n["name"] in fav
+    return sorted(nodes.values(), key=lambda n: (fav.index(n["name"]) if n["favourite"] else len(fav), n["first_pos"]))
+
+
 def relations(book_id: str, position: int) -> dict:
     rels = items(book_id, position, "relations")
     people = fc.people_at(book_id, position, build=False)
@@ -270,7 +279,7 @@ def relations(book_id: str, position: int) -> dict:
     return {"position": position, "chapter": fc.chapter_of(b, position),
             "chapters": [{"index": c["index"], "title": c["title"], "start": c["start"]}
                          for c in b["chapters"] if c["start"] <= position],
-            "nodes": sorted(nodes.values(), key=lambda n: n["first_pos"]), "links": out_links}
+            "nodes": _favourites_first(book_id, position, nodes), "links": out_links}
 
 
 def forecast(book_id: str, a: str, b_: str, weather: str, confidence: float, position: int, chapters_ahead: int = 2) -> dict:

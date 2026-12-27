@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import threading
 
-from app import store
+from app import reader_model, store
 from app.sarvam import client as sarvam
 
 # ---------- Vocabularies ----------
@@ -315,6 +315,10 @@ def active_blocks(book_id: str, chapter: int) -> dict:
     traits = chapter_traits(book_id, chapter)
     on = set(traits["on"])
 
+    try:
+        prof = reader_model.profile(book_id)
+    except Exception:  # the reader model only reorders; lenses must still work without it
+        prof = None
     matched = []
     for order, f in enumerate(FEATURES):
         for i, alt in enumerate(f["needs"]):
@@ -324,8 +328,16 @@ def active_blocks(book_id: str, chapter: int) -> dict:
                 matched.append({
                     "feature": f["feature"], "label": f["label"], "prd": f["prd"], "block": f["block"],
                     "why": f["why"][i], "source": "chapter" if chapter_driven else "book",
+                    "interest": 0.0,
                     "_rank": (0 if chapter_driven else 1, f["tier"], -strength, order),
                 })
+                score, kind = reader_model.interest_for(f["feature"], prof) if prof else (0.0, None)
+                if kind:
+                    m = matched[-1]
+                    m.update(interest=score, why_book=m["why"], why=reader_model.WHY[kind])
+                    m["_rank"] = (m["_rank"][0], -score, *m["_rank"][1:])
+                else:
+                    matched[-1]["_rank"] = (matched[-1]["_rank"][0], 0.0, *matched[-1]["_rank"][1:])
                 break
 
     matched.sort(key=lambda m: m["_rank"])
@@ -337,6 +349,7 @@ def active_blocks(book_id: str, chapter: int) -> dict:
     take = min(len(extras), MAX_ACTIVE - 1) if defaults else min(len(extras), MAX_ACTIVE)
     active = extras[:take] + defaults[: MAX_ACTIVE - take]
     rest = [m for m in matched if m not in active]
+    active.sort(key=lambda m: -m["interest"])  # stable: the reader's lenses lead, the rest keep their order
     return {
         "book_id": book_id,
         "chapter": chapter,

@@ -12,7 +12,7 @@ import datetime as dt
 import hashlib
 import re
 
-from app import search
+from app import reader_model, search
 from app import study as S
 from app.sarvam import client as sarvam
 from app.sarvam import models
@@ -115,7 +115,9 @@ def explain(book_id: str, position: int, mode: str, text: str | None = None, ter
     if text and S.ground(text[:200], S.sentences(b, position)) is None:
         raise ValueError("Select text from the pages you've read.")
     earlier = " ".join(s["text"] for s in window[:-5])[-3000:]
-    data = S.llm(EXPLAIN[mode] + "\nNever use facts from later in the book." + S.lang_rule(language),
+    depth = reader_model.profile(book_id)["depth"]
+    detail = {"light": "\nKeep it short and simple.", "deep": "\nThis reader likes depth: also say why it works."}.get(depth, "")
+    data = S.llm(EXPLAIN[mode] + "\nNever use facts from later in the book." + detail + S.lang_rule(language),
                  f"Book: {b['title']}\nEarlier text (context): {earlier}\n\nPassage to explain:\n{passage}", max_tokens=4000)
     out = {"mode": mode, "passage": passage, **{k: v for k, v in data.items() if k != "quote"}}
     if mode == "steps":
@@ -489,7 +491,12 @@ def get_exam(book_id: str, position: int) -> dict:
     cards = list_cards(book_id, position, due_only=True)
     if session:
         cards["cards"] = [c for c in cards["cards"] if c["chapter"] in session["chapters"]] or cards["cards"]
-    return {"exam": {"date": exam["date"], "chapters": exam["chapters"]}, "days_left": days_left, "sessions": exam["sessions"],
+    # Exam mode aims at what the reader marked as confusing: those pins, and their chapters' cards first.
+    stuck = [p for p in st.get("confusions", [])
+             if p["status"] == "open" and p["position"] <= position and p["chapter"] in exam["chapters"]]
+    weak = {p["chapter"] for p in stuck}
+    cards["cards"] = sorted(cards["cards"], key=lambda c: c["chapter"] not in weak)
+    return {"confusions": stuck, "exam": {"date": exam["date"], "chapters": exam["chapters"]}, "days_left": days_left, "sessions": exam["sessions"],
             "today": session, "upcoming": upcoming, "due_cards": cards["cards"][:20],
             "missed": [s for s in exam["sessions"] if s["date"] < today][-3:]}
 

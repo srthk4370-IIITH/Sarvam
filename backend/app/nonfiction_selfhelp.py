@@ -17,6 +17,7 @@ import datetime as _dt
 import operator
 import re
 
+from app import reader_model
 from app.nonfiction_core import (
     ChapterIndex, llm_json, chapter_chunks, chapter_of, extract_chapters, get_book, items, load, new_id,
     strip_citations, update,
@@ -175,7 +176,8 @@ def takeaways(book_id: str, position: int, chapter: int | None = None) -> dict:
     for c, e in _reached(book, ex, position):
         chapters.append({
             "chapter": c, "title": book["chapters"][c]["title"],
-            "takeaways": [t for t in e["takeaways"] if t["evidence"]["position"] <= position],
+            "takeaways": reader_model.by_interest(book_id, position,
+                                                  [t for t in e["takeaways"] if t["evidence"]["position"] <= position], str),
             "checklist": [{**i, "done": bool(ticks.get(i["id"]))} for i in e["checklist"]],
             "worked_examples": e["worked_examples"],
             "reflection": [{"question": q, "answer": reflections.get(f"{c}:{q}", "")} for q in e["reflection"]],
@@ -262,7 +264,7 @@ def experiments(book_id: str, position: int, chapter: int | None = None) -> dict
     book, ex = self_extracts(book_id, position, chapter)
     plans = load(book_id).get("plans", [])
     exps = [x for _, e in _reached(book, ex, position) for x in e["experiments"]]
-    return {"experiments": exps, "plans": plans}
+    return {"experiments": reader_model.by_interest(book_id, position, exps, str), "plans": plans}
 
 
 def make_plan(book_id: str, experiment_id: str | None, when: str, then: str, position: int, title: str = "") -> dict:

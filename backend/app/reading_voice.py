@@ -13,6 +13,7 @@ import wave
 
 from app import brain as brain_mod
 from app import cast as cast_mod
+from app import page_engine
 from app import reading as rd
 from app import state
 from app.sarvam import client as sarvam
@@ -126,14 +127,21 @@ def _timed(sentences: list[str], seconds: float | None) -> list[tuple[float, flo
 CLIP_CHARS = 1400
 
 
-def narrate(book_id: str, chapter: int, page: int, language: str | None = None, pace: float = 1.0) -> dict:
+def narrate(book_id: str, chapter: int, page: int, language: str | None = None, pace: float = 1.0,
+            mood: str | None = None, style: dict | None = None) -> dict:
     """Read a page aloud with the chosen narrator; each clip lists its sentences with start/end seconds
     and the book position, so the reader can highlight the sentence being spoken and tap to jump.
 
     Sentences are packed into clips of up to ~1400 characters (few Bulbul calls per page). In another
     language each passage is translated whole and its translated sentences are mapped back to the
-    original positions proportionally (marked approximate)."""
+    original positions proportionally (marked approximate).
+
+    Delivery follows the scene: `mood` (else the page's annotated mood) picks pace, pitch, loudness and
+    expressiveness; `style` overrides single params. The reader's own `pace` multiplies the mood's."""
     b = rd.book(book_id)
+    mood = mood or page_engine.cached_mood(book_id, chapter, page)
+    delivery = {**page_engine.narration_for(mood), **(style or {})}
+    spoken_pace = round(max(0.5, min(2.0, pace * delivery["pace"])), 2)
     src_lang = b.get("language", "en-IN")
     language = language or src_lang
     if language not in models.NARRATOR_VOICES:
@@ -163,11 +171,12 @@ def narrate(book_id: str, chapter: int, page: int, language: str | None = None, 
         if not g:
             continue
         spoken = [cast_mod._speakable(s) for _, s in g]
-        audio = cast_mod._tts(" ".join(spoken)[:2400], language, voice, pace)
+        audio = sarvam.speak_one(" ".join(spoken)[:2400], language, voice, spoken_pace, delivery["pitch"],
+                                 delivery["loudness"], delivery["temperature"])
         secs = _wav_seconds(audio)
         clips.append({"audio": audio, "seconds": secs, "approximate": approximate, "sentences": [
             {"position": pos, "text": s, "start_s": a, "end_s": z} for (pos, s), (a, z) in zip(g, _timed(spoken, secs))]})
-    return {"chapter": chapter, "page": page, "language": language, "voice": voice, "pace": pace, "clips": clips}
+    return {"chapter": chapter, "page": page, "language": language, "voice": voice, "pace": pace, "mood": mood, "style": delivery["style"], "clips": clips}
 
 
 

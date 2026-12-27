@@ -10,7 +10,7 @@ import time
 
 from app import fiction_core as fc
 from app import fiction_world as world
-from app import search, state
+from app import reader_model, search, state
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
@@ -259,6 +259,7 @@ def book_club(book_id: str, ch: int, position: int, language: str = "en-IN", rea
     events = [e["summary"] for e in brain_mod.view(book_id, upto)["events"] if e["chapter"] < ch][-10:]
     reader_line = (f'The reader joined in and said: "{reader_says.strip()[:500]}". The members respond to it directly.\n'
                    if reader_says else "")
+    reader_line += reader_model.club_hint(book_id, upto)
     system = CLUB_SYSTEM.format(title=b["title"], chapter_title=c["title"], language=language, reader_line=reader_line)
     user = f"Earlier events:\n" + ("\n".join(events) or "(this is the beginning)") + f"\n\nThe part just finished:\n{text}"
     excerpts = [text, "Earlier events: " + " ".join(events)]

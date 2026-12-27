@@ -378,6 +378,10 @@ def patch_profile(uid: str, patch: dict) -> dict:
             if prof.get("nudges") is None:
                 prof["nudges"] = False
     update_user(uid, apply)
+    if patch.get("age_band") in MINOR_BANDS:
+        from app import reader_model
+
+        reader_model.forget_all()
     return get_profile(uid)
 
 

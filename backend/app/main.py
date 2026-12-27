@@ -319,12 +319,17 @@ async def position_from_photo(book_id: str, photo: UploadFile = File(...)) -> di
     return match
 
 
+from app import reader_model
+
+app.middleware("http")(reader_model.identify_reader)
+
+
 # ---------- Feature routers built in parallel (each lives in app/routes_<name>.py) ----------
 import importlib
 import logging
 
 for _name in ("routes_cast", "routes_traits", "routes_export", "routes_today",
-              "routes_reading", "routes_fiction", "routes_nonfiction", "routes_study", "routes_you"):
+              "routes_reading", "routes_fiction", "routes_nonfiction", "routes_study", "routes_you", "routes_page", "routes_reader"):
     try:
         app.include_router(importlib.import_module(f"app.{_name}").router)
     except ModuleNotFoundError as _e:

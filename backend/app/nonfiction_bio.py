@@ -12,7 +12,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 
-from app import companion
+from app import companion, reader_model
 from app.nonfiction_core import (
     OUTSIDE_LABEL, ChapterIndex, llm_json, _norm, chapter_chunks, chapter_of, extract_chapters, get_book, items,
     last_page_start, load, new_id, offer_from, update,
@@ -410,6 +410,8 @@ def interview(book_id: str, message: str, position: int, history: list[dict], la
         system += "\nWhat has happened to you lately in the book: " + "; ".join(recent)
     if st:
         system += "\nThis reader asked you before: " + "; ".join(t["q"] for t in st)
+    system += reader_model.talk_context(book_id)
+    reader_model.record(book_id, "talk", position, text=message)
     convo = "\n".join(f"{h.get('role')}: {h.get('content')}" for h in history[-8:])
     result = companion._agent(book, position, system, f"{convo}\nreader: {message}" if convo else message)
     reply = (result.get("reply") or result.get("text") or "").strip()

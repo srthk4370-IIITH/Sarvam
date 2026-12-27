@@ -16,12 +16,12 @@ DICTATE = "dictate-v1"
 
 # Narration voice per language for read-aloud (bulbul:v4-flash persona voices).
 NARRATOR_VOICES: dict[str, str] = {
-    "en-IN": "shubh_en_audiobook",
-    "hi-IN": "simran_hi_narration",
+    "en-IN": "aditi_en_stories",
+    "hi-IN": "shubh_hi_stories_dramatic",
     "ta-IN": "gokul_ta_narration",
-    "te-IN": "tarun_te_narration",
+    "te-IN": "harika_te_stories_dramatic",
     "kn-IN": "chaitra_kn_narration",
-    "mr-IN": "neha_mr_narration",
+    "mr-IN": "rupali_mr_stories",
     "pa-IN": "harpreet_pa_narration",
     "bn-IN": "bimal_bn_suspense",
     "gu-IN": "pooja_gu_conversational",

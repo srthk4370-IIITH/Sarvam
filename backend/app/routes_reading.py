@@ -239,7 +239,9 @@ def my_contents(book_id: str) -> dict:
 def moment(book_id: str, position: int, event: str = "chapter_end", chapter: int | None = None,
            language: str = "en-IN", peek: bool = False) -> dict:
     """D4: at most ONE moment by the 4.2a priority (envelope reveal > pin chime > echo > prediction > wrap-up)."""
-    return _run(sess.moment, book_id, position, event, chapter, language, peek)
+    from app import reader_model
+
+    return _run(reader_model.next_moment, book_id, position, peek, language, event, chapter)
 
 
 # ---------- Voice and language (2.2, 2.5, 2.8, 2.13, 2.19, D1) ----------
