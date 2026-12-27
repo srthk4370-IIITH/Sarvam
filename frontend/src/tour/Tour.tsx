@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { local } from "@/lib/local";
 import { Scramble } from "@/ui/fx";
@@ -14,21 +14,12 @@ import { cx, softSpring, spring } from "@/ui/kit";
 export type TourStep = { target: () => Element | null; kicker: string; title: string; body: string };
 
 const byText = (sel: string, text: string) => () => Array.from(document.querySelectorAll(sel)).find((e) => e.textContent?.includes(text)) ?? null;
-const q = (sel: string) => () => document.querySelector(sel);
 
-export const READER_TOUR: TourStep[] = [
-  { target: q("article [data-name]"), kicker: "01 · THE PEOPLE", title: "Every underlined name is alive", body: "Tap one to see who they are so far, what you've wondered about them, and to talk to them. They only know what you've read." },
-  { target: q('[aria-label^="Hold to talk to Saathi"]'), kicker: "02 · SAATHI", title: "Hold Space and just say it", body: "“Read this slowly in Hindi”, “who is Darcy?”, “pin why she's angry”. Saathi does anything in the app for you, by voice." },
-  { target: byText("button", "Ask the book"), kicker: "03 · ASK", title: "Ask the book anything", body: "Answers come from the pages you've read, with the lines they came from. Questions about later get pinned, never spoiled." },
-  { target: q('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "04 · YOUR DESK", title: "Tools that suit this book", body: "Hover the right edge: the desk changes with the kind of book. A mystery gets a clue board; a textbook gets flashcards." },
-  { target: byText("button", "BRAIN"), kicker: "05 · THE BRAIN", title: "Everything so far, nothing ahead", body: "People, places, open threads and a timeline, built as you read. Press B any time." },
-  { target: () => document.querySelector("article"), kicker: "06 · LISTEN", title: "Press L to hear it", body: "The whole cast reads, each in their own voice; the sentence being read glows and the page turns itself. Select any line for more." },
-];
+/** No tour on first open of a book: tips arrive one at a time from the moment queue instead. */
+export const READER_TOUR: TourStep[] = [];
 
 export const HOME_TOUR: TourStep[] = [
-  { target: () => byText("button", "Step back in")() ?? byText("button", "Go to the shelf")(), kicker: "01 · TODAY", title: "One door into your book", body: "Pick a book and the room remembers where you stopped, who was there, and how far you'll get in the time you have." },
-  { target: byText("h2", "Meanwhile"), kicker: "02 · FOR YOU", title: "Your books talk back", body: "Characters post about what just happened to them, the book answers your pinned questions, friends share lines. Nothing past your page." },
-  { target: byText("a", "Community"), kicker: "03 · COMMUNITY", title: "Every book has a room of readers", body: "Theories, questions and chapter threads. Anything from further ahead stays sealed until you get there." },
+  { target: () => byText("button", "Step back in")() ?? byText("button", "Go to the shelf")(), kicker: "TIP", title: "One door into your book", body: "Pick a book and the room remembers where you stopped." },
 ];
 
 export function tourDone(id: string) {
@@ -45,11 +36,11 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
   const [i, setI] = useState(-1);
   const [box, setBox] = useState<DOMRect | null>(null);
   useEffect(() => {
-    if (tourDone(id)) return;
+    if (!steps.length || tourDone(id)) return;
     (window as unknown as { __bbTour?: boolean }).__bbTour = true; // page moments wait until the tour ends
     const t = setTimeout(() => setI(0), delay);
     return () => clearTimeout(t);
-  }, [id, delay]);
+  }, [id, delay, steps.length]);
   const step = i >= 0 ? steps[i] : null;
   const measure = useCallback(() => {
     if (!step) return;
@@ -105,7 +96,11 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
   // caption beside the ring: below if there's room, else above; centred if no target
   const cardW = 340;
   const below = hole ? hole.y + hole.h + 220 < innerHeight : true;
-  const cardStyle = hole
+  // beside the target when there is room, so the card never sits on a headline
+  const beside = hole && hole.x + hole.w + cardW + 32 < innerWidth;
+  const cardStyle = beside
+    ? { left: hole.x + hole.w + 16, top: Math.max(16, Math.min(hole.y, innerHeight - 260)) }
+    : hole
     ? { left: Math.max(16, Math.min(innerWidth - cardW - 16, hole.x + hole.w / 2 - cardW / 2)), ...(below ? { top: Math.min(innerHeight - 250, hole.y + hole.h + 16) } : { bottom: Math.min(innerHeight - 16 - 200, innerHeight - hole.y + 16) }) }
     : { left: innerWidth / 2 - cardW / 2, top: innerHeight / 2 - 100 };
   return (
@@ -148,7 +143,7 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
               ))}
             </div>
             <button onClick={next} className="inline-flex items-center gap-1.5 rounded-full bg-maroon px-4 py-1.5 text-sm text-ivory hover:bg-maroon-2">
-              {i + 1 >= steps.length ? "Start reading" : "Next"} <ArrowRight size={13} />
+              {i + 1 >= steps.length ? "Got it" : "Next"} <ArrowRight size={13} />
             </button>
           </div>
         </motion.div>
@@ -159,66 +154,9 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
 
 // ---------- genre intros ----------
 
-const GENRE: Record<string, { label: string; line: string }> = {
-  fiction: { label: "a story", line: "Characters come alive: talk to them, hear the full cast, watch the web of people grow." },
-  children: { label: "a children's book", line: "Gentle narration, simple words explained, and characters who talk back kindly." },
-  life_history: { label: "a real life", line: "Real people and events: a timeline, the world they lived in, and what was happening around them." },
-  self_help: { label: "a self-help book", line: "Ideas you can use: turn each chapter into small steps, and check in on how they went." },
-  academic: { label: "a textbook", line: "Learn it properly: flashcards, worked steps, and a check before you move on." },
-  ideas: { label: "a book of ideas", line: "Arguments to think with: map the claims, argue back, and see how thinkers answer each other." },
-  poetry_plays: { label: "poetry and plays", line: "Hear it performed, read it slowly, and see what each line is doing." },
-};
-
-/** First book of a kind: what this genre turns on, with the tools named. Rings the desk on "Show me". */
-export function GenreIntro({ genre, tools, onShow }: { genre: string | null | undefined; tools: { id: string; title: string; blurb: string }[]; onShow: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [toured, setToured] = useState(() => tourDone("reader"));
-  useEffect(() => {
-    const on = () => setToured(tourDone("reader"));
-    addEventListener("bb:tour-done", on);
-    return () => removeEventListener("bb:tour-done", on);
-  }, []);
-  useEffect(() => {
-    if (!genre || !GENRE[genre] || local.get<boolean>(`genreMet:${genre}`, false) || !toured) return;
-    const t = setTimeout(() => setOpen(true), 1500);
-    return () => clearTimeout(t);
-  }, [genre, toured]);
-  if (!open || !genre) return null;
-  const g = GENRE[genre];
-  const close = () => {
-    local.set(`genreMet:${genre}`, true);
-    setOpen(false);
-  };
-  return (
-    <AnimatePresence>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[85] grid place-items-center bg-black/60 backdrop-blur-sm" onClick={close}>
-        <motion.div initial={{ y: 30, scale: 0.96, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={softSpring} onClick={(e) => e.stopPropagation()} className="w-[min(520px,92vw)] rounded-2xl border border-maroon-3/40 bg-room-2/95 p-6 shadow-[0_40px_120px_-30px_rgba(0,0,0,1)]">
-          <div className="readout text-maroon-3">
-            <Scramble text={`YOUR FIRST TIME WITH ${g.label.toUpperCase()}`} />
-          </div>
-          <h3 className="chrome mt-2 font-serif text-4xl leading-tight">The room changes for {g.label}</h3>
-          <p className="mt-3 text-[15px] leading-relaxed text-ivory-2">{g.line}</p>
-          {tools.length > 0 && (
-            <ul className="mt-5 space-y-2.5">
-              {tools.slice(0, 5).map((t, k) => (
-                <motion.li key={t.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.2 + k * 0.08 }} className="flex gap-3">
-                  <Sparkles size={13} className="mt-1 shrink-0 text-maroon-3" />
-                  <span>
-                    <span className="font-serif text-[17px] text-ivory">{t.title}</span>
-                    <span className="block text-[13px] text-ivory-3">{t.blurb}</span>
-                  </span>
-                </motion.li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6 flex justify-end gap-2">
-            <button onClick={close} className="rounded-full px-4 py-2 text-sm text-ivory-3 hover:text-ivory">Got it</button>
-            <button onClick={() => { close(); onShow(); }} className="rounded-full bg-maroon px-4 py-2 text-sm text-ivory hover:bg-maroon-2">Show me the desk</button>
-          </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
-  );
+/** Removed from first open (PRD 6.0); the room guide lists what each kind of book turns on. */
+export function GenreIntro(_: { genre: string | null | undefined; tools: { id: string; title: string; blurb: string }[]; onShow: () => void }) {
+  return null;
 }
 
 // ---------- what's new ----------

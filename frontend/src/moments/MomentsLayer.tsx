@@ -1,0 +1,283 @@
+import { AnimatePresence, motion } from "motion/react";
+import { Mail, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { call } from "@/lib/api-you";
+import { livingApi } from "@/lib/api-living";
+import { local } from "@/lib/local";
+import { crack } from "@/lib/sound";
+import { byId, named } from "@/features/registry";
+import { Button, cx, softSpring } from "@/ui/kit";
+import { EnvelopeCard } from "./EnvelopeCard";
+import { buzz, claimEnvelope, envelopeSpent, readMomentPrefs, runners, setCurrentChapter, writeMomentPrefs, type MomentRequest } from "./store";
+
+type PageMoments = { glimpses: MomentRequest[]; envelope: MomentRequest | null; interrupts: MomentRequest[] };
+
+export type MomentsLayerProps = {
+  bookId: string;
+  chapter: number;
+  page: number;
+  position: number;
+  genre?: string | null;
+  subgenre?: string | null;
+  /** 0 on the very first page the reader is shown: no envelope there */
+  pageIndex: number;
+  rightPanelOpen: boolean;
+  /** `selection` is the quoted line, for tools that work on a line */
+  onOpenTool: (id: string, selection?: { text: string; position: number }) => void;
+  onJump: (position: number) => void;
+};
+
+/** Glimpses shown on one page, by frequency. "Rarely" also skips two pages in three. */
+const PER_PAGE = { rarely: 1, sometimes: 1, often: 3 };
+const SHOW_MS = 14000;
+
+const TIPS: { id: string; text: string; when: (p: MomentsLayerProps) => boolean }[] = [
+  { id: "names", text: "Tap an underlined name to see who they are so far.", when: (p) => p.pageIndex === 1 },
+  { id: "hold", text: "Hold a line to ask about it, keep it or send it.", when: (p) => p.pageIndex === 2 },
+  { id: "desk", text: "Every tool for this book is on the right edge.", when: (p) => p.pageIndex === 3 },
+];
+
+function useWide() {
+  const [wide, setWide] = useState(() => innerWidth >= 1024);
+  useEffect(() => {
+    const m = matchMedia("(min-width: 1024px)");
+    const on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+/** The single moment queue (PRD 6.0): one thing at a time, in the margin, never over the words. */
+export function MomentsLayer(props: MomentsLayerProps) {
+  const { bookId, chapter, page, position, pageIndex, rightPanelOpen, onOpenTool } = props;
+  const [prefs, setPrefs] = useState(readMomentPrefs);
+  const [queue, setQueue] = useState<MomentRequest[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const seen = useRef(new Set<string>(local.get<string[]>(`moments-seen:${bookId}`, [])));
+  const [wonder, setWonder] = useState(false); // the wonder card is on screen: nothing else talks
+  const prevChapter = useRef(chapter);
+  const lastKey = `moments-last:${bookId}`;
+  const [lastVisit] = useState(() => ({ at: local.get<number>(lastKey, 0), now: Date.now() }));
+  const wide = useWide();
+  const nav = useNavigate();
+
+  useEffect(() => {
+    const on = () => setPrefs(readMomentPrefs());
+    addEventListener("bb:prefs", on);
+    return () => removeEventListener("bb:prefs", on);
+  }, []);
+
+  const push = useCallback((items: MomentRequest[]) => {
+    setQueue((q) => [...q, ...items.filter((m) => !seen.current.has(m.id) && !q.some((x) => x.id === m.id))]);
+  }, []);
+
+  useEffect(() => {
+    const on = (e: Event) => push([(e as CustomEvent<MomentRequest>).detail]);
+    addEventListener("bb:moment", on);
+    return () => removeEventListener("bb:moment", on);
+  }, [push]);
+
+  useEffect(() => setCurrentChapter(chapter), [chapter]);
+
+  useEffect(() => {
+    const on = (e: Event) => setWonder((e as CustomEvent<boolean>).detail);
+    addEventListener("bb:wonder", on);
+    return () => removeEventListener("bb:wonder", on);
+  }, []);
+
+  // a new page: what belonged to the last one leaves; interrupts wait until seen
+  useEffect(() => {
+    // an unanswered envelope stays for the rest of its chapter
+    const same = prevChapter.current === chapter;
+    prevChapter.current = chapter;
+    setQueue((q) => q.filter((m) => m.type === "interrupt" || (same && m.type === "envelope")));
+    if (!same) setOpen(null);
+    if (!position) return;
+    local.set(lastKey, Date.now());
+    // back after a break; past six hours the page shows its own "Previously"
+    const away = lastVisit.at ? lastVisit.now - lastVisit.at : 0;
+    const recap: MomentRequest[] =
+      away > 3600e3 && away < 6 * 3600e3
+        ? [{ id: `recap:${bookId}:${lastVisit.at}`, type: "glimpse", kind: "recap", who: "The book", why: "You've been away a while.", title: "Previously in this book", action: { label: "Recap me", payoff: "up to your page", tool: "recap" } }]
+        : [];
+    let off = false;
+    const p = readMomentPrefs();
+    const t = setTimeout(() => {
+      const query = new URLSearchParams({
+        chapter: String(chapter),
+        page: String(page),
+        position: String(position),
+        glimpses: String(p.glimpses),
+        // "rarely" also asks in every second chapter only
+        questions: String(p.questions && pageIndex > 0 && !envelopeSpent(bookId, chapter) && !(p.frequency === "rarely" && chapter % 2)),
+        never: (p.never ?? []).join(","),
+      });
+      call<PageMoments>(`/books/${bookId}/moments?${query}`)
+        .then((r) => !off && push([...r.interrupts, ...(p.glimpses ? recap : []), ...(r.envelope ? [r.envelope] : []), ...r.glimpses.slice(0, p.frequency === "rarely" && pageIndex % 3 ? 0 : PER_PAGE[p.frequency])]))
+        // moments are a bonus: the page reads fine without them
+        .catch((e) => console.warn("No moments for this page:", e));
+    }, 2500);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+  }, [bookId, chapter, page, position, pageIndex, push, lastKey, lastVisit]);
+
+  const allowed = (m: MomentRequest) => {
+    if (m.type === "interrupt") return true;
+    if (prefs.never?.includes(m.kind)) return false;
+    if (m.type === "glimpse") return prefs.glimpses;
+    return prefs.questions && pageIndex > 0 && !rightPanelOpen;
+  };
+  // the card the reader has open is never pushed aside by a glimpse
+  const order = (m: MomentRequest) => (m.id === open ? 0.5 : rank(m));
+  const current = queue.filter((m) => allowed(m) && !(wonder && m.type !== "interrupt")).sort((a, b) => order(a) - order(b)).at(0) ?? null;
+
+  const drop = useCallback(
+    (m: MomentRequest, how: "offer_open" | "offer_ignore" = "offer_ignore") => {
+      seen.current.add(m.id);
+      local.set(`moments-seen:${bookId}`, [...seen.current].slice(-200));
+      setQueue((q) => q.filter((x) => x.id !== m.id));
+      setOpen(null);
+      const [tag, feature] = m.id.split(":");
+      if (tag === "offer") void livingApi.events(bookId, [{ type: how, at_position: position, data: { feature } }]);
+    },
+    [bookId, position],
+  );
+
+  // an envelope takes this chapter's one slot the moment it is shown
+  const envId = current?.type === "envelope" ? current.id : null;
+  const blocked = !!envId && !claimEnvelope(bookId, chapter, envId);
+  useEffect(() => {
+    if (blocked && current) drop(current);
+  }, [blocked, current, drop]);
+
+  // glimpses fade on their own; envelopes and interrupts wait
+  useEffect(() => {
+    if (!current || current.type !== "glimpse" || open) return;
+    const t = setTimeout(() => drop(current), SHOW_MS);
+    return () => clearTimeout(t);
+  }, [current, open, drop]);
+
+  // leaving the book: offer a cliff bookmark and a line in the morning
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.('a[aria-label="Back to the library"]');
+      if (!a || local.get<string>(`left:${bookId}`, "") === new Date().toDateString()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaving(a.getAttribute("href"));
+    };
+    document.addEventListener("click", on, true);
+    return () => document.removeEventListener("click", on, true);
+  }, [bookId]);
+
+  const leave = (keep: boolean) => {
+    local.set(`left:${bookId}`, new Date().toDateString());
+    if (keep) void (named("saveCliff") as unknown as ((b: string, p: number) => void) | null)?.(bookId, position);
+    nav(leaving ?? "/library");
+  };
+
+  const openIt = (m: MomentRequest) => {
+    if (m.type === "envelope") {
+      crack();
+      buzz();
+      return setOpen(m.id);
+    }
+    const run = runners.get(m.id);
+    if (run) run();
+    else if (m.action?.tool && byId(m.action.tool)) onOpenTool(m.action.tool, m.line ? { text: m.line, position: m.position ?? position } : undefined);
+    else if (m.action?.href) nav(m.action.href);
+    else if (m.position != null) props.onJump(m.position);
+    drop(m, "offer_open");
+  };
+
+  const tip = !current && !wonder && TIPS.find((t) => t.when(props) && !local.get<string[]>("tips-seen", []).includes(t.id));
+  const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && current?.type === "glimpse";
+
+  return (
+    <>
+      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-3 bottom-24 left-3 items-center")}>
+        <AnimatePresence mode="wait">
+          {askFirst ? (
+            <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?">
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button tone="wax" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: true, questions: true })}>Notes and questions</Button>
+                <Button tone="ghost" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: true, questions: false })}>Notes only</Button>
+                <Button tone="quiet" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: false, questions: false })}>Neither</Button>
+              </div>
+            </Note>
+          ) : current && open === current.id ? (
+            <EnvelopeCard key={current.id} m={current} bookId={bookId} position={position} onTool={onOpenTool} onDone={() => drop(current, "offer_open")} />
+          ) : current?.type === "envelope" ? (
+            <motion.button
+              key={current.id}
+              onClick={() => openIt(current)}
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0, y: [0, -4, 0] }}
+              exit={{ opacity: 0 }}
+              transition={{ y: { duration: 3, repeat: Infinity } }}
+              className="flex items-center gap-2 rounded-full border border-maroon-3/60 bg-room-2/95 px-4 py-2.5 text-sm text-ivory shadow-[0_0_24px_rgba(226,100,120,0.55)]"
+            >
+              <Mail size={16} className="text-maroon-3" /> I want to ask you something
+            </motion.button>
+          ) : current ? (
+            <Note key={current.id} title={current.title} why={current.body ?? current.why} onClose={() => drop(current)}>
+              {current.line && wide && <p className="mt-1 line-clamp-3 font-serif text-[13px] text-ivory-2 italic">{current.line}</p>}
+              <button onClick={() => openIt(current)} className="mt-1.5 text-xs font-medium text-maroon-3 hover:text-ivory">
+                {current.action?.label ?? "Show me"}
+              </button>
+            </Note>
+          ) : tip ? (
+            <Note key={tip.id} title={tip.text} why="Tip" onClose={() => { local.set("tips-seen", [...local.get<string[]>("tips-seen", []), tip.id]); setPrefs(readMomentPrefs()); }} />
+          ) : null}
+        </AnimatePresence>
+      </div>
+      {leaving !== null && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" role="dialog" aria-label="Before you go">
+          <div className="w-[min(400px,92vw)] rounded-2xl border border-line-2 bg-room-2 p-5 font-sans">
+            <h3 className="font-serif text-2xl text-ivory">Before you go</h3>
+            <p className="mt-1 text-sm text-ivory-3">Keep this spot as a cliff bookmark, and a line comes back to you in the morning.</p>
+            <div className="mt-4 flex gap-2">
+              <Button tone="wax" onClick={() => { local.set("reminder", { on: true, time: "08:00" }); dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "reminder" } })); leave(true); }}>Keep it</Button>
+              <Button tone="quiet" onClick={() => leave(false)}>Just leave</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+const rank = (m: MomentRequest) => (m.type === "interrupt" ? 0 : m.type === "envelope" ? 2 : 1);
+
+
+function Note({ title, why, onClose, children }: { title: string; why: string; onClose?: () => void; children?: React.ReactNode }) {
+  return (
+    <motion.aside
+      role="status"
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 16 }}
+      transition={softSpring}
+      className="w-full max-w-[380px] rounded-xl border border-line-2 bg-room-2/95 px-3.5 py-2.5 font-sans shadow-[0_20px_50px_-25px_rgba(0,0,0,1)] backdrop-blur-xl"
+    >
+      <div className="flex items-start gap-2">
+        <Sparkles size={13} className="mt-1 shrink-0 text-maroon-3" />
+        <div className="min-w-0 flex-1">
+          <p className="font-serif text-[15px] leading-snug text-ivory">{title}</p>
+          <p className="text-[11px] text-ivory-3">{why}</p>
+          {children}
+        </div>
+        {onClose && (
+          <button onClick={onClose} aria-label="Dismiss" className="text-ivory-3 hover:text-ivory">
+            <X size={12} />
+          </button>
+        )}
+      </div>
+    </motion.aside>
+  );
+}

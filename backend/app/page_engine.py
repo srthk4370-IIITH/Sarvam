@@ -333,6 +333,19 @@ def _check_place(scene: dict, text: str) -> None:
         scene["place"] = GENERIC_PLACE[scene["place_kind"]]
 
 
+def _keep_place(scene: dict, before: dict | None) -> None:
+    """One scene keeps its first, more specific name ("the Bennet sitting room", not later "a sitting room")."""
+    if not before or before.get("place_kind") != scene["place_kind"]:
+        return
+    old, new = before.get("place") or "", scene["place"]
+    if not old or old in GENERIC_PLACE.values() or old == new:
+        return
+    words = new.lower().split()
+    vague = new in GENERIC_PLACE.values() or not words or (words[0] in ("a", "an") and words[-1] == old.lower().split()[-1])
+    if vague:
+        scene["place"] = old
+
+
 SPEECH_VERBS = "said|replied|cried|asked|answered|returned|observed|continued|added|exclaimed|repeated"
 
 
@@ -395,6 +408,8 @@ def _annotate_ai(book: dict, ch_index: int, page: int) -> dict:
         speaking = set(names("speaking"))
         scene = _scene(data)
         _check_place(scene, f"{tail}\n{text}")
+        if page:
+            _keep_place(scene, (_load(book_id).get("pages", {}).get(f"{ch_index}:{page - 1}") or {}).get("scene"))
         result = {"scene": scene, "ponder": ponder,
                   "present": [{"name": n, "speaking": n in speaking} for n in dict.fromkeys(names("present") + names("speaking"))]}
         _save(book_id, "pages", key, result)

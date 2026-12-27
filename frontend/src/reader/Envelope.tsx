@@ -118,6 +118,7 @@ export function SealComposer({
   const [question, setQuestion] = useState("");
   const [guess, setGuess] = useState("");
   const [sure, setSure] = useState(60);
+  const [failed, setFailed] = useState(false);
   const [phase, setPhase] = useState<"write" | "in" | "fold" | "wax" | "away">("write");
 
   useEffect(() => {
@@ -135,6 +136,9 @@ export function SealComposer({
 
   async function seal() {
     if (!question.trim() || !guess.trim()) return;
+    setFailed(false);
+    // saved at once, while the letter folds; a failure brings the page back
+    const saved = onSeal(question.trim(), guess.trim(), sure).then(() => true, () => false);
     const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
     setPhase("in");
     await wait(650);
@@ -142,8 +146,13 @@ export function SealComposer({
     await wait(700);
     setPhase("wax");
     crack();
-    await onSeal(question.trim(), guess.trim(), sure).catch(() => {});
+    navigator.vibrate?.(30);
     await wait(1100);
+    if (!(await saved)) {
+      setFailed(true);
+      setPhase("write");
+      return;
+    }
     setPhase("away");
     await wait(900);
     onClose();
@@ -159,6 +168,7 @@ export function SealComposer({
             animate={phase === "away" ? { x: "46vw", y: "-10vh", scale: 0.12, rotate: 12, opacity: 0.4 } : { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }}
             transition={{ duration: 0.9, ease: [0.55, 0, 0.3, 1] }}
           >
+            {failed && <p role="alert" className="text-sm text-maroon-3">Couldn't prepare this. Try again in a moment.</p>}
             <div className="kicker">{phase === "write" ? "seal a guess · the book opens it when it knows" : phase === "wax" || phase === "away" ? "sealed" : "sealing"}</div>
             <div style={{ paddingTop: phase === "write" ? H * 0.7 : 0, transition: "padding 0.6s" }}>
               <EnvelopeArt
