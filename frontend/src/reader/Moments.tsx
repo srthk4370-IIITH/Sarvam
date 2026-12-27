@@ -34,11 +34,31 @@ export function useMoments() {
     setQueue((q) => [...q, m]);
   }, []);
 
+  // IM1: a moment waits for a break: the reader paused (no scrolling, typing or turning for a moment)
+  const busy = useRef(0);
+  useEffect(() => {
+    const mark = () => (busy.current = performance.now());
+    addEventListener("wheel", mark, { passive: true });
+    addEventListener("scroll", mark, { passive: true });
+    addEventListener("keydown", mark);
+    addEventListener("touchmove", mark, { passive: true });
+    return () => {
+      removeEventListener("wheel", mark);
+      removeEventListener("scroll", mark);
+      removeEventListener("keydown", mark);
+      removeEventListener("touchmove", mark);
+    };
+  }, []);
   useEffect(() => {
     if (current || !queue.length) return;
-    const [next, ...rest] = queue;
-    setQueue(rest);
-    setCurrent(next);
+    const t = setInterval(() => {
+      if (performance.now() - busy.current < 1600) return;
+      clearInterval(t);
+      const [next, ...rest] = queue;
+      setQueue(rest);
+      setCurrent(next);
+    }, 400);
+    return () => clearInterval(t);
   }, [current, queue]);
 
   // each moment plays once, lights the horizon, then leaves
@@ -57,19 +77,38 @@ export function useMoments() {
   return { current, push, pulse, dismiss: () => setCurrent(null) };
 }
 
+/** Where a moment sits: in the right margin beside its passage when there is room, else at the top. */
+function place(m: Moment): React.CSSProperties | null {
+  const art = document.querySelector("article");
+  if (!art) return null;
+  const a = art.getBoundingClientRect();
+  const room = innerWidth - a.right - 96; // leave the desk tab its edge
+  if (room < 250) return null;
+  const t = m.target?.()?.getBoundingClientRect();
+  const y = t ? Math.max(t.top - 10, a.top + 250) : Math.max(90, a.top + 300); // below the envelope that rests by the page
+  return { left: a.right + 28, top: Math.min(Math.max(80, y), innerHeight - 260), width: Math.min(340, room) };
+}
+
 export function MomentCaption({ moment, onDismiss }: { moment: Moment | null; onDismiss: () => void }) {
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
+  useEffect(() => {
+    if (moment) setPos(place(moment));
+  }, [moment]);
   return (
     <AnimatePresence>
       {moment && (
         <motion.div
           key={moment.id}
-          initial={{ opacity: 0, y: -24, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -12, filter: "blur(8px)" }}
+          initial={pos ? { opacity: 0, x: 30, filter: "blur(10px)" } : { opacity: 0, y: -24, filter: "blur(10px)" }}
+          animate={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, x: pos ? 16 : 0, y: pos ? 0 : -12, filter: "blur(8px)" }}
           transition={softSpring}
-          className="fixed top-14 left-1/2 z-[55] w-[min(560px,92vw)] -translate-x-1/2"
+          className={pos ? "fixed z-[55]" : "fixed top-14 left-1/2 z-[55] w-[min(560px,92vw)] -translate-x-1/2"}
+          style={pos ?? undefined}
           role="status"
         >
+          {/* a hairline ties a margin moment to its passage */}
+          {pos && <motion.span aria-hidden className="absolute top-5 -left-6 h-px w-5 origin-right bg-maroon-3/70" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.3 }} />}
           <div className="relative overflow-hidden rounded-xl border border-line-2 bg-room-2/90 px-5 py-3.5 shadow-[0_30px_80px_-30px_rgba(0,0,0,1)] backdrop-blur-2xl">
             {/* a light runs along the top edge as it arrives */}
             <motion.span
