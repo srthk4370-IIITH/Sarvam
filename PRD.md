@@ -216,15 +216,26 @@ Every book follows one rhythm; genre changes what fills each slot. Every tool is
 
 ## 6. App layout
 
+### 6.0 First run, the bottom bar, glimpses and envelopes (agreed 28 Dec; supersedes anything below that disagrees)
+Full decisions, word for word, in `FIRST_RUN_PLAN.md`. A stranger test showed the tutorial was too long and the prompts made no sense without context; the rule is now the four laws: **obvious, easy, attractive, satisfying**. No feature is removed; each one reaches the reader at its own moment.
+- **Accounts:** sign in first, on one screen (Google, or email and password through Firebase). There are no guests, and guest data has been deleted. Email accounts can read at once but must verify before posting. Age band is one tap at sign-up. A shared demo login exists for judges and is not shown in the UI.
+- **First minute:** language (one tap), then pick from the three best covers ("Hear it" plays the first line in full cast), then page 1. Nothing else is asked up front; personal details are asked at the moment they matter, and remembered.
+- **Reader:** only the page, plus one bottom bar `◀ · Listen · Ask · Tools · Aa · ▶` on every device. Pages turn by tap zones, swipe or a Next button, and each new page starts at the top. Holding any line opens one menu (keep, keep word, voice note, comment, ask, I'm lost here, what's going on here, hear it read, hear it in Hindi, seal a guess, share card). The desk shows the 3 tools picked for this book and chapter, each with its reason; every other tool sits below, grouped.
+- **Glimpses** (no input needed: world/history, a word, then and your city, a new person, a change of narrator, readers stopped here, a recap after a break) appear in the margin on laptops and above the bar on phones, without stopping the reading. **Envelopes** (anything that needs input: guess, wonder, pin, a line for future you, hot seat, book club, try it, practice, debate) float closed and glow ("I want to ask you something"). An open envelope says who is asking and why, quotes the line, and offers one action with its payoff, plus "Not now" and "Never this kind". At most one envelope per chapter, and none on page 1. Frequency is the reader's choice (default: often), with separate off switches for glimpses and questions in Aa and Settings. The first glimpse asks the reader to choose. Only three things may interrupt: a sealed guess comes true, a pinned question is answered, a friend's voice note on this line.
+- **Memory:** learned from what readers say (with an undo chip), asked at the moment it matters (city at the first custom, reading time after the first sitting, goal on day 2, talk language at the first Ask), all of it visible and editable on a memory page. Health, religion, caste, politics, money and relationships are never stored.
+- **Language** chosen once drives every AI reply, every voice and the app's own screens.
+- **Brain exposure:** a live counter in the bar, a reveal at the end of chapter 1, "see in the Brain" on every name card, and a Brain line on Today and in the Library. The Brain counts up to the reader's line, not just finished chapters.
+- **Chapter end:** at most one envelope, then "Stop at the cliff, or one more?" The streak is kept by 5 minutes of reading; the daily goal is a separate ring.
+
 ### 6.1 Navigation
-Bottom tabs on phone, side rail on desktop:
+Four tabs (bottom bar on phone, top on desktop): **Today · Library · Community · You**. Chats live inside Community (Rooms · Chats · Friends). The reader opens full-screen with its own bottom bar (6.0).
 
 | Tab | Purpose |
 | --- | --- |
-| **Today** (home) | Your next sitting (time → composed session), just-listen episode, loose threads across books; streak only if opted in |
-| **Library** | Your books + free classics shelf + add a book |
-| **Reader** | The current book (opens full-screen) |
-| **You** | Profile, languages, help dial default, age band, accessibility, stats, constellation |
+| **Today** (home) | New reader: pick your first book. Returning: the door back in, the feed, words to review |
+| **Library** | The room's shelf and your shelf, catalogue, add a book |
+| **Community** | Book rooms by chapter, chats (people and characters), friends |
+| **You** | Your reading life: constellation, streak and goal ring, memory, rulebook, kept lines and words; settings behind the gear |
 
 ### 6.2 Screens
 | Screen | Contents |
@@ -502,7 +513,7 @@ Any book can be social, never its text: items may quote at most 25 words with a 
 
 | ID | Feature | What it does | Principle |
 | --- | --- | --- | --- |
-| SO0 | Accounts + profiles | Google sign-in (Firebase; guests keep reading and keep their data on sign-in), @handle, avatar, bio, now reading; shelf/lines/progress friends-only unless made public | Low friction, autonomy |
+| SO0 | Accounts + profiles | Sign-in first: Google or email/password (Firebase); no guests (28 Dec), @handle, avatar, bio, now reading; shelf/lines/progress friends-only unless made public | Low friction, autonomy |
 | SO5 | Friends | Requests, invite links, search, block, report | Relatedness, safety |
 | SO1 | DMs + book clubs | Real-time chat (WebSockets): text, voice notes (Saaras transcript, optional translation via Sarvam Translate + Bulbul), shared lines; clubs around one book with a shared pace and a weekly AI prompt from chapters everyone has passed | Relatedness, spoiler wall |
 | SO2 | Send a line | Select a line, send it with a note or a voice note; it glows in the friend's margin when they reach it | Relatedness, curiosity |
@@ -632,7 +643,10 @@ Rejected: Render free (sleeps ~50 s), Cloud Run (ephemeral disk, background thre
 
 All code is written by Claude sessions; the team directs, tests, gathers content and handles accounts, posts and the demo. Steps run in this order because each depends on the one before. Dates are targets; if a step slips, cut P2 first, then P1, never P0.
 
-### Order from 28 Dec (Saarthak; supersedes the R-order below)
+### Order from 28 Dec night (Saarthak; supersedes everything below)
+Build all of `FIRST_RUN_PLAN.md` with six parallel agents (accounts and security, reader shell, glimpses and envelopes, memory and language, shelf/Today/Community/You/Brain, tool rescues and bugs), merge, deploy to main everywhere, then rerun the stranger test. Buddy reads come later.
+
+### Order from 28 Dec (Saarthak; superseded)
 1. Port every feature the backend has into the new UI · 2. R1 · 3. R2 · 4. R3 · 5. R6 · 6. R6a · **7. Beta deploy before 21:00 IST on 28 Dec, containing all of 1-6** · 8. R4 · 9. R5 (extended) · 10. R7b · 11. R8. Before each pass Claude asks Saarthak its questions, advice and extra feature ideas, and starts only after the answers.
 
 ### Roadmap from 27 Dec evening (strict: follow this unless a teammate says otherwise)
@@ -746,3 +760,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Social redesigned: accounts (Firebase Google), friends, DMs + clubs over WebSockets, send a line / voice notes, book forums (Wattpad + Reddit), chapter-tag spoiler rule with opt-out, For-you social feed with reels, You page of favourites/profile/notes (analytics to Settings); any book (never its text) instead of classics only | Saarthak: social is the next big section; classics-only shut out most books | Contract in `backend/SOCIAL_API.md`; spoiler helper `app/social/spoilers.py`; Read Jam designed now, built later |
 | 2026-12-27 | Saarthak | Tools offer themselves per category (TO1), Their world (TW1), category shown, plays voiced by speaker, book catalogue + recommendations (FY3), reels mix in community posts (FY2b) | Saarthak testing as a new reader: features hid on the desk, the guess offer had nowhere to write, autobiographies gave no sense of their time, Macbeth was all narrator, For you never suggested books, reels felt mundane | Margin offers chosen per category by Saarthak and paced by the reader model; Gutenberg-catalogue metadata store; reels interleave community posts |
 | 2026-12-27 | Saarthak | Book page with spoiler-free AI-moderated reviews (FY4); designed 3D covers in the Library; Today as a motion hero; Your next book moved to Library | Saarthak: catalogue photos looked poor on shelves, Today felt like a dashboard, books needed somewhere to read about them and hear from readers | Photo only on the book page; reviews refused if they spoil past the opening |
+| 2026-12-28 | Saarthak | First-run redesign (6.0): sign-in first with no guests, email/password plus Google, bottom reader bar, page turn, hold-a-line menu, glimpses vs envelopes with off switches, personal memory, language everywhere, Brain exposure, 4 tabs, a moment for every tool, Sid's UX_PLAN merged | Stranger test: "tutorial too long, I just want to read", "no context, what does the question even mean"; we failed obvious and easy; adopt-guest security hole; features hidden or empty | `FIRST_RUN_PLAN.md` (answers verbatim); nothing removed, every tool gets its moment |

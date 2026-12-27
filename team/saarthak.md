@@ -1,9 +1,10 @@
 # Saarthak
 
 ## Working on now
-- Review saarthak/ideas (social, tour, offers, Their world, catalogue, reels) then merge to main; deploy after.
+- Building all of `FIRST_RUN_PLAN.md` on `saarthak/ideas` with six parallel agents (accounts/security, reader shell, glimpses and envelopes, memory and language, shelf/Today/Community/You/Brain, tool rescues and bugs); then merge to main and deploy everywhere. Touches most of `frontend/src` and `backend/app`.
 
 ## Done
+- 2026-12-28: Stranger test (friend) and Checkpoint 3 form; 109 findings in `improvements.md`; merged `sid/ui`; decided the first-run redesign with Claude (`FIRST_RUN_PLAN.md`, PRD 6.0).
 - 2026-12-27: Social build, first-time tour, fresh shelf (7 categories), TO1 tool offers, TW1 Their world, FY3 catalogue + recommendations, FY2b reels, plays voiced by speaker.
 - 2026-12-27: FY1 feed, LC1 covers, CR1 memory + teach-back, V2 call, RA1/TR1/VC1, G5 library brain, PE7 accessibility.
 - 2026-12-27: R3 reader model, R6 Mongo + Neo4j live, V1 voice agent, IM1-IM5, SC1 score, SC2 narrators.
@@ -395,6 +396,8 @@ Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, 
 - Winning the judges: one unforgettable two-minute demo, an India angle (scan an Indian-language book, discuss an English classic in your own language), Sarvam models chained in one flow, a visible "remember" half, and polish (fast first audio, visible loading and error states, cached demo book).
 
 ## To discuss
+- [ ] Sid: your `UX_PLAN.md` is merged into `FIRST_RUN_PLAN.md` (every P0/P1/P2 item answered there) and `sid/ui` is merged into `saarthak/ideas`. Please pause building P0 on `sid/ui`: it is being built now on `saarthak/ideas`. Review and test it instead, and raise anything you disagree with. (for: Sid)
+- [ ] Suhaan: guests are gone (sign-in first, email/password plus Google); anything you build should assume a signed-in user. (for: Suhaan)
 - [ ] Create MongoDB Atlas M0 (Mumbai) + Neo4j AuraDB Free; paste MONGODB_URI, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD into backend/.env; Claude runs the migration (for: Saarthak)
 - [ ] Sound on by default vs research (background sound slightly hurts silent reading): kept on per your call, soft and one-tap mute. Revisit after demo feedback? (for: Saarthak)
 - [ ] Voices: audition the new expressive Bulbul narrators (aditi_en_stories etc.) — not listened to yet (for: Saarthak)

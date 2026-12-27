@@ -234,3 +234,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** judges score "does it work" and "polish"; on a phone the reader can't listen or turn the page, and the five-layer intro and empty Community hurt first impressions.
 - **Result:** document only; no code changed. Findings checked in the browser at 375 px on the live site.
 - **Next:** team agrees on the framework and P0; then build items 1–17 on `sid/ui`.
+
+## 2026-12-28 00:45 IST | Saarthak | Stranger test, second test pass, first-run redesign decided
+- **Did:** Filled the Checkpoint 3 "Stranger Test" form from a friend's test (tutorial too long; questions without context). Finished testing what was untested (34 new findings, `improvements.md` 76-109; section 0 = the friend's feedback). Merged `sid/ui` (Living Book look, streamed cast, `UX_PLAN.md`); conflicts in Feed/Today/You were resolved by keeping our newer pages and re-applying Sid's sentence-case labels and theme variables, and ReaderPage by keeping `cleanTitle` plus the category chip. Interviewed Saarthak through ~20 rounds of questions on every finding and every one of Sid's items; answers are recorded word for word in `FIRST_RUN_PLAN.md`. PRD 6.0 added, 6.1 changed to 4 tabs, accounts changed to sign-in first, roadmap and change log updated.
+- **Why:** Stranger test: we failed "make it obvious" and "make it easy". The adopt-guest security hole. Features hidden or empty.
+- **Result:** Plan agreed; the merge builds (`tsc -b`, `pnpm build`) and the backend imports. Nothing from the plan is built yet.
+- **Next:** Six parallel agents build the plan; then merge, deploy to main everywhere, and rerun the stranger test. Sid asked to pause P0 on `sid/ui`. Saarthak enables Firebase email/password.
