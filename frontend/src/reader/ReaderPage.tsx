@@ -39,6 +39,7 @@ import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
+import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
@@ -1144,11 +1145,13 @@ export function ReaderPage() {
         {SettingsSheet && (
           <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)}>
             {Narrator && <Narrator {...momentProps} onClose={() => setSettingsOpen(false)} />}
+            <VoiceList bookId={id} language={language} position={position} />
           </SettingsSheet>
         )}
       </Panel>
 
       <PresenceCard
+        language={language}
         entity={openEnt?.entity ?? null}
         anchor={openEnt?.el ?? null}
         bookId={id}
