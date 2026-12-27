@@ -1,0 +1,204 @@
+import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type Variants } from "motion/react";
+import { forwardRef, type ReactNode } from "react";
+import type { Page } from "@/lib/api";
+import type { Entity, Ponder } from "@/lib/api-living";
+import { cx } from "@/ui/kit";
+
+/**
+ * The page (PRD 6.3 "The book is a book"). Turning forward lifts the old page from its right
+ * edge and swings it over to the left, its underside darkening as it goes; turning back lays a
+ * page down again. Drag the page sideways to turn it. Names you have met are woven into the text.
+ */
+export function Leaf({
+  page,
+  dir,
+  onTurn,
+  children,
+}: {
+  page: Page;
+  dir: 1 | -1;
+  onTurn: (d: 1 | -1) => void;
+  children: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const x = useMotionValue(0);
+  const controls = useDragControls();
+  const tilt = useTransform(x, [-260, 0, 260], [10, 0, -10]);
+  const lift = useTransform(x, [-260, 0, 260], [0.35, 0, 0.35]);
+
+  return (
+    <div className="relative grid" style={{ perspective: 2400 }}>
+      <AnimatePresence initial={false} custom={dir}>
+        <motion.article
+          key={`${page.chapter}:${page.page}`}
+          custom={dir}
+          variants={reduce ? fade : turn}
+          initial="enter"
+          animate="rest"
+          exit="leave"
+          drag="x"
+          dragControls={controls}
+          dragListener={false}
+          dragSnapToOrigin
+          dragElastic={0.12}
+          dragConstraints={{ left: 0, right: 0 }}
+          onDragEnd={(_, i) => {
+            if (i.offset.x < -90 || i.velocity.x < -500) onTurn(1);
+            else if (i.offset.x > 90 || i.velocity.x > 500) onTurn(-1);
+          }}
+          style={{ x, rotateY: tilt, gridArea: "1 / 1", transformOrigin: "left center", transformStyle: "preserve-3d", backfaceVisibility: "hidden" }}
+          className={cx(
+            "group/leaf relative touch-pan-y rounded-[22px]",
+            "bg-leaf px-7 pt-12 pb-16 sm:px-14 sm:pt-16 sm:pb-20",
+            "shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_0_0_1px_rgba(255,240,232,0.05),0_60px_120px_-60px_rgba(0,0,0,0.95),0_20px_60px_-40px_rgba(124,29,42,0.5)]",
+            "[[data-mode=light]_&]:text-ink",
+          )}
+        >
+          {/* the underside darkens as the page turns */}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-[22px]"
+            custom={dir}
+            variants={reduce ? undefined : shade}
+            style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.55), rgba(0,0,0,0.1) 60%, rgba(255,255,255,0.04))" }}
+          />
+          <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-[22px] bg-black" style={{ opacity: lift }} />
+          {/* the light catching the top edge */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-[10%] -top-px h-px bg-gradient-to-r from-transparent via-[rgba(255,247,240,0.55)] to-transparent [[data-mode=light]_&]:hidden" />
+          {/* the page edges: grab here to turn (a corner lifts on hover) */}
+          {([-1, 1] as const).map((d) => (
+            <div
+              key={d}
+              onPointerDown={(e) => controls.start(e)}
+              onClick={() => onTurn(d)}
+              className={cx("group/edge absolute top-0 bottom-0 z-10 w-10 cursor-grab active:cursor-grabbing", d < 0 ? "left-0" : "right-0")}
+              aria-hidden
+            >
+              <span
+                className={cx(
+                  "absolute bottom-0 h-12 w-12 opacity-0 transition-all duration-300 group-hover/edge:h-16 group-hover/edge:w-16 group-hover/edge:opacity-100",
+                  d < 0 ? "left-0 rounded-bl-[22px]" : "right-0 rounded-br-[22px]",
+                )}
+                style={{
+                  background:
+                    d < 0
+                      ? "linear-gradient(45deg, transparent 50%, rgba(255,247,240,0.14) 50%, rgba(0,0,0,0.4) 100%)"
+                      : "linear-gradient(-45deg, transparent 50%, rgba(255,247,240,0.14) 50%, rgba(0,0,0,0.4) 100%)",
+                  transform: "scale(1,-1)",
+                }}
+              />
+            </div>
+          ))}
+          {children}
+        </motion.article>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const turn: Variants = {
+  enter: (d: 1 | -1) => (d > 0 ? { rotateY: 0, opacity: 1, zIndex: 0 } : { rotateY: -110, opacity: 1, zIndex: 2 }),
+  rest: { rotateY: 0, opacity: 1, zIndex: 1, transition: { type: "spring", stiffness: 70, damping: 16 } },
+  leave: (d: 1 | -1) =>
+    d > 0
+      ? { rotateY: -110, opacity: [1, 1, 0], zIndex: 2, transition: { duration: 0.85, ease: [0.45, 0.05, 0.25, 1] as [number, number, number, number], opacity: { duration: 0.85, times: [0, 0.7, 1] } } }
+      : { opacity: 0, zIndex: 0, transition: { duration: 0.25 } },
+};
+
+const shade: Variants = {
+  enter: (d: 1 | -1) => ({ opacity: d > 0 ? 0 : 0.8 }),
+  rest: { opacity: 0, transition: { duration: 0.7 } },
+  leave: (d: 1 | -1) => ({ opacity: d > 0 ? 0.9 : 0, transition: { duration: 0.8 } }),
+};
+
+const fade: Variants = {
+  enter: { opacity: 0 },
+  rest: { opacity: 1 },
+  leave: { opacity: 0 },
+};
+
+type Seg = { s: number; e: number; ent: Entity };
+
+/** The words, with met names woven in and the pondering passage marked. */
+export const LivingText = forwardRef<
+  HTMLDivElement,
+  {
+    page: Page;
+    entities: Entity[];
+    ponder: Ponder | null;
+    dimAfter: boolean;
+    speaking: string | null;
+    calling: string[];
+    onName: (e: Entity, el: HTMLElement) => void;
+    lang: string;
+  }
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang }, ref) {
+  const byPassage = new Map<number, Seg[]>();
+  for (const ent of entities)
+    for (const sp of ent.spans) {
+      const l = byPassage.get(sp.passage_start) ?? [];
+      l.push({ s: sp.char_start, e: sp.char_end, ent });
+      byPassage.set(sp.passage_start, l);
+    }
+  const ponderAt = ponder ? page.passages.findIndex((p) => p.start === ponder.passage_start) : -1;
+  return (
+    <div ref={ref} className="book" lang={lang.slice(0, 2)}>
+      {page.passages.map((p, i) => {
+        const text = p.sentences.join(" ");
+        const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
+        const parts: ReactNode[] = [];
+        let at = 0;
+        for (const seg of segs) {
+          if (seg.s < at) continue;
+          if (seg.s > at) parts.push(...italics(text.slice(at, seg.s), `${p.start}:${at}`));
+          const ent = seg.ent;
+          const isCalling = calling.some((c) => c.toLowerCase() === ent.name.toLowerCase());
+          parts.push(
+            <button
+              key={`${p.start}:n${seg.s}`}
+              type="button"
+              data-name={ent.name}
+              onClick={(e) => {
+                e.stopPropagation();
+                onName(ent, e.currentTarget);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className={cx(
+                "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow] duration-300",
+                ent.kind === "place" ? "decoration-dashed" : "decoration-dotted",
+                speaking === ent.name
+                  ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(212,96,111,0.5)]"
+                  : isCalling
+                    ? "animate-pulse decoration-maroon-3 decoration-solid"
+                    : "decoration-[rgba(242,235,227,0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(212,96,111,0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
+              )}
+              aria-label={`${text.slice(seg.s, seg.e)}: who is this so far`}
+            >
+              {text.slice(seg.s, seg.e)}
+            </button>,
+          );
+          at = seg.e;
+        }
+        if (at < text.length) parts.push(...italics(text.slice(at), `${p.start}:${at}`));
+        const isPonder = i === ponderAt;
+        return (
+          <p
+            key={p.start}
+            data-start={p.start}
+            className={cx(
+              "relative transition-opacity duration-[1400ms]",
+              dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
+              isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(212,96,111,0.8)]",
+            )}
+          >
+            {parts}
+          </p>
+        );
+      })}
+    </div>
+  );
+});
+
+function italics(text: string, key: string): ReactNode[] {
+  return text.split(/_([^_\n]+)_/g).map((t, i) => (i % 2 ? <em key={`${key}:${i}`}>{t}</em> : <span key={`${key}:${i}`}>{t}</span>));
+}

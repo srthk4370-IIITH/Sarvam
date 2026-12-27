@@ -1,4 +1,3 @@
-"use client";
 
 /** Small typed wrapper over localStorage. Only call from effects or event handlers. */
 

@@ -241,19 +241,20 @@ Bottom tabs on phone, side rail on desktop:
 | **Today: your next sitting** | One question: "How long do you have?" 5 / 15 / 30 min (or just listen). The app composes the sitting as a thread of up to four beads, skipping what isn't needed: warm-up ("previously in", only after 2+ days away) → pull one thread (one meaning-based recall question) → read or listen to the nearest breath mark that fits the time → end on a knot (envelope reveal) or a cliff. "Just listen" plays the audio episode. One line for loose threads across books. Remembers the reader's own slot ("your metro sitting") |
 | **Export** | PDF or EPUB, original or translated language |
 
-### 6.3 Look and feel
-- **Feel and texture of tryfarsight.space, our own UI** (rules and evidence: `ui-psychology.md`): deep near-black with vignette and fine grain, glass panels with hairline borders, tiny mono micro-labels and live-counting readouts, cinematic loading that narrates real steps with live counts, slow drifting dust motes, one glowing accent (vermilion), data colours only where there is data. No globe, space or copied layout.
-- **Sutra, the thread, only where it means something** ("sutra" means thread; palm-leaf manuscripts are leaves held by a cord), drawn as luminous vermilion filaments:
-  - **Fore-edge** beside the text: read part lit, unread part dark (the spoiler wall made visible); hmm pins are tabs, sealed predictions knots, echo hooks a filament between two pages; an open question's filament runs into the dark and fades: the book answers it, never where.
-  - **Library spines with loose threads** (generated colour spine with a strip of cover art when the book has one) (open questions, pins, sealed predictions); pull one to open the book at that question.
-  - **Today's sitting line** (6.2).
-  - **Knots** = sealed predictions, cracking open on reveal.
-  - The Book Brain is glass edge panels with layer toggles (People, Places, Threads, Ideas), not a thread.
-- **Reading page:** night ink always (Saarthak, 27 Dec); day paper stays one tap away and the choice is remembered. ~66ch column, paginated, chrome fades while reading, progress to the next breath mark. Light behind the page may drift slowly with the scene (6.4); the text itself never moves.
-- A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). The soundscape (6.4) is on by default in every book, generated in the browser, and one tap mutes it for good.
-- Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
-- Every prompt is small, at the margin or a breath mark, and dismissible.
-- Accessibility: large-text mode, full voice navigation, screen-reader labels, colour-blind-safe lenses.
+### 6.3 Look and feel: the reading room (rewritten 28 Dec)
+**Why rewritten:** Saarthak, 27-28 Dec: the patched UI still felt static and arbitrary (gold light, a confusing right edge, a toolbar of icons "just there", pins and envelopes that were only labels, a glaring graph). The whole frontend is rewritten from scratch on Vite + React; the backend stays.
+
+**Mood: a reading room at night.** Dark mode first: a deep maroon-black room, warm white light (a reading lamp's white, never gold), maroon in the shadows and for everything that is *yours* (seals, pins, ribbons). Light mode: a deep maroon room around white pages. Fine grain, soft vignette, slow dust in the light. EB Garamond for the book and headings, Manrope for the interface.
+
+**Everything expresses itself through motion, always on the reader's command:**
+- **The book is a book.** Pages turn with a curl you can drag (or arrow keys); a silk ribbon marks your place.
+- **Hmm pins actually pin.** Select a line (or tap the margin) and pin a question: a maroon pin drops into the margin with a spring and a shadow, holding a small paper note that sways. When the book answers, the pin pops out and the note unfolds with the answer.
+- **Sealed envelopes actually seal and open.** Your guess is written on a card, slides into an envelope, the flap folds, wax is stamped. On reveal the seal cracks in two, the flap lifts, the card rises: your guess beside what happened.
+- **Tools come to the text.** Selecting words brings a small floating bar (ask, pin, explain, talk to the speaker). A short dock at the bottom holds only what you reach for (listen, ask by voice, people, Brain) and wakes with a spring when the pointer comes near.
+- **Your desk at the right edge.** A drawer, clearly labelled, slides out on hover or tap: your pins, sealed envelopes and open threads as objects. It replaces the old fore-edge strip.
+- **Characters enter and leave.** Cameos slide into the left margin when a person is in the scene and fade out when they leave; the one speaking glows. Tap to talk.
+- **The Brain is a calm web.** A soft 2D web of cameos with thin white threads that settle with gentle physics; hover lights a person's ties and dims the rest. No bloom, no glare. A map in ink, a timeline, your threads.
+- Reduced-motion settings replace movement with fades. Nothing moves beside the text while you read; motion happens on your action or at a breath mark.
 
 ### 6.4 The living page (from 27 Dec; rules and evidence in `ui-psychology.md`)
 **Problem (Saarthak, 27 Dec):** every feature works, but its benefit is not *felt*. The Brain is behind a button, so it is never seen; talk to a character is hidden behind a key; the page looks like any e-reader. Reading must feel anything but mundane.
@@ -489,7 +490,7 @@ Rules: back off and retry on 429/503; never retry 402 (credits out: tell the use
 | Part | Choice |
 | --- | --- |
 | Repo | Monorepo: `frontend/` (UI only) and `backend/` (engine, API, worker, all Sarvam calls) |
-| Front end | Next.js (App Router, TypeScript strict), Tailwind CSS, shadcn/ui, Framer Motion, PWA (service worker, offline, push); pnpm |
+| Front end | Vite + React 19 single-page app (TypeScript strict, React Router), Tailwind CSS v4, Motion (springs, gestures, layout), d3-force for the Brain web; EB Garamond (book) + Manrope (UI); PWA later; pnpm |
 | Back end | Python 3.11, FastAPI, Pydantic, `sarvamai` SDK, PyMuPDF (PDF text layer), ebooklib (EPUB); uv |
 | Worker | Same codebase as the API, separate process; pulls jobs from MongoDB |
 | Auth | Firebase Auth (Google sign-in); backend verifies ID tokens with `firebase-admin` |
@@ -501,7 +502,7 @@ Rules: back off and retry on 429/503; never retry 402 (credits out: tell the use
 
 ### 9.2 Components
 ```
-Browser (Next.js PWA) ──HTTPS──▶ FastAPI ──▶ sarvam module ──▶ Sarvam API
+Browser (Vite React SPA) ──HTTPS──▶ FastAPI ──▶ sarvam module ──▶ Sarvam API
         │                          │  ▲
    Firebase Auth             MongoDB  │ jobs
    (ID token)               Neo4j  ◀──┴── Worker (ingest → Brain → traits → audio/translation ahead)
@@ -526,10 +527,10 @@ Browser (Next.js PWA) ──HTTPS──▶ FastAPI ──▶ sarvam module ─�
 ### 9.5a Deployment
 | Part | Where | Why |
 | --- | --- | --- |
-| Frontend | **Vercel** | Native Next.js 16 hosting, preview deploys per branch |
+| Frontend | **Vercel** | Static Vite build, SPA rewrites, preview deploys per branch |
 | Backend API + worker | **Fly.io, Mumbai region (`bom`)**, one machine kept running (no auto-stop), Docker image | Near Sarvam and Indian readers; long jobs (Brain builds, exports) need a persistent process, not serverless |
 | Book data and caches | Fly volume mounted at `backend/data` and `backend/.cache` until MongoDB + Firebase Storage take over | JSON store and Sarvam cache survive restarts |
-| Secrets | `fly secrets set SARVAM_API_KEY=...`; Vercel env `NEXT_PUBLIC_API_URL` | Key never reaches the browser |
+| Secrets | `fly secrets set SARVAM_API_KEY=...`; Vercel env `VITE_API_URL` | Key never reaches the browser |
 | Warm start | Free classics pre-ingested and their Brains, cast audio and translations pre-built before the demo | A judge gets instant answers |
 
 Rejected: Render free (sleeps ~50 s), Cloud Run (ephemeral disk, background threads stop), Railway (fine, but no India region).
@@ -649,3 +650,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Open questions settled: night ink always; wrap-up after 10+ min; farewell card optional; curated sources for S2; magic word with a settings toggle; read-along glow with timing choice; hybrid spines; Brain extras pre-built on import; Mongo + Neo4j before the demo | ~30 open questions waited in team/saarthak.md | Answers recorded here and in team/saarthak.md; team-level items moved to vote.md (non-binding) |
 | 2026-12-27 | Saarthak | Living page (6.4) + strict roadmap R1-R8; soundscape on by default; ambient light behind the page allowed | Features worked but their benefit wasn't felt: Brain unseen, talk hidden, reader page mundane | Calm-technology layers (light, sound, living names, presence rail, wisps, pondering stops, Brain tab), a reader model steering every feature, roadmap followed strictly |
 | 2026-12-27 | Saarthak | R5 genre pieces: RD3 First impressions, A6 Shaky map, I5 The other voice, EP1-2 epics; Mongo Atlas + Neo4j Aura free tiers | Research (research/living-page.md) found these missing pieces fit existing parts; mystery, biography, self-help need nothing new | Built on Brain, presence card, Brain tab, voice cast, pondering stops; databases hosted so Fly deploy works |
+| 2026-12-28 | Saarthak | Frontend rewritten from scratch on Vite + React; reading room look (maroon-black + white light, EB Garamond + Manrope); motion-first pins, envelopes, page turns, desk drawer, dock | Patched Next.js UI still felt static and arbitrary; gold light disliked; right edge confusing; tools looked "just there" | New SPA with physical metaphors that move only on the reader's command; backend unchanged |

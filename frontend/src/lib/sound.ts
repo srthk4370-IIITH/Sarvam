@@ -1,4 +1,3 @@
-"use client";
 
 import type { Mood } from "./api";
 
@@ -302,4 +301,65 @@ export class VoiceQueue {
     this.onState(false);
     music.duck(false);
   }
+}
+
+// ---------- musical moments: the score answers the story ----------
+
+export type MomentSound = "arrive" | "reveal" | "discover" | "ponder" | "answer";
+
+/**
+ * A short musical gesture for a big moment, mixed over the room's music, which dips under it:
+ * arrive (an envelope flies in: a rising three-note figure), reveal (a seal breaks: a warm swell
+ * resolving up), discover (a new person: a soft two-note ping), ponder (a low held fifth),
+ * answer (a pin answered: a bright resolution).
+ */
+export function moment(kind: MomentSound) {
+  const c = audioCtx();
+  const out = c.createGain();
+  out.gain.value = 0.9;
+  out.connect(c.destination);
+  music.duck(true);
+  setTimeout(() => music.duck(false), kind === "reveal" ? 3800 : 2200);
+  const at = (n: number, t: number, lvl: number, decay: number) => setTimeout(() => tone(c, midiHz(n), lvl, decay, out), t);
+  const pad = (notes: number[], dur: number, lvl: number) => {
+    const t = c.currentTime;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(lvl, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const f = c.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(500, t);
+    f.frequency.linearRampToValueAtTime(2200, t + dur * 0.4);
+    f.connect(g).connect(out);
+    for (const n of notes)
+      for (const det of [-5, 6]) {
+        const o = c.createOscillator();
+        o.type = "triangle";
+        o.frequency.value = midiHz(n);
+        o.detune.value = det;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + dur + 0.1);
+      }
+  };
+  if (kind === "arrive") {
+    at(76, 0, 0.06, 2.4);
+    at(79, 160, 0.055, 2.4);
+    at(83, 320, 0.05, 3);
+  } else if (kind === "reveal") {
+    pad([57, 64, 69, 73], 3.6, 0.05);
+    at(81, 900, 0.06, 3.5);
+    at(85, 1250, 0.05, 4);
+  } else if (kind === "discover") {
+    at(84, 0, 0.045, 1.8);
+    at(88, 120, 0.035, 2.2);
+  } else if (kind === "ponder") {
+    pad([45, 52, 57], 4.2, 0.04);
+  } else if (kind === "answer") {
+    at(79, 0, 0.06, 2);
+    at(84, 140, 0.06, 2.6);
+    at(88, 300, 0.05, 3.2);
+  }
+  setTimeout(() => out.disconnect(), 6000);
 }

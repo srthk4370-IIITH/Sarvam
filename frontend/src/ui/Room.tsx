@@ -1,0 +1,93 @@
+import { useEffect, useRef } from "react";
+import { useReducedMotion } from "motion/react";
+
+/**
+ * The room, lit the way tryfarsight.space is lit, in our colours: near-black, light only where an
+ * edge catches it. A vast horizon curves below the page; its rim catches a crisp white light with
+ * a faint maroon atmosphere above it. Sparse stars, fine grain, vignette. `pulse` briefly
+ * brightens the rim when something happens (a moment arriving).
+ */
+export function Room({ focus = false, pulse = 0 }: { focus?: boolean; pulse?: number }) {
+  const reduce = useReducedMotion();
+  const glow = (focus ? 0.8 : 1) * (1 + pulse * 0.6);
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
+      {/* the horizon */}
+      <div
+        className="absolute left-1/2"
+        style={{
+          bottom: "-122vh",
+          width: "230vw",
+          height: "142vh",
+          transform: "translateX(-50%)",
+          borderRadius: "50%",
+          background: "radial-gradient(closest-side, #080506 96%, transparent 100%)",
+          boxShadow: `0 -1px 0 0 rgba(255,250,248,${0.7 * glow}), 0 -4px 18px 0 rgba(255,236,236,${0.3 * glow}), 0 -30px 90px 6px rgba(226,100,120,${0.16 * glow}), 0 -90px 200px 40px rgba(138,28,46,${0.12 * glow})`,
+          transition: "box-shadow 1.6s cubic-bezier(.22,1,.36,1)",
+        }}
+      />
+      {/* a whisper of light from above */}
+      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% -10%, rgba(255,247,244,0.05), transparent 70%)" }} />
+      {!reduce && <Stars />}
+      <div className="grain" />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 38%, transparent 55%, rgba(0,0,0,0.78) 100%)" }} />
+    </div>
+  );
+}
+
+/** Sparse, slowly twinkling stars; fainter behind the page. */
+function Stars() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const ctx = c?.getContext("2d");
+    if (!c || !ctx) return;
+    let w = 0, h = 0, raf = 0;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const size = () => {
+      w = c.clientWidth;
+      h = c.clientHeight;
+      c.width = w * dpr;
+      c.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    addEventListener("resize", size);
+    const stars = Array.from({ length: 90 }, () => ({
+      x: Math.random(), y: Math.random() * 0.85, r: Math.random() < 0.92 ? 0.35 + Math.random() * 0.55 : 1.1,
+      p: Math.random() * 6.28, s: 0.0004 + Math.random() * 0.0011, vy: -0.0000025 - Math.random() * 0.000004,
+    }));
+    let last = performance.now();
+    const draw = (now: number) => {
+      const dt = Math.min(now - last, 60);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        s.p += s.s * dt;
+        s.y += s.vy * dt;
+        if (s.y < -0.02) s.y = 0.86;
+        const px = s.x * w, py = s.y * h;
+        const behind = Math.abs(px - w / 2) < Math.min(w * 0.27, 380) ? 0.2 : 1;
+        const a = 0.6 * behind * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.p)));
+        if (a < 0.03) continue;
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255, 248, 246, ${a})`;
+        ctx.arc(px, py, s.r, 0, 6.283);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    const vis = () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); }
+    };
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener("resize", size);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
+}
