@@ -213,3 +213,8 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** live API checked (books from Atlas, CORS, catalogue, Firebase on); live site opens a book with the tour. 80 backend tests pass. Google sign-in on the live site not yet tried with a real account.
 - **Known / dead ends:** Azure needed MFA login; Central India/UAE/Singapore refused (region policy or no quota); a 251 MB zip (with the Sarvam cache) stalled at "Fetching changes", the 12 MB code zip deployed in ~2 min. Wrangler 4 auto-setup rewrote vite.config.ts when run inside frontend/ (reverted) and defaulted to Workers; used Pages with --force. The live server starts with an empty Sarvam cache, so first audio per page costs credits and is slower.
 - **Next:** Saarthak to sign in on the live site; post the daily update.
+
+## 2026-12-27 22:30 IST | Saarthak | Live check, Ask fix, new Sarvam key
+- **Did:** Walked the live site in Chrome (onboarding, Today, For you, reader, listening, Community, Book page, reels, sign-in window): all fine except Ask, where a why-question was held invisibly behind "guess first / just tell me". Now the question shows with a hint and Enter again just answers (`reader/Conversations.tsx`). Saarthak rotated the Sarvam key in `backend/.env`; copied to Azure app settings without printing; site redeployed.
+- **Result:** live Ask on Pride and Prejudice: question shown, Enter, pin card answer stays in the panel; served by Azure with the new key. Local key checked with an uncached call.
+- **Next:** Saarthak to finish Google sign-in on the live site; revoke the old key in the Sarvam dashboard.
