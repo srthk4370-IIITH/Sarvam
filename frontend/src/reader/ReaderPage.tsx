@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ChevronRight, Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { API, api, companionApi, errorText, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
+import { API, api, companionApi, errorText, streamCast, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
 import { livingApi, readerApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type ReaderProfile } from "@/lib/api-living";
 import { fictionApi, type Relations } from "@/lib/api-fiction";
 import { getImpressions, type Impression } from "@/lib/api-genre";
@@ -129,6 +129,7 @@ export function ReaderPage() {
   const [preparing, setPreparing] = useState(false);
   const [paused, setPaused] = useState(false);
   const clips = useRef<CastClip[] | null>(null);
+  const streamAbort = useRef<AbortController | null>(null);
   useEffect(() => {
     voice.subscribe(
       (on) => {
@@ -178,6 +179,7 @@ export function ReaderPage() {
     if (!at) return;
     let off = false;
     voice.stop();
+    streamAbort.current?.abort();
     clips.current = null;
     setPageErr("");
     api
@@ -475,13 +477,29 @@ export function ReaderPage() {
     setPreparing(true);
     try {
       try {
-        const { clips: c } = await companionApi.castAudio(id, page.chapter, page.page, language);
-        if (c?.length) {
-          clips.current = c;
-          voice.play(c.map((x) => x.audio));
+        // A1: the first clip plays as soon as it's made; the rest queue up behind it
+        streamAbort.current?.abort();
+        const ctrl = new AbortController();
+        streamAbort.current = ctrl;
+        clips.current = [];
+        let started = false;
+        const n = await streamCast(id, page.chapter, page.page, language, (c) => {
+          if (ctrl.signal.aborted) return;
+          clips.current = [...(clips.current ?? []), c];
+          if (!started) {
+            started = true;
+            setPreparing(false);
+            voice.begin();
+          }
+          voice.append([c.audio]);
+        }, ctrl.signal);
+        if (started) {
+          voice.close();
           return;
         }
+        if (n === 0 && ctrl.signal.aborted) return;
       } catch (e) {
+        voice.stop();
         // A6: say so, instead of quietly switching to one voice
         moments.push({ id: `cast-fail:${page.chapter}:${page.page}`, kicker: "FULL CAST UNAVAILABLE", line: "Reading this page in one voice.", why: errorText(e, "The cast couldn't be made just now."), ms: 6000 });
       }
@@ -836,6 +854,7 @@ export function ReaderPage() {
     if (!speaking || !page) return null;
     const c = clips.current?.[clipIdx];
     if (!c) return null;
+    if (c.passage_start != null) return c.passage_start;
     const norm = (t: string) => t.replace(/[_“”"'‘’]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     const head = norm(c.text).slice(0, 28);
     const hit = page.passages.find((p) => norm(p.sentences.join(" ")).includes(head));
@@ -1011,6 +1030,7 @@ export function ReaderPage() {
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
               side={sideVoices}
               reading={reading}
+              readingSentences={speaking ? (clips.current?.[clipIdx]?.sentences ?? null) : null}
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>

@@ -174,7 +174,7 @@ export type Envelope = {
 export const pct = (c: number) => Math.round(c <= 1 ? c * 100 : c);
 export type Pin = { id: string; question: string; answered: boolean; answer_position?: number | null; position?: number };
 export type PhotoMatch = { chapter: number; page: number; chapter_title: string; position: number; confidence: number };
-export type CastClip = { speaker: string; voice: string; text: string; audio: string };
+export type CastClip = { speaker: string; voice: string; text: string; audio: string; passage_start?: number; sentences?: [number, number]; index?: number };
 export type Traits = {
   genre?: string;
   traits?: string[] | Record<string, unknown>;
@@ -250,3 +250,41 @@ export const todayApi = {
       json({ book_id: bookId, item_id: itemId, answer }),
     ),
 };
+
+/**
+ * A1 fast start: the page's cast clips arrive one by one, in order, as the server makes them.
+ * Calls onClip for each; resolves with the count, or throws ApiError on a failure line.
+ */
+export async function streamCast(id: string, chapter: number, page: number, language: string, onClip: (c: CastClip) => void, signal?: AbortSignal): Promise<number> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}/books/${id}/cast-audio/stream`, { ...withUser(json({ chapter, page, language })), signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") return 0;
+    throw new ApiError("Can't reach the server. Is the backend running?", 0);
+  }
+  if (!res.ok || !res.body) {
+    const d = await res.json().catch(() => ({}));
+    throw new ApiError(typeof d.detail === "string" ? d.detail : `Request failed (${res.status}).`, res.status);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", n = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const d = JSON.parse(line);
+      if (d.error) throw new ApiError(d.error, d.status ?? 502);
+      if (d.done) return n;
+      onClip(d as CastClip);
+      n += 1;
+    }
+  }
+  return n;
+}
