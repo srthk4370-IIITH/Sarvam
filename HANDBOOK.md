@@ -190,3 +190,14 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** checked in Chrome as a fresh reader: onboarding → home tour → reader tour on Alice → children's intro → desk spotlight. Social APIs tested by agents on test ports; not yet clicked through end to end in the browser.
 - **Known:** "Scan Page" test upload still on the shelf (classified as fiction). Voice swaps are per book, shared by all readers. AI chapter check sometimes over-seals.
 - **Next:** click-test social with two guests; Firebase when ready; deploy.
+
+## 2026-12-27 22:30 IST | Saarthak | Live test fixes, tools offer themselves, Their world, catalogue, reels
+- **Did:**
+  - Watched Saarthak's live session (backend log + console). Fixed: reader events rejected wholesale (422, wrong event names), Franklin's tools crashed as "Chapter not found" (traits `why` index), guess offer had nowhere to write (now "Write my guess"), Macbeth all narrator (play speech prefixes "DUNCAN." now set the speaker; Macbeth's cached attribution cleared).
+  - Category shown on shelf and reader header (`ui/Category.tsx`, `genre` in book summary).
+  - PRD 7.15 (Saarthak picked per category which tools offer themselves). Agents built: TO1 offers (`app/offers.py`, `reader/ToolOffer.tsx`; adaptive spacing from opens/ignores, mute per book), TW1 Their world (`app/their_world.py`, `features/nonfiction/TheirWorld.tsx`), FY3 catalogue (2192 Gutenberg books, metadata only, `app/catalogue.py`, `scripts/download_catalogue.py`, Books for you + search + readers like you on For you), FY2b reels (`app/feed_reels.py`, `foryou/ReelCards.tsx`; community discussions, polls, sealed teasers mixed in).
+  - Demo forum posts seeded (`scripts/seed_forum_demo.py`, `@demo_*`, labelled "Demo:"; remove with `--remove`).
+  - Reels: narration lines credited "From <book>" (was showing the title as if a character said it); play lines now count as speech.
+- **Result:** checked in Chrome: hot-seat offer appeared on P&P page 3 and opened with both Bennets seated; Their world on Franklin ch1 (1771, background marked, exact quote); Books for you with reasons; reels (line, theory poll, character post). pytest 53 pass, tsc + build pass.
+- **Known:** "unusual word" trigger picks ordinary words; Their world background is model knowledge (labelled, unverified; Franklin "living in Twyford" is loose); muting an offer has no undo; most shelf books have no author stored (adding one changes the work id and orphans community posts; needs a migration); Arithmetic gets few offers.
+- **Next:** merge to main after Saarthak's review, then script reels/offers/catalogue in DEMO.md.

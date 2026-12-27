@@ -56,7 +56,7 @@ export default function HotSeat({ bookId, position, language, selection }: Featu
                   </Pill>
                 ))}
               </div>
-              <Field value={question} onChange={setQuestion} placeholder={pair.length === 2 ? `Ask ${lastName(pair[0])} and ${lastName(pair[1])}…` : "Your question"} onSubmit={() => void ask()} />
+              <Field value={question} onChange={setQuestion} placeholder={pair.length === 2 ? lastName(pair[0]) === lastName(pair[1]) ? `Ask ${pair[0]} and ${pair[1]}…` : `Ask ${lastName(pair[0])} and ${lastName(pair[1])}…` : "Your question"} onSubmit={() => void ask()} />
               <Button tone="wax" disabled={!ready} onClick={() => void ask()}>
                 Ask both
               </Button>

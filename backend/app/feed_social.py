@@ -158,7 +158,8 @@ def _spoken(book_id: str, book: dict) -> dict[int, tuple[str, str]]:
         ch = book["chapters"][page["chapter"]]
         for seg in page["segments"]:
             speaker, text = seg.get("speaker", ""), seg.get("text", "").strip()
-            if seg.get("skip") or not speaker or speaker == cast.NARRATOR or not text.startswith(("“", '"')):
+            # a cast speaker means speech: prose quotes keep their marks, a play's lines have none
+            if seg.get("skip") or not speaker or speaker == cast.NARRATOR:
                 continue
             psg = ch["passages"][seg["passage"]]
             for i, s in enumerate(psg["sentences"]):

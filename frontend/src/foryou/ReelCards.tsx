@@ -102,7 +102,8 @@ function Line({ r, active, playing, onPlay, audioNote }: CardProps) {
   const lit = useLit(words, active, playing, still);
   const who = r.by?.character;
   const friend = r.kind === "friend_line";
-  const speaker = who ?? (friend ? nameOf(r.by) : (r.work?.author ?? r.work?.title ?? ""));
+  // a narration line has no speaker: credit the book (its author), never a character
+  const speaker = who ?? (friend ? nameOf(r.by) : r.work?.author ? `From ${r.work.author}` : `From ${r.work?.title ?? "the book"}`);
   const ref = r.line_id ?? (r.book_id && r.position != null ? `${r.book_id}:${r.position}` : r.id);
   return (
     <>
@@ -125,7 +126,7 @@ function Line({ r, active, playing, onPlay, audioNote }: CardProps) {
       </div>
       {r.note && <p className="mb-3 border-l-2 border-maroon-3/60 pl-3 font-serif text-[16px] text-ivory-2">{r.note}</p>}
       <div className="flex items-center gap-3">
-        <Cameo name={speaker.replace(/^@/, "") || "?"} size={40} live={playing && !still} />
+        <Cameo name={(who ?? (friend ? nameOf(r.by) : r.work?.title ?? "")).replace(/^@/, "") || "?"} size={40} live={playing && !still} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-lg text-ivory">{speaker}</div>
           {onPlay && (
