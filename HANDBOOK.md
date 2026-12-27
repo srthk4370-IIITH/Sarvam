@@ -109,3 +109,18 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** User feedback: envelope moved too much; talk box, Brain and library looked ordinary; wants scroll motion, a 3D graph and more dependence on the reader.
 - **Result:** works in Chrome (P&P): Brain hero, 3D web, library turntable, Today, talk stage with personalised openers. `tsc -b` and `pnpm build` pass. Not checked: mobile, light mode.
 - **Next:** voice agent (backend already has `/books/{id}/command` + `/command/voice` intents in `reading_voice.py`), then deploy beta.
+
+## 2026-12-28 13:00 IST | Saarthak | Plan to the deploy (Saarthak's order) + main updated
+- **Did:** Fast-forwarded `main` to `saarthak/ideas` (new Vite frontend, Brain, PRD 7.13/7.14). Recorded Saarthak's build order, which replaces the earlier R-order:
+  1. **Port what's left into the new UI** (features the backend has that the new screens don't show)
+  2. **R1** living page gaps (wisps, scene light decision)
+  3. **R2** page engine gaps
+  4. **R3** dynamic features (incl. RM1-RM5)
+  5. **R6** MongoDB + Neo4j live
+  6. **R6a** immersion pass (voice agent first, then fixes, score, For-you feed, living covers, characters remember, mirror moments, RA1/VC1/TR1)
+  7. **Deploy beta today before 21:00 IST** (everything above must be in it)
+  8. **R4** Brain + library brain, **R5** genre gaps (extended further), **R7b** social, **R8** submit
+- **Rule for every pass:** before starting a pass, Claude lists its questions, advice and any extra feature ideas and asks Saarthak (AskUserQuestion); the pass starts only after the answers.
+- **Why:** Saarthak's call (28 Dec).
+- **Result:** main pushed (e743d18). PRD roadmap updated to this order.
+- **Next:** questions for pass 1 (porting).

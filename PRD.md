@@ -599,6 +599,9 @@ Rejected: Render free (sleeps ~50 s), Cloud Run (ephemeral disk, background thre
 
 All code is written by Claude sessions; the team directs, tests, gathers content and handles accounts, posts and the demo. Steps run in this order because each depends on the one before. Dates are targets; if a step slips, cut P2 first, then P1, never P0.
 
+### Order from 28 Dec (Saarthak; supersedes the R-order below)
+1. Port every feature the backend has into the new UI · 2. R1 · 3. R2 · 4. R3 · 5. R6 · 6. R6a · **7. Beta deploy before 21:00 IST on 28 Dec, containing all of 1-6** · 8. R4 · 9. R5 (extended) · 10. R7b · 11. R8. Before each pass Claude asks Saarthak its questions, advice and extra feature ideas, and starts only after the answers.
+
 ### Roadmap from 27 Dec evening (strict: follow this unless a teammate says otherwise)
 Claude (main session) builds all UI; backend and feature work goes to cheaper Sonnet agents, reviewed and merged by the main session. Order by day:
 
@@ -699,3 +702,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-28 | Saarthak | Proposed reader-model adaptations RM1-RM5 in 6.4 (noted, not built) | Features still felt the same for every reader; the reader model was only steering a few things | Five tunings listed for team discussion before building |
 | 2026-12-28 | Saarthak | 7.13 Immersion pass: voice agent (own pipeline), immersion fixes, Sarvam-composed score, story-beat animation, For-you feed replacing Today, living covers, mirror moments, characters remember; roadmap step R6a | Features exist but reading is not yet immersive: prompts interrupt, talk leaves the page, listening has gaps, music is generic, nothing is personal like social apps | Close the holes first, then port the remaining features; Sarvam composes music (no music model), voice agent built on Saaras realtime + 105B tools + Bulbul streaming |
 | 2026-12-28 | Saarthak | RA1 read aloud yourself, VC1 your voice cloned, TR1 register dial; 7.14 social (spoiler-sealed chats, voice notes on lines, Read Jam, character posts), built after the beta deploy (R7b) | Reading and sharing were not yet personal or social the way people use apps today; several Sarvam products (word timestamps, cloning, Mayura modes) fit unmet needs | Added as P1/P2 rows; social deferred so the beta deploy stays stable |
+| 2026-12-28 | Saarthak | Build order changed: port remaining features, R1, R2, R3, R6, R6a, beta deploy today before 21:00, then R4, R5, R7b, R8; ask before each pass | Many backend features had no screen; deploy needed today | New order recorded in section 11 and HANDBOOK |
