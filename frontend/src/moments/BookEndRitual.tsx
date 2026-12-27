@@ -53,6 +53,7 @@ export function BookEndRitual({ bookId, onClose }: { bookId: string; onClose: ()
                 <div key={g.id} className="rounded-xl border border-line-2 p-3">
                   <p className="text-xs text-ivory-3">{g.question}</p>
                   <p className="font-serif text-ivory italic">“{g.guess}”</p>
+                  {g.outcome && <p className="mt-1 text-sm text-ivory-2">{g.outcome}</p>}
                 </div>
               ))}
             </div>

@@ -23,7 +23,8 @@ export type MomentsLayerProps = {
   /** 0 on the very first page the reader is shown: no envelope there */
   pageIndex: number;
   rightPanelOpen: boolean;
-  onOpenTool: (id: string) => void;
+  /** `selection` is the quoted line, for tools that work on a line */
+  onOpenTool: (id: string, selection?: { text: string; position: number }) => void;
   onJump: (position: number) => void;
 };
 
@@ -56,6 +57,10 @@ export function MomentsLayer(props: MomentsLayerProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const seen = useRef(new Set<string>(local.get<string[]>(`moments-seen:${bookId}`, [])));
+  const [wonder, setWonder] = useState(false); // the wonder card is on screen: nothing else talks
+  const prevChapter = useRef(chapter);
+  const lastKey = `moments-last:${bookId}`;
+  const [lastVisit] = useState(() => ({ at: local.get<number>(lastKey, 0), now: Date.now() }));
   const wide = useWide();
   const nav = useNavigate();
 
@@ -77,11 +82,27 @@ export function MomentsLayer(props: MomentsLayerProps) {
 
   useEffect(() => setCurrentChapter(chapter), [chapter]);
 
+  useEffect(() => {
+    const on = (e: Event) => setWonder((e as CustomEvent<boolean>).detail);
+    addEventListener("bb:wonder", on);
+    return () => removeEventListener("bb:wonder", on);
+  }, []);
+
   // a new page: what belonged to the last one leaves; interrupts wait until seen
   useEffect(() => {
-    setQueue((q) => q.filter((m) => m.type === "interrupt"));
-    setOpen(null);
+    // an unanswered envelope stays for the rest of its chapter
+    const same = prevChapter.current === chapter;
+    prevChapter.current = chapter;
+    setQueue((q) => q.filter((m) => m.type === "interrupt" || (same && m.type === "envelope")));
+    if (!same) setOpen(null);
     if (!position) return;
+    local.set(lastKey, Date.now());
+    // back after a break; past six hours the page shows its own "Previously"
+    const away = lastVisit.at ? lastVisit.now - lastVisit.at : 0;
+    const recap: MomentRequest[] =
+      away > 3600e3 && away < 6 * 3600e3
+        ? [{ id: `recap:${bookId}:${lastVisit.at}`, type: "glimpse", kind: "recap", who: "The book", why: "You've been away a while.", title: "Previously in this book", action: { label: "Recap me", payoff: "up to your page", tool: "recap" } }]
+        : [];
     let off = false;
     const p = readMomentPrefs();
     const t = setTimeout(() => {
@@ -90,11 +111,12 @@ export function MomentsLayer(props: MomentsLayerProps) {
         page: String(page),
         position: String(position),
         glimpses: String(p.glimpses),
-        questions: String(p.questions && pageIndex > 0 && !envelopeSpent(bookId, chapter)),
+        // "rarely" also asks in every second chapter only
+        questions: String(p.questions && pageIndex > 0 && !envelopeSpent(bookId, chapter) && !(p.frequency === "rarely" && chapter % 2)),
         never: (p.never ?? []).join(","),
       });
       call<PageMoments>(`/books/${bookId}/moments?${query}`)
-        .then((r) => !off && push([...r.interrupts, ...(r.envelope ? [r.envelope] : []), ...r.glimpses.slice(0, p.frequency === "rarely" && pageIndex % 3 ? 0 : PER_PAGE[p.frequency])]))
+        .then((r) => !off && push([...r.interrupts, ...(p.glimpses ? recap : []), ...(r.envelope ? [r.envelope] : []), ...r.glimpses.slice(0, p.frequency === "rarely" && pageIndex % 3 ? 0 : PER_PAGE[p.frequency])]))
         // moments are a bonus: the page reads fine without them
         .catch((e) => console.warn("No moments for this page:", e));
     }, 2500);
@@ -102,7 +124,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
       off = true;
       clearTimeout(t);
     };
-  }, [bookId, chapter, page, position, pageIndex, push]);
+  }, [bookId, chapter, page, position, pageIndex, push, lastKey, lastVisit]);
 
   const allowed = (m: MomentRequest) => {
     if (m.type === "interrupt") return true;
@@ -110,7 +132,9 @@ export function MomentsLayer(props: MomentsLayerProps) {
     if (m.type === "glimpse") return prefs.glimpses;
     return prefs.questions && pageIndex > 0 && !rightPanelOpen;
   };
-  const current = queue.filter(allowed).sort((a, b) => rank(a) - rank(b)).at(0) ?? null;
+  // the card the reader has open is never pushed aside by a glimpse
+  const order = (m: MomentRequest) => (m.id === open ? 0.5 : rank(m));
+  const current = queue.filter((m) => allowed(m) && !(wonder && m.type !== "interrupt")).sort((a, b) => order(a) - order(b)).at(0) ?? null;
 
   const drop = useCallback(
     (m: MomentRequest, how: "offer_open" | "offer_ignore" = "offer_ignore") => {
@@ -165,18 +189,18 @@ export function MomentsLayer(props: MomentsLayerProps) {
     }
     const run = runners.get(m.id);
     if (run) run();
-    else if (m.action?.tool && byId(m.action.tool)) onOpenTool(m.action.tool);
+    else if (m.action?.tool && byId(m.action.tool)) onOpenTool(m.action.tool, m.line ? { text: m.line, position: m.position ?? position } : undefined);
     else if (m.action?.href) nav(m.action.href);
     else if (m.position != null) props.onJump(m.position);
     drop(m, "offer_open");
   };
 
-  const tip = !current && TIPS.find((t) => t.when(props) && !local.get<string[]>("tips-seen", []).includes(t.id));
+  const tip = !current && !wonder && TIPS.find((t) => t.when(props) && !local.get<string[]>("tips-seen", []).includes(t.id));
   const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && current?.type === "glimpse";
 
   return (
     <>
-      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-4 bottom-40 w-[min(300px,calc((100vw-44rem)/2-1rem))] min-w-[210px]" : "right-3 bottom-24 left-3 items-center")}>
+      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-3 bottom-24 left-3 items-center")}>
         <AnimatePresence mode="wait">
           {askFirst ? (
             <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?">

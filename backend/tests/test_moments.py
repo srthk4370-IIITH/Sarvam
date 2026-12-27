@@ -27,6 +27,13 @@ def test_offers_give_one_envelope_a_chapter(library):  # noqa: F811
     assert seen[0] is None or seen[0]["feature"] not in offers.ENVELOPE_KINDS
 
 
+def test_ideas_glimpses_quote_the_page(library):  # noqa: F811
+    text = "Some will say that studies show the reverse. I do not."
+    library.save_book(make_book("ideas", text=text))
+    found = {g["kind"]: g for g in ask(1, questions=False)["glimpses"]}
+    assert {"pov", "research"} <= set(found) and found["research"]["line"] in text
+
+
 def test_place_keeps_first_name():
     scene = {"place": "a sitting room", "place_kind": "indoor"}
     page_engine._keep_place(scene, {"place": "the Bennet sitting room", "place_kind": "indoor"})

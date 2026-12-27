@@ -14,6 +14,9 @@ from app import offers, page_engine, reading_follow, state, store, user_state
 log = logging.getLogger(__name__)
 
 OLD_WORDS = r"\b(thee|thou|thy|thine|hath|doth|whence|wherefore|forsooth|ere)\b"
+OTHER_VOICE = r"\b(it is (often )?said|some (will )?(say|think)|people (say|think|tell)|many (say|believe)|you (may|might) say)\b"
+RESEARCH = r"\b(stud(y|ies)|research(ers)?|experiments?|evidence|statistics)\b"
+FIRST_PERSON = r"^(I|My)\b"
 SOUND_WORDS = r"\b(bang|boom|splash|buzz|roar|moo|woof|meow|hiss|crash|pop|tick-tock|quack|growl)\b"
 CLAIM = r"\b(we must|everyone|no one|always|never|all men|every man)\b"
 
@@ -44,6 +47,19 @@ def _city() -> str | None:
         return None
 
 
+def _hints() -> str:
+    """The remembered-life line (never sensitive), or "" where there is no memory yet."""
+    try:
+        from app import memory
+
+        return memory.hints(user_state.current())
+    except ImportError:
+        return ""
+    except Exception:
+        log.warning("memory unavailable", exc_info=True)
+        return ""
+
+
 def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict]:
     b, ch, pg = v.book, v.chapter, v.page
     out: list[dict] = []
@@ -56,7 +72,7 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
 
     brain = b.get("brain") or {}
     for p in (brain.get("people") or {}).values():
-        if v.start <= p.get("first_pos", -1) <= v.position:
+        if v.start <= p.get("first_pos", -1) <= v.position and p["name"].lower() not in ("the author", "narrator", "author"):
             add("person", p["name"], p["name"], "Someone new walks in.", "character_cards",
                 "Who is this", "what you know of them so far", _sentence(re.escape(p["name"]), sentences))
             break
@@ -66,6 +82,14 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
         city = _city()
         add("place", place, place, "This is where you are.", "then_vs_city", "Then and now",
             f"set beside {city}" if city else "set beside your own city")
+    word = offers._unusual_word(v, [])
+    if word:
+        add("word", word, f"“{word}”", "A word worth keeping.", "word_bank", "What it means",
+            "kept in your word bank", _sentence(rf"\b{re.escape(word)}\b", sentences))
+    first = _sentence(FIRST_PERSON, sentences) if pg == 0 and v.category in ("fiction", "life_history") else None
+    if first:
+        add("pov", here, "Who is telling this?", "Someone here says “I”.", "tellers", "See who",
+            "whose eyes you are reading through", first)
     old = _sentence(OLD_WORDS, sentences)
     if old:
         add("old_words", here, "An old way of saying it", "The words have changed since.", "old_words",
@@ -80,6 +104,19 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
     if v.category == "life_history":
         add("life_thread", f"{b['id']}:{ch}", "The thread of a life", "One more piece of it.", "life_timeline",
             "See the thread", "this life up to your page")
+    if v.category == "ideas":
+        other = _sentence(OTHER_VOICE, sentences)
+        if other:
+            add("pov", here, "The other voice", "This may not be the author speaking.", "other_voice",
+                "Who says this", "the view being answered", other)
+        study = _sentence(RESEARCH, sentences)
+        if study:
+            add("research", here, "What is behind this?", "The author leans on evidence here.", "research_behind",
+                "Look behind it", "what the claim rests on", study)
+    hints = _hints()
+    if hints and sentences and v.category in ("ideas", "academic", "self_help"):
+        add("in_my_world", f"{b['id']}:{ch}", "In your world", f"Put beside what you told the room ({hints[:80]}).",
+            "analogy", "Show me", "this idea in terms of your life", sentences[-1])
     if v.category == "ideas":
         add("many_readings", f"{b['id']}:{ch}", "This can be read more than one way", "It is a claim, not a fact.",
             "many_readings", "See the readings", "the same idea from other sides")
@@ -98,7 +135,7 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
             others += any(v.start <= p.get("position", -1) <= v.position for p in state.load(b["id"])["pins"])
     if others:
         title = "1 reader stopped here" if others == 1 else f"{others} readers stopped here"
-        out.append(moment(f"g:readers_here:{here}", "glimpse", "readers_here", "Other readers",
+        out.insert(min(1, len(out)), moment(f"g:readers_here:{here}", "glimpse", "readers_here", "Other readers",
                           "They pinned a question on this page.", title, position=v.position))
     return out
 
@@ -127,7 +164,7 @@ def _envelope(v: offers.PageView, sentences: list[tuple[int, str]], number: int,
     asked = {e["question"] for e in saved["envelopes"]}
     open_q = next((t["question"] for t in reversed(threads) if t["question"] not in asked), None)
     if open_q and v.category in ("fiction", "life_history", "children") and v.page + 1 >= pages * 0.6:
-        found.append(make("guess", open_q, "The story hasn't answered this yet.", None, "Seal my guess",
+        found.append(make("guess", open_q, "The story hasn't answered this yet.", sentences[-1], "Seal my guess",
                           "it opens itself when the story answers"))
     if v.category == "ideas":
         claim = _sentence(CLAIM, sentences)
@@ -135,11 +172,11 @@ def _envelope(v: offers.PageView, sentences: list[tuple[int, str]], number: int,
             found.append(make("debate", "Would you let that stand?", "The author says this flatly.", claim,
                               "Argue back", "the author answers from the text", "debate_author", who="The author"))
     if v.category == "academic":
-        found.append(make("practice", "Try it before you turn", "It sticks when you use it.", None, "Practise",
+        found.append(make("practice", "Try it before you turn", "It sticks when you use it.", sentences[-1], "Practise",
                           "a short check on this part", "teach_kid"))
     if v.category in ("self_help", "academic", "ideas") and v.chapter >= 1:
         found.append(make("pin", "What are you still unsure of?", "Pin it and the book watches for the answer.",
-                          None, "Pin it", "you'll be told when a later page answers"))
+                          sentences[-1], "Pin it", "you'll be told when a later page answers"))
     if v.chapter >= 1:
         found.append(make("push_optin", "A nudge tomorrow?", "Only if you want one.", None, "Remind me",
                           "one reminder a day, off any time", who="The room"))
@@ -195,5 +232,5 @@ def for_page(book_id: str, chapter: int, page: int, position: int, *, glimpses: 
         if kind:
             out["envelope"] = m
         else:
-            out["glimpses"].insert(0, m)
+            out["glimpses"] = [m, *(g for g in out["glimpses"] if g["kind"] != m["kind"])]
     return out

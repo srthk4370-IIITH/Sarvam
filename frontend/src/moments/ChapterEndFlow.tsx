@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { byId, named } from "@/features/registry";
 import { FeatureSheet } from "@/features/Host";
 import type { FeatureDef, FeatureProps } from "@/features/types";
-import { Button, cx } from "@/ui/kit";
+import { Button, cx, Ink } from "@/ui/kit";
 import { claimEnvelope, readMomentPrefs, buzz } from "./store";
 import { EnvelopeCard } from "./EnvelopeCard";
 import { crack } from "@/lib/sound";
@@ -34,7 +34,7 @@ export function ChapterEndFlow({ bookId, chapter, position, genre, subgenre, onN
   const id = `e:end:${bookId}:${chapter}`;
   const [show] = useState(() => !!env && prefs.questions && !prefs.never?.includes(kind) && claimEnvelope(bookId, chapter, id));
   const tools = toolsFor(genre, subgenre).map(byId).filter((d): d is FeatureDef => !!d);
-  const StudyPack = genre === "academic" ? named<FeatureProps>("StudyPack") : null;
+  const StudyPack = genre === "academic" ? byId("formula_sheet")?.component : null;
   const props: FeatureProps = { bookId, book: null, position, chapter, page: 0, language: "en-IN", onJump: () => {}, onClose: () => {} };
 
   return (
@@ -67,7 +67,11 @@ export function ChapterEndFlow({ bookId, chapter, position, genre, subgenre, onN
           ))}
         </div>
       )}
-      {StudyPack && <StudyPack {...props} />}
+      {StudyPack && (
+        <Suspense fallback={<Ink label="building your study pack…" />}>
+          <StudyPack {...props} />
+        </Suspense>
+      )}
       <div className="text-center">
         <p className="font-serif text-xl text-ivory">Stop at the cliff, or one more?</p>
         <div className="mt-3 flex justify-center gap-2">

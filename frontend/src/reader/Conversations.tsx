@@ -1,4 +1,4 @@
-import { buzz, claimEnvelope, currentChapter, readMomentPrefs } from "@/moments/store";
+import { buzz, claimEnvelope, currentChapter, readMomentPrefs, writeMomentPrefs } from "@/moments/store";
 import { crack } from "@/lib/sound";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Feather, Lock, Phone, Volume2, X } from "lucide-react";
@@ -613,7 +613,14 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
   // the wonder card is an envelope: closed until tapped, and it counts as this chapter's one
   const [opened, setOpened] = useState(false);
   const prefs = readMomentPrefs();
-  if (!prefs.questions || prefs.never?.includes("wonder") || (bookId && !claimEnvelope(bookId, currentChapter(), `wonder:${ponder.passage_start}`))) return null;
+  const hidden = !prefs.questions || !!prefs.never?.includes("wonder") || (!!bookId && !claimEnvelope(bookId, currentChapter(), `wonder:${ponder.passage_start}`));
+  // the moment queue stays quiet while this card is on screen
+  useEffect(() => {
+    if (hidden) return;
+    dispatchEvent(new CustomEvent("bb:wonder", { detail: true }));
+    return () => void dispatchEvent(new CustomEvent("bb:wonder", { detail: false }));
+  }, [hidden]);
+  if (hidden) return null;
   if (!opened)
     return (
       <motion.button
@@ -659,6 +666,17 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
             />
           )}
           <p className="font-serif text-[22px] leading-snug text-ivory italic">{ponder.question}</p>
+          {!done && (
+            <button
+              onClick={() => {
+                writeMomentPrefs({ never: [...new Set([...(readMomentPrefs().never ?? []), "wonder"])] });
+                onSkip();
+              }}
+              className="mt-1 text-xs text-ivory-3 hover:text-ivory"
+            >
+              Never this kind
+            </button>
+          )}
           {follow && !done ? (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 border-l-2 border-maroon-3 pl-3">
               <p className="font-serif text-[17px] text-ivory-2 italic">And what in the book made you think that? Find the line.</p>
