@@ -1,4 +1,4 @@
-import { guestId } from "@/lib/api-you";
+import { guestId, guestQuery } from "@/lib/api-you";
 /**
  * Client for the general reading tools (PRD 7.1, 7.2, 7.9): backend/app/routes_reading.py.
  * Every call throws ApiError (with the HTTP status) so the UI can show 402 / 502 plainly.
@@ -475,7 +475,7 @@ export const readingApi = {
     ),
   journal: (bookId: string, position?: number) =>
     request<{ entries: JournalEntry[]; summary: JournalSummary | null }>(`/books/${bookId}/journal?${q({ position })}`),
-  journalAudioUrl: (bookId: string, entryId: string) => `${API}/books/${bookId}/journal/${entryId}/audio?user=${guestId()}`,
+  journalAudioUrl: (bookId: string, entryId: string) => `${API}/books/${bookId}/journal/${entryId}/audio?${guestQuery()}`,
   journalSummary: (bookId: string, language?: string) =>
     request<JournalSummary>(`/books/${bookId}/journal/summary`, post({ language: language ?? null })),
   command: (bookId: string, text: string, position: number, chapter?: number, page?: number) =>
@@ -488,7 +488,7 @@ export const readingApi = {
   setWhy: (bookId: string, input: { audio?: Blob; text?: string }) =>
     request<WhyLine>(`/books/${bookId}/why`, form({ text: input.text ?? "" }, input.audio ? ["audio", input.audio, audioName(input.audio)] : undefined)),
   why: (bookId: string) => request<WhyLine>(`/books/${bookId}/why`),
-  whyAudioUrl: (bookId: string) => `${API}/books/${bookId}/why/audio?user=${guestId()}`,
+  whyAudioUrl: (bookId: string) => `${API}/books/${bookId}/why/audio?${guestQuery()}`,
   rewind: (bookId: string, query: string, position: number) => request<Rewind>(`/books/${bookId}/rewind`, post({ query, position })),
   unlockSpoiler: (bookId: string, question: string, position: number, confirm: boolean, language: string) =>
     request<SpoilerUnlock>(`/books/${bookId}/spoiler-unlock`, post({ question, position, confirm, language })),

@@ -4,7 +4,7 @@
  * Errors: 404 missing, 409 not allowed at this position, 402 credits, 502 Sarvam trouble.
  */
 import { API, ApiError } from "./api";
-import { guestId } from "./api-you";
+import { guestQuery } from "./api-you";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -304,5 +304,5 @@ export const nfApi = {
   makeEdition: (id: string, position: number, readerName = "") =>
     request<Edition>(`${base(id)}/edition`, send("POST", { position, reader_name: readerName })),
   edition: (id: string) => request<Edition>(`${base(id)}/edition`),
-  editionTxtUrl: (id: string) => `${API}${base(id)}/edition.txt?user=${guestId()}`,
+  editionTxtUrl: (id: string) => `${API}${base(id)}/edition.txt?${guestQuery()}`,
 };

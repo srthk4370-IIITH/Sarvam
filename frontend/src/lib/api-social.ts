@@ -3,7 +3,7 @@
  * Identity comes from api-you (X-User guest id, and the Firebase token once signed in).
  */
 import { API, ApiError } from "@/lib/api";
-import { call, guestId, send } from "@/lib/api-you";
+import { call, guestId, guestKey, send } from "@/lib/api-you";
 
 export type UserCard = {
   user_id: string;
@@ -208,7 +208,7 @@ async function connect() {
   const token = await tokenFn?.().catch(() => null);
   connecting = false;
   if (!listeners.size) return;
-  const sock = new WebSocket(`${API.replace(/^http/, "ws")}/ws${token ? q({ token }) : q({ user: guestId() })}`);
+  const sock = new WebSocket(`${API.replace(/^http/, "ws")}/ws${token ? q({ token }) : q({ user: guestId(), key: guestKey() })}`);
   ws = sock;
   sock.onopen = () => {
     tries = 0;

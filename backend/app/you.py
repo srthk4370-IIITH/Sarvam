@@ -15,6 +15,8 @@ Under-13 needs a guardian's consent for nudges and for sharing with friends.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import re
 import threading
@@ -117,6 +119,34 @@ def _verify_firebase(token: str) -> dict:
     return auth.verify_id_token(token)
 
 
+# ---------------------------------------------------------------- guest keys
+# A guest id is public: it shows in user cards (forum authors, friends, search). So the id alone must not
+# act as the guest. Each browser also holds a private random key (X-Guest-Key, or ?key= for URLs the browser
+# loads itself); the first key seen for a guest id is kept (as a SHA-256 hash) and later requests must match.
+_KEY = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
+_keys: dict[str, str] = {}
+_keys_lock = threading.Lock()
+
+
+def guest_key_ok(guest_id: str, key: str | None) -> bool:
+    if not key or not _KEY.match(key):
+        return False
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    with _keys_lock:
+        known = _keys.get(guest_id)
+        if known is None:
+            from app.social import store_social as db
+
+            doc = db.get("guest_keys", guest_id)
+            if doc is None:
+                db.put("guest_keys", {"id": guest_id, "hash": digest})  # first use: this browser's key
+                known = digest
+            else:
+                known = doc["hash"]
+            _keys[guest_id] = known
+    return hmac.compare_digest(known, digest)
+
+
 def identify(request: Request) -> dict:
     """{user_id, auth: firebase|header|local, name?, email?}. Raises 401 on a bad Firebase token."""
     authz = request.headers.get("authorization", "")
@@ -130,7 +160,12 @@ def identify(request: Request) -> dict:
     # ?user= is for URLs the browser loads itself (<audio>, <img>), which cannot send headers
     header = (request.headers.get("x-user") or request.query_params.get("user") or "").strip()
     if header and _SAFE_ID.match(header) and not header.startswith("fb_"):
-        if not firebase_enabled() or header.startswith("guest-"):
+        if header.startswith("guest-"):
+            key = request.headers.get("x-guest-key") or request.query_params.get("key")
+            if not guest_key_ok(header, key):
+                raise HTTPException(401, "This browser's guest pass doesn't match. Reload the page, or sign in.")
+            return {"user_id": header, "auth": "header"}
+        if not firebase_enabled():
             return {"user_id": header, "auth": "header"}
     return {"user_id": "local", "auth": "local"}
 

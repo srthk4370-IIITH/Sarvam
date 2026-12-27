@@ -42,7 +42,7 @@ def publish(uid: str, event: dict) -> None:
             pass
 
 
-def _identify(user: str | None, token: str | None) -> str | None:
+def _identify(user: str | None, token: str | None, key: str | None = None) -> str | None:
     if token and you.firebase_enabled():
         try:
             claims = you._verify_firebase(token)
@@ -50,14 +50,16 @@ def _identify(user: str | None, token: str | None) -> str | None:
             return None
         return "fb_" + "".join(c for c in claims.get("uid", "") if c.isalnum() or c in "_-")[:40]
     if user and you._SAFE_ID.match(user) and not user.startswith("fb_"):
-        if not you.firebase_enabled() or user.startswith("guest-"):
+        if user.startswith("guest-"):
+            return user if you.guest_key_ok(user, key) else None
+        if not you.firebase_enabled():
             return user
     return None
 
 
 @router.websocket("/ws")
-async def socket(ws: WebSocket, user: str | None = None, token: str | None = None) -> None:
-    uid = await run_in_threadpool(_identify, user, token)
+async def socket(ws: WebSocket, user: str | None = None, token: str | None = None, key: str | None = None) -> None:
+    uid = await run_in_threadpool(_identify, user, token, key)
     await ws.accept()
     if not uid:
         await ws.close(code=4401)

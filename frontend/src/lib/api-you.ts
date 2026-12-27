@@ -33,9 +33,29 @@ export function guestId(): string {
   }
 }
 
+/** This browser's private guest key: never shown or shared; the id alone (which others can see) isn't enough. */
+export function guestKey(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    let k = localStorage.getItem("bb:guest-key");
+    if (!k) {
+      const b = crypto.getRandomValues(new Uint8Array(32));
+      k = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("bb:guest-key", k);
+    }
+    return k;
+  } catch {
+    return "";
+  }
+}
+
+/** user=…&key=… for URLs the browser loads itself (<audio>, downloads), which can't carry headers. */
+export const guestQuery = () => `user=${encodeURIComponent(guestId())}&key=${encodeURIComponent(guestKey())}`;
+
 export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   const h = new Headers(extra);
   h.set("X-User", guestId());
+  h.set("X-Guest-Key", guestKey());
   if (tokenProvider) {
     try {
       const t = await tokenProvider();
