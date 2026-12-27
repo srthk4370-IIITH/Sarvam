@@ -37,8 +37,8 @@
   --sky: #9fb3ff;
 
   /* reading papers */
-  --night-paper: #0d0c0b;
-  --night-ink: #e6dfd2;
+  --night-paper: #0d0b09;
+  --night-ink: #ebe2d3;
   --day-paper: #f4efe4;
   --day-ink: #23201b;
 }
@@ -353,24 +353,54 @@ input[type="range"] {
     radial-gradient(50% 35% at 90% 70%, rgba(200, 205, 215, 0.05), transparent 70%);
 }
 
-/* The page sheet: a lit leaf floating in the room. */
+/* The page: a dark leaf whose top edge catches the light (a hairline, like a lit horizon). */
 .leaf {
   position: relative;
-  border-radius: 18px;
-  background:
-    radial-gradient(120% 70% at 50% -10%, hsla(var(--lamp-hue, 34) 60% 60% / 0.06), transparent 60%),
-    linear-gradient(180deg, rgba(255, 250, 240, 0.022), rgba(255, 250, 240, 0.01));
+  border-radius: 20px;
+  background: linear-gradient(180deg, #14110e, #100d0b 30%, #0e0c0a);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 40px 120px -60px rgba(0, 0, 0, 0.95),
-    0 0 0 1px rgba(255, 255, 255, 0.035);
-  transition: background 5s ease;
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 50px 140px -70px rgba(0, 0, 0, 1);
+}
+.leaf::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--rim, 255, 226, 194), 0.7), transparent);
+  box-shadow: 0 0 18px 1px rgba(var(--rim, 255, 226, 194), 0.3);
+  transition: background 5s ease, box-shadow 5s ease;
+}
+.leaf::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 160px;
+  border-radius: 20px 20px 0 0;
+  pointer-events: none;
+  background: radial-gradient(70% 100% at 50% 0%, rgba(var(--rim, 255, 226, 194), 0.06), transparent 70%);
 }
 .paper-day .leaf {
-  background:
-    radial-gradient(120% 70% at 50% -10%, hsla(var(--lamp-hue, 34) 70% 70% / 0.14), transparent 60%),
-    #f7f2e8;
-  box-shadow: 0 30px 90px -50px rgba(60, 40, 20, 0.45), 0 0 0 1px rgba(60, 40, 20, 0.06);
+  background: #f8f4ea;
+  box-shadow: 0 30px 90px -50px rgba(60, 40, 20, 0.4), 0 0 0 1px rgba(60, 40, 20, 0.06);
+}
+.paper-day .leaf::before,
+.paper-day .leaf::after { display: none; }
+
+/* Chrome display type, as on tryfarsight.space: a cool metallic gradient with a bright lip. */
+.chrome {
+  background: linear-gradient(180deg, #ffffff 0%, #e7e9ef 38%, #8c919c 52%, #c9ccd5 70%, #f4f5f8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.08)) drop-shadow(0 10px 30px rgba(180, 196, 255, 0.12));
+}
+.paper-day .chrome {
+  background: none;
+  color: var(--day-ink);
+  filter: none;
 }
 
 /* Living names: met characters and places, a faint dotted underline that warms on hover. */
@@ -441,3 +471,13 @@ input[type="range"] {
   background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.28), rgba(255, 240, 220, 0.05), transparent);
   animation: leaf-sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* A reading lamp's flame: a slow, barely-there breathing of the light. */
+@keyframes lamp-flicker {
+  0%, 100% { opacity: 1; }
+  23% { opacity: 0.93; }
+  41% { opacity: 0.98; }
+  67% { opacity: 0.91; }
+  84% { opacity: 0.97; }
+}
+.lamp-flicker { animation: lamp-flicker 7s ease-in-out infinite; }

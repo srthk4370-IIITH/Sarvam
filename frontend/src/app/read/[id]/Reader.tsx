@@ -64,7 +64,7 @@ import { ForeEdge } from "@/components/reader/ForeEdge";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
 import { worldApi } from "@/lib/api-world";
 import { livingApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type Wisp } from "@/lib/api-living";
-import { AmbientRoom } from "@/components/living/AmbientRoom";
+import { AmbientRoom, rimColour } from "@/components/living/AmbientRoom";
 import { useAtmosphere } from "@/components/living/useAtmosphere";
 import { LivingText } from "@/components/living/LivingText";
 import { PresenceCard } from "@/components/living/PresenceCard";
@@ -118,6 +118,12 @@ export function Reader() {
   const [talkWho, setTalkWho] = useState<{ name: string; n: number } | null>(null);
   const [ponderOpen, setPonderOpen] = useState(false);
   const [talkedOnce, setTalkedOnce] = useState(true);
+  const [cliffGone, setCliffGone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setCliffGone(true), 12000);
+    return () => clearTimeout(t);
+  }, []);
+  const [counts, setCounts] = useState<{ people: number; places: number; open: number } | null>(null);
   const [turnKey, setTurnKey] = useState(0);
   const passageEls = useRef(new Map<number, HTMLElement>());
   const leafRef = useRef<HTMLDivElement>(null);
@@ -429,6 +435,7 @@ export function Reader() {
       void fictionApi.map(id, at).catch(() => {});
       if (off) return;
       setThreads(threadsFrom(p, e, v?.threads ?? [], book));
+      if (v) setCounts({ people: v.people.length, places: v.places.length, open: v.threads.filter((t) => !t.resolved).length });
       if (p.length) setPins(p);
       if (e.length) setEnvelopes(e);
     });
@@ -738,7 +745,7 @@ export function Reader() {
   return (
     <main
       className={cx("relative isolate flex-1 transition-colors duration-500", paper === "day" ? "paper-day" : "paper-night", quiet && "quiet-page")}
-      style={{ ["--lamp-hue" as string]: String(scene.light.hue) }}
+      style={{ ["--rim" as string]: rimColour(scene) }}
     >
       <AmbientRoom scene={scene} quiet={quiet} paper={paper} />
       {/* Top: thin instrument status line */}
@@ -893,11 +900,16 @@ export function Reader() {
                   />
                 )}
               </AnimatePresence>
-              <div className="mb-10 flex items-baseline justify-between gap-4">
-                <h1 className="font-serif text-lg text-[var(--paper-ink-2)] italic">{page.chapter_title}</h1>
-                <span className="label shrink-0">
-                  {page.page + 1} / {page.pages_in_chapter}
-                </span>
+              <div className="mb-10">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="label">{page.page === 0 ? "a new chapter" : `page ${page.page + 1} of ${page.pages_in_chapter}`}</span>
+                  {scene.place && <span className="label truncate text-right normal-case tracking-[0.08em]">{scene.place}</span>}
+                </div>
+                {page.page === 0 ? (
+                  <h1 className="chrome display mt-4 text-[2.4rem] leading-none font-semibold uppercase sm:text-5xl">{page.chapter_title.replace(/\.$/, "")}</h1>
+                ) : (
+                  <h1 className="mt-2 font-serif text-base text-[var(--paper-ink-2)] italic">{page.chapter_title}</h1>
+                )}
               </div>
               <div className={cx("grid gap-12", translated && "lg:grid-cols-2")}>
                 <div className="prose-book" lang={book.language.slice(0, 2)}>
@@ -989,6 +1001,33 @@ export function Reader() {
           void addPin(q).then(() => showToast("Pinned. The book will tell you when it answers.", "glow"));
         }}
       />
+      {/* live readouts in the corners: the room and the Brain, felt without opening anything */}
+      <div
+        className={cx(
+          "pointer-events-none fixed bottom-6 left-6 z-20 hidden items-center gap-2 font-mono text-[11px] text-text-3 transition-opacity duration-700 lg:flex",
+          idle && !speaking ? "opacity-40" : "opacity-100",
+        )}
+      >
+        <span className={cx("h-1.5 w-1.5 rounded-full", atmosphere.playing ? "bg-glow shadow-[0_0_8px_var(--glow)] breathe" : "bg-text-3")} />
+        <span>{atmosphere.playing ? (scene.light.label || "the room") : "tap anywhere for sound"}</span>
+        {ann && <span className="text-text-3/60">· {scene.mood}</span>}
+      </div>
+      {counts && (
+        <Link
+          href={`/read/${id}/brain`}
+          className={cx(
+            "fixed right-16 bottom-6 z-20 hidden items-center gap-3 font-mono text-[11px] text-text-3 transition-opacity duration-700 hover:text-text-2 lg:flex",
+            idle && !speaking ? "opacity-40" : "opacity-100",
+          )}
+          title="Open the Book Brain"
+        >
+          <span><span className="text-text-2 tabular-nums">{counts.people}</span> people met</span>
+          <span className="h-3 w-px bg-line-2" />
+          <span><span className="text-text-2 tabular-nums">{counts.places}</span> places</span>
+          <span className="h-3 w-px bg-line-2" />
+          <span><span className="text-glow-2 tabular-nums">{counts.open}</span> open threads</span>
+        </Link>
+      )}
       <Toast toast={toast} onClose={clearToast} />
 
       {/* Listen settings popover */}
@@ -1272,7 +1311,7 @@ export function Reader() {
         speaking={speaking}
       />
       <EnvelopeReveal envelope={reveal} onClose={() => setReveal(null)} />
-      <div className="fixed top-14 right-16 z-30 hidden w-[min(320px,calc(100vw-24px))] xl:block">
+      <div className={cx("fixed top-14 right-16 z-30 hidden w-[min(300px,calc(100vw-24px))] origin-top-right scale-90 transition-opacity duration-1000 xl:block", cliffGone && "pointer-events-none opacity-0")}>
         <CliffResume bookId={id} currentPosition={position} onJump={(c, pg) => goTo(c, pg)} />
       </div>
       <Sheet open={narrate} onClose={() => setNarrate(false)} title="Listen along" kicker="Sentence by sentence">

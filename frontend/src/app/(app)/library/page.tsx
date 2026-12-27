@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type BookSummary, type Language } from "@/lib/api";
 import { loadThreads, type LooseThread } from "@/lib/threads";
 import { Spine } from "@/components/sutra/Spine";
@@ -13,6 +13,7 @@ import { ClassicsShelf } from "@/components/blocks/you";
 import { lastSpot, local } from "@/lib/local";
 import { useShell } from "@/components/shell/AppShell";
 import { IngestSequence } from "@/components/world/IngestSequence";
+import { LibraryBrain } from "@/components/living/LibraryBrain";
 import { Button, Glass, Readout, Segmented, ease, useToast, Toast } from "@/components/ui";
 
 export default function LibraryPage() {
@@ -25,6 +26,15 @@ export default function LibraryPage() {
   const { toast, clear } = useToast();
   const [threads, setThreads] = useState<Record<string, LooseThread[]>>({});
   const [current, setCurrent] = useState<string | null>(null);
+  const shelfRef = useRef<HTMLElement>(null);
+  const spineEls = useRef(new Map<string, HTMLElement>());
+  const startedBooks = useMemo(
+    () =>
+      (books ?? [])
+        .map((b) => ({ book_id: b.id, position: typeof window === "undefined" ? 0 : (local.spot(b.id)?.position ?? 0) }))
+        .filter((b) => b.position > 0),
+    [books],
+  );
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("add")) queueMicrotask(() => setAdding(true));
@@ -98,7 +108,7 @@ export default function LibraryPage() {
       </AnimatePresence>
 
       {/* Your books */}
-      <section aria-label="Your books" className="relative">
+      <section aria-label="Your books" className="relative" ref={shelfRef}>
         {books === null ? (
           <div className="flex gap-6">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -114,6 +124,10 @@ export default function LibraryPage() {
             {books.map((b: BookSummary, i) => (
               <motion.div
                 key={b.id}
+                ref={(el) => {
+                  if (el) spineEls.current.set(b.id, el);
+                  else spineEls.current.delete(b.id);
+                }}
                 initial={{ opacity: 0, y: 24, filter: "blur(6px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ duration: 0.8, ease, delay: 0.05 * i }}
@@ -134,6 +148,7 @@ export default function LibraryPage() {
         )}
         {/* the shelf's light */}
         <div className="pointer-events-none mt-6 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+        <LibraryBrain started={startedBooks} shelf={shelfRef} spineEls={spineEls} />
       </section>
 
       {/* Free classics */}

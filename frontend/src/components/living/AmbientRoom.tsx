@@ -5,87 +5,83 @@ import { useReducedMotion } from "motion/react";
 import type { Scene } from "@/lib/api-living";
 
 /**
- * The room around the page (PRD 6.4 "Ambient light"): a lamp behind the page whose colour and
- * warmth follow the scene, diffuse light pools drifting very slowly, weather in the far edges,
- * dust motes in the lamp's beam (margins only, never behind the text), film grain and a vignette.
- * Light changes crossfade over 5 s; under reduced motion everything is still.
+ * The room around the page (PRD 6.4), lit the way tryfarsight.space is lit: a neutral black
+ * room, and light only where an edge catches it. A low horizon glows behind the controls like
+ * an atmosphere; its temperature follows the scene (warm candle, cool night, pale dawn), never
+ * as a coloured wash. Sparse white motes, fine grain, vignette. Light changes over 5 s.
  */
 export function AmbientRoom({ scene, quiet, paper }: { scene: Scene; quiet: boolean; paper: "night" | "day" }) {
   const reduce = useReducedMotion();
-  const { hue, warmth, intensity } = scene.light;
-  const k = quiet ? 0.35 : 1;
-  const sat = 40 + warmth * 45;
-  const night = paper === "night";
-  // time of day shifts where the light comes from and how much of it there is
-  const t = scene.time;
-  const sunX = t === "dawn" ? 12 : t === "dusk" ? 88 : t === "day" ? 50 : 30;
-  const lampA = (night ? 0.22 : 0.16) * (0.4 + intensity) * k;
-  const poolA = (night ? 0.12 : 0.08) * (0.5 + intensity) * k;
-  const cool = (hue + 180) % 360;
+  if (paper === "day") return <DayRoom />;
+  const rim = rimColour(scene);
+  const lamp = scene.mood === "eerie" || scene.mood === "mysterious" ? "200, 190, 230" : "255, 196, 140";
+  const k = quiet ? 0.55 : 1;
+  const glow = (0.35 + scene.light.intensity * 0.45) * k;
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
-      {/* the lamp */}
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-0 overflow-hidden" style={{ background: "#0a0807" }}>
+      {/* the reading lamp: one soft warm pool above the page, breathing like a flame */}
       <div
-        className="absolute inset-0"
+        className={reduce ? "absolute inset-0" : "absolute inset-0 lamp-flicker"}
         style={{
-          background: `radial-gradient(70% 55% at ${sunX}% -8%, hsla(${hue} ${sat}% 60% / ${lampA}), transparent 70%)`,
+          background: `radial-gradient(46% 52% at 50% 6%, rgba(${lamp}, ${0.085 * k}), rgba(${lamp}, ${0.03 * k}) 45%, transparent 75%)`,
           transition: "background 5s ease",
         }}
       />
-      {/* diffuse light pools: blurred blobs drifting over minutes */}
+      {/* the horizon: a vast curve below the page, its rim catching the light */}
       <div
-        className={reduce ? "absolute" : "absolute room-drift-a"}
+        className="absolute left-1/2"
         style={{
-          left: "-12%", top: "18%", width: "46vw", height: "46vw", borderRadius: "50%",
-          background: `hsla(${hue} ${sat}% 55% / ${poolA})`, filter: "blur(110px)",
+          bottom: "-128vh",
+          width: "220vw",
+          height: "140vh",
+          transform: "translateX(-50%)",
+          borderRadius: "50%",
+          background: "radial-gradient(closest-side, #0c0907 96%, transparent 100%)",
+          boxShadow: `0 -1px 0 0 rgba(${rim}, ${0.55 * glow}), 0 -6px 24px 0 rgba(${rim}, ${0.28 * glow}), 0 -40px 120px 10px rgba(${rim}, ${0.14 * glow})`,
+          transition: "box-shadow 5s ease",
+        }}
+      />
+      {/* atmosphere above the horizon */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[38vh]"
+        style={{
+          background: `radial-gradient(60% 100% at 50% 100%, rgba(${rim}, ${0.07 * glow}), transparent 70%)`,
           transition: "background 5s ease",
         }}
       />
-      <div
-        className={reduce ? "absolute" : "absolute room-drift-b"}
-        style={{
-          right: "-14%", bottom: "-8%", width: "52vw", height: "52vw", borderRadius: "50%",
-          background: `hsla(${scene.mood === "tense" || scene.mood === "eerie" ? cool : hue + 18} ${sat - 10}% 45% / ${poolA * 0.8})`,
-          filter: "blur(130px)", transition: "background 5s ease",
-        }}
-      />
-      {/* weather lives only at the far edges */}
-      {(scene.weather === "rain" || scene.weather === "storm") && !quiet && <Rain heavy={scene.weather === "storm"} still={!!reduce} />}
-      {scene.weather === "fog" && !quiet && <div className="absolute inset-0 room-fog" />}
-      {!reduce && !quiet && <Motes hue={hue} strength={intensity} night={night} />}
-      {/* grain and vignette */}
-      <div className={reduce ? "absolute inset-0 room-grain" : "absolute inset-0 room-grain room-grain-live"} style={{ opacity: night ? 0.075 : 0.05 }} />
-      <div
-        className="absolute inset-0"
-        style={{
-          background: night
-            ? "radial-gradient(120% 90% at 50% 45%, transparent 50%, rgba(0,0,0,0.72) 100%)"
-            : "radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(60,40,20,0.18) 100%)",
-        }}
-      />
+      {!quiet && <Motes still={!!reduce} />}
+      <div className={reduce ? "absolute inset-0 room-grain" : "absolute inset-0 room-grain room-grain-live"} style={{ opacity: 0.06 }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(6,3,1,0.7) 100%)" }} />
     </div>
   );
 }
 
-/** Rain streaks in the outer margins (masked away from the text column). */
-function Rain({ heavy, still }: { heavy: boolean; still: boolean }) {
+/** Day paper: plain warm paper, no horizon. */
+function DayRoom() {
   return (
-    <div
-      className={still ? "absolute inset-0 room-rain" : "absolute inset-0 room-rain room-rain-live"}
-      style={{ opacity: heavy ? 0.22 : 0.13 }}
-    />
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-0" style={{ background: "#efe7d6" }}>
+      <div className="absolute inset-0 room-grain" style={{ opacity: 0.05 }} />
+    </div>
   );
 }
 
-/** Dust motes floating in the lamp's beam, drawn only in the margins. */
-function Motes({ hue, strength, night }: { hue: number; strength: number; night: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const style = useRef({ hue, strength, night });
-  useEffect(() => {
-    style.current = { hue, strength, night };
-  }, [hue, strength, night]);
+/** Light temperature from the scene, close to white: candle and day warm, night and eerie cool. */
+export function rimColour(scene: Scene): string {
+  const t = scene.time;
+  const m = scene.mood;
+  if (m === "eerie" || m === "mysterious") return "200, 206, 245";
+  if (m === "tense") return "255, 186, 160";
+  if (m === "sad") return "232, 222, 214";
+  if (t === "night") return "255, 214, 176";
+  if (t === "dawn") return "255, 224, 200";
+  if (t === "dusk") return "255, 196, 150";
+  return "255, 226, 194";
+}
 
+/** A few sparse white motes, mostly in the margins, slowly drifting and twinkling. */
+function Motes({ still }: { still: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -102,38 +98,37 @@ function Motes({ hue, strength, night }: { hue: number; strength: number; night:
     };
     resize();
     window.addEventListener("resize", resize);
-    const motes = Array.from({ length: 46 }, () => ({
-      x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.5,
-      vx: (Math.random() - 0.5) * 0.00012, vy: -0.00004 - Math.random() * 0.0001,
-      p: Math.random() * Math.PI * 2,
+    const motes = Array.from({ length: 70 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() < 0.9 ? 0.5 + Math.random() * 0.6 : 1.2,
+      vy: -0.000006 - Math.random() * 0.00001, p: Math.random() * Math.PI * 2, s: 0.0004 + Math.random() * 0.0012,
     }));
     let last = performance.now();
     const draw = (now: number) => {
       const dt = Math.min(now - last, 64);
       last = now;
       ctx.clearRect(0, 0, w, h);
-      const col = Math.min(w * 0.36, 380); // half-width of the text column to keep clear
-      const { hue: hh, strength: s, night: dark } = style.current;
+      const col = Math.min(w * 0.3, 360);
       for (const m of motes) {
-        m.x += m.vx * dt;
-        m.y += m.vy * dt;
-        m.p += 0.0009 * dt;
-        if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
-        if (m.x < 0) m.x = 1; else if (m.x > 1) m.x = 0;
+        if (!still) {
+          m.y += m.vy * dt;
+          m.p += m.s * dt;
+          if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+        }
         const px = m.x * w, py = m.y * h;
-        if (Math.abs(px - w / 2) < col) continue;
-        const a = (0.18 + 0.5 * s) * (0.5 + 0.5 * Math.sin(m.p)) * (dark ? 0.7 : 0.4) * (1 - py / h * 0.6);
+        const inCol = Math.abs(px - w / 2) < col;
+        const a = (inCol ? 0.12 : 0.55) * (0.45 + 0.55 * Math.sin(m.p));
+        if (a <= 0.02) continue;
         ctx.beginPath();
-        ctx.fillStyle = `hsla(${hh} 70% 78% / ${a})`;
+        ctx.fillStyle = `rgba(255, 232, 205, ${a})`;
         ctx.arc(px, py, m.r, 0, Math.PI * 2);
         ctx.fill();
       }
-      raf = requestAnimationFrame(draw);
+      if (!still) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     const vis = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); }
+      if (!document.hidden && !still) { last = performance.now(); raf = requestAnimationFrame(draw); }
     };
     document.addEventListener("visibilitychange", vis);
     return () => {
@@ -141,6 +136,6 @@ function Motes({ hue, strength, night }: { hue: number; strength: number; night:
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", vis);
     };
-  }, []);
+  }, [still]);
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }
