@@ -23,6 +23,7 @@ import { getOtherVoice } from "@/lib/api-genre";
 import { studyApi } from "@/lib/api-study";
 import { WispEmber, QueryMark } from "./Margin";
 import { Adapted } from "@/ui/Adapted";
+import { saveCoverState } from "@/ui/Cover";
 import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
@@ -783,6 +784,21 @@ export function ReaderPage() {
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
+  // ---------- LC1: leave the cover a picture of where the story is ----------
+  useEffect(() => {
+    if (!page || !book) return;
+    saveCoverState(id, {
+      mood: ann?.scene.mood,
+      place: ann?.scene.place ?? null,
+      time: ann?.scene.time ?? null,
+      chapter: page.chapter,
+      chapters: book.toc.length,
+      people: (brain?.people ?? []).map((p) => p.name),
+      fav: profile?.favourite_people?.[0] ?? null,
+      progress: Math.min(1, position / Math.max(1, book.toc[book.toc.length - 1]?.end ?? 1)),
+    });
+  }, [id, page, book, ann, brain, profile, position]);
+
   // ---------- IM3: listening follows the book ----------
   const listenNext = useRef(false);
   autoTurn.current = () => {

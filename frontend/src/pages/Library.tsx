@@ -274,7 +274,7 @@ function TurnBook({ b, i, pos, focused, onClick }: { b: Item; i: number; pos: Mo
       whileHover={focused ? { y: -8 } : undefined}
       aria-label={b.title}
     >
-      <Cover title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(226,100,120,0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
+      <Cover bookId={b.id} title={b.title} author={b.author} className={cx("aspect-[2/3] w-full", focused ? "shadow-[0_50px_90px_-30px_rgba(0,0,0,1),0_0_60px_-20px_rgba(226,100,120,0.5)]" : "shadow-[0_30px_60px_-30px_rgba(0,0,0,1)]")} />
       {spot && <span className="absolute top-3 right-3 h-2 w-2 rounded-full bg-maroon-3 shadow-[0_0_10px_rgba(226,100,120,0.9)]" />}
       {/* reflection on the floor */}
       <div aria-hidden className="pointer-events-none mt-1 h-16 overflow-hidden opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent)]">

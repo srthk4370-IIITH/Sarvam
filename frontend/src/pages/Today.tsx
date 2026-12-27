@@ -92,7 +92,7 @@ export function Today() {
             <div className="mt-4 flex items-start gap-5">
               {book && (
                 <motion.div initial={{ rotateY: -30, opacity: 0 }} animate={{ rotateY: -12, opacity: 1 }} whileHover={{ rotateY: 0 }} transition={softSpring} style={{ perspective: 800 }} className="hidden shrink-0 sm:block">
-                  <Cover title={book.title} author={book.author} small className="aspect-[2/3] w-24 shadow-[0_24px_40px_-16px_rgba(0,0,0,1)]" />
+                  <Cover bookId={book.id} title={book.title} author={book.author} small className="aspect-[2/3] w-24 shadow-[0_24px_40px_-16px_rgba(0,0,0,1)]" />
                 </motion.div>
               )}
               <div className="font-serif text-4xl leading-tight text-ivory">{book?.title ?? <Ink />}</div>
