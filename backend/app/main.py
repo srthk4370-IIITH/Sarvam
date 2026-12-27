@@ -166,9 +166,46 @@ def get_brain(book_id: str, position: int) -> dict:
     from app import brain
 
     try:
-        return brain.view(book_id, position)
+        view = brain.view(book_id, position)
     except KeyError:
         raise HTTPException(404, "Book not found.")
+    _thread_sources(book_id, position, view)
+    return view
+
+
+def _thread_sources(book_id: str, position: int, view: dict) -> None:
+    """Ground each open thread in the book: the sentences (at or before the reader's position) that
+    raised it, found by shared distinctive words. Exact text only; nothing is generated."""
+    from app import search
+
+    book = store.get_book(book_id)
+    if not book:
+        return
+    by_ch = {c["index"]: c for c in book.get("chapters", [])}
+    names = set()
+    for p in view.get("people", []):
+        names |= set(search._tokens(p.get("name", "")))
+    for t in view.get("threads", []):
+        ch = by_ch.get(t.get("chapter"))
+        if not ch:
+            continue
+        terms = {w for w in search._tokens(t["question"]) if len(w) > 3}
+        if not terms:
+            continue
+        found = []
+        for psg in ch.get("passages", []):
+            if psg["start"] > position:
+                break
+            at = psg["start"]
+            for sent in psg.get("sentences", []):
+                toks = set(search._tokens(sent))
+                hit = terms & toks
+                score = len(hit) + len(hit - names)  # non-name words count double
+                if len(hit) >= 2 and len(sent.strip()) >= 40:
+                    found.append((score, at, sent.strip()))
+                at += len(sent) + 1
+        found.sort(key=lambda x: -x[0])
+        t["sources"] = [{"position": at, "text": (s if len(s) <= 260 else s[:257].rsplit(" ", 1)[0] + "…")} for _, at, s in sorted(found[:3], key=lambda x: x[1])]
 
 
 # ---------- Companion, hooks and voice (PRD 2.9-2.12, T1-T3, F2) ----------

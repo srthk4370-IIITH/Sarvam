@@ -143,56 +143,141 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
 }
 
 
-// ---------------- threads ----------------
+// ---------------- threads: a red-string board ----------------
 
+type Note = {
+  key: string;
+  question: string;
+  chapter?: number;
+  tag: string;
+  tone: "book" | "yours" | "done";
+  sources: { position: number; text: string }[];
+  go?: number;
+};
+
+function tilt(k: string) {
+  let h = 0;
+  for (const c of k) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return ((Math.abs(h) % 50) - 25) / 10; // -2.5..2.5 deg
+}
+
+/**
+ * Open threads (PRD 6.3) as an investigator's board: each question is a pinned note, and a red thread
+ * runs down to the line of the book that raised it (the book's own words, found server-side). Hover a
+ * note for how we got here. Answered questions hang from a cut thread. The reader's pins sit in maroon.
+ */
 export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pins: Pin[]; envs: Envelope[]; onGo: (p: number) => void }) {
-  const open = (view?.threads ?? []).filter((t) => !t.resolved);
-  const closed = (view?.threads ?? []).filter((t) => t.resolved);
-  const col = (title: string, n: number, children: React.ReactNode) => (
-    <section>
-      <div className="readout mb-4 flex items-center gap-3">
-        {title} <Count value={n} className="text-ivory" />
-        <span className="h-px flex-1 bg-line" />
-      </div>
-      <div className="space-y-3">{children}</div>
-    </section>
-  );
-  const card = (key: string, i: number, body: React.ReactNode, onClick?: () => void, tone: "book" | "yours" | "done" = "book") => (
-    <motion.button
-      key={key}
-      initial={{ opacity: 0, y: 30, rotateX: 18 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ ...spring, delay: i * 0.05 }}
-      whileHover={{ x: 4 }}
-      onClick={onClick}
-      className={cx("block w-full rounded-xl border px-4 py-3 text-left backdrop-blur", tone === "yours" ? "border-maroon-3/40 bg-maroon/10" : tone === "done" ? "border-line bg-transparent opacity-60" : "border-line-2 bg-room-2/70")}
-    >
-      {body}
-    </motion.button>
-  );
+  const [tab, setTab] = useState<"open" | "yours" | "done">("open");
+  const book = view?.threads ?? [];
+  const notes: Record<typeof tab, Note[]> = {
+    open: book.filter((t, i) => !t.resolved && book.findIndex((x) => x.question === t.question) === i).map((t) => ({ key: t.question, question: t.question, chapter: t.chapter, tag: `RAISED IN CH ${t.chapter}`, tone: "book", sources: t.sources ?? [], go: t.sources?.[0]?.position ?? t.position })),
+    yours: [
+      ...pins.map((p) => ({ key: p.id, question: p.question, tag: p.answered ? "YOUR PIN · ANSWERED" : "YOUR PIN · WAITING", tone: (p.answered ? "done" : "yours") as Note["tone"], sources: [], go: p.answered && p.answer_position != null ? p.answer_position : p.position })),
+      ...envs.map((e) => ({ key: e.id, question: e.question, tag: e.status === "sealed" ? `SEALED GUESS · “${e.guess}”` : `OPENED · YOU SAID “${e.guess}”`, tone: (e.status === "sealed" ? "yours" : "done") as Note["tone"], sources: [], go: e.position })),
+    ],
+    done: book.filter((t) => t.resolved).map((t) => ({ key: t.question, question: t.question, chapter: t.chapter, tag: `ANSWERED · RAISED CH ${t.chapter}`, tone: "done", sources: t.sources ?? [], go: t.sources?.[0]?.position ?? t.position })),
+  };
+  const shown = notes[tab];
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-6 py-8 md:grid-cols-3">
-      {col(
-        "THE BOOK IS ASKING",
-        open.length,
-        open.map((t, i) => card(t.question, i, <><div className="font-serif text-[17px] leading-snug text-ivory">{t.question}</div><div className="readout mt-1 text-[10px]">OPENED IN CH {t.chapter}</div></>, t.position != null ? () => onGo(t.position!) : undefined)),
-      )}
-      {col(
-        "YOU'RE WAITING ON",
-        pins.filter((p) => !p.answered).length + envs.filter((e) => e.status === "sealed").length,
-        <>
-          {pins.map((p, i) => card(p.id, i, <><div className="font-serif text-[17px] leading-snug text-ivory">{p.question}</div><div className="readout mt-1 text-[10px]">{p.answered ? "PIN · ANSWERED" : "PIN · WAITING"}</div></>, p.position != null ? () => onGo(p.answered && p.answer_position != null ? p.answer_position : p.position!) : undefined, p.answered ? "done" : "yours"))}
-          {envs.map((e, i) => card(e.id, i + pins.length, <><div className="font-serif text-[17px] leading-snug text-ivory">{e.question}</div><div className="readout mt-1 text-[10px]">{e.status === "sealed" ? "SEALED GUESS · OPENS ITSELF" : "OPENED"}</div></>, undefined, e.status === "sealed" ? "yours" : "done"))}
-          {!pins.length && !envs.length && <p className="font-serif text-ivory-3 italic">Pin a question or seal a guess while you read; they wait for you here.</p>}
-        </>,
-      )}
-      {col(
-        "ANSWERED SO FAR",
-        closed.length,
-        closed.map((t, i) => card(t.question, i, <><div className="font-serif text-[16px] leading-snug text-ivory-2 line-through decoration-ivory-3/40">{t.question}</div><div className="readout mt-1 text-[10px]">CH {t.chapter}</div></>, undefined, "done")),
+    <div className="relative">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["open", "The book is asking", notes.open.length],
+            ["yours", "You're waiting on", notes.yours.length],
+            ["done", "Answered so far", notes.done.length],
+          ] as const
+        ).map(([id, label, n]) => (
+          <button key={id} onClick={() => setTab(id)} className={cx("relative rounded-full border px-4 py-1.5 text-xs transition", tab === id ? "border-maroon-3 text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory-2")}>
+            {tab === id && <motion.span layoutId="thread-tab" className="absolute inset-0 rounded-full bg-maroon/40" transition={spring} />}
+            <span className="relative">
+              {label} <span className="ml-1 font-mono text-ivory">{n}</span>
+            </span>
+          </button>
+        ))}
+        <span className="readout ml-auto hidden text-[9.5px] md:inline">EACH RED THREAD RUNS TO THE LINE THAT RAISED IT · HOVER FOR HOW WE GOT HERE</span>
+      </div>
+      {shown.length === 0 ? (
+        <p className="mt-16 text-center font-serif text-xl text-ivory-3 italic">
+          {tab === "yours" ? "Pin a question or seal a guess while you read; it hangs here until the book answers." : tab === "done" ? "Nothing answered yet. Keep reading." : "The book hasn't left anything open yet."}
+        </p>
+      ) : (
+        <div className="columns-1 gap-10 md:columns-2 xl:columns-3">
+          <AnimatePresence mode="popLayout">
+            {shown.map((n, i) => (
+              <NoteCard key={`${tab}:${n.key}`} n={n} i={i} onGo={onGo} />
+            ))}
+          </AnimatePresence>
+        </div>
       )}
     </div>
   );
 }
 
+function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => void }) {
+  const [hover, setHover] = useState(false);
+  const r = tilt(n.key);
+  const cut = n.tone === "done";
+  const first = n.sources[0];
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: -40, rotate: r * 3 }}
+      animate={{ opacity: 1, y: 0, rotate: hover ? 0 : r }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ type: "spring", stiffness: 160, damping: 16, delay: Math.min(i, 9) * 0.06 }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      className="mb-10 break-inside-avoid"
+    >
+      {/* the note */}
+      <button
+        onClick={() => n.go != null && onGo(n.go)}
+        className={cx(
+          "relative block w-full rounded-sm px-5 pt-6 pb-4 text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,0.95)] transition-shadow",
+          n.tone === "yours" ? "bg-[linear-gradient(160deg,#5a1424,#2e0a13)]" : n.tone === "done" ? "bg-[linear-gradient(160deg,#1d1416,#120c0e)] opacity-75" : "bg-[linear-gradient(160deg,#efe6dc,#d9cbbd)]",
+          hover && "shadow-[0_26px_60px_-18px_rgba(0,0,0,1),0_0_40px_-12px_rgba(226,100,120,0.55)]",
+        )}
+      >
+        {/* pushpin */}
+        <span className="absolute top-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ff9aa8,#b02a40_55%,#4a0b16)] shadow-[0_3px_5px_rgba(0,0,0,0.6)]" />
+        <span className={cx("readout block text-[9px]", n.tone === "book" ? "text-[#7a2232]" : "text-maroon-3")}>{n.tag}</span>
+        <span className={cx("mt-1.5 block font-serif text-[19px] leading-snug italic", n.tone === "book" ? "text-[#2b1d1c]" : "text-ivory", cut && "line-through decoration-1 decoration-ivory-3/50")}>{n.question}</span>
+        {cut && <span className="absolute top-4 right-3 rotate-[-12deg] rounded border border-maroon-3/70 px-1.5 py-0.5 font-mono text-[9px] tracking-widest text-maroon-3">ANSWERED</span>}
+      </button>
+
+      {/* the thread, down to the book's own words */}
+      {first && (
+        <>
+          <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="mx-auto block h-12 w-24 overflow-visible">
+            {cut ? (
+              <>
+                <motion.path d="M50 0 C 46 8, 54 12, 50 18" fill="none" stroke="#c02a3f" strokeWidth="1.6" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.6 }} />
+                <motion.path d="M50 30 C 46 36, 54 40, 50 46" fill="none" stroke="#c02a3f" strokeWidth="1.6" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.6, delay: 0.3 }} />
+              </>
+            ) : (
+              <motion.path d={hover ? "M50 0 C 50 15, 50 30, 50 46" : "M50 0 C 38 14, 62 30, 50 46"} fill="none" stroke="#e0324c" strokeWidth="1.8" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, delay: 0.2 + Math.min(i, 9) * 0.06 }} style={{ filter: "drop-shadow(0 0 3px rgba(224,50,76,0.7))" }} />
+            )}
+          </svg>
+          <div className="space-y-2">
+            {(hover ? n.sources : [first]).map((src, j) => (
+              <motion.button
+                key={src.position}
+                layout
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...softSpring, delay: j * 0.08 }}
+                onClick={() => onGo(src.position)}
+                className="block w-full border-l-2 border-[#e0324c]/70 bg-white/[0.035] px-4 py-2.5 text-left hover:bg-white/[0.07]"
+              >
+                <span className="readout block text-[9px]">{j === 0 ? "WHERE IT BEGAN" : "THEN"} · TAP TO GO THERE</span>
+                <span className="mt-1 block font-serif text-[14.5px] leading-snug text-ivory-2">{/^[“"]/.test(src.text) ? src.text.replace(/_/g, "") : `“${src.text.replace(/_/g, "")}”`}</span>
+              </motion.button>
+            ))}
+            {!hover && n.sources.length > 1 && <span className="readout block text-center text-[9px]">+{n.sources.length - 1} MORE · HOVER</span>}
+          </div>
+        </>
+      )}
+    </motion.div>
+  );
+}

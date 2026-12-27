@@ -24,7 +24,48 @@ export const KIND: Record<RelKind, { stroke: string; dash?: string; label: strin
   other: { stroke: "150,140,140", label: "other" },
 };
 
-type N = SimulationNodeDatum & { id: string; about: string; first_pos: number; first_chapter: number; deg: number; z: number };
+type N = SimulationNodeDatum & { id: string; about: string; first_pos: number; first_chapter: number; deg: number; z: number; fam: string | null };
+
+const TITLE = /^(Mr|Mrs|Miss|Ms|Dr|Sir|Lady|Lord|Colonel|Captain)\.?\s+/i;
+function surname(n: string) {
+  const w = n.replace(TITLE, "").split(/\s+/);
+  const last = w[w.length - 1];
+  return last && /^[A-Z][a-z]{2,}$/.test(last) && (w.length > 1 || TITLE.test(n)) ? last : null;
+}
+
+/** Families: people joined by a family bond, or sharing a surname. Returns name -> family label. */
+function families(rel: Relations) {
+  const parent: Record<string, string> = {};
+  const find = (x: string): string => (parent[x] === x || parent[x] == null ? (parent[x] = x) : (parent[x] = find(parent[x])));
+  const join = (a: string, b: string) => (parent[find(a)] = find(b));
+  for (const n of rel.nodes) find(n.name);
+  for (const l of rel.links) if (l.kind === "family") join(l.a, l.b);
+  const bySur: Record<string, string> = {};
+  for (const n of rel.nodes) {
+    const s = surname(n.name);
+    if (!s) continue;
+    if (bySur[s]) join(n.name, bySur[s]);
+    else bySur[s] = n.name;
+  }
+  const groups: Record<string, string[]> = {};
+  for (const n of rel.nodes) (groups[find(n.name)] ??= []).push(n.name);
+  const out: Record<string, string | null> = {};
+  for (const members of Object.values(groups)) {
+    if (members.length < 2) {
+      out[members[0]] = null;
+      continue;
+    }
+    const counts: Record<string, number> = {};
+    for (const m of members) {
+      const s = surname(m);
+      if (s) counts[s] = (counts[s] ?? 0) + 1;
+    }
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const label = top ? `The ${top}${top.endsWith("s") ? "es" : "s"}` : `${members[0].replace(TITLE, "")}'s family`;
+    for (const m of members) out[m] = label;
+  }
+  return out;
+}
 
 function hash(s: string) {
   let h = 0;
@@ -68,33 +109,50 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
       deg[l.b] = (deg[l.b] ?? 0) + 1;
     }
     const maxDeg = Math.max(1, ...Object.values(deg));
+    // families sit together, each around its own spot on a wide ring, at its own depth
+    const fam = families(rel);
+    // biggest family first: it sits at the front and centre of the depth
+    const size = (f: string) => Object.values(fam).filter((x) => x === f).length;
+    const labels = ([...new Set(Object.values(fam).filter(Boolean))] as string[]).sort((a, b) => size(b) - size(a));
+    const anchor: Record<string, { x: number; y: number; z: number }> = {};
+    labels.forEach((f, i) => {
+      const a = (i / Math.max(labels.length, 1)) * Math.PI * 2 + 0.6;
+      anchor[f] = { x: W / 2 + Math.cos(a) * 520, y: H / 2 + Math.sin(a) * 300, z: i === 0 ? 0 : Math.sin(a * 1.7) * 160 };
+    });
     const ns: N[] = rel.nodes.map((n, i) => ({
       id: n.name,
       about: n.about,
       first_pos: n.first_pos,
       first_chapter: n.first_chapter,
       deg: deg[n.name] ?? 0,
-      z: ((hash(n.name) % 1000) / 1000 - 0.5) * 420 * (0.3 + 0.7 * (1 - (deg[n.name] ?? 0) / maxDeg)),
-      x: W / 2 + Math.cos(i) * 200,
-      y: H / 2 + Math.sin(i) * 200,
+      fam: fam[n.name] ?? null,
+      z: fam[n.name]
+        ? anchor[fam[n.name]!].z + ((hash(n.name) % 100) / 100 - 0.5) * 120
+        : ((hash(n.name) % 1000) / 1000 - 0.5) * 620 * (0.3 + 0.7 * (1 - (deg[n.name] ?? 0) / maxDeg)),
+      x: fam[n.name] ? anchor[fam[n.name]!].x : W / 2 + Math.cos(i) * 300,
+      y: fam[n.name] ? anchor[fam[n.name]!].y : H / 2 + Math.sin(i) * 300,
     }));
     const links = rel.links.filter((l) => ns.some((n) => n.id === l.a) && ns.some((n) => n.id === l.b)).map((l) => ({ source: l.a, target: l.b }));
     const sim = forceSimulation(ns)
-      .force("link", forceLink<N, { source: string; target: string }>(links).id((d) => d.id).distance(190).strength(0.4))
-      .force("charge", forceManyBody().strength(-1700))
+      .force("link", forceLink<N, { source: string; target: string }>(links).id((d) => d.id).distance(260).strength(0.18))
+      .force("charge", forceManyBody().strength(-2800))
       .force("center", forceCenter(W / 2, H / 2))
-      .force("x", forceX(W / 2).strength(0.05))
-      .force("y", forceY(H / 2).strength(0.09))
-      .force("collide", forceCollide<N>().radius((d) => 58 + d.deg * 2))
+      .force("x", forceX<N>((d) => (d.fam ? anchor[d.fam].x : W / 2)).strength((d) => (d.fam ? 0.1 : 0.06)))
+      .force("y", forceY<N>((d) => (d.fam ? anchor[d.fam].y : H / 2)).strength((d) => (d.fam ? 0.1 : 0.09)))
+      .force("collide", forceCollide<N>().radius((d) => 88 + d.deg * 3))
       .stop();
-    for (let i = 0; i < 320; i++) sim.tick();
+    for (let i = 0; i < 500; i++) sim.tick();
     // fit to the frame
     const xs = ns.map((n) => n.x!), ys = ns.map((n) => n.y!);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.min((W - 360) / Math.max(x1 - x0, 1), (H - 160) / Math.max(y1 - y0, 1), 2.5);
+    // fit the middle 80% to the frame; stragglers are eased in toward the edge instead of squeezing everyone
+    const q = (v: number[], f: number) => [...v].sort((a, b) => a - b)[Math.round((v.length - 1) * f)];
+    const x0 = q(xs, 0.1), x1 = q(xs, 0.9), y0 = q(ys, 0.1), y1 = q(ys, 0.9);
+    // stretch each axis to the frame (within limits) so nobody is squeezed by a far outlier
+    const kx = Math.min((W - 200) / Math.max(x1 - x0, 1), 3), ky = Math.min((H - 110) / Math.max(y1 - y0, 1), 3);
     for (const n of ns) {
-      n.x = (n.x! - (x0 + x1) / 2) * k;
-      n.y = (n.y! - (y0 + y1) / 2) * k;
+      const soft = (v: number, lim: number) => (Math.abs(v) <= lim * 0.8 ? v : Math.sign(v) * (lim * 0.8 + lim * 0.2 * Math.tanh((Math.abs(v) - lim * 0.8) / (lim * 0.2))));
+      n.x = soft((n.x! - (x0 + x1) / 2) * kx * 0.8, (W - 200) / 2);
+      n.y = soft((n.y! - (y0 + y1) / 2) * ky * 0.8, (H - 110) / 2);
     }
     return ns;
   }, [rel]);
@@ -184,6 +242,10 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
               <stop offset="55%" stopColor="#2a0c13" />
               <stop offset="100%" stopColor="#0a0305" />
             </radialGradient>
+            <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(138,28,46,0.22)" />
+              <stop offset="100%" stopColor="rgba(138,28,46,0)" />
+            </radialGradient>
             <radialGradient id="core" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="rgba(138,28,46,0.28)" />
               <stop offset="100%" stopColor="rgba(138,28,46,0)" />
@@ -199,6 +261,28 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
           {[1, 2, 3, 4].map((r) => (
             <ellipse key={r} cx={W / 2} cy={H * 0.86} rx={150 * r * (1 + Math.sin(rot.t) * 0.04)} ry={22 * r * (0.6 - rot.p * 0.8)} fill="none" stroke={`rgba(255,248,246,${0.07 - r * 0.012})`} />
           ))}
+
+          {/* family halos: a soft pool of light under each family, named */}
+          {(() => {
+            const groups: Record<string, { x: number; y: number }[]> = {};
+            for (const n of nodes) if (n.fam && n.first_pos <= at) (groups[n.fam] ??= []).push(proj[n.id]);
+            return Object.entries(groups)
+              .filter(([, ps]) => ps.length > 1)
+              .map(([f, ps]) => {
+                const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+                const rx = Math.max(...ps.map((p) => Math.abs(p.x - cx))) + 70, ry = Math.max(...ps.map((p) => Math.abs(p.y - cy))) + 60;
+                const lit = focus != null && nodes.some((n) => n.id === focus && n.fam === f);
+                return (
+                  <g key={f} style={{ pointerEvents: "none" }}>
+                    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#halo)" opacity={lit ? 1 : 0.7} />
+                    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke={`rgba(226,100,120,${lit ? 0.4 : 0.16})`} strokeDasharray="2 6" />
+                    <text x={cx} y={cy - ry - 8} textAnchor="middle" className="fill-maroon-3 font-mono uppercase" style={{ fontSize: 11, letterSpacing: "0.25em" }}>
+                      {f}
+                    </text>
+                  </g>
+                );
+              });
+          })()}
 
           {/* bonds */}
           {rel.links.map((l) => {

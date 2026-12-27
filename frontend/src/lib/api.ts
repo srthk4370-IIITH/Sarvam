@@ -124,7 +124,7 @@ export type BrainView = {
   people: { name: string; aliases: string[] | string; about: string; first_chapter: number }[];
   places: { name: string; description: string }[];
   events: { summary: string; chapter: number }[];
-  threads: { question: string; chapter: number; position?: number; resolved: boolean }[];
+  threads: { question: string; chapter: number; position?: number; resolved: boolean; sources?: { position: number; text: string }[] }[];
 };
 
 export const brainApi = {
