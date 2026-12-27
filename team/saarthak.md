@@ -396,7 +396,7 @@ Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, 
 - Winning the judges: one unforgettable two-minute demo, an India angle (scan an Indian-language book, discuss an English classic in your own language), Sarvam models chained in one flow, a visible "remember" half, and polish (fast first audio, visible loading and error states, cached demo book).
 
 ## To discuss
-- [ ] Sid: your `UX_PLAN.md` is merged into `FIRST_RUN_PLAN.md` (every P0/P1/P2 item answered there) and `sid/ui` is merged into `saarthak/ideas`. Please pause building P0 on `sid/ui`: it is being built now on `saarthak/ideas`. Review and test it instead, and raise anything you disagree with. (for: Sid)
+- [ ] Sid: your `UX_PLAN.md` is merged into `FIRST_RUN_PLAN.md` and `sid/ui` into `saarthak/ideas`. Saarthak's agents are building the plan on `saarthak/ideas` (reader, onboarding, Today, Community, auth). You keep working on `sid/ui`; tell Saarthak which files you touch, so we can merge without double work. (for: Sid)
 - [ ] Suhaan: guests are gone (sign-in first, email/password plus Google); anything you build should assume a signed-in user. (for: Suhaan)
 - [ ] Create MongoDB Atlas M0 (Mumbai) + Neo4j AuraDB Free; paste MONGODB_URI, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD into backend/.env; Claude runs the migration (for: Saarthak)
 - [ ] Sound on by default vs research (background sound slightly hurts silent reading): kept on per your call, soft and one-tap mute. Revisit after demo feedback? (for: Saarthak)
