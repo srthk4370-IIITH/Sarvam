@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 import threading
 import time
@@ -24,10 +25,12 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from app import brain as brain_mod
-from app import search, state, store
+from app import memory, search, state, store, user_state
 from app import you
 from app.sarvam import client as sarvam
 from app.sarvam import models
+
+log = logging.getLogger(__name__)
 
 
 def _book(book_id: str) -> dict:
@@ -70,6 +73,9 @@ def parse_onboarding(text: str, heard_language: str | None = None, step: str | N
     text = text.strip()[:1500]
     if not text:
         return {"settings": {}, "transcript": ""}
+    chosen = sarvam.talk_language() or (heard_language if heard_language in models.LANGUAGE_NAMES else None)
+    reply_in = (f"in the language with code {chosen}" if chosen
+                else "in the same language and script as their words")
     data = sarvam.chat_json(
         "You set up a reading app from what a new reader said (any Indian language or code-mixed). "
         "Extract ONLY what they actually said; use null for anything not mentioned. reading_language = the language they "
@@ -78,7 +84,9 @@ def parse_onboarding(text: str, heard_language: str | None = None, step: str | N
         f"{_language_list()}. Reply JSON: {{\"reading_language\": code|null, \"talk_language\": code|null, "
         "\"daily_goal_minutes\": int|null, \"city\": str|null, \"job\": str|null, \"interests\": [str], "
         "\"name\": str|null, \"age_band\": \"under13\"|\"13to17\"|\"18plus\"|null, \"skip\": bool (they want to skip), "
-        "\"confirmation\": str (one warm sentence repeating back what you understood, in the language they spoke)}",
+        "\"reading_time\": str|null (preferred time of day in their words, e.g. 'before bed'), "
+        f"\"confirmation\": str (one warm sentence repeating back what you understood, including any time of day, "
+        f"written {reply_in})}}",
         f"Question context: {step or 'any'}\nThey said: {text}",
         cache=False,
     )
@@ -89,6 +97,14 @@ def parse_onboarding(text: str, heard_language: str | None = None, step: str | N
             settings[key] = data[key]
     if isinstance(data.get("daily_goal_minutes"), (int, float)) and data["daily_goal_minutes"]:
         settings["daily_goal_minutes"] = max(5, min(180, int(data["daily_goal_minutes"])))
+    if isinstance(data.get("reading_time"), str) and data["reading_time"].strip():
+        settings["reading_time"] = data["reading_time"].strip()[:60]
+        uid = user_state.uid_var.get()
+        if uid and not uid.startswith("anon-"):
+            try:
+                memory.put(uid, "reading_time", settings["reading_time"], "asked")
+            except Exception:  # sensitive or unchecked: simply not kept
+                log.info("reading time not remembered", exc_info=True)
     for key in ("city", "job", "name"):
         if isinstance(data.get(key), str) and data[key].strip():
             settings[key] = data[key].strip()[:60]
@@ -205,6 +221,8 @@ def translate_catalogue(language: str, strings: dict) -> dict:
                     ok = False
             cache[k] = {"src": flat[k], "out": out if ok and out.strip() else flat[k], "fallback": not ok}
         with _i18n_lock:
+            fresh = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            cache = {**fresh, **cache}  # another request may have added strings meanwhile
             path.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
     result = {k: cache[k]["out"] for k in flat}
     return {"language": language, "strings": result, "translated": len(todo), "cached": len(flat) - len(todo),
@@ -216,7 +234,8 @@ def cached_catalogue(language: str) -> dict:
     if language not in you.UI_LANGUAGES:
         raise HTTPException(400, f"The interface isn't offered in {language}.")
     cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    return {"language": language, "strings": {k: v["out"] for k, v in cache.items()}}
+    return {"language": language, "strings": {k: v["out"] for k, v in cache.items()},
+            "sources": {k: v["src"] for k, v in cache.items()}}
 
 
 def ui_languages() -> list[dict]:

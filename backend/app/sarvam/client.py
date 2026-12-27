@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from dotenv import load_dotenv
+import httpx
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
@@ -25,6 +28,36 @@ load_dotenv()
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "sarvam"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+log = logging.getLogger(__name__)
+FRIENDLY = "Couldn't prepare this. Try again in a moment."  # API error bodies are logged, never passed on
+
+# A per-request override of the reader's talk language (else their profile's chosen one is used).
+talk_language_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("talk_language", default=None)
+
+
+def talk_language() -> str | None:
+    """The language the current reader chose to talk in, if any."""
+    if talk_language_var.get():
+        return talk_language_var.get()
+    from app import user_state
+
+    uid = user_state.uid_var.get()
+    if not uid or uid.startswith("anon-"):
+        return None
+    try:
+        from app import memory
+
+        return memory.chosen_language(uid)
+    except Exception:
+        log.warning("talk language unavailable", exc_info=True)
+        return None
+
+
+def reply_language(requested: str | None = None) -> str:
+    """Every AI reply and voice follows the chosen talk language; otherwise what was asked for."""
+    return talk_language() or requested or "en-IN"
 
 
 class SarvamError(Exception):
@@ -47,7 +80,8 @@ def _get_client() -> SarvamAI:
     if _client is None:
         key = os.getenv("SARVAM_API_KEY")
         if not key:
-            raise SarvamError("SARVAM_API_KEY is not set on the server.")
+            log.error("SARVAM_API_KEY is not set on the server.")
+            raise SarvamError(FRIENDLY)
         _client = SarvamAI(api_subscription_key=key)
     return _client
 
@@ -75,8 +109,12 @@ def _with_retry(call: Callable[[], Any], attempts: int = 4) -> Any:
                 time.sleep(delay)
                 delay *= 2
                 continue
-            raise SarvamError(f"Sarvam API error {status}: {getattr(e, 'body', e)}", status) from e
-    raise SarvamError("Sarvam API kept failing after retries.")
+            log.warning("Sarvam API error %s: %s", status, getattr(e, "body", e))
+            raise SarvamError(FRIENDLY, status) from e
+        except httpx.HTTPError as e:  # timeouts and dropped connections
+            log.warning("Sarvam connection failed: %r", e)
+            raise SarvamError(FRIENDLY) from e
+    raise SarvamError(FRIENDLY)
 
 
 def split_text(text: str, limit: int) -> list[str]:
@@ -141,9 +179,10 @@ def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: 
     return _cached("tts", payload, call)
 
 
-def speak(text: str, language: str, pace: float = 1.0, pitch: float | None = None, loudness: float | None = None,
+def speak(text: str, language: str | None = None, pace: float = 1.0, pitch: float | None = None, loudness: float | None = None,
           temperature: float | None = None, speaker: str | None = None) -> list[str]:
     """Read text aloud with Bulbul. Returns base64 WAV clips, one per chunk, in order."""
+    language = language or reply_language()
     speaker = speaker or models.NARRATOR_VOICES.get(language)
     if speaker is None:
         raise SarvamError(f"No narrator voice configured for {language}.")
@@ -204,7 +243,8 @@ def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = Tru
                 return call()
             except json.JSONDecodeError:
                 continue
-        raise SarvamError("sarvam-105b returned malformed JSON twice.")
+        log.warning("sarvam-105b returned malformed JSON twice")
+        raise SarvamError(FRIENDLY)
 
     return _cached("chat", payload, call_with_repair) if cache else _with_retry(call_with_repair)
 
@@ -225,6 +265,14 @@ def chat(messages: list[dict], model: str = models.LLM, tools: list[dict] | None
         return _get_client().chat.completions_v2(**kwargs).choices[0].message
 
     return _with_retry(call)
+
+
+def converse(messages: list[dict], system: str, language: str | None = None) -> str:
+    """A short conversational reply (sarvam-105b-conversations), in the reader's talk language."""
+    lang = language or reply_language()
+    msg = chat([{"role": "system", "content": f"{system}\nReply in the language with code {lang}."}, *messages],
+               model=models.LLM_CONVERSATIONS, max_tokens=1000, temperature=0.6)
+    return re.sub(r"<think>.*?</think>", "", msg.content or "", flags=re.DOTALL).strip()
 
 
 def parse_json(content: str | None) -> dict:
@@ -292,7 +340,8 @@ def parse_document(data: bytes, filename: str, language: str = "en-IN", timeout_
             if status in ("completed", "partially_completed", "succeeded"):
                 break
             if status in ("failed", "rejected", "error"):
-                raise SarvamError(f"Sarvam Vision could not read this file ({status}): {st.error}")
+                log.warning("Sarvam Vision job %s: %s", status, st.error)
+                raise SarvamError("Couldn't read this file. Try a clearer copy.")
             if time.time() - start > timeout_s:
                 raise SarvamError("Sarvam Vision is taking too long. Try fewer pages.")
             time.sleep(3)
@@ -326,7 +375,8 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
 
     key = os.getenv("SARVAM_API_KEY")
     if not key:
-        raise SarvamError("SARVAM_API_KEY is not set on the server.")
+        log.error("SARVAM_API_KEY is not set on the server.")
+        raise SarvamError(FRIENDLY)
     body = json.dumps({"model": models.EMBEDDINGS, "input": texts}).encode("utf-8")
     req = urllib.request.Request(EMBED_URL, data=body, method="POST",
                                  headers={"api-subscription-key": key, "Content-Type": "application/json"})
@@ -343,8 +393,9 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
                 time.sleep(delay)
                 delay *= 2
                 continue
-            raise SarvamError(f"Sarvam embeddings error {e.code}: {e.read()[:300]!r}", e.code) from e
-    raise SarvamError("Sarvam embeddings kept failing after retries.")
+            log.warning("Sarvam embeddings error %s: %r", e.code, e.read()[:300])
+            raise SarvamError(FRIENDLY, e.code) from e
+    raise SarvamError(FRIENDLY)
 
 
 def embed(texts: list[str], query: bool = False, batch: int = 32) -> list[list[float]]:
