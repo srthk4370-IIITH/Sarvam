@@ -12,12 +12,20 @@ import "./index.css";
 import { a11y, applyAccessibility } from "./features/you/a11y";
 import { youApi } from "@/lib/api-you";
 import { Shell } from "@/shell/Shell";
+import { initAuth } from "@/social/auth";
+import { HandleHost } from "@/social/HandleHost";
 // B6: each screen loads when it's opened, so the first page is quick
 const Today = lazy(() => import("@/pages/Today").then((m) => ({ default: m.Today })));
 const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.Library })));
 const You = lazy(() => import("@/pages/You").then((m) => ({ default: m.You })));
 const ReaderPage = lazy(() => import("@/reader/ReaderPage").then((m) => ({ default: m.ReaderPage })));
 const BrainPage = lazy(() => import("@/brain/BrainPage").then((m) => ({ default: m.BrainPage })));
+const Community = lazy(() => import("@/social/Community"));
+const CommunityWork = lazy(() => import("@/social/CommunityWork"));
+const PostPage = lazy(() => import("@/social/PostPage"));
+const Chats = lazy(() => import("@/social/Chats"));
+const Profile = lazy(() => import("@/social/Profile"));
+const Join = lazy(() => import("@/social/Join"));
 const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
 import { NoteProvider } from "@/ui/kit";
 
@@ -28,11 +36,21 @@ const router = createBrowserRouter([
       { path: "/", element: wait(<Today />) },
       { path: "/library", element: wait(<Library />) },
       { path: "/you", element: wait(<You />) },
+      { path: "/community", element: wait(<Community />) },
+      { path: "/community/:workId", element: wait(<CommunityWork />) },
+      { path: "/post/:id", element: wait(<PostPage />) },
+      { path: "/chats", element: wait(<Chats />) },
+      { path: "/chats/:id", element: wait(<Chats />) },
+      { path: "/u/:handle", element: wait(<Profile />) },
+      { path: "/join/:code", element: wait(<Join />) },
     ],
   },
   { path: "/read/:id", element: wait(<ReaderPage />) },
   { path: "/read/:id/brain", element: wait(<BrainPage />) },
 ]);
+
+// Google sign-in, when configured; before the first request so it carries the token
+void initAuth()?.catch(() => {});
 
 // remember the reader's mode (dark first)
 document.documentElement.dataset.mode = localStorage.getItem("bb:mode") === "\"light\"" ? "light" : "dark";
@@ -54,6 +72,7 @@ createRoot(document.getElementById("root")!).render(
     <NoteProvider>
       <A11yRoot>
         <RouterProvider router={router} />
+        <HandleHost />
       </A11yRoot>
     </NoteProvider>
   </StrictMode>,

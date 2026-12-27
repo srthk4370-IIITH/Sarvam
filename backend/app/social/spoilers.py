@@ -113,3 +113,52 @@ def seal(item: dict, uid: str, body_keys: tuple[str, ...] = ("text", "body", "ti
     out["sealed"] = True
     out["sealed_reason"] = f"From chapter {item.get('chapter')}. Opens when you get there."
     return out
+
+
+# --- many items at once ------------------------------------------------------------------------
+
+
+class Sealer:
+    """`is_sealed` / `seal` for one viewer over a whole list: settings and chapters are loaded once."""
+
+    def __init__(self, uid: str) -> None:
+        self.uid = uid
+        self.settings = settings(uid)
+        self._have: dict[str, int] | None = None
+
+    def chapter(self, work_id: str) -> int | None:
+        """Same answer as `viewer_chapter`."""
+        if self._have is None:
+            self._have = {}
+            for bid, rec in (you.load_user(self.uid).get("books") or {}).items():
+                w = work_for_book(bid)
+                if not w:
+                    continue
+                pos = max(int(rec.get("max_position") or 0), int(rec.get("position") or 0))
+                self._have[w["work_id"]] = max(chapter_of(bid, pos), self._have.get(w["work_id"], 0))
+        return self._have.get(work_id)
+
+    def sealed(self, work_id: str, chapter: int | None, author_id: str | None = None) -> bool:
+        if chapter is None or chapter <= 0 or author_id == self.uid:
+            return False
+        if self.settings["global_off"] or work_id in self.settings["works_off"]:
+            return False
+        have = self.chapter(work_id)
+        return have is None or have < chapter
+
+    def seal(self, item: dict, body_keys: tuple[str, ...] = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note")) -> dict:
+        author = item.get("author_id") or (item.get("from") or {}).get("user_id")
+        if not self.sealed(item.get("work_id", ""), item.get("chapter"), author):
+            return {**item, "sealed": False}
+        out = {k: v for k, v in item.items() if k not in body_keys}
+        out["sealed"] = True
+        out["sealed_reason"] = f"From chapter {item.get('chapter')}. Opens when you get there."
+        return out
+
+
+def seal_all(items: list[dict], uid: str, body_keys: tuple[str, ...] = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note")) -> list[dict]:
+    """`seal` for a list, reading the viewer's settings and progress only once."""
+    if not items:
+        return []
+    sealer = Sealer(uid)
+    return [sealer.seal(item, body_keys) for item in items]

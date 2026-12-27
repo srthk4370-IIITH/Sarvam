@@ -1,0 +1,279 @@
+/** Friends and forums inside the book: send a line, friends' embers in the margin, paragraph comments. */
+import { motion } from "motion/react";
+import { MessageSquare, Send, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { forum, social, NEEDS_HANDLE, type Comment, type MarginLine } from "@/lib/api-social";
+import { Button, Ink, Panel, bouncy, cx, spring, useNote } from "@/ui/kit";
+import { Avatar, Dialog, HoldToRecord, Oops, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch } from "./common";
+import { HandleForm } from "./HandleHost";
+import { CommentLine } from "./PostPage";
+
+export type Spot = { book_id: string; chapter: number; page: number };
+
+/** Friends' lines and paragraph comment counts for the page on screen. Quiet if the server can't say. */
+export function usePageSocial(bookId: string, chapter: number | undefined, page: number | undefined) {
+  const [lines, setLines] = useState<MarginLine[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [rev, setRev] = useState(0);
+  const reload = useCallback(() => setRev((r) => r + 1), []);
+  useEffect(() => {
+    addEventListener("bb:spoilers", reload);
+    return () => removeEventListener("bb:spoilers", reload);
+  }, [reload]);
+  useEffect(() => {
+    setLines([]);
+    setCounts({});
+  }, [bookId, chapter, page]);
+  useEffect(() => {
+    if (chapter === undefined || page === undefined) return;
+    let off = false;
+    social
+      .lines(bookId, chapter, page)
+      .then((r) => !off && setLines(r.lines))
+      .catch(() => {});
+    forum
+      .paragraphCounts(bookId, chapter, page)
+      .then((r) => !off && setCounts(r.counts))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [bookId, chapter, page, rev]);
+  return { lines, counts, reload };
+}
+
+/** Friends who marked a line in this passage: small embers in the left margin. */
+export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [unsealed, setUnsealed] = useState<Record<string, MarginLine>>({});
+  if (!lines.length) return null;
+  const found = lines.find((l) => l.id === open);
+  const line = found && (unsealed[found.id] ?? found);
+  return (
+    <span className="absolute top-[2em] -left-7 z-10 flex flex-col gap-1.5 font-sans not-italic sm:-left-12" style={{ textIndent: 0 }} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      {lines.slice(0, 3).map((l, i) => (
+        <motion.button
+          key={l.id}
+          type="button"
+          initial={{ opacity: 0, x: -14, scale: 0.4 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          whileHover={{ scale: 1.2 }}
+          transition={{ ...spring, delay: 0.6 + i * 0.12 }}
+          onClick={() => setOpen(l.id)}
+          aria-label={l.sealed ? `A sealed line from @${l.from.handle}` : `A line from @${l.from.handle}`}
+          className="relative grid place-items-center rounded-full shadow-[0_0_14px_2px_rgba(226,100,120,0.55)]"
+        >
+          <Avatar user={l.from} size={20} link={false} />
+          {l.sealed && <span aria-hidden className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full" style={{ background: "radial-gradient(circle at 35% 30%, #c4485a, #8e1f2f 60%, #4f0d17)" }} />}
+        </motion.button>
+      ))}
+      {lines.length > 3 && <span className="readout text-center text-[9px]">+{lines.length - 3}</span>}
+      <Dialog open={!!line} onClose={() => setOpen(null)} title={line ? `@${line.from.handle} marked this` : ""}>
+        {line &&
+          (line.sealed ? (
+            <Sealed<MarginLine> kind="line" id={line.id} chapter={line.chapter} from={line.from} onOpen={(full) => setUnsealed((u) => ({ ...u, [line.id]: { ...line, ...full } }))} />
+          ) : (
+            <div className="space-y-3">
+              {line.text && <blockquote className="border-l border-maroon-3/50 pl-3 font-serif text-lg text-ivory italic">“{quote25(line.text)}”</blockquote>}
+              {line.note && <p className="font-serif text-[17px] text-ivory-2">{line.note}</p>}
+              {line.audio_url && <VoiceBubble url={line.audio_url} transcript={line.transcript} />}
+            </div>
+          ))}
+        <div className="flex justify-end">
+          <Button onClick={() => setOpen(null)}>Close</Button>
+        </div>
+      </Dialog>
+    </span>
+  );
+}
+
+/** Wattpad-style count beside a paragraph; with none yet, a faint mark appears on hover. */
+export function ParagraphBubble({ count, onOpen }: { count: number; onOpen: () => void }) {
+  return (
+    <motion.button
+      type="button"
+      initial={{ scale: 0.6 }}
+      animate={{ scale: 1 }}
+      whileHover={{ scale: 1.15 }}
+      transition={bouncy}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      aria-label={count ? `${count} comments on this paragraph` : "Comment on this paragraph"}
+      style={{ textIndent: 0 }}
+      className={cx(
+        "absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
+        count ? "border-line-2 text-ivory-2 hover:border-maroon-3 hover:text-maroon-3" : "border-transparent text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100",
+      )}
+    >
+      {count || <MessageSquare size={11} />}
+    </motion.button>
+  );
+}
+
+export function ParagraphPanel({ bookId, start, onClose, onPosted }: { bookId: string; start: number | null; onClose: () => void; onPosted: () => void }) {
+  return (
+    <Panel open={start != null} onClose={onClose} kicker="this paragraph · only what you're allowed to see" title="Readers said">
+      {start != null && <ParagraphComments key={start} bookId={bookId} start={start} onPosted={onPosted} />}
+    </Panel>
+  );
+}
+
+function ParagraphComments({ bookId, start, onPosted }: { bookId: string; start: number; onPosted: () => void }) {
+  const data = useFetch(() => forum.paragraph(bookId, start), [bookId, start]);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const act = useAct();
+  return (
+    <div className="space-y-5">
+      <form
+        className="space-y-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          const c = await act(() => forum.paragraphComment(bookId, start, body.trim()));
+          setBusy(false);
+          if (!c) return;
+          setBody("");
+          data.setData({ comments: [...(data.data?.comments ?? []), c] });
+          onPosted();
+        }}
+      >
+        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What did this paragraph do to you?" aria-label="Comment on this paragraph" className={cx(inputCls, "resize-none")} />
+        <div className="flex justify-end">
+          <Button tone="wax" type="submit" disabled={!body.trim() || busy}>
+            {busy ? "Checking…" : "Comment"}
+          </Button>
+        </div>
+      </form>
+      <Oops error={data.error} onRetry={data.reload} />
+      {!data.data && !data.error && <Ink />}
+      {data.data && !data.data.comments.length && <p className="font-serif text-ivory-3 italic">No one has said anything here yet.</p>}
+      {data.data?.comments.map((c) => (
+        <Thread key={c.id} bookId={bookId} start={start} c={c} onChanged={data.reload} />
+      ))}
+    </div>
+  );
+}
+
+/** One paragraph comment with its replies. */
+function Thread({ bookId, start, c, onChanged }: { bookId: string; start: number; c: Comment; onChanged: () => void }) {
+  const [opened, setOpened] = useState<Comment | null>(null);
+  const [reply, setReply] = useState<string | null>(null);
+  const act = useAct();
+  return (
+    <div>
+      <CommentLine c={opened ?? c} onOpen={setOpened} onBlocked={onChanged} onReply={() => setReply((r) => (r === null ? "" : null))} />
+      {reply !== null && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await act(() => forum.paragraphComment(bookId, start, reply.trim(), c.id))) {
+              setReply(null);
+              onChanged();
+            }
+          }}
+        >
+          <input autoFocus value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply…" aria-label="Reply" className={inputCls} />
+          <Button tone="wax" type="submit" disabled={!reply.trim()}>
+            Reply
+          </Button>
+        </form>
+      )}
+      {!!c.children?.length && (
+        <div className="mt-3 space-y-3 border-l border-line pl-4">
+          {c.children.map((k) => (
+            <Thread key={k.id} bookId={bookId} start={start} c={k} onChanged={onChanged} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type LineToSend = { text: string; position: number; chapter: number };
+
+export function SendLineSheet({ bookId, line, onClose, onSent }: { bookId: string; line: LineToSend | null; onClose: () => void; onSent: () => void }) {
+  return (
+    <Panel open={!!line} onClose={onClose} kicker="send a line" title="Pass it on">
+      {line && <SendForm key={line.position + line.text} bookId={bookId} line={line} onClose={onClose} onSent={onSent} />}
+    </Panel>
+  );
+}
+
+function SendForm({ bookId, line, onClose, onSent }: { bookId: string; line: LineToSend; onClose: () => void; onSent: () => void }) {
+  const friends = useFetch(() => social.friends(), []);
+  const [to, setTo] = useState<string[]>([]);
+  const [open, setOpen] = useState(false); // post publicly
+  const [note, setNote] = useState("");
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [busy, setBusy] = useState(false);
+  const say = useNote();
+  const act = useAct();
+  const quote = quote25(line.text);
+
+  async function submit() {
+    setBusy(true);
+    const r = await act(() => social.sendLine({ book_id: bookId, position: line.position, text: quote, note: note.trim() || undefined, to: open ? "public" : to, chapter: line.chapter }, voice));
+    setBusy(false);
+    if (!r) return;
+    say(open ? "Posted for the room." : `Sent to ${to.map((h) => `@${h}`).join(", ")}.`, "wax");
+    onSent();
+    onClose();
+  }
+
+  return (
+    <div className="space-y-5">
+      <blockquote className="rounded-xl border border-line-2 bg-leaf px-4 py-3 font-serif text-lg text-ivory italic">“{quote}”</blockquote>
+      <div className="space-y-2">
+        <div className="kicker">To</div>
+        {friends.error && NEEDS_HANDLE.test(friends.error) ? <HandleForm onDone={friends.reload} /> : <Oops error={friends.error} onRetry={friends.reload} />}
+        {!friends.data && !friends.error && <Ink />}
+        <div className={cx("flex flex-wrap gap-2", open && "pointer-events-none opacity-40")}>
+          {friends.data?.friends.map((f) => {
+            const on = to.includes(f.handle);
+            return (
+              <motion.button
+                type="button"
+                key={f.user_id}
+                whileTap={{ scale: 0.92 }}
+                aria-pressed={on}
+                disabled={open}
+                onClick={() => setTo(on ? to.filter((h) => h !== f.handle) : [...to, f.handle])}
+                className={cx("flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px]", on ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-2")}
+              >
+                <Avatar user={f} size={24} link={false} />@{f.handle}
+              </motion.button>
+            );
+          })}
+        </div>
+        {friends.data && !friends.data.friends.length && <p className="font-serif text-ivory-3 italic">No friends here yet. Invite one from Chats, or post it for the room.</p>}
+        <label className="flex items-center gap-3 text-sm text-ivory">
+          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="accent-[#b02a40]" />
+          Post publicly to this book's readers
+        </label>
+      </div>
+      <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note with it (optional)" aria-label="Note" className={cx(inputCls, "resize-none")} />
+      <div className="flex items-center gap-3">
+        <HoldToRecord onVoice={setVoice} disabled={busy} />
+        {voice ? (
+          <span className="flex items-center gap-2 text-sm text-ivory-2">
+            Voice note attached
+            <button type="button" onClick={() => setVoice(null)} aria-label="Remove voice note" className="p-1 text-ivory-3 hover:text-ivory">
+              <X size={14} />
+            </button>
+          </span>
+        ) : (
+          <span className="text-xs text-ivory-3">Hold to add your voice (optional).</span>
+        )}
+      </div>
+      <p className="text-xs text-ivory-3">Friends who haven't reached chapter {line.chapter} get it sealed.</p>
+      <Button tone="wax" disabled={busy || (!open && !to.length)} onClick={() => void submit()} className="w-full">
+        <Send size={14} /> {busy ? "Sending…" : "Send"}
+      </Button>
+    </div>
+  );
+}

@@ -41,6 +41,10 @@ import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
 import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
+import { FavouriteButton } from "@/foryou/FavouriteButton";
+import { FriendEmbers, ParagraphBubble, ParagraphPanel, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
+import { SpoilerSettings } from "@/social/Spoilers";
+import { workIdFor } from "@/social/common";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
 
@@ -441,6 +445,20 @@ export function ReaderPage() {
     if (freshPerson) setTimeout(() => score.motif(freshPerson), 1200);
   }, [freshPerson]);
 
+  // ---------- friends and readers (PRD 7.14) ----------
+  const pageSocial = usePageSocial(id, page?.chapter, page?.page);
+  const [sending, setSending] = useState<LineToSend | null>(null);
+  const [paraAt, setParaAt] = useState<number | null>(null);
+  const linesAt = useMemo(() => {
+    const out: Record<number, typeof pageSocial.lines> = {};
+    for (const l of pageSocial.lines) {
+      const p = [...(page?.passages ?? [])].reverse().find((x) => x.start <= l.position) ?? page?.passages[0];
+      if (p) (out[p.start] ??= []).push(l);
+    }
+    return out;
+  }, [pageSocial.lines, page]);
+  const chapterAt = (pos: number) => book?.toc.filter((t) => t.start <= pos).pop()?.index ?? page?.chapter ?? 0;
+
   // ---------- turning pages ----------
   const turn = useCallback(
     (d: 1 | -1) => {
@@ -621,7 +639,7 @@ export function ReaderPage() {
   // keys
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as Element)?.closest?.("input,textarea") || e.metaKey || e.ctrlKey || askOpen || talk || sealOpen || reveal || cmdOpen) return;
+      if ((e.target as Element)?.closest?.("input,textarea") || e.metaKey || e.ctrlKey || askOpen || talk || sealOpen || reveal || cmdOpen || sending || paraAt != null) return;
       const key = e.key.toLowerCase();
       if (key === "arrowright" || key === "pagedown") turn(1);
       else if (key === "arrowleft" || key === "pageup") turn(-1);
@@ -1037,6 +1055,8 @@ export function ReaderPage() {
                 <>
                   {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
+                  {linesAt[start] && <FriendEmbers key={`${page.chapter}:${page.page}:f`} lines={linesAt[start]} />}
+                  <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => setParaAt(start)} />
                 </>
               )}
               lang={language}
@@ -1085,7 +1105,7 @@ export function ReaderPage() {
         </span>
       </motion.button>
 
-      {!askOpen && !talk && !calling && <VoiceAgent className="bottom-24 right-6" />}
+      {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
       {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
       {speaking && book && language.slice(0, 2) !== (book.language ?? "en").slice(0, 2) && clips.current?.[clipIdx] && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 mx-auto w-fit max-w-[min(760px,92vw)] rounded-xl bg-black/80 px-5 py-3 text-center backdrop-blur">
@@ -1133,9 +1153,15 @@ export function ReaderPage() {
           setAskOpen(true);
         }}
         onPin={(q, pos) => void addPin(q, pos)}
+        onSend={(pk) => setSending({ text: pk.text, position: pk.position, chapter: chapterAt(pk.position) })}
+        extra={(pk) => (
+          <FavouriteButton kind="line" refId={`${id}:${pk.position}`} bookId={id} workId={book ? workIdFor(book) : undefined} chapter={chapterAt(pk.position)} text={pk.text.split(/\s+/).slice(0, 25).join(" ")} title={book?.title} />
+        )}
         lineTools={lineTools}
         onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })}
       />
+      <SendLineSheet bookId={id} line={sending} onClose={() => setSending(null)} onSent={pageSocial.reload} />
+      <ParagraphPanel bookId={id} start={paraAt} onClose={() => setParaAt(null)} onPosted={pageSocial.reload} />
       <FeatureSheet
         def={tool?.def ?? null}
         onClose={() => setTool(null)}
@@ -1146,6 +1172,12 @@ export function ReaderPage() {
           <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)}>
             {Narrator && <Narrator {...momentProps} onClose={() => setSettingsOpen(false)} />}
             <VoiceList bookId={id} language={language} position={position} />
+            {book && (
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="kicker mb-3">spoiler wall</div>
+                <SpoilerSettings work={{ work_id: workIdFor(book), title: book.title }} />
+              </div>
+            )}
           </SettingsSheet>
         )}
       </Panel>

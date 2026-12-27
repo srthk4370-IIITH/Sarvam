@@ -195,6 +195,9 @@ def delete_user(uid: str) -> bool:
             from app.sarvam import client as sarvam
 
             sarvam.delete_voice(voice["id"])
+        from app.social.erase import erase
+
+        erase(uid)
         return store.delete_user(uid)
 
 

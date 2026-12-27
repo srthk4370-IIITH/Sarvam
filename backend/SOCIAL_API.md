@@ -51,7 +51,7 @@ If a shape has to change, change it **here first**, in the same commit.
 
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |
-| GET | `/social/chats` | | `{chats: [Chat]}` |
+| GET | `/social/chats` | | `{chats: [Chat], invites: [Chat]}` (`invites` = clubs you were asked to join) |
 | POST | `/social/chats/dm` | `{handle}` | `Chat` (finds or creates; friends only) |
 | GET | `/social/chats/{id}/messages` | `?before=&limit=50` | `{messages: [Message]}` (sealed per viewer) |
 | POST | `/social/chats/{id}/messages` | JSON `{text, work_id?, chapter?}` or multipart `audio` + `work_id?` + `chapter?` (voice note: Saaras transcript, stored WAV) | `Message` |
@@ -64,8 +64,19 @@ If a shape has to change, change it **here first**, in the same commit.
 | GET | `/social/clubs/{id}` | | the same, plus the club's weekly AI discussion prompt, written only from chapters every member has passed |
 | POST | `/social/clubs/{id}/invite` | `{handle}` | `{ok}` |
 | POST | `/social/clubs/{id}/join` | | `Chat` |
-| PATCH | `/social/clubs/{id}` | `{pace?, name?}` | `Chat` |
+| PATCH | `/social/clubs/{id}` | `{pace?, name?}` | `Chat` (starter only) |
+| POST | `/social/clubs/{id}/leave` | | `{ok}` (also declines an invite) |
 | WS | `/ws` | `?user=<guest id>` or `?token=<firebase>` | **Server → client:** `{type: "message", chat_id, message}` (sealed per receiver), `{type: "typing", chat_id, user}`, `{type: "friend", event, user}`, `{type: "notify", text}`. **Client → server:** `{type: "typing", chat_id}`, `{type: "ping"}` |
+
+Details:
+
+- `at` is epoch seconds. `before` takes a message id or a time. Messages come oldest first within a page.
+- A message may also carry `club_id` (club invite system message); `line` also carries `line_id`.
+- `GET /social/audio/{id}` needs no header, so `<audio src>` works. The id is random and left out of sealed items.
+- Voice notes: WAV (also webm, ogg, mp4, mp3), up to 2 minutes and 6 MB. WAV over 30 s is transcribed in pieces; other formats over 30 s get no transcript. Public and club audio needs a transcript to be screened.
+- `/ws` also answers `{type: "ping"}` with `{type: "pong"}`; a bad identity is closed with code 4401.
+- `/social/unseal` kinds: `message`, `line`, `post`, `comment`, `favourite_line`.
+- Under-13 without guardian consent gets 403 on friending, DMs, lines and clubs.
 
 ## Favourites and notes (backend agent: social)
 
@@ -80,6 +91,11 @@ If a shape has to change, change it **here first**, in the same commit.
 
 - **Post** = `{id, work_id, author: UserCard, at, title, body, flair: "theory"|"question"|"discussion"|"fan_take"|"meme"|"review", chapter, score, my_vote, comments, sealed, chapter_raised_from?, audio_url?}`
 - **Comment** = `{id, post_id, parent_id, author, at, body, chapter, score, my_vote, sealed, children: [Comment]}`
+- Posts and comments also carry `kind: "post"|"comment"` and `work_id`. Sealed cards keep `flair`, `score`, `comments` and add `sealed_reason`.
+- A comment's chapter is never below its post's (or parent comment's, or paragraph's). `chapter_raised_from` then shows what the author picked.
+- A paragraph comment has `post_id: null` plus `book_id`, `passage_start`; POST also takes `parent_id` to reply within that paragraph.
+- A chapter thread's author is `{user_id: "system", handle: null, display_name: "Farsight"}`. Chapter titles ahead of the reader show as "Chapter n".
+- Posting and commenting need a handle (409); under-13s get 403. `next` is a number to pass back as `cursor`.
 
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |
@@ -87,7 +103,7 @@ If a shape has to change, change it **here first**, in the same commit.
 | GET | `/forum/works/{work_id}` | | `{work, members, posts, flairs, joined, your_chapter, chapter_threads: [{chapter, title, comments}]}` |
 | POST | `/forum/works/{work_id}/join` | | `{joined}` |
 | GET | `/forum/works/{work_id}/posts` | `?sort=hot\|new\|top&flair=&chapter=&cursor=` | `{posts: [Post], next}`. Sealed posts are included as sealed cards so readers see that discussion exists ahead |
-| POST | `/forum/posts` | `{work_id, title, body, flair, chapter}` (or multipart with `audio`: a voice post with transcript) | `Post` (422 moderation; `chapter_raised_from` set if the AI raised the chapter) |
+| POST | `/forum/posts` | `{work_id, title, body, flair, chapter}` (or multipart with `audio`: a voice post with transcript; two minutes at most; `title` may be left out) | `Post` (422 moderation; `chapter_raised_from` set if the AI raised the chapter). A voice post has `transcript` and `audio_url` = `/social/audio/{id}` |
 | GET | `/forum/posts/{id}` | | `{post: Post, comments: [Comment]}` (tree; sealed per viewer) |
 | DELETE | `/forum/posts/{id}` | | `{ok}` (author only) |
 | POST | `/forum/posts/{id}/comments` | `{body, parent_id?, chapter}` | `Comment` |
@@ -108,7 +124,8 @@ The existing `GET /feed` gains these item kinds, all sealed per viewer, plus a r
 
 | Method | Path | Query | Returns |
 | --- | --- | --- | --- |
-| GET | `/feed/reels` | `?cursor=` | `{reels: [{id, kind: "line"\|"character_post"\|"theory"\|"quote"\|"friend_line", work, chapter, text, by?: UserCard\|{character}, audio?: b64 or audio_url, book_id?, position?}], next}` |
+| GET | `/feed/reels` | `?cursor=&language=` | `{reels: [{id, kind: "line"\|"character_post"\|"theory"\|"quote"\|"friend_line", work, chapter, text, by?: UserCard\|{character}, audio_url?, book_id?, position?, post_id?, line_id?, note?, sealed?}], next}` |
+| GET | `/feed/reels/audio/{book_id}/{position}` | `?language=` | WAV of one line or quote reel in its cast voice, made on first request; 404 if the viewer hasn't read that far. Needs the identity header, so fetch it and play the blob (`/social/audio/…` links play directly) |
 
 Reels are vertical cards. Line and quote reels may carry cast audio, generated lazily and cached.
 

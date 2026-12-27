@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
 import { local } from "@/lib/local";
+import { ReadingData } from "@/foryou/ReadingData";
 import { Button, Choice, ErrorLine, Field, Ink, Kicker, useLoad } from "../kit";
 import { LANG_OPTIONS, Select, Switch, useProfile } from "./common";
 import { NudgeToggle } from "./NudgeToggle";
@@ -86,6 +87,18 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
   const [confirm, setConfirm] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [failed, setFailed] = useState("");
+  // deep link from the "Adapted" chip: open straight at "Your data"
+  const [showData, setShowData] = useState(() => (local.get<string | null>("settingsSection", null) === "data" ? 1 : 0));
+  useEffect(() => {
+    local.set("settingsSection", null);
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ section?: string }>).detail?.section !== "data") return;
+      setShowData((n) => n + 1);
+      local.set("settingsSection", null);
+    };
+    addEventListener("bb:open-settings", on);
+    return () => removeEventListener("bb:open-settings", on);
+  }, []);
 
   useEffect(() => {
     if (!p) return;
@@ -169,6 +182,7 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
         <p className="text-xs text-ivory-3">{p.policy.explain}</p>
       </Section>
       <Section title="Your data">
+        <ReadingData show={showData} onLeave={onClose} />
         {!confirm ? (
           <Button tone="quiet" onClick={() => setConfirm(true)}>Erase my data</Button>
         ) : (

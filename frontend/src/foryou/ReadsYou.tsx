@@ -27,21 +27,18 @@ export function ReadsYou() {
     if (spot) readerApi.profile(spot.bookId).then(setP).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => {
-    if (p && location.hash === "#reads-you") setTimeout(() => document.getElementById("reads-you")?.scrollIntoView({ behavior: "smooth" }), 600);
-  }, [p]);
-  if (!spot) return null;
+  if (!spot) return <p className="font-serif text-ivory-3 italic">Open a book and this starts to learn how you read.</p>;
   const interests = Object.entries(p?.interests ?? {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
   const imax = Math.max(1, ...interests.map((x) => x[1]));
   return (
-    <motion.section id="reads-you" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={spring} className="relative mt-20 scroll-mt-24 overflow-hidden rounded-3xl border border-maroon-3/25 bg-[radial-gradient(120%_90%_at_10%_0%,rgba(110,18,34,0.55),rgba(14,5,8,0.9)_60%)] p-8 sm:p-10">
+    <motion.section initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="relative overflow-hidden rounded-3xl border border-maroon-3/25 bg-[radial-gradient(120%_90%_at_10%_0%,rgba(110,18,34,0.55),rgba(14,5,8,0.9)_60%)] p-5">
       <motion.div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-maroon/40 blur-3xl" animate={{ scale: [1, 1.15, 1], opacity: [0.6, 1, 0.6] }} transition={{ duration: 6, repeat: Infinity }} />
       <div className="readout text-maroon-3">
         <Scramble text="R3 · THE READER MODEL · HOW IT READS YOU" />
       </div>
-      <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text="How it reads you">
+      <h2 className="chrome chrome-sweep mt-2 font-serif text-3xl leading-none" data-text="How it reads you">
         How it reads you
       </h2>
       <p className="mt-3 max-w-2xl font-serif text-lg text-ivory-2">Built only from how you read this book: what you ask, pin, guess, skip and linger on. It changes when and how things show, never what the book says.</p>
@@ -49,7 +46,7 @@ export function ReadsYou() {
       {!p ? (
         <div className="readout mt-10 animate-pulse">LISTENING TO HOW YOU READ…</div>
       ) : (
-        <div className="mt-10 grid gap-10 lg:grid-cols-2">
+        <div className="mt-8 grid gap-8">
           <div className="space-y-8">
             <Dial label="PACE" options={PACE} value={p.pace} note={p.pace === "fast" ? "Fewer embers: one a chapter." : p.pace === "slow" ? "Room for an ember on every page." : "Embers when something matters."} />
             <Dial label="DEPTH" options={DEPTH} value={p.depth} note={p.depth === "deep" ? "Stops ask a follow-up." : p.depth === "light" ? "A stop every other chapter." : "One stop a chapter."} />

@@ -11,6 +11,7 @@ import { api, type BookSummary } from "@/lib/api";
 import { local } from "@/lib/local";
 import { Room } from "@/ui/Room";
 import { cx, spring } from "@/ui/kit";
+import { useUnread } from "@/social/common";
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
 const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () => {} });
@@ -19,6 +20,8 @@ export const useShell = () => useContext(Ctx);
 const NAV = [
   { to: "/", label: "Today" },
   { to: "/library", label: "Library" },
+  { to: "/community", label: "Community" },
+  { to: "/chats", label: "Chats" },
   { to: "/you", label: "You" },
 ];
 
@@ -39,6 +42,7 @@ export function Shell() {
   const [online, setOnline] = useState<boolean | null>(null);
   const { pathname } = useLocation();
   const { mode, toggle } = useMode();
+  const unread = useUnread();
 
   const refresh = useCallback(() => {
     api
@@ -68,6 +72,15 @@ export function Shell() {
     addEventListener("bb:agent-step", on);
     return () => removeEventListener("bb:agent-step", on);
   }, []);
+  // and links like /you#reads-you open it at a section
+  useEffect(() => {
+    const on = (e: Event) => {
+      local.set("settingsSection", (e as CustomEvent<{ section?: string }>).detail?.section ?? null);
+      setSettings(true);
+    };
+    addEventListener("bb:open-settings", on);
+    return () => removeEventListener("bb:open-settings", on);
+  }, []);
   useEffect(() => {
     youApi.profile().then((p) => setOnboard(!p.onboarded && !local.get<boolean>("onboarded", false))).catch(() => {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -77,23 +90,28 @@ export function Shell() {
     <Ctx.Provider value={{ books, online, refresh }}>
       <Room />
       <div className="relative flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between px-5 py-4 sm:px-10">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 px-3 py-4 sm:px-10 lg:flex-nowrap">
           <NavLink to="/" className="group flex items-center gap-2.5">
             <motion.span
               className="h-2.5 w-2.5 rounded-full bg-maroon-2 shadow-[0_0_14px_rgba(212,96,111,0.8)]"
               animate={{ scale: [1, 1.18, 1] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
             />
-            <span className="font-serif text-xl tracking-tight text-ivory italic">the reading room</span>
+            <span className="hidden font-serif text-xl tracking-tight whitespace-nowrap text-ivory italic sm:inline">the reading room</span>
           </NavLink>
 
-          <nav className="relative flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl">
+          <nav className="relative order-last mx-auto flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
             {NAV.map((n) => {
               const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
               return (
-                <NavLink key={n.to} to={n.to} className={cx("relative rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+                <NavLink key={n.to} to={n.to} className={cx("relative rounded-full px-2.5 py-1.5 sm:px-4 text-[13px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
                   {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-white/[0.07] ring-1 ring-white/10" transition={spring} />}
                   <span className="relative">{n.label}</span>
+                  {n.to === "/chats" && unread > 0 && (
+                    <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={spring} className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>
+                      {unread}
+                    </motion.span>
+                  )}
                 </NavLink>
               );
             })}
@@ -101,7 +119,7 @@ export function Shell() {
 
           <div className="flex items-center gap-4">
             <StreakChip />
-            <span className="hidden items-center gap-2 text-xs text-ivory-3 sm:flex">
+            <span className="hidden items-center gap-2 text-xs text-ivory-3 xl:flex">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
               {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : "waking"}
             </span>
@@ -119,7 +137,8 @@ export function Shell() {
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
         </Panel>
-        <VoiceAgent />
+        {/* the chat composer sits where the voice button floats */}
+        {!pathname.startsWith("/chats") && <VoiceAgent />}
         <AnimatePresence>
           {onboard && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[rgba(6,3,4,0.94)] p-6 backdrop-blur-xl">

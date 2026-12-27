@@ -1,0 +1,259 @@
+/**
+ * Social and forum calls (PRD 7.14), typed from backend/SOCIAL_API.md, plus the /ws client.
+ * Identity comes from api-you (X-User guest id, and the Firebase token once signed in).
+ */
+import { API, ApiError } from "@/lib/api";
+import { call, guestId, send } from "@/lib/api-you";
+
+export type UserCard = {
+  user_id: string;
+  handle: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  now_reading?: { work_id: string; title: string; chapter: number } | null;
+};
+export type Work = { work_id: string; title: string; author: string | null };
+export type PublicFlags = { shelf: boolean; lines: boolean; progress: boolean };
+export type Spoilers = { global_off: boolean; works_off: string[] };
+export type Me = { user: UserCard | null; bio?: string | null; public?: Partial<PublicFlags>; spoilers?: Spoilers; friends_count?: number; signed_in?: boolean };
+export type MePatch = { handle?: string; display_name?: string; bio?: string; avatar_url?: string; public?: Partial<PublicFlags> };
+
+export type FriendState = "none" | "friends" | "outgoing" | "incoming";
+export type ShelfItem = { work: Work; finished?: boolean; chapter?: number | null };
+export type PublicLine = Sealable & { id: string; text?: string; title?: string | null; chapter?: number | null; work_id?: string | null };
+export type ProfileView = { user: UserCard; bio?: string | null; friend: FriendState; shelf?: ShelfItem[]; favourite_lines?: PublicLine[]; posts?: Post[] };
+export type SharedRead = { work_id: string; title: string; their_chapter: number; your_chapter: number };
+export type Friends = { friends: (UserCard & { shared?: SharedRead[] })[]; incoming: UserCard[]; outgoing: UserCard[] };
+
+/** Anything from further ahead arrives without its body. */
+export type Sealable = { sealed?: boolean; sealed_reason?: string };
+export type SealKind = "post" | "comment" | "message" | "line" | "favourite_line";
+
+export type LineRef = { work_id: string; book_id: string; chapter: number; position: number; text: string; note?: string | null };
+export type Message = Sealable & {
+  id: string;
+  chat_id: string;
+  from: UserCard;
+  at: number;
+  kind: "text" | "line" | "voice" | "system";
+  text?: string;
+  line?: LineRef;
+  audio_url?: string | null;
+  transcript?: string | null;
+  translated?: { language: string; text: string; audio_url?: string | null } | null;
+  work_id?: string | null;
+  chapter?: number | null;
+  /** a club invite, sent as a system message */
+  club_id?: string | null;
+};
+export type Club = {
+  pace?: { chapter: number; by: string } | null;
+  members_progress: { user: UserCard; chapter: number | null }[];
+  prompt?: string | { text: string; chapter?: number } | null;
+};
+export type Chat = { id: string; kind: "dm" | "club"; title: string; members: UserCard[]; work?: Work | null; last?: Message | null; unread?: number; club?: Club };
+
+export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number };
+
+export type Flair = "theory" | "question" | "discussion" | "fan_take" | "meme" | "review";
+export type Post = Sealable & {
+  id: string;
+  work_id: string;
+  author: UserCard;
+  at: number;
+  title?: string;
+  body?: string;
+  flair?: Flair | null;
+  chapter: number;
+  score?: number;
+  my_vote?: -1 | 0 | 1;
+  comments?: number;
+  chapter_raised_from?: number | null;
+  audio_url?: string | null;
+};
+export type Comment = Sealable & {
+  id: string;
+  post_id?: string | null;
+  parent_id?: string | null;
+  author: UserCard;
+  at: number;
+  body?: string;
+  chapter: number;
+  score?: number;
+  my_vote?: -1 | 0 | 1;
+  children?: Comment[];
+};
+export type WorkRow = { work: Work; members: number; posts: number; your_chapter: number | null };
+export type Community = WorkRow & { flairs?: Flair[]; joined: boolean; chapter_threads?: { chapter: number; title?: string | null; comments: number }[] };
+export type Sort = "hot" | "new" | "top";
+
+export const NEEDS_HANDLE = /pick a handle/i;
+
+/** The handle sheet registers itself here; a social action that gets "pick a handle" asks, then retries once. */
+let askHandle: (() => Promise<boolean>) | null = null;
+export function setHandleAsker(fn: typeof askHandle) {
+  askHandle = fn;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await call<T>(path, init);
+  } catch (e) {
+    const acting = init?.method && init.method !== "GET";
+    if (acting && e instanceof ApiError && e.status === 409 && NEEDS_HANDLE.test(e.message) && askHandle && (await askHandle())) return call<T>(path, init);
+    throw e;
+  }
+}
+
+const q = (params: Record<string, string | number | null | undefined>) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") s.set(k, String(v));
+  const out = s.toString();
+  return out ? `?${out}` : "";
+};
+const e = encodeURIComponent;
+const form = (fields: Record<string, string | number | Blob | null | undefined>): RequestInit => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) {
+    if (v === undefined || v === null) continue;
+    if (v instanceof Blob) f.append(k, v, "note.wav");
+    else f.append(k, String(v));
+  }
+  return { method: "POST", body: f };
+};
+const post = (body: unknown = {}) => send("POST", body);
+
+export type NewLine = { book_id: string; position: number; text: string; note?: string; to: string[] | "public"; chapter?: number };
+
+export const social = {
+  me: () => req<Me>("/social/me"),
+  patchMe: (patch: MePatch) => req<Me>("/social/me", send("PATCH", patch)),
+  handleAvailable: (handle: string) => req<{ available: boolean }>(`/social/handle-available${q({ handle })}`),
+  user: (handle: string) => req<ProfileView>(`/social/users/${e(handle)}`),
+  search: (text: string) => req<{ users: UserCard[] }>(`/social/users${q({ q: text })}`),
+  friends: () => req<Friends>("/social/friends"),
+  befriend: (handle: string) => req<{ status: string }>("/social/friends/request", post({ handle })),
+  respond: (handle: string, accept: boolean) => req<{ status: string }>("/social/friends/respond", post({ handle, accept })),
+  unfriend: (handle: string) => req<{ ok: boolean }>(`/social/friends/${e(handle)}`, { method: "DELETE" }),
+  invite: () => req<{ code: string; url: string }>("/social/invite", post()),
+  acceptInvite: (code: string) => req<{ friend: UserCard }>(`/social/invite/${e(code)}/accept`, post()),
+  block: (handle: string) => req<{ ok: boolean }>("/social/block", post({ handle })),
+  report: (target_kind: string, target_id: string, reason: string) => req<{ ok: boolean }>("/social/report", post({ target_kind, target_id, reason })),
+  spoilers: () => req<Spoilers>("/social/spoilers"),
+  setSpoilers: (patch: Partial<Spoilers>) => req<Spoilers>("/social/spoilers", send("PATCH", patch)),
+  unseal: <T>(kind: SealKind, id: string) => req<T>("/social/unseal", post({ kind, id })),
+
+  chats: () => req<{ chats: Chat[]; invites?: Chat[] }>("/social/chats"),
+  leaveClub: (id: string) => req<{ ok: boolean }>(`/social/clubs/${e(id)}/leave`, post()),
+  dm: (handle: string) => req<Chat>("/social/chats/dm", post({ handle })),
+  messages: (chatId: string, before?: string) => req<{ messages: Message[] }>(`/social/chats/${e(chatId)}/messages${q({ before, limit: 50 })}`),
+  sendText: (chatId: string, body: { text: string; work_id?: string; chapter?: number }) => req<Message>(`/social/chats/${e(chatId)}/messages`, post(body)),
+  sendVoice: (chatId: string, audio: Blob, work_id?: string, chapter?: number) => req<Message>(`/social/chats/${e(chatId)}/messages`, form({ audio, work_id, chapter })),
+  read: (chatId: string) => req<{ ok: boolean }>(`/social/chats/${e(chatId)}/read`, post()),
+  translate: (messageId: string, language: string) => req<{ language: string; text: string; audio_url?: string | null }>(`/social/messages/${e(messageId)}/translate`, post({ language })),
+  sendLine: (line: NewLine, audio?: Blob | null) =>
+    // multipart carries `to` as JSON text ("public" or ["handle", ...])
+    req<{ line_id: string; messages: Message[] }>("/social/lines", audio ? form({ ...line, to: line.to === "public" ? "public" : JSON.stringify(line.to), audio }) : post(line)),
+  lines: (bookId: string, chapter: number, page: number) => req<{ lines: MarginLine[] }>(`/social/lines${q({ book_id: bookId, chapter, page })}`),
+  createClub: (body: { work_id: string; name: string; pace?: { chapter: number; by: string }; invite?: string[] }) => req<Chat>("/social/clubs", post(body)),
+  club: (id: string) => req<Chat>(`/social/clubs/${e(id)}`),
+  clubInvite: (id: string, handle: string) => req<{ ok: boolean }>(`/social/clubs/${e(id)}/invite`, post({ handle })),
+  joinClub: (id: string) => req<Chat>(`/social/clubs/${e(id)}/join`, post()),
+  patchClub: (id: string, patch: { pace?: { chapter: number; by: string }; name?: string }) => req<Chat>(`/social/clubs/${e(id)}`, send("PATCH", patch)),
+};
+
+export const forum = {
+  works: (text = "") => req<{ works: WorkRow[] }>(`/forum/works${q({ q: text })}`),
+  work: (workId: string) => req<Community>(`/forum/works/${e(workId)}`),
+  join: (workId: string) => req<{ joined: boolean }>(`/forum/works/${e(workId)}/join`, post()),
+  posts: (workId: string, o: { sort: Sort; flair?: string | null; chapter?: number | null; cursor?: number | null }) =>
+    req<{ posts: Post[]; next?: number | null }>(`/forum/works/${e(workId)}/posts${q(o)}`),
+  create: (body: { work_id: string; title: string; body: string; flair: Flair; chapter: number }) => req<Post>("/forum/posts", post(body)),
+  post: (id: string) => req<{ post: Post; comments: Comment[] }>(`/forum/posts/${e(id)}`),
+  remove: (id: string) => req<{ ok: boolean }>(`/forum/posts/${e(id)}`, { method: "DELETE" }),
+  comment: (postId: string, body: { body: string; parent_id?: string; chapter: number }) => req<Comment>(`/forum/posts/${e(postId)}/comments`, post(body)),
+  vote: (target_kind: "post" | "comment", target_id: string, value: -1 | 0 | 1) => req<{ score: number; my_vote: -1 | 0 | 1 }>("/forum/vote", post({ target_kind, target_id, value })),
+  chapterThread: (workId: string, n: number) => req<{ thread: Post }>(`/forum/works/${e(workId)}/chapters/${n}`),
+  paragraphCounts: (bookId: string, chapter: number, page: number) => req<{ counts: Record<string, number> }>(`/forum/paragraphs${q({ book_id: bookId, chapter, page })}`),
+  paragraph: (bookId: string, start: number) => req<{ comments: Comment[] }>(`/forum/paragraphs/${e(bookId)}/${start}`),
+  paragraphComment: (bookId: string, start: number, body: string, parent_id?: string) => req<Comment>(`/forum/paragraphs/${e(bookId)}/${start}`, post({ body, parent_id })),
+};
+
+// ---------------------------------------------------------------- live
+
+export type ServerEvent =
+  | { type: "message"; chat_id: string; message: Message }
+  | { type: "typing"; chat_id: string; user: UserCard | string }
+  | { type: "friend"; event: string; user: UserCard }
+  | { type: "notify"; text: string }
+  | { type: "open" };
+
+let tokenFn: (() => Promise<string | null>) | null = null;
+export function setSocketToken(fn: typeof tokenFn) {
+  tokenFn = fn;
+}
+
+const listeners = new Set<(ev: ServerEvent) => void>();
+let ws: WebSocket | null = null;
+let connecting = false;
+let tries = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
+let ping: ReturnType<typeof setInterval> | undefined;
+const emit = (ev: ServerEvent) => listeners.forEach((l) => l(ev));
+
+async function connect() {
+  if (ws || connecting || !listeners.size) return;
+  connecting = true;
+  clearTimeout(retry);
+  const token = await tokenFn?.().catch(() => null);
+  connecting = false;
+  if (!listeners.size) return;
+  const sock = new WebSocket(`${API.replace(/^http/, "ws")}/ws${token ? q({ token }) : q({ user: guestId() })}`);
+  ws = sock;
+  sock.onopen = () => {
+    tries = 0;
+    ping = setInterval(() => sock.readyState === 1 && sock.send(JSON.stringify({ type: "ping" })), 25000);
+    emit({ type: "open" });
+  };
+  sock.onmessage = (m) => {
+    try {
+      emit(JSON.parse(m.data));
+    } catch {}
+  };
+  sock.onclose = () => {
+    if (ws !== sock) return;
+    ws = null;
+    clearInterval(ping);
+    // back off: 1s, 2s, 4s ... 30s
+    if (listeners.size) retry = setTimeout(connect, Math.min(30000, 1000 * 2 ** tries++));
+  };
+}
+
+/** Listen to the live socket; the first listener opens it, the last one to leave closes it. */
+export function subscribe(fn: (ev: ServerEvent) => void): () => void {
+  listeners.add(fn);
+  void connect();
+  return () => {
+    listeners.delete(fn);
+    if (listeners.size) return;
+    clearTimeout(retry);
+    clearInterval(ping);
+    const s = ws;
+    ws = null;
+    s?.close();
+  };
+}
+
+/** Drop and reopen (after sign-in changes who we are). */
+export function reconnect() {
+  const s = ws;
+  ws = null;
+  clearInterval(ping);
+  s?.close();
+  tries = 0;
+  void connect();
+}
+
+export function sendTyping(chat_id: string) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "typing", chat_id }));
+}
