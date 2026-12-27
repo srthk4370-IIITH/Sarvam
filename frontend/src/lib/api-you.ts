@@ -54,7 +54,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const detail = typeof data.detail === "string" ? data.detail : res.status === 404 ? "Not Found" : "";
+    const detail = typeof data.detail === "string" ? data.detail : typeof data.detail?.reason === "string" ? data.detail.reason : res.status === 404 ? "Not Found" : "";
     throw new ApiError(detail || `Request failed (${res.status}).`, res.status);
   }
   return data as T;

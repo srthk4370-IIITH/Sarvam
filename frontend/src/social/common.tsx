@@ -245,13 +245,13 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
   );
 }
 
-export function Confirm({ open, title, body, yes, onYes, onClose }: { open: boolean; title: string; body: string; yes: string; onYes: () => void; onClose: () => void }) {
+export function Confirm({ open, title, body, yes, no = "Keep it closed", onYes, onClose }: { open: boolean; title: string; body: string; yes: string; no?: string; onYes: () => void; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       <p className="font-serif text-[16px] text-ivory-2">{body}</p>
       <div className="flex justify-end gap-2">
         <Button tone="quiet" onClick={onClose}>
-          Keep it closed
+          {no}
         </Button>
         <Button
           tone="wax"

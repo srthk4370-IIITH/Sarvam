@@ -95,7 +95,7 @@ export function setHandleAsker(fn: typeof askHandle) {
   askHandle = fn;
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     return await call<T>(path, init);
   } catch (e) {

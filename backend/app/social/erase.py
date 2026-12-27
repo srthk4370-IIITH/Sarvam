@@ -15,6 +15,9 @@ def erase(uid: str) -> None:
     from app.forum import store as forum  # posts, comments and votes go with the account
 
     forum.erase(uid)
+    from app import reviews  # their book reviews and "helpful" marks (PRD 7.15)
+
+    reviews.erase(uid)
     for chat in db.find("chats", {"members": uid}) + db.find("chats", {"invited": uid}):
         chat["members"] = [m for m in chat["members"] if m != uid]
         chat["invited"] = [m for m in chat.get("invited", []) if m != uid]

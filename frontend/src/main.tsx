@@ -20,6 +20,7 @@ const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.L
 const You = lazy(() => import("@/pages/You").then((m) => ({ default: m.You })));
 const ReaderPage = lazy(() => import("@/reader/ReaderPage").then((m) => ({ default: m.ReaderPage })));
 const BrainPage = lazy(() => import("@/brain/BrainPage").then((m) => ({ default: m.BrainPage })));
+const BookPage = lazy(() => import("@/pages/BookPage").then((m) => ({ default: m.BookPage })));
 const Community = lazy(() => import("@/social/Community"));
 const CommunityWork = lazy(() => import("@/social/CommunityWork"));
 const PostPage = lazy(() => import("@/social/PostPage"));
@@ -36,6 +37,8 @@ const router = createBrowserRouter([
       { path: "/", element: wait(<Today />) },
       { path: "/library", element: wait(<Library />) },
       { path: "/you", element: wait(<You />) },
+      { path: "/book/:gid", element: wait(<BookPage />) },
+      { path: "/book/shelf/:bookId", element: wait(<BookPage />) },
       { path: "/community", element: wait(<Community />) },
       { path: "/community/:workId", element: wait(<CommunityWork />) },
       { path: "/post/:id", element: wait(<PostPage />) },

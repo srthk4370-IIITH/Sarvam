@@ -141,6 +141,21 @@ Reels are vertical cards. Line and quote reels may carry cast audio, generated l
 
 Posts are ranked by score, replies and latest activity, weighted to the books read most. The mix never puts more than two of one kind in a row while another kind is left (sealed counts as a kind).
 
+## Book page and reviews (PRD 7.15, FY4)
+
+- **Review** = `{id, user: UserCard, rating: 1-5, text, at, edited_at, helpful, my_helpful, mine}`
+- **BookPage** = `{work_id, gutenberg_id, book_id (null if not on the shelf), title, author, category, subgenre, language, cover, description, description_source: "gutenberg"|"ai"|"shelf"|null, chapters, reviews: {count, average}}`
+- One review per reader per work; posting again replaces it. It needs a handle (409), is not open to under-13s (403), is limited to 20 an hour (429), and passes the harm screen (422 `{detail: reason}`) and a sarvam-105b spoiler check (422 `{detail: {reason, spoiler: true}}`). The spoiler check fails closed: 402/502 and nothing is posted.
+
+| Method | Path | Body / query | Returns |
+| --- | --- | --- | --- |
+| GET | `/book-page/{gutenberg_id}` | | `BookPage` |
+| GET | `/book-page/shelf/{book_id}` | | `BookPage` |
+| GET | `/works/{work_id}/reviews` | `?sort=newest\|helpful` | `{reviews: [Review], mine: Review\|null, count, average}` |
+| POST | `/works/{work_id}/reviews` | `{rating, text (20-2000)}` | `Review` |
+| DELETE | `/works/{work_id}/reviews` | | `{ok}` (your own) |
+| POST | `/reviews/{id}/helpful` | | `{helpful, my_helpful}` (toggle; not your own) |
+
 ## Read Jam (design only, build later)
 
 See `backend/app/social/READ_JAM.md`, written by the social agent: architecture for live co-reading over the same WebSocket.
