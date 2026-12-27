@@ -21,6 +21,7 @@ export type BookSummary = {
   chapters: number;
   total_positions: number;
   image_pages: number[];
+  genre?: { primary?: string | null; secondary?: string | null; subgenre?: string | null } | null;
 };
 
 export type TocEntry = { index: number; title: string; pages: number; start: number; end: number };

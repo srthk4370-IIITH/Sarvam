@@ -39,6 +39,7 @@ import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
+import { CategoryChip } from "@/ui/Category";
 import { GenreIntro, READER_TOUR, Spotlight } from "@/tour/Tour";
 import { FEATURES } from "@/features/registry";
 import { VoiceList } from "./VoiceSwap";
@@ -991,6 +992,7 @@ export function ReaderPage() {
           </Link>
           <span className="truncate font-serif text-[17px] text-ivory-2 italic">{book?.title}</span>
           {page && <span className="hidden truncate text-xs text-ivory-3 sm:inline">· {page.chapter_title}</span>}
+          <CategoryChip genre={traits?.genre} className="hidden shrink-0 lg:inline-flex" />
         </div>
         <div className="flex items-center gap-4">
           {ann && scene.place && <span className="hidden text-xs text-ivory-3 md:inline">{scene.place}</span>}

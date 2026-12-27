@@ -168,6 +168,8 @@ def summary(b: dict) -> dict:
         "chapters": len(b["chapters"]),
         "total_positions": b["total_positions"],
         "image_pages": b.get("image_pages", []),
+        # the category the app decided (PRD 7.15: every book shows it); None until classified
+        "genre": {k: (b.get("genre") or {}).get(k) for k in ("primary", "secondary", "subgenre")} if b.get("genre") else None,
     }
 
 

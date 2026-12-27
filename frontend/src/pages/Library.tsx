@@ -1,4 +1,5 @@
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
+import { CategoryChip, type Genre } from "@/ui/Category";
 import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -13,7 +14,7 @@ import { LibraryBrain } from "./LibraryBrain";
 import { Panel } from "@/ui/kit";
 import { ErrorLine, Ink, cx, softSpring, spring } from "@/ui/kit";
 
-type Item = { id: string; title: string; author: string | null; total: number; classic?: ClassicBook };
+type Item = { id: string; title: string; author: string | null; total: number; classic?: ClassicBook; genre?: Genre };
 type LastRoom = { scene?: { place?: string; time?: string }; present?: string[]; chapter?: string };
 
 const STEP = 1; // index units per book
@@ -53,7 +54,7 @@ export function Library() {
 
   // most recently read first
   const mine: Item[] = (books ?? [])
-    .map((b) => ({ id: b.id, title: b.title, author: b.author, total: b.total_positions }))
+    .map((b) => ({ id: b.id, title: b.title, author: b.author, total: b.total_positions, genre: b.genre }))
     .sort((a, b) => (local.spot(b.id)?.at ?? 0) - (local.spot(a.id)?.at ?? 0));
   const extra: Item[] = classics.filter((c) => !mine.some((b) => b.id === c.book_id)).map((c) => ({ id: c.book_id, title: c.title, author: c.author, total: c.total_positions, classic: c }));
 
@@ -223,6 +224,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
               </div>
               <div className="mt-2 font-serif text-4xl leading-tight text-ivory">{item.title}</div>
               {item.author && <div className="font-serif text-lg text-ivory-3 italic">{item.author}</div>}
+              <CategoryChip genre={item.genre} className="mt-2" />
               {spot ? (
                 <p className="mx-auto mt-4 max-w-lg font-serif text-lg leading-snug text-ivory-2">
                   {Math.round(progress * 100)}% in.{" "}
