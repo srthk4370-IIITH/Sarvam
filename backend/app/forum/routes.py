@@ -17,6 +17,7 @@ from app.routes_reading import _run
 from app.social import moderation, profiles, spoilers, store_social, voice
 
 router = APIRouter(prefix="/forum")
+Verified = [Depends(you.require_verified)]  # anything other readers will see
 
 PAGE = 20
 
@@ -101,7 +102,7 @@ def community(work_id: str, uid: str = Depends(you.user_id)) -> dict:
     return _run(go)
 
 
-@router.post("/works/{work_id}/join")
+@router.post("/works/{work_id}/join", dependencies=Verified)
 def join(work_id: str, uid: str = Depends(you.user_id)) -> dict:
     def go() -> dict:
         forum.work(work_id)
@@ -166,7 +167,9 @@ def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -
     if raised is not None:
         post["chapter_raised_from"] = raised
     if audio:
-        post["audio_url"] = f"/social/audio/{store_social.put_audio(audio[0], audio[1], uid)}"
+        audio_id = store_social.put_audio(audio[0], audio[1], uid)
+        store_social.put("post_audio", {"id": audio_id, "post_id": post["id"]})  # who may play it
+        post["audio_url"] = f"/social/audio/{audio_id}"
         post["transcript"] = transcript
 
     def fn(doc: dict) -> dict:
@@ -178,7 +181,7 @@ def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -
     return forum.mutate(data.work_id, fn)
 
 
-@router.post("/posts")
+@router.post("/posts", dependencies=Verified)
 async def create_post(request: Request, uid: str = Depends(you.user_id)) -> dict:
     audio = None
     try:
@@ -261,7 +264,7 @@ def _create_comment(uid: str, work_id: str, data: CommentIn, floor: int, post_id
     return forum.View(uid).comment(comment)
 
 
-@router.post("/posts/{post_id}/comments")
+@router.post("/posts/{post_id}/comments", dependencies=Verified)
 def create_comment(post_id: str, data: CommentIn, uid: str = Depends(you.user_id)) -> dict:
     def go() -> dict:
         doc, post = forum.get_post(post_id)
@@ -270,7 +273,7 @@ def create_comment(post_id: str, data: CommentIn, uid: str = Depends(you.user_id
     return _run(go)
 
 
-@router.post("/vote")
+@router.post("/vote", dependencies=Verified)
 def vote(data: VoteIn, uid: str = Depends(you.user_id)) -> dict:
     if data.target_kind not in ("post", "comment"):
         raise HTTPException(400, "target_kind must be post or comment.")
@@ -343,7 +346,7 @@ def paragraph_comments(book_id: str, passage_start: int, uid: str = Depends(you.
     return _run(go)
 
 
-@router.post("/paragraphs/{book_id}/{passage_start}")
+@router.post("/paragraphs/{book_id}/{passage_start}", dependencies=Verified)
 def paragraph_comment(book_id: str, passage_start: int, data: CommentIn, uid: str = Depends(you.user_id)) -> dict:
     def go() -> dict:
         work_id = _work_of(book_id)["work_id"]

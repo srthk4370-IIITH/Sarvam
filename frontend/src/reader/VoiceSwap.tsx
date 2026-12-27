@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Play, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API, errorText } from "@/lib/api";
-import { call, guestId, send } from "@/lib/api-you";
+import { call, send } from "@/lib/api-you";
 import { ErrorLine, cx, spring } from "@/ui/kit";
 
 type VoiceChar = { name: string; voice: string; gender: string; age: string; swapped: boolean; sample_url?: string };
@@ -19,7 +19,7 @@ const label = (v: string) => v.split("_")[0].replace(/^\w/, (c) => c.toUpperCase
 let playing: HTMLAudioElement | null = null;
 async function sample(voice: string, language: string) {
   playing?.pause();
-  const r = await fetch(`${API}/voices/sample?voice=${encodeURIComponent(voice)}&language=${language}`, { headers: { "X-User": guestId() } });
+  const r = await fetch(`${API}/voices/sample?voice=${encodeURIComponent(voice)}&language=${language}`);
   if (!r.ok) return;
   playing = new Audio(URL.createObjectURL(await r.blob()));
   void playing.play();

@@ -14,6 +14,7 @@ import "./index.css";
 import { a11y, applyAccessibility } from "./features/you/a11y";
 import { youApi } from "@/lib/api-you";
 import { Shell } from "@/shell/Shell";
+import { AuthGate } from "@/auth/AuthGate";
 import { initAuth } from "@/social/auth";
 import { HandleHost } from "@/social/HandleHost";
 // B6: each screen loads when it's opened, so the first page is quick
@@ -44,6 +45,10 @@ const router = createBrowserRouter([
       { path: "/community", element: wait(<Community />) },
       { path: "/community/:workId", element: wait(<CommunityWork />) },
       { path: "/post/:id", element: wait(<PostPage />) },
+      // MOUNT: route /room-guide -> @/moments/RoomGuide (default export)
+      // MOUNT: route /you/memory -> @/memory/MemoryPage (default export)
+      // MOUNT: NotedChip (only if Shell can't host it; Shell is the default host)
+      // /chats stays working for old links; chats belong to Community
       { path: "/chats", element: wait(<Chats />) },
       { path: "/chats/:id", element: wait(<Chats />) },
       { path: "/u/:handle", element: wait(<Profile />) },
@@ -54,7 +59,7 @@ const router = createBrowserRouter([
   { path: "/read/:id/brain", element: wait(<BrainPage />) },
 ]);
 
-// Google sign-in, when configured; before the first request so it carries the token
+// sign-in first: set up before the first request so it carries the token
 void initAuth()?.catch(() => {});
 
 // remember the reader's mode (dark first)
@@ -78,10 +83,12 @@ function A11yRoot({ children }: { children: React.ReactNode }) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <NoteProvider>
-      <A11yRoot>
-        <RouterProvider router={router} />
-        <HandleHost />
-      </A11yRoot>
+      <AuthGate>
+        <A11yRoot>
+          <RouterProvider router={router} />
+          <HandleHost />
+        </A11yRoot>
+      </AuthGate>
     </NoteProvider>
   </StrictMode>,
 );

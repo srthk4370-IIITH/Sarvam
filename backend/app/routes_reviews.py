@@ -38,7 +38,7 @@ def list_reviews(work_id: str, sort: Literal["newest", "helpful"] = "newest", ui
     return reviews.listing(work_id, uid, sort)
 
 
-@router.post("/works/{work_id}/reviews")
+@router.post("/works/{work_id}/reviews", dependencies=[Depends(you.require_verified)])
 def post_review(work_id: str, body: Review, uid: str = User) -> dict:
     return reviews.write(work_id, uid, body.rating, body.text)
 
@@ -49,6 +49,6 @@ def delete_review(work_id: str, uid: str = User) -> dict:
     return {"ok": True}
 
 
-@router.post("/reviews/{review_id}/helpful")
+@router.post("/reviews/{review_id}/helpful", dependencies=[Depends(you.require_verified)])
 def helpful(review_id: str, uid: str = User) -> dict:
     return reviews.toggle_helpful(review_id, uid)

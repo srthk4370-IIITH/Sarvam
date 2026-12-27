@@ -1,9 +1,9 @@
 /**
  * Social and forum calls (PRD 7.14), typed from backend/SOCIAL_API.md, plus the /ws client.
- * Identity comes from api-you (X-User guest id, and the Firebase token once signed in).
+ * Identity comes from api-you (the Firebase token; the socket uses a media token).
  */
 import { API, ApiError } from "@/lib/api";
-import { call, guestId, guestKey, send } from "@/lib/api-you";
+import { call, freshMediaToken, send } from "@/lib/api-you";
 
 export type UserCard = {
   user_id: string;
@@ -188,11 +188,6 @@ export type ServerEvent =
   | { type: "notify"; text: string }
   | { type: "open" };
 
-let tokenFn: (() => Promise<string | null>) | null = null;
-export function setSocketToken(fn: typeof tokenFn) {
-  tokenFn = fn;
-}
-
 const listeners = new Set<(ev: ServerEvent) => void>();
 let ws: WebSocket | null = null;
 let connecting = false;
@@ -205,10 +200,10 @@ async function connect() {
   if (ws || connecting || !listeners.size) return;
   connecting = true;
   clearTimeout(retry);
-  const token = await tokenFn?.().catch(() => null);
+  const mt = await freshMediaToken().catch(() => "");
   connecting = false;
   if (!listeners.size) return;
-  const sock = new WebSocket(`${API.replace(/^http/, "ws")}/ws${token ? q({ token }) : q({ user: guestId(), key: guestKey() })}`);
+  const sock = new WebSocket(`${API.replace(/^http/, "ws")}/ws${q({ mt })}`);
   ws = sock;
   sock.onopen = () => {
     tries = 0;

@@ -1,4 +1,4 @@
-/** One voice at a time: plays a base64 clip, a data URL or a server file (which needs X-User). */
+/** One voice at a time: plays a base64 clip, a data URL or a server file (which needs sign-in). */
 import { fileUrl } from "@/lib/api-you";
 
 let current: HTMLAudioElement | null = null;

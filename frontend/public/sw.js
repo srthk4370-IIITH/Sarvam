@@ -29,7 +29,7 @@ self.addEventListener("message", (event) => {
           const cache = await caches.open(msg.cache || `${PACK_PREFIX}default`);
           let done = 0;
           for (const url of msg.urls) {
-            const res = await fetch(url, { mode: "cors" });
+            const res = await fetch(url, { mode: "cors", headers: msg.headers });
             if (!res.ok) throw new Error(`Couldn't download ${url} (${res.status})`);
             await cache.put(url, res);
             done += 1;

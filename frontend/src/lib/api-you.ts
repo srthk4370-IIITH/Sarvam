@@ -3,59 +3,22 @@
  * analogies (PE5), UI languages (PE6), progress/stats/streak (G3, G7), nudges (G4),
  * constellation (G6), commute pack (G8), classics (G9), end of book (G10) and sharing (SH1-SH4).
  *
- * Identity: every request carries `X-User` (a random guest id kept in localStorage) and, once
- * Firebase sign-in exists, `Authorization: Bearer <ID token>` from `setAuthTokenProvider`.
+ * Identity: sign-in first. Every request carries `Authorization: Bearer <Firebase ID token>` from
+ * `setAuthTokenProvider`; URLs the browser loads itself carry `?mt=<media token>`.
  */
 import { API, ApiError } from "@/lib/api";
 
 // ---------------------------------------------------------------- identity
 
-const GUEST_KEY = "bb:guest-id";
 let tokenProvider: (() => Promise<string | null>) | null = null;
 
-/** Firebase hook-in: pass `() => auth.currentUser?.getIdToken() ?? null` once sign-in is wired. */
+/** Firebase hook-in: pass `() => auth.currentUser?.getIdToken() ?? null`. */
 export function setAuthTokenProvider(fn: (() => Promise<string | null>) | null) {
   tokenProvider = fn;
 }
 
-/** A stable guest id for this browser ("guest-xxxxxxxx"); "local" during server rendering. */
-export function guestId(): string {
-  if (typeof window === "undefined") return "local";
-  try {
-    let id = localStorage.getItem(GUEST_KEY);
-    if (!id) {
-      id = `guest-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-      localStorage.setItem(GUEST_KEY, id);
-    }
-    return id;
-  } catch {
-    return "local";
-  }
-}
-
-/** This browser's private guest key: never shown or shared; the id alone (which others can see) isn't enough. */
-export function guestKey(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    let k = localStorage.getItem("bb:guest-key");
-    if (!k) {
-      const b = crypto.getRandomValues(new Uint8Array(32));
-      k = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem("bb:guest-key", k);
-    }
-    return k;
-  } catch {
-    return "";
-  }
-}
-
-/** user=…&key=… for URLs the browser loads itself (<audio>, downloads), which can't carry headers. */
-export const guestQuery = () => `user=${encodeURIComponent(guestId())}&key=${encodeURIComponent(guestKey())}`;
-
 export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   const h = new Headers(extra);
-  h.set("X-User", guestId());
-  h.set("X-Guest-Key", guestKey());
   if (tokenProvider) {
     try {
       const t = await tokenProvider();
@@ -64,6 +27,26 @@ export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   }
   return h;
 }
+
+// Short-lived token for <audio>/<img>/download URLs, which can't send headers. Never the sign-in token.
+let media: { token: string; exp: number } | null = null;
+let fetching: Promise<string> | null = null;
+
+/** The current media token, fetched again when it has under 20 minutes left. */
+export function freshMediaToken(): Promise<string> {
+  if (media && media.exp - Date.now() / 1000 > 20 * 60) return Promise.resolve(media.token);
+  fetching ??= call<{ token: string; exp: number }>("/auth/media-token")
+    .then((m) => (media = m).token)
+    .finally(() => (fetching = null));
+  return fetching;
+}
+export function clearMediaToken() {
+  media = null;
+}
+
+/** `mt=…` for URLs the browser loads itself. */
+export const mediaQuery = () => `mt=${encodeURIComponent(media?.token ?? "")}`;
+export const guestQuery = mediaQuery;
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
@@ -89,7 +72,7 @@ export const send = (method: string, body: unknown): RequestInit => ({
 /** Absolute URL for a server path (cards, clips, audio). */
 export const abs = (path: string) => (path.startsWith("http") ? path : `${API}${path}`);
 
-/** Fetch a protected file (needs X-User) as an object URL. */
+/** Fetch a protected file as an object URL. */
 export async function fileUrl(path: string): Promise<string> {
   const res = await fetch(abs(path), { headers: await identityHeaders() });
   if (!res.ok) throw new ApiError(res.status === 403 ? "This opens when you reach its page." : "Couldn't load audio.", res.status);
@@ -153,7 +136,7 @@ export type ProfilePatch = Partial<Omit<Profile, "user_id" | "policy" | "streak_
   interests?: string[] | string;
 };
 
-export type Me = { user_id: string; auth: "firebase" | "header" | "local"; signed_in: boolean; firebase_enabled: boolean; name?: string };
+export type Me = { user_id: string; auth: "firebase" | "dev"; signed_in: boolean; firebase_enabled: boolean; name?: string };
 
 export type OnboardingSettings = Partial<{
   reading_language: string;
