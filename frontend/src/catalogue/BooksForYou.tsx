@@ -32,18 +32,21 @@ async function addBook(gid: number) {
   }
 }
 
-function BookCard({ b }: { b: CatalogueBook }) {
+/** Gutenberg's auto-generated covers (coloured shapes) are exactly 200×300; real scans vary. Use our own cover for those. */
+const generated = (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.naturalWidth === 200 && e.currentTarget.naturalHeight === 300;
+
+function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
   const nav = useNavigate();
   const st = useAdding(b.gutenberg_id);
   const [about, setAbout] = useState(false);
   const [noImage, setNoImage] = useState(false);
   const id = st?.id ?? b.book_id;
   return (
-    <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="flex w-44 shrink-0 snap-start flex-col">
+    <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} whileHover={{ y: -6 }} className="flex w-44 shrink-0 snap-start flex-col">
       <div className="relative h-64 overflow-hidden rounded-[6px] shadow-[0_18px_30px_-18px_rgba(0,0,0,0.9)]" onMouseEnter={() => setAbout(true)} onMouseLeave={() => setAbout(false)}>
         <button type="button" onClick={() => setAbout((v) => !v)} aria-expanded={about} aria-label={`About ${b.title}`} className="block h-full w-full">
           {b.cover && !noImage ? (
-            <img src={b.cover} alt="" loading="lazy" onError={() => setNoImage(true)} className="h-full w-full object-cover" />
+            <img src={b.cover} alt="" loading="lazy" onError={() => setNoImage(true)} onLoad={(e) => generated(e) && setNoImage(true)} className="h-full w-full object-cover" />
           ) : (
             <Cover title={b.title} author={b.author} className="h-full w-full text-left" />
           )}
@@ -61,7 +64,7 @@ function BookCard({ b }: { b: CatalogueBook }) {
       {b.category && <span className="readout mt-3 self-start rounded-full border border-maroon-3/40 px-2 py-0.5 text-[8.5px] text-maroon-3 uppercase">{CATEGORY_LABELS[b.category]}</span>}
       <h4 className="mt-2 line-clamp-2 font-serif text-[16px] leading-tight text-ivory" title={b.title}>{b.title}</h4>
       {b.author && <p className="truncate text-xs text-ivory-3">{b.author}</p>}
-      {b.why && <p className="mt-1.5 line-clamp-3 font-serif text-[13px] leading-snug text-ivory-2 italic">{b.why}</p>}
+      {why && b.why && <p className="mt-1.5 line-clamp-3 font-serif text-[13px] leading-snug text-ivory-2 italic">{b.why}</p>}
       <div className="mt-auto pt-3">
         {id ? (
           <button onClick={() => nav(`/read/${id}`)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-maroon px-3 py-1.5 text-sm text-ivory hover:bg-maroon-2">
@@ -79,10 +82,10 @@ function BookCard({ b }: { b: CatalogueBook }) {
   );
 }
 
-const Shelf = ({ books }: { books: CatalogueBook[] }) => (
+const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean }) => (
   <div className="-mx-1 flex snap-x gap-5 overflow-x-auto px-1 pt-1 pb-4">
     {books.map((b) => (
-      <BookCard key={b.gutenberg_id} b={b} />
+      <BookCard key={b.gutenberg_id} b={b} why={why} />
     ))}
   </div>
 );
@@ -198,25 +201,88 @@ function ReadersLikeYou() {
   );
 }
 
-/** FY3: books from the catalogue picked for this reader, a search over it, and readers with the same books. */
+function Featured({ books }: { books: CatalogueBook[] }) {
+  const nav = useNavigate();
+  const [i, setI] = useState(0);
+  const b = books[i % books.length];
+  const st = useAdding(b.gutenberg_id);
+  const [noImage, setNoImage] = useState(false);
+  const id = st?.id ?? b.book_id;
+  useEffect(() => setNoImage(false), [b.gutenberg_id]);
+  return (
+    <div className="relative mt-8 overflow-hidden rounded-3xl border border-line-2 bg-[radial-gradient(120%_120%_at_0%_0%,rgba(90,16,30,0.55),rgba(14,5,8,0.9)_60%)] p-8 sm:p-10">
+      <div aria-hidden className="pointer-events-none absolute -right-32 -bottom-40 h-96 w-96 rounded-full bg-maroon/20 blur-3xl" />
+      <AnimatePresence mode="wait">
+        <motion.div key={b.gutenberg_id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={spring} className="relative grid items-center gap-8 sm:grid-cols-[200px_1fr] sm:gap-12">
+          <motion.div initial={{ rotateY: -28, rotateZ: -2 }} animate={{ rotateY: -14, rotateZ: -2 }} whileHover={{ rotateY: 0, rotateZ: 0, y: -6 }} transition={spring} style={{ perspective: 900 }} className="mx-auto w-40 sm:w-full">
+            <div className="aspect-[2/3] overflow-hidden rounded-[6px] shadow-[0_40px_70px_-25px_rgba(0,0,0,1),0_0_50px_-20px_rgba(226,100,120,0.5)]">
+              {b.cover && !noImage ? <img src={b.cover} alt="" onError={() => setNoImage(true)} onLoad={(e) => generated(e) && setNoImage(true)} className="h-full w-full object-cover" /> : <Cover title={b.title} author={b.author} className="h-full w-full" />}
+            </div>
+          </motion.div>
+          <div className="min-w-0">
+            <p className="font-serif text-lg text-maroon-3 italic">{b.why}</p>
+            <h3 className="mt-2 font-serif text-4xl leading-tight text-ivory sm:text-5xl">{b.title}</h3>
+            {b.author && <p className="mt-1 font-serif text-xl text-ivory-3 italic">{b.author}</p>}
+            {b.category && <span className="readout mt-4 inline-block rounded-full border border-maroon-3/40 px-2.5 py-0.5 text-[9px] text-maroon-3 uppercase">{CATEGORY_LABELS[b.category]}</span>}
+            {b.description && <p className="mt-4 line-clamp-4 max-w-xl font-serif text-[17px] leading-relaxed text-ivory-2">{b.description}</p>}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {id ? (
+                <button onClick={() => nav(`/read/${id}`)} className="inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory hover:bg-maroon-2">
+                  Start reading <ArrowRight size={14} />
+                </button>
+              ) : (
+                <button onClick={() => void addBook(b.gutenberg_id)} disabled={st?.busy} className="inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory hover:bg-maroon-2 disabled:opacity-60">
+                  {st?.busy ? "Fetching the book…" : <><Plus size={14} /> Put it on my shelf</>}
+                </button>
+              )}
+              {books.length > 1 && (
+                <button onClick={() => setI(i + 1)} className="rounded-full px-4 py-2.5 text-sm text-ivory-3 hover:text-ivory">
+                  Something else →
+                </button>
+              )}
+            </div>
+            {st?.error && <p role="alert" className="mt-2 text-xs text-maroon-3">{st.error}</p>}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** FY3, in the Library: a featured pick, a search, rows grouped by why they were picked, and readers like you. */
 export function BooksForYou() {
   const [data, setData] = useState<{ books: CatalogueBook[]; personal: boolean; catalogue_size: number } | null>(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => {
     setErr("");
-    catalogueApi.recommend().then(setData).catch((e) => setErr(errorText(e, "Suggestions didn't load.")));
+    catalogueApi.recommend(24).then(setData).catch((e) => setErr(errorText(e, "Suggestions didn't load.")));
   }, []);
   useEffect(load, [load]);
+  // rows by reason: "Because you're reading Pride and Prejudice", "More from Lewis Carroll…"
+  const rows: [string, CatalogueBook[]][] = [];
+  for (const b of data?.books.slice(1) ?? []) {
+    const key = b.why.replace(/^More from [^,]+, who wrote /, "Because you read ").replace(/^Because you('re reading| finished| loved) /, "Because you read ");
+    const row = rows.find(([k]) => k === key);
+    if (row) row[1].push(b);
+    else rows.push([key, [b]]);
+  }
   return (
-    <section aria-labelledby="books-for-you" className="mt-10">
-      <h3 id="books-for-you" className="font-serif text-3xl text-ivory">Books for you</h3>
-      <p className="readout mt-1 text-[9px]">{data?.personal ? "FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE LEARN YOU"}</p>
+    <section aria-labelledby="books-for-you" className="mt-24">
+      <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE LEARN YOU"}</p>
+      <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Your next book</h2>
+      {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
+      {!data && !err && <div className="mt-8"><Ink label="Choosing books for you…" /></div>}
+      {data && data.books.length === 0 && <p className="mt-6 font-serif text-lg text-ivory-3 italic">The catalogue isn't downloaded yet.</p>}
+      {data && data.books.length > 0 && <Featured books={data.books.slice(0, 6)} />}
       <FindABook />
-      <div className="mt-6">
-        {err && <ErrorLine onRetry={load}>{err}</ErrorLine>}
-        {!data && !err && <Ink label="Choosing books for you…" />}
-        {data && (data.books.length ? <Shelf books={data.books} /> : <p className="font-serif text-lg text-ivory-3 italic">The catalogue isn't downloaded yet.</p>)}
-      </div>
+      {rows.map(([why, books]) => (
+        <div key={why} className="mt-10">
+          <h3 className="font-serif text-2xl text-ivory italic">{why}</h3>
+          <div className="mt-4">
+            <Shelf books={books} why={false} />
+          </div>
+        </div>
+      ))}
       <ReadersLikeYou />
     </section>
   );

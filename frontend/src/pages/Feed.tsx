@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, MailOpen, Mail, MessageCircle, Phone, Pin, Quote, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { BooksForYou } from "@/catalogue/BooksForYou";
 import { errorText, todayApi } from "@/lib/api";
 import { feedApi, type FeedItem } from "@/lib/api-feed";
 import { ago, type AnyFeedItem, type NewFeedItem } from "@/lib/api-foryou";
@@ -63,7 +62,7 @@ export function Feed() {
   const shown = tab === "friends" ? items?.filter((i) => i.kind === "friend_progress" || i.kind === "friend_line") : items;
 
   return (
-    <section className="mt-16">
+    <section className="mt-32">
       <div className="readout text-maroon-3">
         <Scramble text="FOR YOU · ONLY AS FAR AS YOU'VE READ" />
       </div>
@@ -78,29 +77,36 @@ export function Feed() {
           </button>
         ))}
       </div>
-      {tab === "all" && <BooksForYou />}
       {err && <div className="mt-6"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
       {!items && !err && <div className="mt-8"><Ink label="Gathering what happened…" /></div>}
       {shown && shown.length === 0 && (
         <p className="mt-8 font-serif text-xl text-ivory-3 italic">{tab === "friends" ? "Add a friend and what they read and keep arrives here." : "Read a few pages and your books start talking back here."}</p>
       )}
-      <div key={tab} className="mt-8 columns-1 gap-5 md:columns-2">
+      <div key={tab} className="relative mt-12">
+        <motion.div aria-hidden className="absolute top-0 bottom-0 left-[7.5rem] hidden w-px origin-top bg-gradient-to-b from-maroon-3/40 via-line to-transparent md:block" initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }} />
         {shown?.map((it, i) => (
-          <motion.article
+          <motion.div
             key={`${it.kind}:${it.id}`}
-            initial={{ opacity: 0, y: 30, rotateX: 12 }}
-            whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-            viewport={{ once: true, margin: "-30px" }}
-            transition={{ ...spring, delay: (i % 4) * 0.06 }}
+            initial={{ opacity: 0, x: 40, filter: "blur(8px)" }}
+            whileInView={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+            viewport={{ once: true, margin: "-40px" }}
+            transition={{ ...spring, delay: (i % 3) * 0.05 }}
+            className="relative mb-10 grid gap-3 md:grid-cols-[7.5rem_1fr] md:gap-8"
+          >
+            {/* the margin: which book, when; a dot on the thread */}
+            <div className="readout flex items-center gap-2 text-[9px] md:flex-col md:items-end md:gap-1 md:pt-5 md:text-right">
+              <span className="line-clamp-2 text-ivory-3">{(it.book_title ?? ("work" in it ? it.work?.title : undefined))?.toUpperCase()}</span>
+              <span>{ago(it.at)}</span>
+              <motion.span aria-hidden className="absolute top-6 left-[7.5rem] hidden h-2 w-2 -translate-x-1/2 rounded-full bg-maroon-3 shadow-[0_0_12px_rgba(226,100,120,0.9)] md:block" initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={{ once: true }} transition={{ ...spring, delay: 0.2 }} />
+            </div>
+          <motion.article
+            whileHover={{ y: -3 }}
+            transition={spring}
             className={cx(
-              "mb-5 break-inside-avoid rounded-2xl border p-5 backdrop-blur-xl",
-              it.kind === "character_post" ? "border-maroon-3/25 bg-[radial-gradient(120%_100%_at_0%_0%,rgba(90,16,30,0.45),rgba(14,5,8,0.85)_65%)]" : "border-line bg-room-2/70",
+              "rounded-2xl p-6 backdrop-blur-xl",
+              it.kind === "character_post" ? "border border-maroon-3/25 bg-[radial-gradient(120%_100%_at_0%_0%,rgba(90,16,30,0.45),rgba(14,5,8,0.85)_65%)]" : it.kind === "quote_of_day" ? "bg-transparent px-0" : "border border-line bg-room-2/50",
             )}
           >
-            <div className="readout mb-3 flex items-center justify-between text-[9px]">
-              <span className="truncate">{(it.book_title ?? ("work" in it ? it.work?.title : undefined))?.toUpperCase()}</span>
-              <span>{ago(it.at)}</span>
-            </div>
             {isSocial(it) ? (
               <SocialCard it={it} />
             ) : (it as { sealed?: boolean }).sealed ? (
@@ -125,6 +131,7 @@ export function Feed() {
               </div>
             )}
           </motion.article>
+          </motion.div>
         ))}
       </div>
       <AnimatePresence>{reels && <Reels onClose={() => setReels(false)} />}</AnimatePresence>

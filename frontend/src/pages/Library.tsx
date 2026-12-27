@@ -1,5 +1,6 @@
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { CategoryChip, type Genre } from "@/ui/Category";
+import { BooksForYou } from "@/catalogue/BooksForYou";
 import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -164,6 +165,9 @@ export function Library() {
           </motion.div>
         )}
       </AnimatePresence>
+      <div className="mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+        <BooksForYou />
+      </div>
     </div>
   );
 }
