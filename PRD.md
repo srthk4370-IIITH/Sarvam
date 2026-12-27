@@ -245,11 +245,11 @@ Bottom tabs on phone, side rail on desktop:
 - **Feel and texture of tryfarsight.space, our own UI** (rules and evidence: `ui-psychology.md`): deep near-black with vignette and fine grain, glass panels with hairline borders, tiny mono micro-labels and live-counting readouts, cinematic loading that narrates real steps with live counts, slow drifting dust motes, one glowing accent (vermilion), data colours only where there is data. No globe, space or copied layout.
 - **Sutra, the thread, only where it means something** ("sutra" means thread; palm-leaf manuscripts are leaves held by a cord), drawn as luminous vermilion filaments:
   - **Fore-edge** beside the text: read part lit, unread part dark (the spoiler wall made visible); hmm pins are tabs, sealed predictions knots, echo hooks a filament between two pages; an open question's filament runs into the dark and fades: the book answers it, never where.
-  - **Library spines with loose threads** (open questions, pins, sealed predictions); pull one to open the book at that question.
+  - **Library spines with loose threads** (generated colour spine with a strip of cover art when the book has one) (open questions, pins, sealed predictions); pull one to open the book at that question.
   - **Today's sitting line** (6.2).
   - **Knots** = sealed predictions, cracking open on reveal.
   - The Book Brain is glass edge panels with layer toggles (People, Places, Threads, Ideas), not a thread.
-- **Reading page:** two papers, one tap, auto by time of day: night ink and day paper (positive polarity reads better in normal light). ~66ch column, paginated, chrome fades while reading, no ambient motion beside the text, progress to the next breath mark.
+- **Reading page:** night ink always (Saarthak, 27 Dec); day paper stays one tap away and the choice is remembered. ~66ch column, paginated, chrome fades while reading, no ambient motion beside the text, progress to the next breath mark.
 - A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). Mood music is generated in the browser (Web Audio), off by default.
 - Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
 - Every prompt is small, at the margin or a breath mark, and dismissible.
@@ -302,7 +302,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | 2.18 | Fold / filter | P1 | R | Off by default; folded stubs always expandable to the full description | Autonomy |
 | 2.19 | Book journal | P1 | L | Voice notes (Dictate) → personal summary | IKEA, self-reference |
 | 2.20 | "Previously in <title>" on every return | P0 | L | Tell-me-first or recap, by choice | Retrieval |
-| 2.21 | Session wrap-up | P1 | L | 60-90 s skippable genre moment | Retrieval, peak-end |
+| 2.21 | Session wrap-up | P1 | L | 60-90 s skippable genre moment, only after sittings of 10+ min | Retrieval, peak-end |
 | 2.22 | Stop at a cliff / one more scene? | P1 | R | Choice at natural stops; suggests stopping after tension | Resumption urge |
 | 2.23 | Session heartbeat | P2 | R | Optional tension line of today's pages with the peak replayable | Peak-end |
 | 2.24 | Library brain | P1 | L | Optional notes linking to your other books and interests | Elaboration |
@@ -326,7 +326,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | T3 | Characters remember you | P1 | R | Recall your earlier chats | Relatedness |
 | T4 | Two-character hot seat | P2 | R | Same question, two voices disagree | Elaboration |
 | T5 | Reveal reactions | P1 | L | Fires only if you'd pegged them, at the reveal | Hypercorrection, peak-end |
-| T6 | Farewell card | P2 | L | When a character you talked to leaves: last line + your chats | Parasocial closure |
+| T6 | Farewell card (optional, off by default; parked for discussion) | P3 | L | When a character you talked to leaves: last line + your chats | Parasocial closure |
 | FS1 | Glossary + lore codex unlocks (fantasy) | P1 | R+L | Terms locked until the book explains them | Information gap |
 | FS2 | Places/factions map + journey line (fantasy) | P2 | R | Route draws itself as you read | Goal gradient |
 | FS3 | World rules notebook (fantasy) | P2 | L | Your rules; "did that break a rule you wrote?" | IKEA, prediction error |
@@ -343,7 +343,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | C6 | Word bank (classics) | P1 | L | Tapped words → spaced deck | Spacing |
 | K1 | Expressive narration, picture-word meanings, fun questions (children's) | P1 | R | As named | Transportation |
 | K2 | Your turn, storyteller (children's) | P2 | L | Child predicts aloud; sound shelf of recalled voices | Pretesting, retrieval |
-| K3 | Read-along stars (children's) | P2 | R+L | Words light up as the child reads correctly; no scores | Competence |
+| K3 | Read-along glow (children's) | P2 | R+L | Words light up as the child reads correctly; no stars, no scores. Word timing: estimated or exact (Saaras alignment), chosen in settings | Competence |
 | K4 | Sound-effect taps (children's) | P2 | R | Tap the cow to hear it | Delight |
 
 ### 7.4 Biography, memoir, history
@@ -361,7 +361,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | ID | Feature | Tier | Type | What it does | Principle |
 | --- | --- | --- | --- | --- | --- |
 | S1 | Takeaways, checklist, worked examples with your numbers, reflection questions | P1 | R | As named | Self-reference |
-| S2 | Research behind it | P2 | R | Supports / mixed / contradicts at key claims; source method is an open question (no invented citations) | Critical reading |
+| S2 | Research behind it | P2 | R | Supports / mixed / contradicts at key claims; from a curated source list per book (no invented citations; claims without a listed source say so) | Critical reading |
 | S3 | Try-it experiments + when-then chip | P1 | L | 1-day experiments; your own if-then plan quoted back in the nudge | Implementation intentions |
 | S4 | My rulebook → My edition | P1 | L | Your verdicts; a one-page edition in your words | IKEA, identity |
 
@@ -392,7 +392,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 ### 7.9 During reading
 | ID | Feature | Tier | Type | What it does | Principle |
 | --- | --- | --- | --- | --- | --- |
-| D1 | Hold-to-talk + magic word | P0 (hold) / P2 (magic word) | R | Commands ("who is this", "go back", "translate") and questions | Agency |
+| D1 | Hold-to-talk + magic word (magic word on/off in settings, foreground tab only) | P0 (hold) / P2 (magic word) | R | Commands ("who is this", "go back", "translate") and questions | Agency |
 | D2 | Inline moments | P0 | L | Envelopes, decision points, old words, at breath marks | Pretesting |
 | D3 | Guess-first fork | P1 | L | "Let me guess first" / "Just tell me" on why-questions | Pretesting, autonomy |
 | D4 | Dynamic moments | P1 | L | Reveal reactions, farewells, echo payoffs, seal cracks, pin chimes fire only when the reader's actions meet the story | Prediction-error reward |
@@ -571,8 +571,6 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 - **Product name.**
 - **Memory palace:** no form chosen (book palace map dropped).
 - **More fantasy depth** beyond shared fiction tools.
-- **Research behind self-help claims (S2):** source without invented citations (curated list vs general evidence statements).
-- **Magic word** feasibility in the browser.
 - **Atlas Vector Search vs another vector store** for embeddings.
 - **Bulbul emotion range** for the full cast and children's narration.
 - **Final submission requirements** (announced on Discord).
@@ -604,3 +602,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Scope: build every feature properly (all tiers) | Saarthak wants all ~110 features built deep, since Claude builds fast | Tiers now set build order only; pitch still shows the four pillars and lets genre features appear through traits |
 | 2026-12-27 | Saarthak | Look and feel: "Sutra, the thread" replaces "book as a world" | A globe or constellation copied tryfarsight.space's idea rather than growing from books | Thread metaphor from palm-leaf manuscripts: fore-edge strip, loose threads on spines, marginalia Brain, typesetting ingest, vermilion rubrication |
 | 2026-12-27 | Saarthak | Texture of tryfarsight.space with Sutra only where meaningful; new Today; UI psychology | Saarthak wants Farsight's feel and texture (not its UI); the thread was forced everywhere; the old Today page didn't make sense; UI needed its own evidence base | 6.3 rewritten; Today = "your next sitting" (time-boxed, composed session ending on a knot or cliff); `ui-psychology.md` added (aesthetic-usability, isolation effect, Hick, labor illusion, positive polarity, peak-end, implementation intentions) |
+| 2026-12-27 | Saarthak | Open questions settled: night ink always; wrap-up after 10+ min; farewell card optional; curated sources for S2; magic word with a settings toggle; read-along glow with timing choice; hybrid spines; Brain extras pre-built on import; Mongo + Neo4j before the demo | ~30 open questions waited in team/saarthak.md | Answers recorded here and in team/saarthak.md; team-level items moved to vote.md (non-binding) |
