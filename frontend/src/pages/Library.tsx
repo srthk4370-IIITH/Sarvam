@@ -9,6 +9,7 @@ import { useShell } from "@/shell/Shell";
 import { Cover } from "@/ui/Cover";
 import { Scramble, Ticks } from "@/ui/fx";
 import { AddBookSheet } from "@/features/reading";
+import { LibraryBrain } from "./LibraryBrain";
 import { Panel } from "@/ui/kit";
 import { ErrorLine, Ink, cx, softSpring, spring } from "@/ui/kit";
 
@@ -109,6 +110,8 @@ export function Library() {
       ) : (
         <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">The shelf is empty. Drop a book here, or take a classic below.</p>
       )}
+
+      {books && <LibraryBrain books={books} />}
 
       {extra.length > 0 && (
         <section className="mt-10">
