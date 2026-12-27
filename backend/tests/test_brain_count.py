@@ -48,3 +48,19 @@ def test_current_chapter_counts_up_to_the_line(tmp_path, monkeypatch, auth_heade
     res = TestClient(app, headers=auth_headers("fb_test")).get("/books/abc123/brain/count?position=20")
     assert res.status_code == 200
     assert {k: res.json()[k] for k in ("people", "places", "threads", "bonds")} == {"people": 1, "places": 0, "threads": 1, "bonds": 0}
+
+
+def test_open_chapter_people_and_places_stop_at_the_line(tmp_path, monkeypatch):
+    """The background build reads the open chapter whole; view() still cuts people and places at the line."""
+    monkeypatch.setattr(store, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(store, "backend", store.JsonBackend())
+    book = _book()
+    del book["brain"]
+    book["chapters"][0]["passages"][0]["sentences"][5] = "Cara walks to Delhi."
+    book["chapters"][0]["passages"][0]["sentences"][30] = "Dev waits."
+    store.save_book(book)
+    monkeypatch.setattr(sarvam, "chat_json", lambda *a, **k: {"people": [{"name": "Cara"}, {"name": "Dev"}], "places": [{"name": "Delhi"}]})
+    brain.build("abc123", 0)
+    v = brain.view("abc123", 20)
+    assert [p["name"] for p in v["people"]] == ["Cara"]
+    assert [p["name"] for p in v["places"]] == ["Delhi"]

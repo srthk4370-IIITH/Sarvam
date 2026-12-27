@@ -160,6 +160,7 @@ function DriftingShelf({ books }: { books: { id: string; title: string; author: 
 /** R19 and R16: what you carry from the book you're in, and the words due for review. */
 function Carrying({ bookId, position }: { bookId: string; position: number }) {
   useT();
+  const nav = useNavigate();
   const count = useBrainCount(bookId, position);
   const [words, setWords] = useState<MemoryItem[]>([]);
   const [shown, setShown] = useState(false);
@@ -186,7 +187,7 @@ function Carrying({ bookId, position }: { bookId: string; position: number }) {
         <div className="rounded-3xl border border-line bg-room-2/60 p-5">
           <span className="readout">{t("today.words", "WORDS TO REVIEW")} · {words.length}</span>
           {Review ? (
-            <Review bookId={bookId} book={null} position={position} chapter={0} page={0} language="en-IN" onJump={() => {}} onClose={() => {}} />
+            <Review bookId={bookId} book={null} position={position} chapter={0} page={0} language="en-IN" onJump={(p) => nav(`/read/${bookId}?at=${p}`)} onClose={() => {}} />
           ) : (
             <>
               <p className="mt-2 font-serif text-2xl text-ivory">{word.front}</p>
