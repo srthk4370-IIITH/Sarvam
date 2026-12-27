@@ -1,23 +1,24 @@
+import { lazy } from "react";
 import { BookHeart, BookOpenText, CalendarClock, CircleHelp, GraduationCap, Lightbulb, MessagesSquare, Mic2, Network, Scale, Shield, Smile, Sparkles, Sunrise, Theater, Users, Volume2, Waves } from "lucide-react";
 import type { FeatureDef } from "../types";
-import Anthology from "./Anthology";
-import ArgumentMap from "./ArgumentMap";
-import ConfusionPins from "./ConfusionPins";
-import DebateAuthor from "./DebateAuthor";
-import ExamMode from "./ExamMode";
-import Explainer from "./Explainer";
-import GuessNextStep from "./GuessNextStep";
+const Anthology = lazy(() => import("./Anthology"));
+const ArgumentMap = lazy(() => import("./ArgumentMap"));
+const ConfusionPins = lazy(() => import("./ConfusionPins"));
+const DebateAuthor = lazy(() => import("./DebateAuthor"));
+const ExamMode = lazy(() => import("./ExamMode"));
+const Explainer = lazy(() => import("./Explainer"));
+const GuessNextStep = lazy(() => import("./GuessNextStep"));
 import LineStudy, { ManyReadings } from "./LineStudy";
-import MindShift from "./MindShift";
-import MorningLine from "./MorningLine";
-import OtherVoice from "./OtherVoice";
-import PlayRoles from "./PlayRoles";
+const MindShift = lazy(() => import("./MindShift"));
+const MorningLine = lazy(() => import("./MorningLine"));
+const OtherVoice = lazy(() => import("./OtherVoice"));
+const PlayRoles = lazy(() => import("./PlayRoles"));
 import Recital from "./Recital";
-import ShakyMap from "./ShakyMap";
+const ShakyMap = lazy(() => import("./ShakyMap"));
 import Steelman from "./Steelman";
-import StudyPack from "./StudyPack";
-import TeachKid from "./TeachKid";
-import ThinkersTable from "./ThinkersTable";
+const StudyPack = lazy(() => import("./StudyPack"));
+const TeachKid = lazy(() => import("./TeachKid"));
+const ThinkersTable = lazy(() => import("./ThinkersTable"));
 
 const features: FeatureDef[] = [
   { id: "shaky_map", prd: "A6", title: "Shaky map", blurb: "See which ideas really stayed with you", surface: "brain", genres: ["academic"], keywords: ["concepts", "understand", "test myself"], icon: Waves, component: ShakyMap },

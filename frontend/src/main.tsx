@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router";
@@ -12,24 +12,26 @@ import "./index.css";
 import { a11y, applyAccessibility } from "./features/you/a11y";
 import { youApi } from "@/lib/api-you";
 import { Shell } from "@/shell/Shell";
-import { Today } from "@/pages/Today";
-import { Library } from "@/pages/Library";
-import { You } from "@/pages/You";
-import { ReaderPage } from "@/reader/ReaderPage";
-import { BrainPage } from "@/brain/BrainPage";
+// B6: each screen loads when it's opened, so the first page is quick
+const Today = lazy(() => import("@/pages/Today").then((m) => ({ default: m.Today })));
+const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.Library })));
+const You = lazy(() => import("@/pages/You").then((m) => ({ default: m.You })));
+const ReaderPage = lazy(() => import("@/reader/ReaderPage").then((m) => ({ default: m.ReaderPage })));
+const BrainPage = lazy(() => import("@/brain/BrainPage").then((m) => ({ default: m.BrainPage })));
+const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
 import { NoteProvider } from "@/ui/kit";
 
 const router = createBrowserRouter([
   {
     element: <Shell />,
     children: [
-      { path: "/", element: <Today /> },
-      { path: "/library", element: <Library /> },
-      { path: "/you", element: <You /> },
+      { path: "/", element: wait(<Today />) },
+      { path: "/library", element: wait(<Library />) },
+      { path: "/you", element: wait(<You />) },
     ],
   },
-  { path: "/read/:id", element: <ReaderPage /> },
-  { path: "/read/:id/brain", element: <BrainPage /> },
+  { path: "/read/:id", element: wait(<ReaderPage />) },
+  { path: "/read/:id/brain", element: wait(<BrainPage />) },
 ]);
 
 // remember the reader's mode (dark first)

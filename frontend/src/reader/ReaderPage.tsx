@@ -108,6 +108,10 @@ export function ReaderPage() {
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
+  // one panel on the right at a time: opening a tool closes the margin answer
+  useEffect(() => {
+    if (tool) setAskOpen(false);
+  }, [tool]);
   const [askSeed, setAskSeed] = useState<{ q: string; n: number } | null>(null);
   const [talk, setTalk] = useState<{ who: string | null } | null>(null);
   const [calling, setCalling] = useState<string | null>(null);

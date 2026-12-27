@@ -1,20 +1,21 @@
+import { lazy } from "react";
 import { createElement } from "react";
 import { Bell, Flame, Gift, HelpCircle, Image, Lightbulb, Mic, MicVocal, Moon, Settings, Sparkles, Sunrise, TrainFront } from "lucide-react";
 import type { FeatureDef, FeatureProps } from "../types";
 import "./a11y";
-import AnalogyCard from "./AnalogyCard";
-import CommutePack from "./CommutePack";
+const AnalogyCard = lazy(() => import("./AnalogyCard"));
+const CommutePack = lazy(() => import("./CommutePack"));
 import Constellation from "./Constellation";
 import { EndOfBookMoment } from "./EndOfBook";
-import GuessDuel from "./GuessDuel";
+const GuessDuel = lazy(() => import("./GuessDuel"));
 import { NudgeToggle } from "./NudgeToggle";
 import { Onboarding } from "./Onboarding";
 import Recommend from "./Recommend";
 import { SettingsSheet } from "./SettingsSheet";
 import { StreakPanel } from "./StreakChip";
-import TakeCard from "./TakeCard";
+const TakeCard = lazy(() => import("./TakeCard"));
 import { TodayPanel } from "./TodayCard";
-import VoiceNotes from "./VoiceNotes";
+const VoiceNotes = lazy(() => import("./VoiceNotes"));
 
 export { Onboarding, SettingsSheet, EndOfBookMoment };
 export { StreakChip } from "./StreakChip";
