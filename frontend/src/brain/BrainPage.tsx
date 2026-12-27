@@ -60,7 +60,7 @@ export function BrainPage() {
   // the Brain may still be reading when the page opens: draw again once it has more
   useEffect(() => {
     if (count) brainApi.view(id, position).then(setView).catch(() => {});
-  }, [id, position, count?.people, count?.places, count?.threads]);
+  }, [id, position, count?.people, count?.places, count?.threads, count?.working]);
   // genre sections: the tools that are reflective rather than in-the-moment (clues, codex, timeline, argument map...)
   const g = traits?.genre;
   const extra = forSurface("brain", [g?.primary, g?.secondary]).filter((d) => {

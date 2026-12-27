@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, Plus, Search, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -284,7 +285,7 @@ export function BooksForYou() {
       <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE LEARN YOU"}</p>
       <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Your next book</h2>
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
-      {!data && !err && <div className="mt-8"><Ink label="Choosing books for you…" /></div>}
+      {!data && !err && <div className="mt-8"><Loading /></div>}
       {data && data.books.length === 0 && <p className="mt-6 font-serif text-lg text-ivory-3 italic">The catalogue isn't downloaded yet.</p>}
       {data && data.books.length > 0 && <Featured books={data.books.slice(0, 6)} />}
       {rows.map(([why, books]) => (

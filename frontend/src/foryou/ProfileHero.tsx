@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { motion } from "motion/react";
 import { ArrowRight, AtSign, BookOpen, PenLine, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { forYouApi, loadError, nameOf, type SocialMe } from "@/lib/api-foryou";
 import { abs } from "@/lib/api-you";
 import { Cameo } from "@/reader/People";
 import { Count } from "@/ui/fx";
-import { Button, ErrorLine, Ink, softSpring } from "@/ui/kit";
+import { Button, ErrorLine, softSpring } from "@/ui/kit";
 
 /** Your public face: who readers see, what you're in the middle of. */
 export function ProfileHero() {
@@ -29,7 +30,7 @@ export function ProfileHero() {
   };
 
   if (err) return <ErrorLine onRetry={load}>{err}</ErrorLine>;
-  if (!me) return <Ink label="finding you…" />;
+  if (!me) return <Loading lines={2} />;
   const u = me.user;
   return (
     <motion.section

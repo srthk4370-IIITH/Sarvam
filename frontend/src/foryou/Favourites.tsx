@@ -1,9 +1,10 @@
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Favourite, FavKind } from "@/lib/api-foryou";
-import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { ErrorLine, cx, spring } from "@/ui/kit";
 import { FavouriteButton } from "./FavouriteButton";
 import { loadFavourites, useFavourites } from "./favStore";
 
@@ -50,7 +51,7 @@ export function Favourites() {
         ))}
       </div>
       {error && <div className="mt-6"><ErrorLine onRetry={() => void loadFavourites(true)}>{error}</ErrorLine></div>}
-      {!items && !error && <div className="mt-6"><Ink label="gathering what you kept…" /></div>}
+      {!items && !error && <div className="mt-6"><Loading /></div>}
       {items && !mine.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t.empty}</p>}
       <div key={tab} className="mt-6 space-y-8">
         {[...groups].map(([k, list]) => (

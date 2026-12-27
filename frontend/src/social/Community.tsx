@@ -1,9 +1,10 @@
+import { Loading } from "@/ui/Slow";
 import { motion } from "motion/react";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { forum, type WorkRow } from "@/lib/api-social";
-import { Button, Ink, cx, spring } from "@/ui/kit";
+import { Button, cx, spring } from "@/ui/kit";
 import { CommunityTabs, Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
 import { SpoilerButton } from "./Spoilers";
 
@@ -46,7 +47,7 @@ export default function CommunityPage() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a book" aria-label="Find a book" className={cx(inputCls, "pl-10")} />
       </label>
       <Oops error={works.error} onRetry={works.reload} />
-      {!works.data && !works.error && <Ink label="Lighting the rooms…" />}
+      {!works.data && !works.error && <Loading />}
       <Shelf title="Your books" rows={yours} />
       <Shelf title="Other rooms" rows={others} />
       {works.data && !yours.length && !others.length && <p className="font-serif text-xl text-ivory-3 italic">{asked ? "No room by that name yet." : "Open a book and its room appears here."}</p>}

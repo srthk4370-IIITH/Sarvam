@@ -1,3 +1,4 @@
+import { Loading } from "@/ui/Slow";
 import { Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -54,7 +55,7 @@ export default function ChatsPage() {
           ) : (
             <div className="space-y-1.5">
               <Oops error={data.error} onRetry={data.reload} />
-              {!data.data && !data.error && <Ink label="Opening your letters…" />}
+              {!data.data && !data.error && <Loading lines={3} />}
               {data.data?.invites?.map((c) => (
                 <div key={c.id} className="flex items-center gap-2 rounded-xl border border-maroon-3/40 bg-maroon/10 px-3 py-2.5">
                   <Link to={`/chats/${c.id}`} className="min-w-0 flex-1">

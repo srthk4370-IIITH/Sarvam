@@ -1,4 +1,5 @@
 /** A book's own page (PRD 7.15, FY4): the real cover, what the catalogue says of it, and spoiler-free reviews. */
+import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Pencil, Plus, ShieldCheck, Star, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -45,7 +46,7 @@ export function BookPage() {
       {error && <ErrorLine onRetry={() => setTries((n) => n + 1)}>{error}</ErrorLine>}
       {!book && !error && (
         <div className="grid min-h-[50vh] place-items-center">
-          <Ink label="Taking the book down…" />
+          <Loading className="w-full max-w-md" />
         </div>
       )}
       {book && <Loaded key={book.work_id} book={book} reload={() => setTries((n) => n + 1)} />}
@@ -189,7 +190,7 @@ function Loaded({ book, reload }: { book: BookPageData; reload: () => void }) {
         </div>
 
         {listError && <div className="mt-6"><ErrorLine onRetry={load}>{listError}</ErrorLine></div>}
-        {!list && !listError && <div className="mt-6"><Ink label="Gathering reviews…" /></div>}
+        {!list && !listError && <div className="mt-6"><Loading lines={3} /></div>}
         {list && !list.reviews.length && <p className="mt-8 font-serif text-xl text-ivory-3 italic">Nobody has written about this one yet. Yours can be the first.</p>}
         <div className="mt-6 space-y-4">
           <AnimatePresence initial={false}>
