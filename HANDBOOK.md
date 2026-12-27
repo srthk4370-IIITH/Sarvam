@@ -240,3 +240,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Stranger test: we failed "make it obvious" and "make it easy". The adopt-guest security hole. Features hidden or empty.
 - **Result:** Plan agreed; the merge builds (`tsc -b`, `pnpm build`) and the backend imports. Nothing from the plan is built yet.
 - **Next:** Six parallel agents build the plan; then merge, deploy to main everywhere, and rerun the stranger test. Sid asked to pause P0 on `sid/ui`. Saarthak enables Firebase email/password.
+
+## 2026-12-27 21:13 IST | Saarthak | First-run redesign built and merged; paused before last gap round and review
+- **Did:** Dynamic workflow built the FIRST_RUN_PLAN.md packages, verified, merged into `saarthak/ideas`, and closed two rounds of gaps. Paused during the round 3 gap check.
+- **Why:** PRD 6.0.
+- **Result:** Partly works. `tsc -b`, `pnpm build` and 113 backend tests pass on the merge. Not tried in a browser; no security review; not on `main`; live site unchanged.
+- **Next:** Gap round 3, security review, live sign-in test, back up and wipe guest data, run the author migration, merge to `main`, deploy with `DEMO_EMAILS`, rerun the stranger test.
