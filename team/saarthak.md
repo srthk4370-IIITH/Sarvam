@@ -10,6 +10,15 @@
 - 2026-12-26: Read the hackathon page, checked the Sarvam docs, compiled the team's raw ideas, and decided the first product questions with Claude (see "Decisions so far").
 
 ## Ideas
+- 2026-12-28 immersion pass (proposed, under discussion; not in PRD yet):
+  - Holes: moment captions pull eyes off the text; Talk leaves the page; listening has gaps, no sentence follow, no auto turn; BGM is one generic synth for every book; Ask feels like a chatbot sheet; Brain lives outside the book; moment wording repeats.
+  - BGM: Sarvam has no music model. Plan: sarvam-105b writes a score per scene (key, tempo, intensity per passage, a leitmotif per main character) played with real sampled instruments + CC0 ambience; silence at tense lines; Bulbul story speakers by genre (aditi_en_stories, rustom_en_suspense, shubh_en_audiobook).
+  - Voice agent: Saaras v4 realtime WS -> sarvam-105b tool calling (turn, go to, read, talk, seal, pin, Brain, translate, recap, library) -> Bulbul v4-flash streaming TTS; push-to-talk + magic word; live voice call with a character.
+  - Personalisation: taste vector from lingered passages, highlights, questions (Sarvam embeddings); "For you" feed of retrieval cards (character "posts" at your position, your highlight resurfacing, recall question, envelope countdown); recap as swipeable stories.
+  - Learning: teach-back to a character who wasn't there; recall-before-resume; cross-book interleaving in the feed.
+  - Book-driven animation: page engine marks story beats (letter, storm, music, door, carriage) -> small margin/horizon motion when that passage is reached; sky follows story time; live tension line.
+  - Far-fetched: a character calls you at nudge time; mirror moments (story meets something you told us); living covers that grow with your reading; characters remember how you treated them; night-mode narrator.
+  - Discovery ("Netflix of books, no books"): metadata-only catalog + trailers; build last.
 
 Pre-PRD. Nothing here is final until it moves into `PRD.md`.
 
