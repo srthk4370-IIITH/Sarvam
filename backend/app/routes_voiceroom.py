@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
@@ -30,7 +32,8 @@ def _run(fn, *args):
     except sarvam.SarvamError as e:
         if e.status == 422:
             raise HTTPException(422, "Sarvam couldn't use that recording. Try again somewhere quiet, one voice only.")
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+        logging.getLogger(__name__).warning("sarvam call failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 class PageRef(BaseModel):

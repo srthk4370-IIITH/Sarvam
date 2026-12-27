@@ -1,11 +1,12 @@
 import { motion } from "motion/react";
-import { Copy, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { errorText } from "@/lib/api";
 import { youApi, type Recommendation } from "@/lib/api-you";
 import type { FeatureProps } from "../types";
 import { Button, Empty, ErrorLine, Field, Ink, Kicker, Outside } from "../kit";
 import { target } from "./common";
+import { FromFriends, SendToFriends } from "./friends";
 
 function Hook({ rec }: { rec: Recommendation }) {
   return (
@@ -26,16 +27,13 @@ function Hook({ rec }: { rec: Recommendation }) {
   );
 }
 
-/** SH4: pass a book on with a hook and a sealed note; or open one a friend sent. */
+/** SH4: gift a sealed line with a hook question; or open one a friend sent. */
 export default function Recommend(props: FeatureProps) {
   const { bookId, position } = target(props.bookId, props.position);
-  const [to, setTo] = useState("");
   const [message, setMessage] = useState("");
   const [sealed, setSealed] = useState("");
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [got, setGot] = useState<Recommendation | null>(null);
   async function run(p: Promise<Recommendation>, set: (r: Recommendation) => void) {
@@ -49,33 +47,24 @@ export default function Recommend(props: FeatureProps) {
       setBusy(false);
     }
   }
-  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => setCopied("COPIED")).catch(() => setCopied("COULDN'T COPY"));
   return (
     <div className="space-y-4">
       {!bookId ? (
-        <Empty>Start a book, and you can pass it on with a question sealed inside.</Empty>
+        <Empty>Start a book, and you can gift a sealed line from it.</Empty>
       ) : !rec ? (
         <>
-          <Field value={to} onChange={setTo} placeholder="Their name" />
           <Field value={message} onChange={setMessage} multiline placeholder="Why they should read it" />
-          <Field value={sealed} onChange={setSealed} multiline placeholder="A note they can open later (optional)" />
-          <Button tone="wax" disabled={busy || !message.trim()} onClick={() => void run(youApi.recommend({ book_id: bookId, position, message: message.trim(), sealed_note: sealed.trim() || undefined, to_name: to.trim() || undefined }), setRec)}>Seal the recommendation</Button>
+          <Field value={sealed} onChange={setSealed} multiline placeholder="A line or note they open when they reach it (optional)" />
+          <Button tone="wax" disabled={busy || !message.trim()} onClick={() => void run(youApi.recommend({ book_id: bookId, position, message: message.trim(), sealed_note: sealed.trim() || undefined }), setRec)}>Seal the gift</Button>
         </>
       ) : (
         <>
           <Hook rec={rec} />
-          <div className="flex gap-2">
-            <Button tone="wax" onClick={() => { const text = rec.share_text ?? `${rec.title}: ${rec.hook} (${rec.code})`; if (navigator.share) void navigator.share({ text }).catch(() => {}); else void copy(text); }}>Share</Button>
-            <Button onClick={() => void copy(rec.code)}><Copy size={13} /> {copied || rec.code}</Button>
-          </div>
+          <SendToFriends kind="gift" code={rec.code} label="Give it to" />
         </>
       )}
       <div className="space-y-3 border-t border-line pt-4">
-        <Kicker>Got a code from a friend?</Kicker>
-        <div className="flex gap-2">
-          <div className="flex-1"><Field value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="code" /></div>
-          <Button disabled={busy || code.trim().length < 4} onClick={() => void run(youApi.recommendation(code.trim(), 0).then(async (r) => (r.book_id === bookId ? youApi.recommendation(r.code, position) : r)), setGot)}>Open</Button>
-        </div>
+        <FromFriends kind="gift" verb="A gift" onOpen={(x) => void run(youApi.recommendation(x.code, x.book_id === bookId ? position : 0), setGot)} />
         {got && (
           <div className="space-y-3">
             <Kicker>{`From ${got.from}`}</Kicker>

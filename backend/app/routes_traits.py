@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -23,7 +25,8 @@ def _run(fn, *args, **kwargs):
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam Prism is having trouble right now: {e}")
+        logging.getLogger(__name__).warning("sarvam call failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 @router.get("/books/{book_id}/genre")

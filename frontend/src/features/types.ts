@@ -52,4 +52,9 @@ export type FeatureDef = {
   /** lucide icon component */
   icon: ComponentType<{ size?: number; className?: string }>;
   component: ComponentType<FeatureProps>;
+  /** what the reader is doing with it; groups the tool list */
+  group?: "understand" | "play" | "remember" | "share";
+  kidsOnly?: boolean;
+  /** engine moment that brings this tool to the reader */
+  moment?: string;
 };

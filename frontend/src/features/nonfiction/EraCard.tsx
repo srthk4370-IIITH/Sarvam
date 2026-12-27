@@ -15,7 +15,9 @@ const FELT: { key: keyof Era["felt_like"]; label: string }[] = [
 
 export default function EraCard({ bookId, position, chapter, onJump }: FeatureProps) {
   const [ch, setCh] = useState(chapter);
-  useEffect(() => setCh(chapter), [chapter]);
+  useEffect(() => {
+    setCh(chapter);
+  }, [chapter]);
   const state = useLoad(() => nfApi.era(bookId, ch, position), [bookId, ch, position]);
   const step = "rounded-full border border-line-2 p-1 text-ivory-2 hover:text-ivory disabled:opacity-30";
   return (

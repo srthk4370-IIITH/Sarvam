@@ -10,20 +10,85 @@ import type { FeatureDef, FeatureProps, Genre, Surface } from "./types";
 type AreaModule = { features?: FeatureDef[] } & Record<string, unknown>;
 const modules = import.meta.glob<AreaModule>("./*/index.ts", { eager: true });
 
-export const FEATURES: FeatureDef[] = Object.values(modules).flatMap((m) => m.features ?? []);
+type Group = NonNullable<FeatureDef["group"]>;
+const GROUPS: Record<Exclude<Group, "understand">, string[]> = {
+  play: ["hot_seat", "forecasts", "clue_board", "suspects", "fair_play", "book_club", "guess_next_step", "storyteller", "sound_taps", "kids_corner", "read_along", "play_roles", "decision_points", "interview_at_age", "debate_author", "steelman", "teach_kid"],
+  remember: ["word_bank", "keep_word", "your_sitting", "formula_sheet", "exam_mode", "anthology", "morning_line", "book_journal", "takeaways", "my_rulebook", "sit_with_line", "shaky_map"],
+  share: ["guess_duel", "voice_notes", "recommend", "take_card"],
+};
+export const groupOf = (def: FeatureDef): Group =>
+  def.group ?? (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).find((g) => GROUPS[g].includes(def.id)) ?? "understand";
+
+export const FEATURES: FeatureDef[] = Object.values(modules)
+  .flatMap((m) => m.features ?? [])
+  .map((f) => ({ ...f, group: groupOf(f), kidsOnly: f.genres.length === 1 && f.genres[0] === "children" }));
 
 /** Named components areas export for hosts (moments, settings sheet, etc.). */
 export function named<P = FeatureProps>(name: string): ComponentType<P> | null {
-  for (const m of Object.values(modules)) if (typeof m[name] === "function") return m[name] as ComponentType<P>;
+  for (const m of Object.values(modules)) {
+    const v = m[name];
+    if (typeof v === "function" || (typeof v === "object" && v && "$$typeof" in v)) return v as ComponentType<P>;
+  }
   return null;
 }
 
 export const byId = (id: string) => FEATURES.find((f) => f.id === id) ?? null;
 
+const PEOPLE_TOOLS = new Set(["character_cards", "hot_seat", "forecasts"]);
+const NO_PEOPLE = new Set(["self_help", "academic", "ideas"]);
+
+/** Children see only children's tools while reading; books without characters get no people panels. */
+function fitsGenre(f: FeatureDef, primary: string | null | undefined): boolean {
+  if (primary === "children" && ["desk", "line", "brain"].includes(f.surface)) return f.genres.includes("children");
+  return !(primary && NO_PEOPLE.has(primary) && PEOPLE_TOOLS.has(f.id));
+}
+
+/** The traits reply (GET /books/{id}/traits), as far as the picks need it. */
+export type ChapterTraits = {
+  genre?: string | { primary?: string | null; subgenre?: string | null } | null;
+  active?: { feature: string; why?: string }[];
+};
+
+const LEADS: Record<string, [string, string][]> = {
+  romance_drama: [["hot_seat", "Ask two of them the same thing"], ["forecasts", "Sun or storm between these two?"], ["character_cards", "Keep track of who's who"]],
+  mystery_thriller: [["clue_board", "A mystery: pin what feels off"], ["suspects", "Who do you suspect?"], ["fair_play", "Were the clues there?"]],
+  fantasy_scifi: [["lore_codex", "This world has its own words"], ["world_rules", "Note the rules of this world"]],
+};
+const DEFAULTS: Record<string, [string, string][]> = {
+  fiction: [["character_cards", "The people so far"], ["book_club", "Talk over what you just read"], ["your_sitting", "See where to stop next"]],
+  children: [["kids_corner", "Have it read to you"], ["read_along", "Read it aloud together"], ["storyteller", "Say what happens next"]],
+  life_history: [["their_world", "When and where this is"], ["decision_points", "Choose before they do"], ["interview_at_age", "Talk to them on your page"]],
+  self_help: [["try_it", "Try it for one day"], ["takeaways", "Keep the ideas"], ["my_rulebook", "Make your own edition"]],
+  academic: [["formula_sheet", "Your study pack"], ["guess_next_step", "Predict the next step"], ["teach_kid", "Explain it simply"]],
+  ideas: [["debate_author", "Argue back"], ["steelman", "Meet the strongest case"], ["mind_shift_meter", "Where do you stand now?"]],
+  poetry_plays: [["sit_with_line", "Stay with one line"], ["play_roles", "A voice for every part"], ["recital", "Hear it read slowly"]],
+};
+
+/** At most three tools for this chapter, each with why. The subgenre leads. */
+export function deskPicks(traits: ChapterTraits | null, genre: string | null): { def: FeatureDef; why: string }[] {
+  const g = typeof traits?.genre === "object" ? traits.genre : null;
+  const primary = g?.primary ?? (typeof traits?.genre === "string" ? traits.genre : null) ?? genre;
+  const sub = g?.subgenre ?? (genre && genre in LEADS ? genre : null);
+  const wanted: [string, string][] = [
+    ...((primary !== "children" && sub && LEADS[sub]) || []),
+    ...(traits?.active ?? []).map((a): [string, string] => [a.feature, a.why ?? ""]),
+    ...(DEFAULTS[primary ?? ""] ?? DEFAULTS.fiction),
+  ];
+  const out: { def: FeatureDef; why: string }[] = [];
+  for (const [id, why] of wanted) {
+    const def = byId(id);
+    if (!def || def.surface === "line" || out.some((o) => o.def.id === id)) continue;
+    if (primary === "children" ? !def.genres.includes("children") : !fitsGenre(def, primary)) continue;
+    out.push({ def, why: why || def.blurb });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
 /** Features for a surface and a book's genre (primary, secondary), "any" always included. */
 export function forSurface(surface: Surface, genres: (string | null | undefined)[]): FeatureDef[] {
   const g = new Set<string>(["any", ...genres.filter(Boolean).map(String)]);
-  return FEATURES.filter((f) => f.surface === surface && f.genres.some((x: Genre) => g.has(x)));
+  return FEATURES.filter((f) => f.surface === surface && f.genres.some((x: Genre) => g.has(x)) && fitsGenre(f, genres[0]));
 }
 
 /** Rank features for a free-text query (command line / voice). */

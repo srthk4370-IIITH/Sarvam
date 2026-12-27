@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Literal
 
+import logging
+
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -33,7 +35,8 @@ def _run(fn, *args, **kwargs):
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out. Top up the account to continue.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+        logging.getLogger(__name__).warning("sarvam call failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 Pos = Field(ge=0)

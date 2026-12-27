@@ -167,10 +167,41 @@ General social history only: NEVER mention the novel's plot or characters' futur
 Reply JSON: {{"pairs": [{{"custom": str (as given), "then": str (1 sentence, how it worked then), "now": str (1 sentence, the {city} equivalent)}}]}}"""
 
 
+CUSTOMS_SYSTEM = """List the social customs, etiquette and unwritten rules this chapter takes for granted and a reader today may miss
+(who must call on a newcomer before others can be introduced, visits, marriage and money, dress, rank, meals, letters, manners).
+Only customs that this text itself shows. "evidence" must be copied word for word from the text, one sentence or less.
+Reply JSON: {"customs": [{"custom": str (short name), "evidence": str}]} at most 5; an empty list if there are none."""
+
+
+def _find_customs(c: dict, position: int) -> list[dict]:
+    """Customs shown in the chapter up to the reader's sentence, each tied to a quoted line."""
+    lines: list[tuple[int, str]] = []
+    for p in c["passages"]:
+        lines += [(p["start"] + i, s) for i, s in enumerate(p["sentences"]) if p["start"] + i <= position]
+    if not lines:
+        return []
+
+    def norm(s: str) -> str:
+        return " ".join(re.sub(r"[^\w ]", " ", s.lower()).split())
+
+    data = sarvam.chat_json(CUSTOMS_SYSTEM, " ".join(s for _, s in lines)[:14000], max_tokens=3000)
+    out = []
+    for x in data.get("customs") or []:
+        if not isinstance(x, dict) or not x.get("custom") or len(norm(str(x.get("evidence") or ""))) < 8:
+            continue
+        key = norm(str(x["evidence"]))[:60]
+        hit = next(((pos, s) for pos, s in lines if key in norm(s) or (len(norm(s)) > 20 and norm(s) in key)), None)
+        if hit:
+            out.append({"custom": str(x["custom"])[:80], "evidence": hit[1], "pos": hit[0], "chapter": c["index"]})
+    return out[:5]
+
+
 def then_vs_city(book_id: str, ch: int, position: int, city: str = "Bengaluru") -> dict:
     b = fc.book(book_id)
     city = re.sub(r"[^\w .'-]", "", city).strip()[:40] or "Bengaluru"
-    customs = [x for x in world.items(book_id, position, "customs") if x["chapter"] <= ch][-6:]
+    customs = _find_customs(fc.chapter(b, ch), position)
+    if not customs:
+        customs = [x for x in world.items(book_id, position, "customs") if x["chapter"] <= ch][-6:]
     if not customs:
         return {"city": city, "pairs": [], "label": OUTSIDE}
     data = sarvam.chat_json(CITY_SYSTEM.format(city=city), f"Book: {b['title']}\nCustoms:\n" + "\n".join(f"- {x['custom']}" for x in customs),

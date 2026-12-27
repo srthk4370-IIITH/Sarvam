@@ -172,6 +172,33 @@ FEATURES: list[dict] = [
     {"feature": "way_i_heard_it", "prd": "EP2", "block": "moment", "tier": 1, "label": "The way I heard it", "needs": [{"traits": ["epic_or_myth"]}], "why": ["A story you may already know → say how you heard it, then compare"]},
 ]
 
+FEATURES += [
+    {"feature": "hot_seat", "prd": "T4", "block": "converse", "tier": 0, "label": "Hot seat",
+     "needs": [{"sub": ["romance_drama"]}], "why": ["A romance → put two of them in the hot seat"]},
+    {"feature": "forecasts", "prd": "RD2", "block": "moment", "tier": 0, "label": "Relationship weather",
+     "needs": [{"sub": ["romance_drama"]}], "why": ["A romance → sun or storm between these two?"]},
+    {"feature": "character_cards", "prd": "2.16", "block": "reminder", "tier": 0, "label": "People you've met",
+     "needs": [{"sub": ["romance_drama"]}], "why": ["A romance → keep track of who's who"]},
+]
+
+# The subgenre decides which tools lead; children see only theirs; no people panels in books without characters.
+SUB_LEADS = {"romance_drama": ["hot_seat", "forecasts", "character_cards"],
+             "mystery_thriller": ["clue_board", "predict_twist"]}
+KIDS_TOOLS = {"kids_corner", "read_along", "storyteller", "full_cast", "soundscape"}
+PEOPLE_TOOLS = {"who_is_this", "character_cards", "hot_seat", "forecasts", "talk_to_character", "relationship_map",
+                "first_impressions", "threads_board"}
+NO_PEOPLE = {"self_help", "academic", "ideas", "poetry_plays"}
+
+
+def fits_book(feature: str, genre: dict, traits_on: set[str]) -> bool:
+    primary = genre.get("primary")
+    if primary == "children":
+        return feature in KIDS_TOOLS
+    if primary in NO_PEOPLE and feature in PEOPLE_TOOLS:
+        return primary == "poetry_plays" and "dialogue_heavy" in traits_on  # a play has people
+    return True
+
+
 _locks: dict[str, threading.Lock] = {}
 
 
@@ -385,6 +412,8 @@ def active_blocks(book_id: str, chapter: int) -> dict:
         prof = None
     matched = []
     for order, f in enumerate(FEATURES):
+        if not fits_book(f["feature"], genre, on):
+            continue
         for i, alt in enumerate(f["needs"]):
             if _matches(alt, genre, on):
                 chapter_driven = "traits" in alt  # chapter traits add extras on top of book defaults
@@ -412,8 +441,10 @@ def active_blocks(book_id: str, chapter: int) -> dict:
     defaults = [m for m in matched if m["source"] == "book"]
     take = min(len(extras), MAX_ACTIVE - 1) if defaults else min(len(extras), MAX_ACTIVE)
     active = extras[:take] + defaults[: MAX_ACTIVE - take]
-    rest = [m for m in matched if m not in active]
     active.sort(key=lambda m: -m["interest"])  # stable: the reader's lenses lead, the rest keep their order
+    leads = [m for name in SUB_LEADS.get(genre.get("subgenre") or "", []) for m in matched if m["feature"] == name]
+    active = (leads + [m for m in active if m not in leads])[:MAX_ACTIVE]
+    rest = [m for m in matched if m not in active]
     return {
         "book_id": book_id,
         "chapter": chapter,

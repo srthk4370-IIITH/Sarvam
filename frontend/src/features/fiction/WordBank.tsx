@@ -6,15 +6,20 @@ import { fictionApi } from "@/lib/api-fiction";
 import { Count, Ticks } from "@/ui/fx";
 import { Block, Button, Empty, ErrorLine, Kicker, Loaded, spring, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
+import { readingLanguage, target } from "../you/common";
 
 /** C6: kept words come back on a spaced deck (recall, then flip). No scores. */
-export default function WordBank({ bookId, onJump, language, selection }: FeatureProps) {
+export default function WordBank(props: Partial<FeatureProps>) {
+  // Today mounts this with no book: fall back to the one read last
+  const { bookId } = target(props.bookId ?? "", 0);
+  const { language = readingLanguage(), selection, onJump } = props;
   const state = useLoad(() => fictionApi.words(bookId), [bookId]);
   const [flipped, setFlipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [now] = useState(() => Date.now() / 1000);
 
+  if (!bookId) return <Empty>Start a book and the words you keep come back here.</Empty>;
   return (
     <div className="space-y-4">
     {selection && <NewWord bookId={bookId} word={selection.text} position={selection.position} language={language} onKept={state.reload} />}
@@ -59,7 +64,7 @@ export default function WordBank({ bookId, onJump, language, selection }: Featur
             }
           >
             {err && <ErrorLine>{err}</ErrorLine>}
-            {!d.total && <Empty>Select an old word while reading and keep it. It comes back here when it's time.</Empty>}
+            {!d.total && <Empty>No words yet. While reading, hold a line, choose "Keep this word" and tap the word. It comes back here when it's time.</Empty>}
             {d.total > 0 && !card && <Empty>Nothing to recall today. Your words come back when they're due.</Empty>}
             {card && (
               <div className="space-y-3" style={{ perspective: 900 }}>
@@ -95,7 +100,7 @@ export default function WordBank({ bookId, onJump, language, selection }: Featur
                     <Button tone="wax" disabled={busy} onClick={() => void grade(true)}>
                       <Check size={13} /> I remembered
                     </Button>
-                    <button onClick={() => onJump(card.source_position)} className="readout hover:text-ivory">GO THERE</button>
+                    <button onClick={() => (onJump ? onJump(card.source_position) : window.location.assign(`/read/${bookId}`))} className="readout hover:text-ivory">GO THERE</button>
                     <button aria-label="Remove word" onClick={() => void remove(card.id)} className="ml-auto text-ivory-3 hover:text-ivory">
                       <Trash2 size={13} />
                     </button>
@@ -112,7 +117,7 @@ export default function WordBank({ bookId, onJump, language, selection }: Featur
 }
 
 /** The word the page just offered: what it means in this sentence, and one tap to keep it. */
-function NewWord({ bookId, word, position, language, onKept }: { bookId: string; word: string; position: number; language: string; onKept: () => void }) {
+export function NewWord({ bookId, word, position, language, onKept }: { bookId: string; word: string; position: number; language: string; onKept: () => void }) {
   const state = useLoad(() => fictionApi.word(bookId, word, position, language), [bookId, word, position, language]);
   const [kept, setKept] = useState(false);
   const [err, setErr] = useState("");

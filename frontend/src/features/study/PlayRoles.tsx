@@ -71,6 +71,18 @@ export default function PlayRoles({ bookId, position, chapter, page, language }:
             <Empty>No speaking roles in this part yet. They appear when the scene has speakers.</Empty>
           ) : (
             <div className="space-y-3">
+              <Kicker>The people in this scene</Kicker>
+              <ul className="grid grid-cols-2 gap-2">
+                {r.roles.map((x) => (
+                  <li key={x.name} className="flex items-center gap-2 rounded-xl border border-line-2 p-2">
+                    <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon/20 font-serif text-ivory">{x.name.charAt(0)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-serif text-ivory">{x.name}</span>
+                      <span className="readout text-[9px]">{x.lines} LINES</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
               <Kicker>Read one role yourself (optional)</Kicker>
               <div className="flex flex-wrap gap-1.5">
                 {[null, ...r.roles.slice(0, 6)].map((x) => {
@@ -97,7 +109,7 @@ export default function PlayRoles({ bookId, position, chapter, page, language }:
             <li key={l.position} ref={i === at ? cur : undefined}>
               <Arrive i={i} className={cx("rounded-lg border px-3 py-2 transition-colors", l.mine ? "border-maroon-3/40" : "border-transparent", i === at && (l.mine ? "bg-maroon/15" : "bg-white/[0.07]"))}>
                 {l.role && <div className={cx("readout", l.mine && "text-maroon-3")}>{l.role}{l.mine ? " · you" : ""}</div>}
-                <p className={cx("font-serif text-[16px]", l.stage ? "text-ivory-3 italic" : "text-ivory")}>{l.text}</p>
+                <p className={cx("whitespace-pre-line font-serif text-[16px]", l.stage ? "text-ivory-3 italic" : "text-ivory")}>{l.text}</p>
                 {i === at && l.mine && (
                   <Button tone="wax" className="mt-2" onClick={() => resume.current?.()}>
                     <MicIcon size={13} /> Read it aloud, then tap: done

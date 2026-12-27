@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Quote, Volume2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { errorText } from "@/lib/api";
 import { VoiceQueue } from "@/lib/sound";
 import { sentence } from "@/reader/Moments";
@@ -27,8 +27,16 @@ export function Kicker({ children, tone, decode }: { children: string; tone?: "a
   );
 }
 
+/** Set by the tool sheet to its own title, so a tool inside it never stacks a second heading. */
+export const PanelTitle = createContext("");
+
 /** A titled block inside a feature. */
 export function Block({ kicker, title, aside, children, className }: { kicker?: string; title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+  const panel = useContext(PanelTitle);
+  if (panel) {
+    kicker = undefined;
+    if (typeof title === "string" && title.toLowerCase() === panel.toLowerCase()) title = undefined;
+  }
   return (
     <section className={cx("space-y-3", className)}>
       {(kicker || title || aside) && (
@@ -71,7 +79,7 @@ export function Card({ children, tone, onClick, i = 0, className }: { children: 
 export function BookQuote({ text, position, onJump, label }: { text: string; position?: number | null; onJump?: (p: number) => void; label?: string }) {
   return (
     <figure className="border-l border-ivory-3/30 pl-3">
-      <blockquote className="font-serif text-[15px] leading-relaxed text-ivory-2 italic">“{text}”</blockquote>
+      <blockquote className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ivory-2 italic">“{text}”</blockquote>
       {(label || (position != null && onJump)) && (
         <figcaption className="readout mt-1 flex items-center gap-2 text-[10px]">
           <Quote size={10} />
@@ -158,7 +166,13 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 
 /** Standard loading / error wrapper around useLoad results. */
 export function Loaded<T>({ state, label, children }: { state: { data: T | null; error: string; loading: boolean; reload: () => void }; label?: string; children: (d: T) => ReactNode }) {
-  if (state.loading && !state.data) return <Ink label={label ?? "reading only up to your page…"} />;
+  if (state.loading && !state.data) return (
+    <div className="space-y-2" role="status">
+      <Ink label={label ?? "reading only up to your page…"} />
+      {[100, 85, 70].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/[0.06]" style={{ width: `${w}%` }} />)}
+      {/* MOUNT: <StillThinking pending /> */}
+    </div>
+  );
   if (state.error) return <ErrorLine onRetry={state.reload}>{state.error}</ErrorLine>;
   if (!state.data) return null;
   return <>{children(state.data)}</>;

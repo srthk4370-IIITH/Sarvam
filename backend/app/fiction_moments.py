@@ -236,6 +236,7 @@ def threads_board(book_id: str, position: int) -> dict:
 # ---------- F11: AI book club ----------
 
 CLUB_VOICES = {"fan": "female", "critic": "male", "theorist": "female"}
+THEORIST_FALLBACK = {"en-IN": "I won't guess past what we've read. What do you bet happens next?"}
 
 CLUB_SYSTEM = """You write a short book-club conversation about the part of "{title}" the reader just finished ({chapter_title}).
 Three members: "fan" (loves it, notices feelings and great lines), "critic" (questions choices, style, characters' behaviour, fair but sharp),
@@ -265,6 +266,7 @@ def book_club(book_id: str, ch: int, position: int, language: str = "en-IN", rea
     excerpts = [text, "Earlier events: " + " ".join(events)]
     data: dict = {}
     turns: list[dict] = []
+    safe: list[dict] = []  # a good talk that only lacked the theorist
     for attempt in range(2):
         data = sarvam.chat_json(system, user, max_tokens=6000, cache=not reader_says and attempt == 0)
         turns = [t for t in (data.get("turns") or []) if isinstance(t, dict) and t.get("who") in CLUB_VOICES and t.get("text")]
@@ -277,10 +279,18 @@ def book_club(book_id: str, ch: int, position: int, language: str = "en-IN", rea
             if not grounded:
                 turns = [t for t in turns if t["who"] != "theorist"]
         if not fc.leaks(excerpts, " ".join(t["text"] for t in turns if t["who"] != "theorist"), b["title"]):
-            break
+            if attempt == 1 or any(t["who"] == "theorist" for t in turns):
+                break
+            safe = turns
+            system += "\nThe theorist MUST speak at least once, guessing only from details quoted above."
+            continue
         turns = []
+    turns = turns or safe
     if not turns:
         raise sarvam.SarvamError("The club kept straying past your page; try again in a moment.")
+    if not any(t["who"] == "theorist" for t in turns):  # all three always speak
+        turns.append({"who": "theorist", "text": THEORIST_FALLBACK.get(language) or
+                      sarvam.translate(THEORIST_FALLBACK["en-IN"], language)})
     pools = fc.pool_voices(language, ("stories", "conversation", "narration"))
     voices = {}
     used: set[str] = set()

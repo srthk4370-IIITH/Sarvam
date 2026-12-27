@@ -20,7 +20,9 @@ export default function Interview({ bookId, position, language, onJump }: Featur
   const end = useRef<HTMLDivElement>(null);
   const queue = useRef(new VoiceQueue());
   useEffect(() => () => queue.current.stop(), []);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [history.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [history.length]);
 
   const ask = async (text: string) => {
     const t = text.trim().slice(0, 1000);

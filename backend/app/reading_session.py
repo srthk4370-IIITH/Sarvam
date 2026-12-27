@@ -277,6 +277,8 @@ def heartbeat(book_id: str, from_position: int | None = None, to_position: int |
     b = rd.book(book_id)
     if from_position is None or to_position is None:
         rng = todays_range(book_id)
+        if not rng and to_position is not None:  # no sitting logged yet: the open chapter, up to the reader's line
+            rng = (b["chapters"][rd.locate(b, to_position)["chapter"]]["start"], to_position)
         if not rng:
             return {"points": [], "peak": None, "message": "No reading logged today yet."}
         from_position, to_position = rng

@@ -5,12 +5,14 @@ import { errorText } from "@/lib/api";
 import { fictionApi, type NarrationClip } from "@/lib/api-fiction";
 import { Block, Button, Card, ErrorLine, Ink, Kicker, Loaded, spring, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
+import ReadAlong from "./ReadAlong";
 import { Speaking, useVoice } from "./shared";
 
 const FACE = { wonder: "🤔", feel: "💛", spot: "🔍" } as const;
 
 /** K1: expressive read-to-me, picture words and fun questions. Nothing is graded. */
-export default function KidsNarration({ bookId, chapter, page, language }: FeatureProps) {
+export default function KidsNarration(props: FeatureProps) {
+  const { bookId, chapter, page, language } = props;
   const extras = useLoad(() => fictionApi.kidsPage(bookId, chapter, page, language), [bookId, chapter, page, language]);
   const [clips, setClips] = useState<NarrationClip[]>([]);
   const [busy, setBusy] = useState(false);
@@ -75,6 +77,8 @@ export default function KidsNarration({ bookId, chapter, page, language }: Featu
           </div>
         )}
       </Loaded>
+      <Kicker>read along</Kicker>
+      <ReadAlong {...props} />
     </Block>
   );
 }

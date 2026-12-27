@@ -1,67 +1,31 @@
 import { motion } from "motion/react";
 import { CloudDownload, WifiOff } from "lucide-react";
 import { useState } from "react";
-import { ApiError, errorText } from "@/lib/api";
-import { abs, identityHeaders, youApi, type CommutePack as Pack } from "@/lib/api-you";
+import { local } from "@/lib/local";
 import type { FeatureProps } from "../types";
 import { Button, Empty, ErrorLine, Kicker, cx } from "../kit";
-import { readingLanguage, target } from "./common";
-import { swReady } from "./sw";
+import { Select, readingLanguage, target, useBooks } from "./common";
+import { useOfflinePack } from "./offline";
 
-/** G8: the next sitting's pages and narration, saved for the metro. */
+/** G8 "Offline tonight": the next stretch's pages and narration, saved for where the signal drops. */
 export default function CommutePack(props: FeatureProps) {
-  const { bookId, position } = target(props.bookId, props.position);
-  const [pack, setPack] = useState<Pack | null>(null);
-  const [done, setDone] = useState(0);
-  const [state, setState] = useState<"idle" | "saving" | "ready">("idle");
-  const [error, setError] = useState("");
-
-  async function download() {
-    setError("");
-    setState("saving");
-    setDone(0);
-    try {
-      const p = await youApi.commute(bookId, position, props.language || readingLanguage());
-      setPack(p);
-      const urls = p.urls.map(abs);
-      await swReady();
-      const headers = Object.fromEntries(await identityHeaders()); // the worker fetches, so it needs the sign-in
-      const worker = navigator.serviceWorker?.controller;
-      if (worker) {
-        await new Promise<void>((resolve, reject) => {
-          const ch = new MessageChannel();
-          ch.port1.onmessage = (e: MessageEvent<{ done?: number; finished?: boolean; error?: string }>) => {
-            if (e.data.error) reject(new Error(e.data.error));
-            if (typeof e.data.done === "number") setDone(e.data.done);
-            if (e.data.finished) resolve();
-          };
-          worker.postMessage({ type: "cache-pack", cache: p.cache_name, urls, headers }, [ch.port2]);
-        });
-      } else {
-        const cache = await caches.open(p.cache_name);
-        for (let i = 0; i < urls.length; i++) {
-          const res = await fetch(urls[i]); // signed by lib/api; cache.add would not be
-          if (!res.ok) throw new ApiError("Couldn't download the pack.", res.status);
-          await cache.put(urls[i], res);
-          setDone(i + 1);
-        }
-      }
-      setState("ready");
-    } catch (e) {
-      setError(errorText(e, "Couldn't download the pack."));
-      setState("idle");
-    }
-  }
+  const current = target(props.bookId, props.position);
+  const books = useBooks();
+  const [picked, setPicked] = useState("");
+  const bookId = picked || current.bookId;
+  const position = bookId === current.bookId ? current.position : (local.spot(bookId)?.position ?? 0);
+  const { pack, done, state, error, download } = useOfflinePack(bookId, position, props.language || readingLanguage());
 
   if (!bookId) return <Empty>Start a book and its next stretch can travel with you.</Empty>;
   const total = pack?.urls.length ?? 0;
   return (
     <div className="space-y-4">
+      {books.length > 1 && <Select label="Book" value={bookId} onChange={setPicked} options={books.map((b) => ({ id: b.id, label: b.title }))} />}
       <p className="font-serif text-lg text-ivory-2">The next stretch, up to the end of the chapter, with the narrator's voice. For where the signal drops.</p>
       {state !== "ready" && (
         <Button tone="wax" disabled={state === "saving"} onClick={() => void download()}>
           <CloudDownload size={14} />
-          {state !== "saving" ? "Pack it" : pack ? `Saving ${done} of ${total}` : "Recording the voice…"}
+          {state !== "saving" ? `Save ${books.find((b) => b.id === bookId)?.title ?? "it"} for tonight` : pack ? `Saving ${done} of ${total}` : "Starting: recording the voice…"}
         </Button>
       )}
       {state === "saving" && (

@@ -3,8 +3,10 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app import score as score_mod
+from app import you_social
 
 router = APIRouter()
+router.include_router(you_social.router)  # share with friends, inbox
 
 
 @router.get("/books/{book_id}/score")

@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { errorText } from "@/lib/api";
 import { fileUrl, playClips, youApi, type Circle, type VoiceNote } from "@/lib/api-you";
 import type { FeatureProps } from "../types";
-import { Button, Card, Empty, ErrorLine, Field, Ink, Kicker, useLoad } from "../kit";
+import { Card, Empty, ErrorLine, Ink, Kicker, useLoad } from "../kit";
 import { Recorder } from "./common";
+import { FromFriends, SendToFriends } from "./friends";
 
 const key = (bookId: string) => `bb:circle:${bookId}`;
 function saved(bookId: string) {
@@ -69,7 +70,6 @@ function Note({ n, circle, position, language, i }: { n: VoiceNote; circle: stri
 /** SH3: a spoken note left at this page; friends hear it only when they get here. */
 export default function VoiceNotes({ bookId, position, language }: FeatureProps) {
   const [circle, setCircle] = useState(() => saved(bookId));
-  const [join, setJoin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const state = useLoad<Circle | null>(() => (circle ? youApi.notes(circle, position, language) : Promise.resolve(null)), [circle, position, language]);
@@ -101,18 +101,13 @@ export default function VoiceNotes({ bookId, position, language }: FeatureProps)
         <Recorder label="Record a note" busy={busy} onError={setError} onBlob={(b) => void record(b)} />
         {busy ? <Ink label="leaving it in the margin…" /> : <span className="text-sm text-ivory-3">Tap, speak, tap again.</span>}
       </div>
-      {circle && <p className="readout">YOUR CIRCLE CODE · <span className="text-maroon-3 select-all">{circle}</span></p>}
+      {circle && <SendToFriends kind="circle" code={circle} label="Who hears them" />}
       {circle && state.loading && !data && <Ink />}
       {circle && state.error && <ErrorLine onRetry={state.reload}>{state.error}</ErrorLine>}
       {data?.unlocked.map((n, i) => <Note key={n.id} n={n} i={i} circle={data.circle} position={position} language={language} />)}
       {data && data.unlocked.length === 0 && <Empty>No notes up to your page yet.</Empty>}
       {!!data?.waiting_ahead && <p className="flex items-center gap-2 text-sm text-ivory-3"><Lock size={12} /> {data.waiting_ahead} waiting further on.</p>}
-      {!circle && (
-        <div className="flex gap-2">
-          <div className="flex-1"><Field value={join} onChange={(v) => setJoin(v.toUpperCase())} placeholder="a friend's circle code" /></div>
-          <Button disabled={join.trim().length < 4} onClick={() => remember(join.trim())}>Join</Button>
-        </div>
-      )}
+      <FromFriends kind="circle" bookId={bookId} verb="Voice notes" onOpen={(x) => remember(x.code)} />
       {error && <ErrorLine>{error}</ErrorLine>}
     </div>
   );
