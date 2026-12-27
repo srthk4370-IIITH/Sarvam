@@ -55,7 +55,7 @@ export function OpeningMoment({ bookId, book, position, onClose }: FeatureProps)
             {o.silhouettes.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {o.silhouettes.filter((s, i, all) => !s.lit || all.findIndex((x) => x.lit && x.name === s.name) === i).map((s, i) => (
-                  <motion.div key={s.index} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.15 + i * 0.18 }} className={cx("relative flex min-h-40 flex-col justify-end overflow-hidden rounded-xl border p-2.5", s.lit ? "border-ivory-3/40 bg-white/[0.04]" : "border-line bg-black/40")}>
+                  <motion.div key={s.index} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.15 + i * 0.18 }} className={cx("relative flex min-h-40 flex-col justify-end overflow-hidden rounded-xl border p-2.5", s.lit ? "border-ivory-3/40 bg-white/[0.04]" : "border-line bg-black/40 [[data-mode=light]_.bg-leaf_&]:bg-black/[0.04]")}>
                     <motion.div aria-hidden className={cx("absolute inset-x-5 top-4 flex flex-col items-center", !s.lit && "blur-[3px]")} animate={s.lit ? { opacity: 0.7 } : { opacity: [0.18, 0.34, 0.18] }} transition={s.lit ? undefined : { duration: 4, repeat: Infinity, delay: i }}>
                       <span className="h-7 w-7 rounded-full bg-ivory/50" />
                       <span className="mt-1 h-10 w-12 rounded-t-full bg-ivory/40" />

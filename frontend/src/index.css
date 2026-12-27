@@ -37,6 +37,30 @@
   --leaf: var(--paper);
   --line: rgba(255, 240, 232, 0.12);
   --line-2: rgba(255, 240, 232, 0.22);
+  --ivory-3: #b3a29b;         /* 4.9:1 or better on the maroon room */
+  --maroon-3: #f08e9e;        /* 5.2:1 or better */
+}
+
+/* light mode: the page is white paper, so text tokens on it turn to ink */
+[data-mode="light"] .bg-leaf {
+  --ivory: var(--ink);
+  --ivory-2: #5a4743;
+  --ivory-3: #665350;
+  --maroon-3: var(--maroon);
+  --line: rgba(43, 29, 28, 0.14);
+  --line-2: rgba(43, 29, 28, 0.26);
+}
+/* dark surfaces sitting on the paper keep the light-on-dark tokens */
+@layer base {
+  [data-mode="light"] .bg-leaf :is(.bg-maroon, .bg-maroon-2, .bg-wax, .bg-room, .bg-room-2, .bg-room-3, [class*="bg-room-2/"], [class*="bg-room-3/"], [class*="bg-[rgba("], [class*="bg-[radial-gradient"]) {
+    --ivory: #f2ebe3;
+    --ivory-2: #bfb2aa;
+    --ivory-3: #b3a29b;
+    --maroon-3: #f08e9e;
+    --line: rgba(255, 240, 232, 0.12);
+    --line-2: rgba(255, 240, 232, 0.22);
+    color: var(--ivory);
+  }
 }
 
 @theme inline {
