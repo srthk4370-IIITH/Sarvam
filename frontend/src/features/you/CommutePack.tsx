@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { CloudDownload, WifiOff } from "lucide-react";
 import { useState } from "react";
+import { local } from "@/lib/local";
 import type { FeatureProps } from "../types";
 import { Button, Empty, ErrorLine, Kicker, cx } from "../kit";
 import { Select, readingLanguage, target, useBooks } from "./common";
@@ -12,7 +13,7 @@ export default function CommutePack(props: FeatureProps) {
   const books = useBooks();
   const [picked, setPicked] = useState("");
   const bookId = picked || current.bookId;
-  const position = bookId === current.bookId ? current.position : 0;
+  const position = bookId === current.bookId ? current.position : (local.spot(bookId)?.position ?? 0);
   const { pack, done, state, error, download } = useOfflinePack(bookId, position, props.language || readingLanguage());
 
   if (!bookId) return <Empty>Start a book and its next stretch can travel with you.</Empty>;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorText } from "@/lib/api";
 import { abs, youApi, type CommutePack as Pack } from "@/lib/api-you";
 import { swReady } from "./sw";
@@ -9,6 +9,14 @@ export function useOfflinePack(bookId: string, position: number, language: strin
   const [done, setDone] = useState(0);
   const [state, setState] = useState<"idle" | "saving" | "ready">("idle");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // another book was picked: its pack is not saved yet
+    setPack(null);
+    setDone(0);
+    setState("idle");
+    setError("");
+  }, [bookId]);
 
   async function download() {
     setError("");

@@ -8,7 +8,7 @@ const H = 80;
 
 /** 2.23: the tension line of today's pages, with the peak to replay. */
 export default function HeartbeatLine({ bookId, position, onJump }: FeatureProps) {
-  const state = useLoad(() => readingApi.heartbeat(bookId), [bookId, position]);
+  const state = useLoad(() => readingApi.heartbeat(bookId, undefined, position), [bookId, position]);
   if (!bookId) return <Empty>Read a few pages and their pulse draws itself here.</Empty>;
   return (
     <Loaded state={state} label="taking the pulse of today's pages…">
