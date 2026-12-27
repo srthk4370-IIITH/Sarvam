@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import { fictionApi } from "@/lib/api-fiction";
+import { a11y } from "../you/a11y";
 import { Block, Empty, Loaded, spring, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
 import { playSfx } from "./sfx";
@@ -8,7 +9,7 @@ import { playSfx } from "./sfx";
 /** K4: words on this page that make a sound. Tap to hear. */
 export default function SoundTaps({ bookId, chapter, page }: FeatureProps) {
   const state = useLoad(() => fictionApi.sfx(bookId, chapter, page), [bookId, chapter, page]);
-  const [hit, setHit] = useState({ word: "", n: 0 });
+  const [hit, setHit] = useState({ word: "", sound: "", n: 0 });
   return (
     <Block kicker="SOUND TAPS" title="Tap it, hear it">
       <Loaded state={state} label="listening for sounds on this page…">
@@ -24,7 +25,7 @@ export default function SoundTaps({ bookId, chapter, page }: FeatureProps) {
                   transition={{ ...spring, delay: i * 0.05 }}
                   onClick={() => {
                     playSfx(t.sound);
-                    setHit((h) => ({ word: t.word, n: h.n + 1 }));
+                    setHit((h) => ({ word: t.word, sound: t.sound, n: h.n + 1 }));
                   }}
                   className="relative min-h-14 rounded-2xl border border-line-2 px-6 font-serif text-2xl text-ivory hover:border-ivory-3"
                 >
@@ -40,6 +41,9 @@ export default function SoundTaps({ bookId, chapter, page }: FeatureProps) {
           )
         }
       </Loaded>
+      {a11y().captions && hit.sound && (
+        <p role="status" className="text-center text-[15px] text-ivory-2">[sound: {hit.sound.replace(/_/g, " ")}]</p>
+      )}
     </Block>
   );
 }

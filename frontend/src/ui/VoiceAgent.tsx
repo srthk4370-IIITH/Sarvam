@@ -10,6 +10,7 @@ import { FEATURES } from "@/features/registry";
 import { Scramble } from "@/ui/fx";
 import { cx } from "@/ui/kit";
 import { useSlow } from "@/ui/Slow";
+import { a11y } from "@/features/you/a11y";
 
 /**
  * V1 voice agent (PRD 7.13). Hold Space (or the orb) and speak; or, with the magic word on, just say
@@ -467,6 +468,10 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
       )}
       {(hands || (!open && state !== "idle")) && heard && (
         <p role="status" className="max-w-60 rounded-lg bg-black/80 px-3 py-1.5 text-right text-xs text-ivory">Heard: {heard}</p>
+      )}
+      {/* captions: the reply stays readable even when the panel is shut */}
+      {!open && state === "speaking" && turn?.say && a11y().captions && (
+        <p role="status" className="max-w-60 rounded-lg bg-black/80 px-3 py-1.5 text-right text-sm text-ivory">{turn.say}</p>
       )}
       {(reading || hands) && (
         <button type="button" aria-pressed={hands} onClick={() => { setHands((h) => !h); setHeard(""); setOpen(false); }} title="Say: next, go back, who's that, slower, faster, pause" className={cx("rounded-full border px-3 py-1 text-[11px]", hands ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 bg-room-2/80 text-ivory-3")}>

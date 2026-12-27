@@ -9,7 +9,8 @@ import { youApi, type Stats, type Streak } from "@/lib/api-you";
 import { readingApi } from "@/lib/api-reading";
 import { nfApi } from "@/lib/api-nonfiction";
 import { fictionApi } from "@/lib/api-fiction";
-import { forSurface } from "@/features/registry";
+import { api } from "@/lib/api";
+import { byId, forSurface } from "@/features/registry";
 import { Mount } from "@/features/Host";
 import { Favourites } from "@/foryou/Favourites";
 import { Notes } from "@/foryou/Notes";
@@ -37,6 +38,10 @@ function ReadingLife() {
           </button>
         </span>
       </div>
+      {/* the hero: your sky of books, people and ideas */}
+      <div className="mt-6">
+        <Constellation />
+      </div>
       {!s ? (
         <Skel lines={2} className="mt-5" />
       ) : (
@@ -55,6 +60,26 @@ function ReadingLife() {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** R17: in a biography, their life thread sits right under your sky. */
+function LifeThread() {
+  const nav = useNavigate();
+  const [last] = useState(() => lastSpot());
+  const [isLife, setIsLife] = useState(false);
+  useEffect(() => {
+    if (last) api.book(last.bookId).then((b) => setIsLife(b.genre?.primary === "life_history")).catch(() => {});
+  }, [last]);
+  const def = byId("life_timeline");
+  if (!last || !isLife || !def) return null;
+  const { bookId, spot } = last;
+  return (
+    <section className="mt-14">
+      <div className="readout text-maroon-3">{def.blurb.toUpperCase()}</div>
+      <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{def.title}</h2>
+      <Mount def={def} props={{ bookId, book: null, position: spot.position, chapter: spot.chapter, page: spot.page, language: "en-IN", onJump: (p) => nav(`/read/${bookId}?at=${p}`), onClose: () => {} }} />
     </section>
   );
 }
@@ -123,9 +148,7 @@ export function You() {
   return (
     <div className="mx-auto w-full max-w-5xl px-6 pt-10 pb-24 sm:px-10">
       <ReadingLife />
-      <section className="mt-10">
-        <Constellation />
-      </section>
+      <LifeThread />
       <div className="mt-14">
         <ProfileHero />
       </div>
