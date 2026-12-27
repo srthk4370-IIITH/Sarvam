@@ -40,12 +40,45 @@ What it lacked was looking and behaving like a book people want to sit with.
 - Onboarding could come back after "Skip" if the server profile was reset. The device flag `bb:onboarded` is now respected.
 - High contrast now gives black text on Paper and Sepia, not white.
 
-## Known, not fixed
+## Honest limits: what is not perfect yet
 
-- **Voice gender is 105B's guess.** Mr. Bennet got a female voice once. The chosen voice should be made sticky per character and the guess checked against pronouns in the text.
-- **Meditations opened at "TWELFTH BOOK"** while the counter said 01/23. This looks like a chapter-order or start-position bug in ingest; not investigated.
-- **One 969 KB JS chunk.** Same as before; code-splitting the features would help.
-- **PRD §6.3 still describes the maroon reading room.** If this branch is merged, §6.3 and the change log need updating; that is a real change, so it needs the team's yes first.
+This pass makes the app look and feel much better. It is not finished.
+
+### Text to speech and the full cast (the weakest part)
+
+| Problem | What you'll notice | Why |
+| --- | --- | --- |
+| Slow start | About 20 s between pressing Listen and hearing anything ("Finding voices…") | `cast-audio` asks 105B who speaks each line, then makes every clip with Bulbul before playing the first one |
+| Wrong voice gender sometimes | Mr. Bennet was read once in a female voice | The voice comes from 105B's guess of the character's gender; nothing checks it against the text, and it isn't fixed per character |
+| Highlight is per passage, not per word | The whole paragraph lights up, not the word being spoken | Clips map to passages; Bulbul gives no word timings |
+| "Pause" is really "stop" | Pressing Listen again starts the page from the top | `listen()` calls `voice.stop()`; there is no resume position |
+| One page at a time | Audio stops at the end of the page; you turn the page and press Listen again | Nothing queues the next page's cast |
+| Silent fallback | If the cast fails, you hear a single narrator voice with **no highlight**, and no message says why | `listen()` swallows the cast error and falls back to `readAloud` |
+| Uses credits | Every new page costs 105B + Bulbul calls | Clips are cached once made, so replaying a page is free |
+
+### Look and layout
+
+- Only Pride and Prejudice was checked properly: three modes, desktop, and 375 px phone width. Most of the 60+ desk tools, the Brain page and the 3D web were **not** opened in Paper or Sepia, so some may have low contrast or leftover dark colours.
+- There are six character colours. In a book with more people, two characters can share a colour.
+- The speaker's name in the margin is hidden on phones, where there is no margin; the dock chip still shows it.
+- The chapter-opening "why" lines are Prism's own short phrases. They are sometimes clunky, for example "A story with characters → talk to one, as of your page".
+- The opening card ("Before you begin") once failed with "105B returned malformed JSON twice"; a retry worked.
+
+### Other known bugs
+
+- Meditations opens at "TWELFTH BOOK" while the counter says 01/23. This looks like a chapter-order or start-position bug in ingest; not investigated.
+- The app is still one 969 KB JS file, as before this pass.
+- PRD §6.3 still describes the maroon reading room. If this branch is merged, §6.3 and the change log need updating; that is a real PRD change, so it needs the team's yes first.
+
+## Improvements worth doing next (most useful first)
+
+1. **Play the first clip as soon as it's ready**: stream clips instead of waiting for all of them. This takes the start from about 20 s to a few seconds.
+2. **Make each character's voice fixed and checked**: choose it once per book, check it against the text (Mr./Mrs., he/she), store it, and let the reader swap it on the name card.
+3. **Real pause and resume**, plus **auto-continue to the next page** (prefetch the next page's cast while this one plays; Saarthak's page prefetch already exists).
+4. **Say when the full cast failed**: a short note such as "Full cast unavailable, reading in one voice", rather than falling back silently.
+5. **Word-level highlight**: split clips per sentence and highlight sentence by sentence, without needing word timings.
+6. A pass through every desk tool in Paper and Sepia, and a check of colour contrast (WCAG AA).
+7. Split the JS bundle per feature, so the reader loads faster.
 
 ## How to see it
 
