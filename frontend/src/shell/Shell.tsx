@@ -69,7 +69,7 @@ export function Shell() {
     return () => removeEventListener("bb:agent-step", on);
   }, []);
   useEffect(() => {
-    youApi.profile().then((p) => setOnboard(!p.onboarded)).catch(() => {});
+    youApi.profile().then((p) => setOnboard(!p.onboarded && !local.get<boolean>("onboarded", false))).catch(() => {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
 
@@ -124,7 +124,7 @@ export function Shell() {
           {onboard && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[rgba(6,3,4,0.94)] p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">
-                <Onboarding onDone={() => setOnboard(false)} />
+                <Onboarding onDone={() => { local.set("onboarded", true); setOnboard(false); }} />
               </div>
             </motion.div>
           )}

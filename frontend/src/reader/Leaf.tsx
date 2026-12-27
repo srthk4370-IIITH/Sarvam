@@ -153,6 +153,8 @@ export const LivingText = forwardRef<
     <div ref={ref} className="book" lang={lang.slice(0, 2)}>
       {page.passages.map((p, i) => {
         const text = p.sentences.join(" ");
+        // B1: illustration captions and copyright plates from scanned editions aren't story text
+        if (plate(page.passages, i)) return null;
         const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
         const parts: ReactNode[] = [];
         let at = 0;
@@ -215,4 +217,16 @@ export const LivingText = forwardRef<
 
 function italics(text: string, key: string): ReactNode[] {
   return text.split(/_([^_\n]+)_/g).map((t, i) => (i % 2 ? <em key={`${key}:${i}`}>{t}</em> : <span key={`${key}:${i}`}>{t}</span>));
+}
+
+/** True for "[Illustration: …]" / "[Copyright …]" passages, including ones that continue a bracket opened earlier. */
+function plate(ps: { sentences: string[] }[], i: number): boolean {
+  const t = (k: number) => ps[k].sentences.join(" ").trim();
+  if (/^\[(Illustration|Copyright)/i.test(t(i))) return true;
+  for (let k = i - 1; k >= 0 && k >= i - 3; k--) {
+    const prev = t(k);
+    if (prev.includes("]")) return false;
+    if (/^\[(Illustration|Copyright)/i.test(prev)) return true;
+  }
+  return false;
 }

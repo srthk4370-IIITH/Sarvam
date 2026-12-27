@@ -123,11 +123,13 @@ export function ReaderPage() {
   const following = useRef(false);
   const autoTurn = useRef<(() => void) | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [paused, setPaused] = useState(false);
   const clips = useRef<CastClip[] | null>(null);
   useEffect(() => {
     voice.subscribe(
       (on) => {
         setSpeaking(on);
+        setPaused(voice.paused);
         if (!on && saveCliff && posRef.current) saveCliff(id, posRef.current);
       },
       (i) => {
@@ -462,10 +464,9 @@ export function ReaderPage() {
   // ---------- listening ----------
   async function listen() {
     if (!page || !book) return;
-    if (speaking) {
-      following.current = false;
-      return voice.stop();
-    }
+    // A4: L / Listen pauses and resumes in place, it doesn't restart the page
+    if (speaking) return voice.pause();
+    if (voice.paused) return voice.resume();
     following.current = true;
     setPreparing(true);
     try {
@@ -476,7 +477,10 @@ export function ReaderPage() {
           voice.play(c.map((x) => x.audio));
           return;
         }
-      } catch {}
+      } catch (e) {
+        // A6: say so, instead of quietly switching to one voice
+        moments.push({ id: `cast-fail:${page.chapter}:${page.page}`, kicker: "FULL CAST UNAVAILABLE", line: "Reading this page in one voice.", why: errorText(e, "The cast couldn't be made just now."), ms: 6000 });
+      }
       clips.current = null;
       const text = page.passages.map((p) => p.sentences.join(" ")).join("\n\n");
       const r = await api.readAloud(text, language, book.language, 1);
@@ -901,7 +905,7 @@ export function ReaderPage() {
         }
         return true;
       }
-      case "pause": following.current = false; voice.stop(); return true;
+      case "pause": voice.pause(); return true;
       case "faster": voice.rate = Math.min(2, voice.rate + 0.15); return true;
       case "slower": voice.rate = Math.max(0.6, voice.rate - 0.15); return true;
       case "open_talk": setTalk({ who: a.character ? String(a.character) : null }); return true;
@@ -1030,7 +1034,7 @@ export function ReaderPage() {
       <motion.div animate={{ opacity: awake || speaking ? 1 : 0.45 }} className="fixed bottom-6 left-6 z-30 hidden space-y-1.5 lg:block">
         <div className="readout flex items-center gap-2">
           <motion.span className={cx("h-1.5 w-1.5 rounded-full", speaking ? "bg-maroon-3" : atmosphere.playing ? "bg-ivory-2" : "bg-ivory-3/40")} animate={speaking || atmosphere.playing ? { opacity: [1, 0.3, 1] } : {}} transition={{ duration: 1.6, repeat: Infinity }} />
-          {speaking ? <span className="text-maroon-3">LISTENING{speaker ? ` · ${speaker.toUpperCase()}` : ""}</span> : preparing ? "PREPARING VOICES…" : <Scramble key={scene.place} text={`${(scene.place || "the room").toUpperCase()}${scene.time && scene.time !== "unknown" ? " · " + scene.time.toUpperCase() : ""}`} />}
+          {speaking ? <span className="text-maroon-3">LISTENING{speaker ? ` · ${speaker.toUpperCase()}` : ""}</span> : paused ? <span className="text-maroon-3">PAUSED · L TO GO ON</span> : preparing ? "PREPARING VOICES…" : <Scramble key={scene.place} text={`${(scene.place || "the room").toUpperCase()}${scene.time && scene.time !== "unknown" ? " · " + scene.time.toUpperCase() : ""}`} />}
         </div>
         {page && (
           <div className="flex items-center gap-2">
