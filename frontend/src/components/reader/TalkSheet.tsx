@@ -21,6 +21,7 @@ export function TalkSheet({
   language,
   handle,
   voice,
+  initialWho,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,6 +31,8 @@ export function TalkSheet({
   language: string;
   handle: BrainHandle;
   voice: VoiceQueue;
+  /** Opened from a living name or the presence rail: go straight to that character. */
+  initialWho?: { name: string; n: number } | null;
 }) {
   const [who, setWho] = useState<string | null>(null);
   const [chats, setChats] = useState<Record<string, Line[]>>({});
@@ -40,6 +43,10 @@ export function TalkSheet({
   const endRef = useRef<HTMLDivElement>(null);
   const { brain, state, error, load } = handle;
   const lines = who ? (chats[who] ?? []) : [];
+
+  useEffect(() => {
+    if (initialWho) queueMicrotask(() => setWho(initialWho.name));
+  }, [initialWho]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -157,9 +164,22 @@ export function TalkSheet({
             <ArrowLeft size={12} /> Everyone
           </button>
           {!lines.length && (
-            <p className="font-serif text-text-2 italic">
-              {who} knows only what has happened up to your page. Ask them anything.
-            </p>
+            <div className="space-y-4">
+              <p className="font-serif text-text-2 italic">
+                {who} knows only what has happened up to your page. Ask them anything.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {openers(who).map((o) => (
+                  <button
+                    key={o}
+                    onClick={() => void send(o)}
+                    className="rounded-full border border-line-2 px-3 py-1.5 text-left text-xs text-text-2 transition hover:border-glow/50 hover:text-text"
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {lines.map((l, i) => (
             <motion.div
@@ -199,6 +219,17 @@ export function TalkSheet({
       )}
     </Sheet>
   );
+}
+
+/** Ways in for a first line: about them, about the moment, about the reader. */
+function openers(name: string) {
+  const short = name.replace(/^(mr|mrs|ms|miss|dr|sir|lady|lord|captain|colonel)\.?\s+/i, "").split(" ")[0];
+  return [
+    `How are you feeling right now, ${short}?`,
+    "What do you make of what just happened?",
+    "Who here do you trust least?",
+    "What do you want most?",
+  ];
 }
 
 function initial(name: string) {

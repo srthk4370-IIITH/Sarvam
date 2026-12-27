@@ -41,12 +41,13 @@ import {
   type Pin,
 } from "@/lib/api";
 import { local } from "@/lib/local";
-import { VoiceQueue, chime, crack, music } from "@/lib/sound";
+import { VoiceQueue, chime, crack } from "@/lib/sound";
 import { BarButton, Dots, EmberDot, ErrorNote, Kbd, LAYER_COLOR, LAYER_LABEL, Toast, cx, ease, useToast, type Layer } from "@/components/ui";
 import { CommandBar, useSlashKey, type Command } from "@/components/shell/CommandBar";
 import { LensTray } from "@/components/BlockHost";
-import { BiteMeter, RewindBox, SyncedNarration, VoiceCommandButton } from "@/components/blocks/reading";
+import { RewindBox, SyncedNarration, VoiceCommandButton } from "@/components/blocks/reading";
 import { CliffResume, saveCliff } from "@/components/blocks/fiction";
+import { fictionApi } from "@/lib/api-fiction";
 import { useReadingTracker } from "@/components/blocks/you/hooks";
 import { readingApi, type CommandResult } from "@/lib/api-reading";
 import { Sheet } from "@/components/ui";
@@ -62,17 +63,15 @@ import { useBrain } from "@/components/reader/useBrain";
 import { ForeEdge } from "@/components/reader/ForeEdge";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
 import { worldApi } from "@/lib/api-world";
+import { livingApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type Wisp } from "@/lib/api-living";
+import { AmbientRoom } from "@/components/living/AmbientRoom";
+import { useAtmosphere } from "@/components/living/useAtmosphere";
+import { LivingText } from "@/components/living/LivingText";
+import { PresenceCard } from "@/components/living/PresenceCard";
+import { PresenceRail, PonderCard, WispEmber } from "@/components/living/Margins";
 
 type Panel = null | "brain" | "ask" | "talk" | "envelopes" | "hmm" | "menu" | "lens";
 const AWAY_MS = 20 * 60 * 1000; // "Previously in…" after 20 minutes away
-
-const MOOD_LABEL: Record<Mood, string> = {
-  calm: "calm",
-  tense: "tense",
-  sad: "wistful",
-  joyful: "bright",
-  mysterious: "mysterious",
-};
 
 export function Reader() {
   const { id } = useParams<{ id: string }>();
@@ -112,9 +111,17 @@ export function Reader() {
   const castAvailable = useRef(true);
   const voice = useMemo(() => new VoiceQueue(), []);
 
-  // Music
-  const [musicOn, setMusicOn] = useState(false);
-  const [mood, setMood] = useState<Mood | null>(null);
+  // The living page (PRD 6.4): scene, names, presence, wisp, pondering stop
+  const [ann, setAnn] = useState<Annotations | null>(null);
+  const [quiet, setQuiet] = useState(false);
+  const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
+  const [talkWho, setTalkWho] = useState<{ name: string; n: number } | null>(null);
+  const [ponderOpen, setPonderOpen] = useState(false);
+  const [talkedOnce, setTalkedOnce] = useState(true);
+  const [turnKey, setTurnKey] = useState(0);
+  const passageEls = useRef(new Map<number, HTMLElement>());
+  const leafRef = useRef<HTMLDivElement>(null);
+  const [offsets, setOffsets] = useState<{ wisp: number | null; ponder: number | null }>({ wisp: null, ponder: null });
 
   // Moments
   const [pins, setPins] = useState<Pin[]>([]);
@@ -138,8 +145,7 @@ export function Reader() {
   const [paper, setPaper] = useState<"night" | "day">("night");
   useEffect(() => {
     const saved = local.get<"night" | "day" | null>("paper", null);
-    const h = new Date().getHours();
-    queueMicrotask(() => setPaper(saved ?? (h >= 7 && h < 18 ? "day" : "night")));
+    queueMicrotask(() => setPaper(saved ?? "night"));
   }, []);
   function togglePaper() {
     const next = paper === "night" ? "day" : "night";
@@ -161,6 +167,11 @@ export function Reader() {
         const q = new URLSearchParams(window.location.search);
         const stop = q.get("stop")?.split(":").map(Number);
         if (stop && stop.length === 2 && !stop.some(Number.isNaN)) setStopAt({ chapter: stop[0], page: stop[1] });
+        const talk = q.get("talk");
+        if (talk) setTimeout(() => {
+          setTalkWho({ name: talk, n: Date.now() });
+          setPanel("talk");
+        }, 500);
         const at = q.get("at");
         if (q.get("thread") && q.get("q")) {
           const kind = q.get("thread")!.split(":")[0];
@@ -264,36 +275,104 @@ export function Reader() {
     }
   }
 
-  // ---------- Music ----------
+  // ---------- The living page: one annotations call per page ----------
   useEffect(() => {
-    if (!musicOn || !page) return;
+    queueMicrotask(() => {
+      setQuiet(local.get<boolean>("quietPage", false));
+      setTalkedOnce(local.get<boolean>("talkedOnce", false));
+    });
+  }, []);
+  useEffect(() => {
+    if (!page) return;
     let off = false;
-    companionApi
-      .mood(id, page.chapter, page.page)
-      .then((r) => {
-        if (off) return;
-        setMood(r.mood);
-        music.play(r.mood);
-      })
-      .catch(() => {});
+    queueMicrotask(() => {
+      if (off) return;
+      setOpenEnt(null);
+      setPonderOpen(false);
+      setTurnKey((k) => k + 1);
+    });
+    livingApi
+      .annotations(id, page, position)
+      .then((a) => !off && setAnn(a))
+      .catch(() => !off && setAnn({ scene: NEUTRAL_SCENE, entities: [], present: [], ponder: null, wisp: null }));
     return () => {
       off = true;
     };
-  }, [musicOn, id, page]);
+    // once per page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, page]);
 
+  const scene = ann?.scene ?? NEUTRAL_SCENE;
+  const atmosphere = useAtmosphere(ann ? scene : null, speaking);
   function toggleMusic() {
-    if (musicOn) {
-      music.stop();
-      setMusicOn(false);
-      setMood(null);
-      local.set("music", false);
-    } else {
-      music.play(mood ?? "calm");
-      setMusicOn(true);
-    }
+    atmosphere.toggle();
+  }
+  function toggleQuiet() {
+    const v = !quiet;
+    setQuiet(v);
+    local.set("quietPage", v);
+    showToast(v ? "Quiet page: names, wisps and stops rest." : "The page is alive again.");
   }
 
-  useEffect(() => () => music.stop(), []);
+  // the ponder stop already answered in this chapter never asks twice
+  const ponder = useMemo(() => {
+    if (!ann?.ponder || quiet || !page) return null;
+    return local.get<boolean>(`pondered:${id}:${page.chapter}`, false) ? null : ann.ponder;
+  }, [ann, quiet, id, page]);
+  // one invitation at a time: a pondering stop silences the wisp on its page
+  const wisp: Wisp | null = !quiet && !ponder ? (ann?.wisp ?? null) : null;
+
+  // where the margin things sit, beside their passages
+  useEffect(() => {
+    if (!ann) return;
+    const t = setTimeout(() => {
+      const leaf = leafRef.current?.getBoundingClientRect().top ?? 0;
+      const at = (start?: number) => {
+        const el = start != null ? passageEls.current.get(start) : undefined;
+        return el ? el.getBoundingClientRect().top - leaf : null;
+      };
+      setOffsets({ wisp: wisp ? (at(wisp.anchor_passage) ?? 40) : null, ponder: ponder ? at(ponder.passage_start) : null });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [ann, wisp, ponder]);
+
+  // the stop opens when the reader reaches the passage and stays a moment
+  useEffect(() => {
+    if (!ponder) return;
+    const el = passageEls.current.get(ponder.passage_start);
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && e.intersectionRatio > 0.6) timer ??= setTimeout(() => setPonderOpen(true), 1800);
+        else if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: [0, 0.6, 1] },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [ponder, turnKey]);
+
+  function closePonder(kind: "answer" | "seal" | "skip", text = "") {
+    if (!page || !ponder) return;
+    local.set(`pondered:${id}:${page.chapter}`, true);
+    track(id, kind === "skip" ? "ponder_skip" : "ponder_answer", position, { question: ponder.question, text, sealed: kind === "seal" });
+    if (kind === "seal") void seal(ponder.question, text, 60).catch(() => {});
+    if (kind === "skip") setPonderOpen(false);
+    else setTimeout(() => setPonderOpen(false), 2600);
+  }
+
+  function talkTo(name: string) {
+    setOpenEnt(null);
+    setTalkWho((prev) => ({ name, n: (prev?.n ?? 0) + 1 }));
+    openPanel("talk");
+  }
 
   // ---------- Reading sessions (reading tools, stats and Today need them) ----------
   useReadingTracker(book ? id : null, position, { active: Boolean(page) });
@@ -338,6 +417,9 @@ export function Reader() {
       companionApi.envelopes(id, at).catch(() => [] as Envelope[]),
       worldApi.brainView(id, at).catch(() => null),
     ]).then(([p, e, v]) => {
+      // warm the Brain tab's web and map in the background (built once per chapter, then cached)
+      void fictionApi.relations(id, at).catch(() => {});
+      void fictionApi.map(id, at).catch(() => {});
       if (off) return;
       setThreads(threadsFrom(p, e, v?.threads ?? [], book));
       if (p.length) setPins(p);
@@ -461,6 +543,10 @@ export function Reader() {
       setPanel((cur) => (cur === p ? null : p));
       setCmdOpen(false);
       if ((p === "brain" || p === "talk") && page) void brain.load(page.chapter, position);
+      if (p === "talk") {
+        local.set("talkedOnce", true);
+        setTalkedOnce(true);
+      }
       if (p === "envelopes") void refreshEnvelopes(position, true);
       if (p === "hmm" && !pins.length) void refreshPins(position, false);
     },
@@ -496,7 +582,7 @@ export function Reader() {
       if (k === "arrowright" || k === "pagedown") go(1);
       else if (k === "arrowleft" || k === "pageup") go(-1);
       else if (k === "a") openPanel("ask");
-      else if (k === "b") openPanel("brain");
+      else if (k === "b") router.push(`/read/${id}/brain`);
       else if (k === "h") openPanel("hmm");
       else if (k === "t") openPanel("talk");
       else if (k === "e") openPanel("envelopes");
@@ -504,6 +590,7 @@ export function Reader() {
       else if (k === "p") snapInput.current?.click();
       else if (k === "l") void listen();
       else if (k === "m") toggleMusic();
+      else if (k === "q") toggleQuiet();
       else if (k === "o") openPanel("lens");
       else return;
       e.preventDefault();
@@ -563,7 +650,9 @@ export function Reader() {
       { id: "lens", label: "Lenses for this chapter", group: "Lenses", icon: <Layers3 size={15} />, shortcut: "O", keywords: "traits features blocks", run: () => openPanel("lens") },
       { id: "listen", label: speaking ? "Stop reading aloud" : "Listen to this page", group: "Commands", icon: <Headphones size={15} />, shortcut: "L", keywords: "audio voice cast bulbul", run: () => void listen() },
       { id: "narrate", label: "Listen with highlighting", group: "Commands", icon: <Headphones size={15} />, keywords: "read along synced sentence", run: () => setNarrate(true) },
-      { id: "music", label: musicOn ? "Mood music off" : "Mood music on", group: "Commands", icon: <Music2 size={15} />, shortcut: "M", run: toggleMusic },
+      { id: "music", label: atmosphere.on ? "Sound of the room off" : "Sound of the room on", group: "Commands", icon: <Music2 size={15} />, shortcut: "M", keywords: "music soundscape bgm ambience", run: toggleMusic },
+      { id: "quiet", label: quiet ? "Wake the page (names, wisps, stops)" : "Quiet page (rest names, wisps, stops)", group: "Commands", icon: <Sparkle size={15} />, shortcut: "Q", keywords: "calm distraction focus", run: toggleQuiet },
+      { id: "brain-tab", label: "Open the Book Brain (graph, map, timeline)", group: "Lenses", icon: <Brain size={15} />, keywords: "3d graph relationships map places timeline", run: () => router.push(`/read/${id}/brain`) },
       { id: "recap", label: "Previously in…", group: "Commands", icon: <History size={15} />, shortcut: "R", keywords: "recap summary", run: () => setPreviously(true) },
       { id: "env", label: "Sealed envelopes", group: "Commands", icon: <Mail size={15} />, shortcut: "E", keywords: "prediction guess", run: () => openPanel("envelopes") },
       { id: "snap", label: "Snap the paper page you're on", group: "Commands", icon: <Camera size={15} />, shortcut: "P", keywords: "photo camera find", run: pickPhoto },
@@ -598,7 +687,7 @@ export function Reader() {
     return list;
     // listen/toggleMusic are recreated every render; the list only needs to follow these values
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book, speaking, musicOn, openPanel, goTo, showLayer, router, pickPhoto]);
+  }, [book, speaking, atmosphere.on, quiet, openPanel, goTo, showLayer, router, pickPhoto]);
 
   function onVoiceCommand(c: CommandResult) {
     setCmdOpen(false);
@@ -640,7 +729,11 @@ export function Reader() {
     const pinCount = pins.filter((p) => !p.answered).length;
 
   return (
-    <main className={cx("relative flex-1 transition-colors duration-500", paper === "day" ? "paper-day" : "paper-night")}>
+    <main
+      className={cx("relative isolate flex-1 transition-colors duration-500", paper === "day" ? "paper-day" : "paper-night", quiet && "quiet-page")}
+      style={{ ["--lamp-hue" as string]: String(scene.light.hue) }}
+    >
+      <AmbientRoom scene={scene} quiet={quiet} paper={paper} />
       {/* Top: thin instrument status line */}
       <header
         className={cx(
@@ -660,14 +753,14 @@ export function Reader() {
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {musicOn && mood && (
-            <span className="readout flex items-center gap-1.5 text-glow/80" title="Mood music">
-              <EmberDot /> {MOOD_LABEL[mood]}
+          {ann && (scene.place || scene.light.label) && (
+            <span className="readout hidden items-center gap-1.5 text-text-3 md:flex" title="The room follows the scene">
+              {atmosphere.playing && <EmberDot />}
+              <span className="max-w-[22vw] truncate">
+                {[scene.light.label, scene.place].filter(Boolean).join(" · ")}
+              </span>
             </span>
           )}
-          <span className="hidden lg:inline">
-            <BiteMeter bookId={id} position={position} />
-          </span>
           <span className="readout text-text-2">
             {interlude !== null
               ? "breath mark"
@@ -737,7 +830,8 @@ export function Reader() {
       )}
 
       {/* The page */}
-      <div className={cx("mx-auto px-6 pt-28 pb-40 sm:px-10", translated ? "max-w-6xl" : "max-w-[40rem]")}>
+      <PresenceRail present={quiet ? [] : (ann?.present ?? [])} speaking={speaking ? speaker : null} onTalk={talkTo} firstTime={!talkedOnce} />
+      <div className={cx("relative z-10 mx-auto px-3 pt-20 pb-56 sm:px-6", translated ? "max-w-6xl" : "max-w-[44rem]")}>
         <AnimatePresence mode="wait">
           {interlude !== null ? (
             <motion.div key={`interlude-${interlude}`} exit={{ opacity: 0 }} className={cx(paper === "day" && "paper-night rounded-3xl px-6")}>
@@ -765,11 +859,33 @@ export function Reader() {
           ) : (
             <motion.article
               key={`${page.chapter}-${page.page}`}
-              initial={{ opacity: 0, y: reduce ? 0 : 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.5, ease }}
+              ref={leafRef}
+              initial={{ opacity: 0, y: reduce ? 0 : 10, filter: reduce ? "none" : "blur(3px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: reduce ? 0 : -6, filter: reduce ? "none" : "blur(2px)" }}
+              transition={{ duration: 0.6, ease }}
+              className="leaf px-6 py-10 sm:px-12 sm:py-14"
             >
+              {!reduce && <div key={turnKey} className="leaf-sweep" aria-hidden />}
+              <WispEmber
+                wisp={wisp}
+                top={offsets.wisp}
+                onOpen={(w) => track(id, "wisp_open", position, { kind: w.kind })}
+                onDismiss={(w) => track(id, "wisp_ignore", position, { kind: w.kind })}
+              />
+              <AnimatePresence>
+                {ponderOpen && ponder && (
+                  <PonderCard
+                    key={ponder.passage_start}
+                    ponder={ponder}
+                    top={offsets.ponder}
+                    language={listenLang}
+                    onAnswer={(t) => closePonder("answer", t)}
+                    onSeal={(t) => closePonder("seal", t)}
+                    onSkip={() => closePonder("skip")}
+                  />
+                )}
+              </AnimatePresence>
               <div className="mb-10 flex items-baseline justify-between gap-4">
                 <h1 className="font-serif text-lg text-[var(--paper-ink-2)] italic">{page.chapter_title}</h1>
                 <span className="label shrink-0">
@@ -778,9 +894,22 @@ export function Reader() {
               </div>
               <div className={cx("grid gap-12", translated && "lg:grid-cols-2")}>
                 <div className="prose-book" lang={book.language.slice(0, 2)}>
-                  {page.passages.map((p) => (
-                    <p key={p.start}>{emphasis(p.sentences.join(" "))}</p>
-                  ))}
+                  <LivingText
+                    page={page}
+                    entities={quiet ? [] : (ann?.entities ?? [])}
+                    ponder={ponder}
+                    dimAfter={ponderOpen}
+                    openId={openEnt?.entity.id ?? null}
+                    speaking={speaking ? speaker : null}
+                    onName={(entity, el) => {
+                      setOpenEnt((cur) => (cur?.entity.id === entity.id ? null : { entity, el }));
+                      track(id, "linger", position, { entity: entity.name, kind: entity.kind, via: "name" });
+                    }}
+                    passageRef={(start, el) => {
+                      if (el) passageEls.current.set(start, el);
+                      else passageEls.current.delete(start);
+                    }}
+                  />
                 </div>
                 {translated && (
                   <motion.div
@@ -838,6 +967,21 @@ export function Reader() {
         )}
       </AnimatePresence>
 
+      <PresenceCard
+        entity={openEnt?.entity ?? null}
+        anchor={openEnt?.el ?? null}
+        pinsAbout={openEnt ? pins.filter((p) => !p.answered && p.question.toLowerCase().includes(openEnt.entity.name.split(" ").pop()!.toLowerCase())).map((p) => p.question) : []}
+        onClose={() => setOpenEnt(null)}
+        onTalk={talkTo}
+        onAsk={(q) => {
+          setOpenEnt(null);
+          setAskSeed({ q, n: Date.now() });
+          setPanel("ask");
+        }}
+        onPin={(q) => {
+          void addPin(q).then(() => showToast("Pinned. The book will tell you when it answers.", "glow"));
+        }}
+      />
       <Toast toast={toast} onClose={clearToast} />
 
       {/* Listen settings popover */}
@@ -941,8 +1085,8 @@ export function Reader() {
         >
           {listenLang.slice(0, 2)} · {pace.toFixed(1)}×
         </button>
-        <BarButton label={musicOn ? "Music off" : "Mood music"} shortcut="M" active={musicOn} onClick={toggleMusic}>
-          <Music2 size={16} />
+        <BarButton label={atmosphere.on ? "Sound of the room: on" : "Sound of the room: off"} shortcut="M" active={atmosphere.playing} onClick={toggleMusic}>
+          <Music2 size={16} className={atmosphere.playing ? "breathe" : ""} />
         </BarButton>
 
         <span className="mx-1 h-5 w-px bg-line" />
@@ -956,9 +1100,17 @@ export function Reader() {
             <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-glow" aria-label={`${pinCount} open pins`} />
           )}
         </BarButton>
-        <BarButton label="Book Brain" shortcut="B" active={panel === "brain"} onClick={() => openPanel("brain")}>
-          <Brain size={17} />
+        <BarButton label="Talk to a character" shortcut="T" active={panel === "talk"} onClick={() => openPanel("talk")}>
+          <MessagesSquare size={16} />
         </BarButton>
+        <Link
+          href={`/read/${id}/brain`}
+          aria-label="Book Brain: people, places, timeline (B)"
+          title="Book Brain (B)"
+          className="relative inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-text-2 transition hover:bg-surface-2 hover:text-text"
+        >
+          <Brain size={16} /> <span className="hidden md:inline">Brain</span>
+        </Link>
         <BarButton label="Lenses for this chapter" shortcut="O" active={panel === "lens"} onClick={() => openPanel("lens")}>
           <Layers3 size={16} />
         </BarButton>
@@ -1066,6 +1218,7 @@ export function Reader() {
         language={listenLang}
         handle={brain}
         voice={voice}
+        initialWho={talkWho}
       />
       <EnvelopeSheet
         open={panel === "envelopes"}
@@ -1111,7 +1264,7 @@ export function Reader() {
         speaking={speaking}
       />
       <EnvelopeReveal envelope={reveal} onClose={() => setReveal(null)} />
-      <div className="fixed bottom-24 left-1/2 z-30 w-[min(420px,calc(100vw-24px))] -translate-x-1/2">
+      <div className="fixed top-14 left-5 z-30 hidden w-[min(340px,calc(100vw-24px))] xl:block">
         <CliffResume bookId={id} currentPosition={position} onJump={(c, pg) => goTo(c, pg)} />
       </div>
       <Sheet open={narrate} onClose={() => setNarrate(false)} title="Listen along" kicker="Sentence by sentence">
@@ -1134,8 +1287,3 @@ export function Reader() {
   );
 }
 
-/** Plain-text e-books mark italics as _word_; show them as real emphasis. */
-function emphasis(text: string) {
-  const parts = text.split(/_([^_\n]+)_/g);
-  return parts.length === 1 ? text : parts.map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
-}
