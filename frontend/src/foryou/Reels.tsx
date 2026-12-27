@@ -8,10 +8,44 @@ import { playClip, stopClip, toggleClip } from "./audio";
 import { ReelCard, cardTone } from "./ReelCards";
 
 const SOUND = "bb:reels-sound";
+const SEEN = "bb:reels-seen";
 const DOTS = 9;
 
+const seenIds = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+const markSeen = (id: string) => {
+  const s = seenIds().filter((x) => x !== id);
+  localStorage.setItem(SEEN, JSON.stringify([...s, id].slice(-400)));
+};
+const shuffle = <T,>(a: T[]) => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+};
+/** A fresh order every time: unseen first, shuffled, then the rest; never three of one kind in a row. */
+function freshOrder(batch: Reel[]): Reel[] {
+  const seen = new Set(seenIds());
+  const pool = [...shuffle(batch.filter((r) => !seen.has(r.id))), ...shuffle(batch.filter((r) => seen.has(r.id)))];
+  const out: Reel[] = [];
+  while (pool.length) {
+    const k = (r: Reel) => (r.sealed ? "sealed" : r.kind);
+    const run = out.length >= 2 && k(out[out.length - 1]) === k(out[out.length - 2]) ? k(out[out.length - 1]) : null;
+    const i = Math.max(0, pool.findIndex((r) => k(r) !== run));
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+}
+
 /** Full-screen, one card at a time: swipe, scroll or arrow keys; space plays and pauses. */
-export function Reels({ onClose }: { onClose: () => void }) {
+export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?: string | null; character?: string } }) {
   const [reels, setReels] = useState<Reel[]>([]);
   const [next, setNext] = useState<number | string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,7 +68,12 @@ export function Reels({ onClose }: { onClose: () => void }) {
     forYouApi
       .reels(cursor)
       .then((r) => {
-        setReels((old) => [...old, ...(r.reels ?? []).filter((x) => !old.some((o) => o.id === x.id))]);
+        setReels((old) => {
+          const batch = freshOrder((r.reels ?? []).filter((x) => !old.some((o) => o.id === x.id)));
+          // opened from a story ring: that character's or book's reels come first
+          const hit = (x: Reel) => (focus?.character ? x.by?.character === focus.character : focus?.book ? x.book_id === focus.book : false);
+          return old.length ? [...old, ...batch] : [...batch.filter(hit), ...batch.filter((x) => !hit(x))];
+        });
         setNext(r.next ?? null);
       })
       .catch((e) => setErr(loadError(e, "The reels didn't load.")))
@@ -59,6 +98,12 @@ export function Reels({ onClose }: { onClose: () => void }) {
 
   // its voice, only once the reader has touched the page (browsers insist, and so do we)
   const reel = reels[active];
+  useEffect(() => {
+    if (reel) markSeen(reel.id);
+  }, [reel]);
+  const [hearts, setHearts] = useState<{ id: number; x: number; y: number }[]>([]);
+  const lastTap = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clip = reel?.sealed ? null : reel?.audio || reel?.audio_url || null;
   const play = useCallback(() => {
     if (!clip) return;
@@ -145,8 +190,43 @@ export function Reels({ onClose }: { onClose: () => void }) {
               style={{ transformPerspective: 1200 }}
               aria-current={i === active}
               inert={i !== active}
-              className={cx("relative h-full w-full max-w-md overflow-hidden rounded-3xl border p-6 sm:p-7", cardTone(r))}
+              className={cx("relative aspect-[9/16] max-h-full w-auto max-w-full overflow-hidden rounded-[28px] border p-6 shadow-[0_40px_120px_-30px_rgba(0,0,0,1)] sm:p-7", cardTone(r))}
+              onClick={(e) => {
+                if (i !== active || (e.target as HTMLElement).closest("button, a, input, textarea, form")) return;
+                const now = performance.now();
+                const box = e.currentTarget.getBoundingClientRect();
+                if (now - lastTap.current < 280) {
+                  // double tap: a heart bursts where you tapped and the reel is kept
+                  if (tapTimer.current) clearTimeout(tapTimer.current);
+                  const h = { id: now, x: e.clientX - box.left, y: e.clientY - box.top };
+                  setHearts((x) => [...x, h]);
+                  setTimeout(() => setHearts((x) => x.filter((y) => y.id !== h.id)), 900);
+                  const fav = e.currentTarget.querySelector<HTMLButtonElement>('button[aria-label="Add to favourites"]');
+                  fav?.click();
+                } else {
+                  // single tap: pause or play, like a reel
+                  tapTimer.current = setTimeout(() => toggleRef.current(), 280);
+                }
+                lastTap.current = now;
+              }}
             >
+              {/* a slow living light behind each reel */}
+              <motion.div aria-hidden className="pointer-events-none absolute -top-1/4 -left-1/4 h-3/4 w-3/4 rounded-full bg-maroon/25 blur-3xl" animate={i === active && !still ? { x: ["0%", "40%", "10%", "0%"], y: ["0%", "30%", "60%", "0%"] } : {}} transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }} />
+              <motion.div aria-hidden className="pointer-events-none absolute -right-1/4 -bottom-1/4 h-2/3 w-2/3 rounded-full bg-[rgba(226,100,120,0.12)] blur-3xl" animate={i === active && !still ? { x: ["0%", "-30%", "0%"], y: ["0%", "-40%", "0%"] } : {}} transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }} />
+              {/* progress across the top, like a story */}
+              {i === active && (
+                <div aria-hidden className="absolute inset-x-5 top-3 h-[2px] overflow-hidden rounded-full bg-white/10">
+                  <motion.div key={r.id} className="h-full bg-maroon-3" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: 12, ease: "linear" }} />
+                </div>
+              )}
+              <AnimatePresence>
+                {i === active &&
+                  hearts.map((h) => (
+                    <motion.span key={h.id} aria-hidden className="pointer-events-none absolute z-20 text-7xl text-maroon-3 drop-shadow-[0_0_20px_rgba(226,100,120,0.9)]" style={{ left: h.x - 36, top: h.y - 44 }} initial={{ scale: 0, opacity: 0, rotate: -15 }} animate={{ scale: [0, 1.3, 1], opacity: [0, 1, 1], rotate: [-15, 8, 0], y: [0, -10, -40] }} exit={{ opacity: 0, scale: 0.6 }} transition={{ duration: 0.8 }}>
+                      ♥
+                    </motion.span>
+                  ))}
+              </AnimatePresence>
               <ReelCard
                 r={r}
                 active={i === active}

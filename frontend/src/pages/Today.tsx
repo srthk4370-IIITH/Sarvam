@@ -1,12 +1,10 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
-import { ArrowRight, Feather, Mail, MessageCircle, Pin } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { api, companionApi, type BookContents, type Envelope, type Pin as PinT } from "@/lib/api";
-import { readerApi, type ReaderProfile } from "@/lib/api-living";
+import { api, type BookContents } from "@/lib/api";
 import { Cover } from "@/ui/Cover";
 import { Feed } from "./Feed";
-import { youApi, type Stats } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
 import { useShell } from "@/shell/Shell";
@@ -66,15 +64,6 @@ function Words({ parts, delay = 0, className }: { parts: (string | { em: string 
         ),
       )}
     </p>
-  );
-}
-
-/** A section that rises in as it scrolls into view. */
-function Rise({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
-  return (
-    <motion.div className={className} initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ ...softSpring, delay }}>
-      {children}
-    </motion.div>
   );
 }
 
@@ -169,22 +158,13 @@ export function Today() {
   const { books, online } = useShell();
   const [last] = useState(() => lastSpot());
   const [book, setBook] = useState<BookContents | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
   const [mins, setMins] = useState(15);
-  const [profile, setProfile] = useState<ReaderProfile | null>(null);
-  const [pins, setPins] = useState<PinT[]>([]);
-  const [envs, setEnvs] = useState<Envelope[]>([]);
   const room = last ? local.get<LastRoom | null>(`lastRoom:${last.bookId}`, null) : null;
-  const thought = last ? local.get<{ question: string; text: string } | null>(`lastThought:${last.bookId}`, null) : null;
 
   useEffect(() => {
     if (last) {
       api.book(last.bookId).then(setBook).catch(() => {});
-      readerApi.profile(last.bookId).then(setProfile).catch(() => {});
-      companionApi.pins(last.bookId, last.spot.position).then(setPins).catch(() => {});
-      companionApi.envelopes(last.bookId, last.spot.position).then(setEnvs).catch(() => {});
     }
-    youApi.stats().then(setStats).catch(() => {});
   }, [last]);
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
@@ -200,10 +180,6 @@ export function Today() {
   const textY = useTransform(scrollYProgress, [0, 1], [0, -80]);
   const textOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
 
-  const answered = pins.filter((p) => p.answered);
-  const open = pins.filter((p) => !p.answered);
-  const sealed = envs.filter((e) => e.status === "sealed");
-  const fav = profile?.favourite_people[0];
 
   return (
     <div className="relative">
@@ -262,6 +238,24 @@ export function Today() {
                     <span className="relative">Step back in</span> <ArrowRight size={16} className="relative transition-transform group-hover:translate-x-1" />
                   </Magnetic>
                 </motion.div>
+                {/* how far tonight: pick the time, see the pages */}
+                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 2 }} className="mt-6 flex flex-wrap items-center gap-3">
+                  <span className="inline-flex gap-0.5 rounded-full border border-line-2 bg-room-2/50 p-0.5 text-xs backdrop-blur">
+                    {[5, 15, 30].map((m) => (
+                      <button key={m} onClick={() => setMins(m)} className={cx("relative rounded-full px-3 py-1", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+                        {mins === m && <motion.span layoutId="mins" className="absolute inset-0 rounded-full bg-maroon/80" transition={spring} />}
+                        <span className="relative">{m} min</span>
+                      </button>
+                    ))}
+                  </span>
+                  <AnimatePresence mode="wait">
+                    {plan && (
+                      <motion.span key={mins} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="font-serif text-[17px] text-ivory-3 italic">
+                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> pages</span> · {plan.endsAtChapterEnd ? "just enough to finish the chapter" : `you'll stop in chapter ${plan.stop.chapter}`}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
               </>
             )}
           </motion.div>
@@ -271,106 +265,10 @@ export function Today() {
 
         {/* scroll cue */}
         <motion.div aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }} style={{ opacity: textOpacity }} className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-          <span className="readout text-[9px]">THE EVENING</span>
+          <span className="readout text-[9px]">MEANWHILE</span>
           <motion.span className="h-8 w-px bg-gradient-to-b from-maroon-3 to-transparent" animate={{ scaleY: [0.3, 1, 0.3], originY: 0 }} transition={{ duration: 2, repeat: Infinity }} />
         </motion.div>
       </section>
-
-      {/* ---------- the evening, in sentences ---------- */}
-      {last && (
-        <section className="relative mx-auto w-full max-w-3xl px-6 sm:px-10">
-          {/* a thread runs down the evening */}
-          <motion.div aria-hidden className="absolute top-0 bottom-0 left-6 w-px origin-top bg-gradient-to-b from-maroon-3/60 via-maroon/30 to-transparent sm:left-10" initial={{ scaleY: 0 }} whileInView={{ scaleY: 1 }} viewport={{ once: true }} transition={{ duration: 2.2, ease }} />
-          <div className="space-y-24 pl-8 sm:pl-12">
-            <Rise>
-              <div className="readout text-maroon-3">HOW LONG DO YOU HAVE?</div>
-              <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-4 font-serif text-3xl leading-snug text-ivory-2 sm:text-4xl">
-                <span>I have</span>
-                <span className="inline-flex gap-1 rounded-full border border-line-2 p-1 align-middle text-base">
-                  {[5, 15, 30].map((m) => (
-                    <button key={m} onClick={() => setMins(m)} className={cx("relative rounded-full px-4 py-1.5", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
-                      {mins === m && <motion.span layoutId="mins" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_20px_-4px_rgba(226,100,120,0.8)]" transition={spring} />}
-                      <span className="relative">{m} min</span>
-                    </button>
-                  ))}
-                </span>
-              </div>
-              <AnimatePresence mode="wait">
-                {plan && (
-                  <motion.p key={mins} initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -8 }} transition={spring} className="mt-5 font-serif text-2xl leading-snug text-ivory-3">
-                    That's about <span className="text-ivory"><Count value={plan.pages} /> pages</span>. {plan.endsAtChapterEnd ? "Just enough to finish the chapter." : `You'll stop in chapter ${plan.stop.chapter}.`}
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </Rise>
-
-            {thought && (
-              <Rise>
-                <div className="readout inline-flex items-center gap-1.5 text-maroon-3">
-                  <motion.span initial={{ rotate: -30, y: -6 }} whileInView={{ rotate: 0, y: 0 }} viewport={{ once: true }} transition={{ ...spring, delay: 0.2 }}>
-                    <Feather size={12} />
-                  </motion.span>
-                  YOU WERE WONDERING
-                </div>
-                <p className="mt-4 font-serif text-xl text-ivory-3 italic">{thought.question}</p>
-                <blockquote className="relative mt-4 font-serif text-4xl leading-tight text-ivory">
-                  <motion.span aria-hidden className="absolute -top-8 -left-6 font-serif text-[7rem] leading-none text-maroon-3/20" initial={{ opacity: 0, scale: 0.6 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={softSpring}>
-                    “
-                  </motion.span>
-                  <Words parts={[thought.text]} />
-                </blockquote>
-                <p className="readout mt-5 text-[10px]">STILL THINK SO? THE BOOK MAY TELL YOU TONIGHT.</p>
-              </Rise>
-            )}
-
-            {(answered.length > 0 || open.length > 0 || sealed.length > 0 || fav) && (
-              <Rise>
-                <div className="readout">WAITING FOR YOU IN THERE</div>
-                <ul className="mt-5 space-y-5 font-serif text-2xl leading-snug text-ivory-2">
-                  {[
-                    answered.length > 0 && { icon: <Pin size={16} />, hot: true, body: <>{answered.length} of your pinned questions {answered.length === 1 ? "has" : "have"} been answered.</> },
-                    open.length > 0 && { icon: <Pin size={16} />, body: <>Still pinned: <span className="text-ivory italic">“{open[0].question}”</span></> },
-                    sealed.length > 0 && { icon: <Mail size={16} />, body: <>{sealed.length} sealed {sealed.length === 1 ? "guess is" : "guesses are"} waiting to open.</> },
-                    fav && {
-                      icon: <MessageCircle size={16} />,
-                      body: (
-                        <>
-                          You keep coming back to{" "}
-                          <button onClick={() => nav(`/read/${last.bookId}?talk=${encodeURIComponent(fav)}`)} className="text-ivory underline decoration-maroon-3/60 underline-offset-[6px] transition hover:text-maroon-3">
-                            {fav}
-                          </button>
-                          . Talk to them?
-                        </>
-                      ),
-                    },
-                  ]
-                    .filter(Boolean)
-                    .map((x, i) => {
-                      const it = x as { icon: ReactNode; body: ReactNode; hot?: boolean };
-                      return (
-                        <motion.li key={i} initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ ...spring, delay: i * 0.12 }} className="flex gap-4">
-                          <span className={cx("mt-1.5 shrink-0", it.hot ? "text-maroon-3" : "text-ivory-3")}>{it.icon}</span>
-                          <span>{it.body}</span>
-                        </motion.li>
-                      );
-                    })}
-                </ul>
-              </Rise>
-            )}
-
-            {stats && (
-              <Rise>
-                <div className="readout">THE DAY SO FAR</div>
-                <p className="mt-5 font-serif text-3xl leading-snug text-ivory-3">
-                  <span className="text-ivory"><Count value={stats.today.minutes} /> minutes</span> read today,{" "}
-                  <span className="text-ivory"><Count value={stats.days_read} /> {stats.days_read === 1 ? "day" : "days"}</span> of reading, and{" "}
-                  <span className="text-ivory"><Count value={stats.words_learned} /> {stats.words_learned === 1 ? "word" : "words"}</span> kept.
-                </p>
-              </Rise>
-            )}
-          </div>
-        </section>
-      )}
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24 sm:px-10">
         <Feed />
