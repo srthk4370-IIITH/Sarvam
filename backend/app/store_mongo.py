@@ -160,6 +160,18 @@ class MongoBackend:
     def write_shared(self, kind: str, code: str, data: dict) -> None:
         self._put("shared", f"{kind}:{code}", {"kind": kind, "data": _plain(data)})
 
+    # ---------- book catalogue (FY3), in parts of 500 to stay under the document size limit ----------
+
+    def read_catalogue(self) -> list[dict]:
+        return [b for d in sorted(self.db.catalogue.find({}), key=lambda d: d["n"]) for b in d["books"]]
+
+    def write_catalogue(self, books: list[dict]) -> None:
+        plain = _plain(books)
+        parts = [plain[i : i + 500] for i in range(0, len(plain), 500)]
+        for n, part in enumerate(parts):
+            self._put("catalogue", f"part{n}", {"n": n, "books": part})
+        self.db.catalogue.delete_many({"n": {"$gte": len(parts)}})
+
     def read_library(self) -> dict | None:
         return self._data("meta", "reading_library")
 

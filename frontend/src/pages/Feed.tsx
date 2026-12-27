@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, MailOpen, Mail, MessageCircle, Phone, Pin, Quote, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { BooksForYou } from "@/catalogue/BooksForYou";
 import { errorText, todayApi } from "@/lib/api";
 import { feedApi, type FeedItem } from "@/lib/api-feed";
 import { ago, type AnyFeedItem, type NewFeedItem } from "@/lib/api-foryou";
@@ -77,6 +78,7 @@ export function Feed() {
           </button>
         ))}
       </div>
+      {tab === "all" && <BooksForYou />}
       {err && <div className="mt-6"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
       {!items && !err && <div className="mt-8"><Ink label="Gathering what happened…" /></div>}
       {shown && shown.length === 0 && (

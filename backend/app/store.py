@@ -141,6 +141,15 @@ class JsonBackend:
         self._shared(kind, code).parent.mkdir(parents=True, exist_ok=True)
         _atomic_write(self._shared(kind, code), data)
 
+    # book catalogue (FY3): metadata only, never text. Not reader data, so wiping readers leaves it.
+    def read_catalogue(self) -> list[dict]:
+        return (_read(DATA_DIR.parent / "catalogue" / "books.json") or {}).get("books", [])
+
+    def write_catalogue(self, books: list[dict]) -> None:
+        path = DATA_DIR.parent / "catalogue" / "books.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(path, {"books": books})
+
     # library index (upload hashes and fingerprints); outside books/ so list_books never reads it
     def read_library(self) -> dict | None:
         return _read(DATA_DIR.parent / "reading_library.json")
@@ -277,6 +286,15 @@ def read_shared(kind: str, code: str) -> dict | None:
 
 def write_shared(kind: str, code: str, data: dict) -> None:
     backend.write_shared(kind, code, data)
+
+
+def read_catalogue() -> list[dict]:
+    """Every catalogue entry (title, author, description, category...), or [] before the first download."""
+    return backend.read_catalogue()
+
+
+def write_catalogue(books: list[dict]) -> None:
+    backend.write_catalogue(books)
 
 
 def read_library() -> dict | None:

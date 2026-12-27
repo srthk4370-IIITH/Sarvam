@@ -68,6 +68,17 @@ uv run python scripts/wipe_reader_data.py
 
 Tests (no servers needed): `uv run pytest`.
 
+## Book catalogue (Books for you)
+Book suggestions come from a catalogue of public-domain books: metadata only (title, author, summary, subjects), from Project Gutenberg's catalogue CSV and [Gutendex](https://gutendex.com). A book's text is fetched only when a reader presses "Add to shelf". Download it once per database (from `backend/`):
+
+```bash
+uv run python scripts/download_catalogue.py                  # about 2500 popular English books plus Indian-language ones
+uv run python scripts/download_catalogue.py --english 500    # smaller and quicker
+uv run python scripts/download_catalogue.py --no-sarvam      # no credits: books the subjects can't sort stay unsorted
+```
+
+Gutendex is slow and often times out: re-run to resume (downloads are kept in `backend/data/catalogue_raw/`). The catalogue is saved to MongoDB when `MONGODB_URI` is set, otherwise to `backend/data/catalogue/`. A running server picks up a new catalogue within ten minutes.
+
 ## Deploy (PRD 9.5a)
 Backend on **Fly.io, Mumbai** (always on, one volume for book data and the Sarvam cache); frontend on **Vercel**.
 
