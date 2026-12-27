@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -13,7 +11,7 @@ router = APIRouter()
 
 
 class ReaderEvent(BaseModel):
-    type: Literal[reader_model.EVENT_TYPES]
+    type: str  # unknown types are dropped in add_events, not rejected (one bad event lost the whole batch)
     at_position: int = Field(default=0, ge=0)
     data: dict = Field(default_factory=dict)
 

@@ -397,7 +397,7 @@ export function ReaderPage() {
   }, [ann, page, sparse, id]);
   const openWisp = useCallback(
     (w: NonNullable<typeof wisp>) => {
-      track(id, "wisp_opened", position, { kind: w.kind });
+      track(id, "wisp_open", position, { kind: w.kind });
       const [verb, arg] = (w.action ?? "none").split(":");
       if (verb === "open_presence") {
         const ent = ann?.entities.find((e) => e.id === arg);
@@ -772,8 +772,9 @@ export function ReaderPage() {
             id: `offer:${page.chapter}`,
             kicker: own ? "ADAPTED · YOUR OWN QUESTION, SEALED" : "THE BOOK OFFERS A GUESS",
             line: own ? `You wondered: “${own}” Guess now; it opens itself when the story answers.` : "Something is about to turn. What do you think happens?",
-            why: own ? "Built from what you keep asking (your reader model)." : "Seal your guess in the envelope by the page. It opens itself when the story gets there.",
-            ms: 7500,
+            why: `“${question}”`,
+            ms: 12000,
+            action: { label: "Write my guess", run: () => setSealOpen(true) },
           });
         })
         .catch(() => {});
@@ -1056,7 +1057,7 @@ export function ReaderPage() {
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>
-                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
+                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignore", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
                   {linesAt[start] && <FriendEmbers key={`${page.chapter}:${page.page}:f`} lines={linesAt[start]} />}
                   <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => setParaAt(start)} />

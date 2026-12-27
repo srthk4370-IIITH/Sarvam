@@ -391,7 +391,7 @@ def active_blocks(book_id: str, chapter: int) -> dict:
                 strength = min((traits["probabilities"][t] for t in alt.get("traits", [])), default=1.0)
                 matched.append({
                     "feature": f["feature"], "label": f["label"], "prd": f["prd"], "block": f["block"],
-                    "why": f["why"][i], "source": "chapter" if chapter_driven else "book",
+                    "why": (f.get("why") or [""])[min(i, len(f.get("why") or [""]) - 1)], "source": "chapter" if chapter_driven else "book",
                     "interest": 0.0,
                     "_rank": (0 if chapter_driven else 1, f["tier"], -strength, order),
                 })
