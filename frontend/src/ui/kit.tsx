@@ -83,6 +83,14 @@ export function Panel({
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [open, onClose]);
+  // keyboard: focus moves into the panel and goes back where it was on close
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    panel.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, [open]);
   const dir = side === "right" ? 1 : -1;
   return (
     <AnimatePresence>
@@ -96,7 +104,10 @@ export function Panel({
             onClick={onClose}
           />
           <motion.aside
+            ref={panel}
+            tabIndex={-1}
             role="dialog"
+            aria-modal="true"
             aria-label={typeof title === "string" ? title : undefined}
             className={cx(
               "fixed top-0 bottom-0 z-50 flex flex-col border-line bg-room-2/95 shadow-[0_0_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl",

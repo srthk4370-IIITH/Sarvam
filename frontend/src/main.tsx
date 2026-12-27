@@ -56,7 +56,7 @@ const router = createBrowserRouter([
 void initAuth()?.catch(() => {});
 
 // remember the reader's mode (dark first)
-document.documentElement.dataset.mode = localStorage.getItem("bb:mode") === "\"light\"" ? "light" : "dark";
+document.documentElement.dataset.mode = /light|sepia/.exec(localStorage.getItem("bb:mode") ?? "")?.[0] ?? "dark";
 
 /** PE7 on every route: the saved settings apply at start, and "less motion" stops JS animations too. */
 function A11yRoot({ children }: { children: React.ReactNode }) {

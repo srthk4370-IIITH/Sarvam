@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 
 /**
  * The room, lit the way tryfarsight.space is lit, in our colours: near-black, light only where an
@@ -26,22 +26,26 @@ function lightOf(l?: RoomLight) {
 }
 
 export function Room({ focus = false, pulse = 0, light }: { focus?: boolean; pulse?: number; light?: RoomLight }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotion() || document.documentElement.dataset.motion === "reduce";
+  // the horizon belongs to the top of the page: it fades as the reader scrolls into the content
+  const { scrollY } = useScroll();
+  const horizon = useTransform(scrollY, [0, 220], [1, 0]);
   const L = lightOf(light);
   const glow = (focus ? 0.8 : 1) * (1 + pulse * 0.6) * L.white;
   const wine = (focus ? 0.8 : 1) * (1 + pulse * 0.4) * L.maroon;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
       {/* the horizon */}
-      <div
-        className="absolute left-1/2"
+      <motion.div
+        className="horizon absolute left-1/2"
         style={{
-          bottom: "-122vh",
+          opacity: horizon,
+          bottom: "calc(var(--curve) - 142vh)",
           width: "230vw",
           height: "142vh",
-          transform: "translateX(-50%)",
+          x: "-50%",
           borderRadius: "50%",
-          background: "radial-gradient(closest-side, #080506 96%, transparent 100%)",
+          background: "radial-gradient(closest-side, var(--horizon) 96%, transparent 100%)",
           boxShadow: `0 -1px 0 0 rgba(255,250,248,${Math.min(1, 0.7 * glow)}), 0 -4px 18px 0 rgba(255,236,236,${0.3 * glow}), 0 -30px 90px 6px rgba(226,100,120,${0.16 * wine}), 0 -90px 200px 40px rgba(138,28,46,${0.12 * wine})`,
           transition: "box-shadow 3s cubic-bezier(.22,1,.36,1)",
           animation: L.flicker && !reduce ? "candle 3.2s ease-in-out infinite" : undefined,

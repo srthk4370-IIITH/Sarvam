@@ -28,6 +28,9 @@
   --paper: #f7f2ea;           /* light mode page */
   --ink: #2b1d1c;
   --ink-2: #6e5a55;
+
+  --horizon: #080506;
+  --curve: 9vh;              /* how much of the screen the horizon may use; pages pad by it */
 }
 
 [data-mode="light"] {
@@ -39,10 +42,28 @@
   --line-2: rgba(255, 240, 232, 0.22);
   --ivory-3: #b3a29b;         /* 4.9:1 or better on the maroon room */
   --maroon-3: #f08e9e;        /* 5.2:1 or better */
+  --horizon: #25090e;
+}
+/* sepia: a warm brown room around tan pages */
+[data-mode="sepia"] {
+  --room: #2a1d12;
+  --room-2: #372718;
+  --room-3: #43301e;
+  --paper: #ecdcbc;
+  --ink: #3b2a18;
+  --leaf: var(--paper);
+  --line: rgba(255, 240, 220, 0.12);
+  --line-2: rgba(255, 240, 220, 0.24);
+  --ivory: #f6ead3;
+  --ivory-2: #d6c4a4;
+  --ivory-3: #bda988;
+  --maroon-3: #f3a08c;
+  --horizon: #1b120a;
 }
 
 /* light mode: the page is white paper, so text tokens on it turn to ink */
-[data-mode="light"] .bg-leaf {
+[data-mode="light"] .bg-leaf,
+[data-mode="sepia"] .bg-leaf {
   --ivory: var(--ink);
   --ivory-2: #5a4743;
   --ivory-3: #665350;
@@ -52,7 +73,8 @@
 }
 /* dark surfaces sitting on the paper keep the light-on-dark tokens */
 @layer base {
-  [data-mode="light"] .bg-leaf :is(.bg-maroon, .bg-maroon-2, .bg-wax, .bg-room, .bg-room-2, .bg-room-3, [class*="bg-room-2/"], [class*="bg-room-3/"], [class*="bg-[rgba("], [class*="bg-[radial-gradient"]) {
+  [data-mode="light"] .bg-leaf :is(.bg-maroon, .bg-maroon-2, .bg-wax, .bg-room, .bg-room-2, .bg-room-3, [class*="bg-room-2/"], [class*="bg-room-3/"], [class*="bg-[rgba("], [class*="bg-[radial-gradient"]),
+  [data-mode="sepia"] .bg-leaf :is(.bg-maroon, .bg-maroon-2, .bg-wax, .bg-room, .bg-room-2, .bg-room-3, [class*="bg-room-2/"], [class*="bg-room-3/"], [class*="bg-[rgba("], [class*="bg-[radial-gradient"]) {
     --ivory: #f2ebe3;
     --ivory-2: #bfb2aa;
     --ivory-3: #b3a29b;
@@ -90,7 +112,18 @@ html,
 body,
 #root {
   min-height: 100%;
+  overflow-x: clip;
 }
+/* large text never breaks words */
+h1, h2, h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+@media (max-width: 480px) {
+  h1.chrome { font-size: clamp(2.25rem, 11vw, 3.5rem); }
+}
+html[data-scaled] h1.chrome { font-size: clamp(2.25rem, 9vw, 5rem); }
 html {
   background: var(--room);
   color-scheme: dark;
@@ -144,7 +177,8 @@ button {
   padding: 0.06em 0.08em 0 0;
   color: var(--maroon-3);
 }
-[data-mode="light"] .book p:first-of-type::first-letter {
+[data-mode="light"] .book p:first-of-type::first-letter,
+[data-mode="sepia"] .book p:first-of-type::first-letter {
   color: var(--maroon);
 }
 
@@ -235,7 +269,8 @@ input[type="range"] {
   from { background-position: 120% 0; }
   to { background-position: -120% 0; }
 }
-[data-mode="light"] .chrome { background: none; color: var(--ink); filter: none; }
+/* chrome stays light on the dark room and on covers; it turns to ink only on a paper page */
+:is([data-mode="light"], [data-mode="sepia"]) .bg-leaf .chrome { background: none; color: var(--ink); filter: none; }
 
 /* scene light (Room): candle flicker and a far storm flash, maroon + white only */
 @keyframes candle {
