@@ -134,8 +134,8 @@
   --color-who-3: var(--who-3);
   --color-who-4: var(--who-4);
   --color-who-5: var(--who-5);
-  --font-serif: "EB Garamond", Georgia, serif;
-  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Libre Baskerville", Baskerville, "Times New Roman", Georgia, serif;
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -189,11 +189,11 @@ button {
   color: var(--ivory-3);
 }
 
-/* the book's type: Literata with optical sizing; generous leading for long sittings */
+/* the book's type: Baskerville, the face of countless printed novels; set a touch smaller than Garamond (larger x-height) */
 .book {
   font-family: var(--font-serif);
   font-optical-sizing: auto;
-  font-size: clamp(1.12rem, 0.98rem + 0.45vw, 1.3rem);
+  font-size: clamp(1.02rem, 0.9rem + 0.4vw, 1.18rem);
   line-height: 1.72;
   font-feature-settings: "liga", "kern", "onum";
   hyphens: auto;

@@ -20,6 +20,9 @@ importers:
       '@fontsource/eb-garamond':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource/libre-baskerville':
+        specifier: ^6.0.1
+        version: 6.0.1
       d3-force:
         specifier: ^3.0.1
         version: 3.0.1
@@ -340,6 +343,9 @@ packages:
 
   '@fontsource/eb-garamond@6.0.0':
     resolution: {integrity: sha512-H5aB2pt1TuupAQotKLuI36h2CrlkMW+YDSo7phIWyaVh8ZGwQuxVy6dINbTBdMy3rJAWoyESI/sNobNZ2a996Q==}
+
+  '@fontsource/libre-baskerville@6.0.1':
+    resolution: {integrity: sha512-2iahyASAaB5DDoq6nP97f0UA+stlfNMK9PTUkr6vh8TI+MslxGUWfFZYSS6uQoy0aijkQ25L1K3anFNmMHttCA==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -1771,6 +1777,8 @@ snapshots:
   '@fontsource-variable/manrope@6.0.0': {}
 
   '@fontsource/eb-garamond@6.0.0': {}
+
+  '@fontsource/libre-baskerville@6.0.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

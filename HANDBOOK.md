@@ -241,3 +241,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** works locally. Checked at 375px in the browser: onboarding in Hindi, tabs, tour, tap and swipe turns, hold menu, opening line (Meditations: "Of my grandfather Verus…"), no sideways scroll. tsc clean, `pnpm build` OK, 80 backend tests pass. Not tested on a real phone: vibration, iOS long-press callout, installing to the home screen.
 - **Dead ends:** a long-press listener on the text node missed new pages during the page animation, so it moved to `document`. Library's `overflow-x-hidden` could still be scrolled sideways by focus; `overflow-x-clip` fixed it.
 - **Next:** Saarthak to review and merge into main; P1 items in UX_PLAN.md.
+
+## 2026-12-28 23:59 IST | Sid | Saarthak's colours back; book fonts
+- **Did:** On `sid/ui`: back to Saarthak's palette (maroon-black room, maroon accent, his light mode; icons recoloured), with Sepia kept as an extra reading mode. Fonts: Libre Baskerville for the book and headings (the face of countless printed novels), Helvetica Neue for the interface (replaces Manrope, which read as a generic AI pick). Book text set slightly smaller, since Baskerville runs larger than Garamond. Files: `frontend/src/index.css`, `frontend/src/main.tsx`, `frontend/public/*`.
+- **Why:** Sid liked Saarthak's look and wanted fonts readers know from printed books.
+- **Result:** works. Checked Today and the reader at 1280 and 375 px; build OK.
+- **Next:** the "where you left off" ideas (torn page, ribbon at your line, open threads) are on hold until Sid picks them up.

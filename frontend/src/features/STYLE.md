@@ -13,7 +13,7 @@ You are porting PRD features from the old Next.js UI (deleted; read it with `git
 ## Look (the reading room)
 - Dark: near-black room, ivory text. Tailwind tokens: `text-ivory`, `text-ivory-2`, `text-ivory-3`, `bg-room-2`, `border-line`, `border-line-2`, `bg-maroon`, `text-maroon-3`, `bg-maroon/10`.
 - **Maroon is the one accent and means "yours / now"**: the reader's own guesses, pins, verdicts, stance, the current position. Book content stays neutral ivory. Data series may use ivory tints; never introduce new hues (no blue/green/gold).
-- Type: book text and titles `font-serif` (EB Garamond); UI `font-sans`; numbers, labels and instrument readouts `font-mono` via the `.readout` class (uppercase, small).
+- Type: book text and titles `font-serif` (Libre Baskerville); UI `font-sans` (Helvetica Neue); numbers, labels and instrument readouts `font-mono` via the `.readout` class (uppercase, small).
 - Motion: things arrive (spring in, stagger 40 ms); use `spring`/`softSpring` from `@/ui/kit`. Subtle. Respect reduced motion (motion/react does by default for transforms).
 - Copy: short, warm, plain. No exclamation marks. Empty states say how the thing fills up ("Pin a clue while you read; it waits here.").
 
