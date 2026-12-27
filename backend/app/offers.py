@@ -221,6 +221,20 @@ def _trading_speakers(book_id: str, v: PageView) -> tuple[str, str] | None:
     return None
 
 
+def _confronted(book_id: str, v: PageView) -> tuple[str, str] | None:
+    """The two people in a confrontation on this page or the one just before it (same chapter)."""
+    from app import page_engine
+
+    for page in (v.page, v.page - 1):
+        if page < 0 or not page_engine.cached_confrontation(book_id, v.chapter, page):
+            continue
+        at = v if page == v.page else _view(v.book, v.chapter, page, v.position)
+        pair = _trading_speakers(book_id, at) or tuple(_people_on_page(at)[:2])
+        if len(pair) == 2:
+            return pair
+    return None
+
+
 def _tension(book_id: str, v: PageView) -> float:
     try:
         from app import reading_session as sess
@@ -260,11 +274,9 @@ def candidates(book_id: str, v: PageView, state: dict, allowed: set[str]) -> lis
 
     people = _people_on_page(v) if {"hot_seat", "forecasts"} & allowed else []
     if "hot_seat" in allowed:
-        pair = _trading_speakers(book_id, v)
+        pair = _confronted(book_id, v)
         if pair:
-            add(3.3, "hot_seat", "TWO VOICES", f"{pair[0]} and {pair[1]} just traded words. Put them both in the hot seat?", "|".join(pair))
-        elif len(people) >= 2 and (_has(r"[“\"][^“”\"]{2,}[”\"]", text) >= 3):
-            add(3.0, "hot_seat", "A PAGE OF TALK", f"{people[0]} and {people[1]} are on a page full of talk. Put them both in the hot seat?", "|".join(people[:2]))
+            add(3.3, "hot_seat", "AFTER THE CLASH", f"{pair[0]} and {pair[1]} just had it out. Put them both in the hot seat?", "|".join(pair))
 
     if len(people) >= 2 and _has(r"\b(love\w*|marr(y|ied|iage)|admir\w+|dislik\w+|angry|anger|jealous\w*|proud|pride|affection)\b", text) >= 2:
         add(2.4, "forecasts", "BETWEEN THE TWO", f"Feelings are moving between {people[0]} and {people[1]}. Forecast sun or storm and seal it?")

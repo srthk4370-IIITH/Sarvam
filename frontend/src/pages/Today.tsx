@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { call, send, youApi, type Profile } from "@/lib/api-you";
 import { fictionApi, type MemoryItem } from "@/lib/api-fiction";
+import { studyApi, type MorningLine } from "@/lib/api-study";
 import { named } from "@/features/registry";
 import { countParts, useBrainCount } from "@/brain/useBrainCount";
 import { Skel } from "@/brain/Skel";
@@ -366,9 +367,26 @@ export function Today() {
       </section>
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24 sm:px-10">
+        <KeptLine />
         {last && <Carrying bookId={last.bookId} position={last.spot.position} />}
         <Feed />
       </div>
     </div>
+  );
+}
+
+/** The morning line: a sentence kept on an earlier day, back again today. */
+function KeptLine() {
+  const [d, setD] = useState<MorningLine | null>(null);
+  useEffect(() => {
+    studyApi.morningLine().then(setD).catch(() => {}); // optional: Today stands without it
+  }, []);
+  if (!d?.available || new Date(d.saved_at * 1000).toDateString() === new Date().toDateString()) return null;
+  return (
+    <figure className="mb-10 border-l-2 border-maroon-3/70 pl-4">
+      <span className="readout">Morning line</span>
+      <blockquote className="mt-1 font-serif text-2xl leading-snug text-ivory">{d.line}</blockquote>
+      <figcaption className="readout mt-2">{d.book_title} · {d.chapter_title}</figcaption>
+    </figure>
   );
 }

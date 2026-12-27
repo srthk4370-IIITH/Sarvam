@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import offers, reader_model, store, their_world
+from app import offers, page_engine, reader_model, store, their_world
 
 
 def passage(start, text):
@@ -100,3 +100,13 @@ def test_footnotes_are_not_the_story():
     ch["passages"] = [passage(0, "I read much.[16]"), passage(1, "[16] A journal of 1711."), passage(2, "[Illustration: x] So it was.")]
     ch["pages"] = [[0, 1, 2]]
     assert their_world.story_passages(ch, 0, 2) == ["I read much.", "So it was."]
+
+
+def test_hot_seat_only_after_a_confrontation(library, monkeypatch):
+    book = make_book("fiction", text="Darcy and Elizabeth stood there.")
+    book["brain"] = {"people": {n: {"name": n, "first_pos": 0} for n in ("Darcy", "Elizabeth")}}
+    store.save_book(book)
+    view = offers._view(store.get_book("abc123"), 0, 3, 3)
+    assert offers._confronted("abc123", view) is None
+    monkeypatch.setattr(page_engine, "cached_confrontation", lambda _b, _c, page: page == 2)
+    assert set(offers._confronted("abc123", view)) == {"Darcy", "Elizabeth"}

@@ -79,7 +79,7 @@ const commandIn = (text: string) => {
 };
 
 /** Is a sheet or dialog open, and how much of the bottom do the reader bars take? */
-function useRoomFor() {
+export function useRoomFor() {
   const [room, setRoom] = useState({ covered: false, lift: 0 });
   useEffect(() => {
     let id = 0;
