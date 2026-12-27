@@ -1036,7 +1036,7 @@ export function ReaderPage() {
                 {page.chapter_title.replace(/\.$/, "")}
               </motion.h1>
             )}
-            {arrivalShown && (arrival.first ? Moments.opening : arrival.awayMs > 6 * 3600e3 ? Moments.previously : null) && (
+            {arrivalShown && (arrival.first ? null : arrival.awayMs > 6 * 3600e3 ? Moments.previously : null) && (
               <InPage onClose={() => setArrivalShown(false)}>
                 {arrival.first && Moments.opening ? (
                   <Moments.opening {...momentProps} onClose={() => setArrivalShown(false)} />
@@ -1058,7 +1058,7 @@ export function ReaderPage() {
               page={page}
               entities={ann?.entities ?? []}
               ponder={ponder}
-              dimAfter={ponderOpen}
+              dimAfter={false}
               speaking={speaking ? speaker : null}
               calling={impressions.filter((m) => m.revisit && !m.revisited).map((m) => m.character)}
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
@@ -1236,7 +1236,7 @@ export function ReaderPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
+      <AnimatePresence>{ponderOpen && ponder && page && page.chapter + page.page > 0 && !(askOpen || talk || calling || tool || settingsOpen || sending || paraAt != null) && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
       {/* first-time guidance: the spotlight tour once, then a short intro the first time you open each kind of book */}

@@ -375,7 +375,7 @@ import logging
 
 for _name in ("routes_cast", "routes_traits", "routes_export", "routes_today",
               "routes_reading", "routes_fiction", "routes_nonfiction", "routes_study", "routes_you", "routes_page", "routes_reader", "routes_genre",
-              "routes_agent", "routes_voiceroom", "routes_score", "routes_feed", "routes_talk", "routes_catalogue", "routes_reviews", "social.routes"):
+              "routes_agent", "routes_voiceroom", "routes_score", "routes_feed", "routes_talk", "routes_catalogue", "routes_reviews", "routes_moments", "social.routes"):
     try:
         app.include_router(importlib.import_module(f"app.{_name}").router)
     except ModuleNotFoundError as _e:

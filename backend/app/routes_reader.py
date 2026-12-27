@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app import offers, reader_model
 from app.sarvam import client as sarvam
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -57,4 +60,5 @@ def offer(book_id: str, chapter: int, page: int, position: int) -> dict:
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+        log.warning("offer failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")

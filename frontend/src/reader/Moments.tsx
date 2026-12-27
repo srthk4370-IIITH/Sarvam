@@ -1,8 +1,6 @@
-import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moment as play, type MomentSound } from "@/lib/sound";
-import { Scramble } from "@/ui/fx";
-import { cx, softSpring } from "@/ui/kit";
+import { pushMoment } from "@/moments/store";
 
 /**
  * Moments that sell themselves (PRD 6.3): when a feature fires, the reader is told what just
@@ -77,85 +75,17 @@ export function useMoments() {
   return { current, push, pulse, dismiss: () => setCurrent(null) };
 }
 
-/** Where a moment sits: in the right margin beside its passage when there is room, else at the top. */
-function place(m: Moment): React.CSSProperties | null {
-  const art = document.querySelector("article");
-  if (!art) return null;
-  const a = art.getBoundingClientRect();
-  const room = innerWidth - a.right - 96; // leave the desk tab its edge
-  if (room < 250) return null;
-  const t = m.target?.()?.getBoundingClientRect();
-  const y = t ? Math.max(t.top - 10, a.top + 250) : Math.max(90, a.top + 300); // below the envelope that rests by the page
-  return { left: a.right + 28, top: Math.min(Math.max(80, y), innerHeight - 260), width: Math.min(340, room) };
-}
-
+/** Captions join the one moment queue (@/moments) as glimpses; nothing is drawn here. */
 export function MomentCaption({ moment, onDismiss }: { moment: Moment | null; onDismiss: () => void }) {
-  const [pos, setPos] = useState<React.CSSProperties | null>(null);
   useEffect(() => {
-    if (moment) setPos(place(moment));
-  }, [moment]);
-  return (
-    <AnimatePresence>
-      {moment && (
-        <motion.div
-          key={moment.id}
-          initial={pos ? { opacity: 0, x: 30, filter: "blur(10px)" } : { opacity: 0, y: -24, filter: "blur(10px)" }}
-          animate={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, x: pos ? 16 : 0, y: pos ? 0 : -12, filter: "blur(8px)" }}
-          transition={softSpring}
-          className={pos ? "fixed z-[55]" : "fixed top-14 left-1/2 z-[55] w-[min(560px,92vw)] -translate-x-1/2"}
-          style={pos ?? undefined}
-          role="status"
-        >
-          {/* a hairline ties a margin moment to its passage */}
-          {pos && <motion.span aria-hidden className="absolute top-5 -left-6 h-px w-5 origin-right bg-maroon-3/70" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.3 }} />}
-          <div className="relative overflow-hidden rounded-xl border border-line-2 bg-room-2/90 px-5 py-3.5 shadow-[0_30px_80px_-30px_rgba(0,0,0,1)] backdrop-blur-2xl">
-            {/* a light runs along the top edge as it arrives */}
-            <motion.span
-              className="absolute top-0 left-0 h-px w-1/3 bg-gradient-to-r from-transparent via-maroon-3 to-transparent"
-              initial={{ x: "-100%" }}
-              animate={{ x: "300%" }}
-              transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-            />
-            <div className="flex items-start gap-3">
-              <motion.span
-                className="mt-1 h-2 w-2 shrink-0 rounded-full bg-maroon-3"
-                animate={{ boxShadow: ["0 0 0 0 rgba(226,100,120,0.8)", "0 0 0 8px rgba(226,100,120,0)"] }}
-                transition={{ duration: 1.4, repeat: Infinity }}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="readout text-[10px] tracking-[0.14em] text-maroon-3">
-                  <Scramble text={moment.kicker} duration={550} />
-                </div>
-                <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-0.5 font-serif text-[19px] leading-snug text-ivory">
-                  {moment.line}
-                </motion.div>
-                {moment.why && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }} className="mt-0.5 text-xs text-ivory-3">
-                    {moment.why}
-                  </motion.div>
-                )}
-              </div>
-              {moment.action && (
-                <motion.button
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.6 }}
-                  onClick={() => {
-                    moment.action!.run();
-                    onDismiss();
-                  }}
-                  className={cx("shrink-0 self-center rounded-full bg-maroon px-3.5 py-1.5 text-xs font-medium text-ivory hover:bg-maroon-2")}
-                >
-                  {moment.action.label}
-                </motion.button>
-              )}
-            </div>
-            {/* time left */}
-            <motion.span className="absolute bottom-0 left-0 h-px bg-ivory-3/50" initial={{ width: "100%" }} animate={{ width: "0%" }} transition={{ duration: (moment.ms ?? 5200) / 1000, ease: "linear" }} />
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+    if (!moment) return;
+    // the guess offer is an envelope from the server now, not a caption
+    if (!moment.id.startsWith("offer:"))
+      pushMoment(
+        { id: `caption:${moment.id}`, type: "glimpse", kind: "tip", who: "The book", why: moment.why ?? "", title: moment.line, action: moment.action && { label: moment.action.label, payoff: "" } },
+        moment.action?.run,
+      );
+    onDismiss();
+  }, [moment, onDismiss]);
+  return null;
 }

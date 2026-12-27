@@ -42,6 +42,9 @@ CATEGORY_TOOLS: dict[str, tuple[str, ...]] = {
     "poetry_plays": ("play_roles", "recital"),
     "children": (),
 }
+# Offers that ask something of the reader become envelopes (one per chapter, never on page 1); the rest are glimpses.
+ENVELOPE_KINDS = {"hot_seat": "hot_seat", "book_club": "book_club", "try_it": "try_it", "guess_next_step": "guess_next_step",
+                  "debate_author": "debate", "thinkers_table": "debate", "teach_kid": "practice", "formula_sheet": "practice"}
 SUBGENRE_ONLY = {"clue_board": "mystery_thriller", "fair_play": "mystery_thriller", "world_rules": "fantasy_scifi"}
 
 DEFAULT_GAP = 2  # pages between offers for a new reader
@@ -376,7 +379,8 @@ def _pick(found: list[Candidate], state: dict) -> Candidate | None:
     return max(found, key=rank, default=None)
 
 
-def next_offer(book_id: str, chapter: int, page: int, position: int) -> dict:
+def next_offer(book_id: str, chapter: int, page: int, position: int, *, questions: bool = True,
+               glimpses: bool = True, never: tuple[str, ...] = ()) -> dict:
     book = store.get_book(book_id) if book_id.isalnum() else None
     if book is None:
         raise KeyError(book_id)
@@ -390,8 +394,12 @@ def next_offer(book_id: str, chapter: int, page: int, position: int) -> dict:
     with _lock:
         state = _load(book_id)
         last = state.get("last")
+        def unwanted(feature: str) -> bool:  # the reader's off switches and "never this kind"
+            kind = ENVELOPE_KINDS.get(feature)
+            return (not questions or kind in never) if kind else not glimpses
+
         if last and last["page"] == here:  # the same page asked again: same answer, unless already dealt with
-            gone = last.get("done") or last["feature"] in state["muted"]
+            gone = last.get("done") or last["feature"] in state["muted"] or unwanted(last["feature"])
             return none if gone else {"offer": last["offer"]}
         if "gap" not in state:
             try:
@@ -409,6 +417,9 @@ def next_offer(book_id: str, chapter: int, page: int, position: int) -> dict:
     allowed = allowed_tools(v.category, v.genre.get("subgenre"), v.traits) - set(state["muted"])
     if last:
         allowed.discard(last["feature"])  # never the same tool twice in a row
+    allowed = {f for f in allowed if not unwanted(f)}
+    if number == 0 or state.get("envelope_chapter") == chapter:  # none on page 1, one envelope a chapter
+        allowed -= set(ENVELOPE_KINDS)
     best = _pick(candidates(book_id, v, state, allowed), state)  # outside the lock: may call Sarvam
     if best is None:
         return none
@@ -420,6 +431,8 @@ def next_offer(book_id: str, chapter: int, page: int, position: int) -> dict:
             return none
         state["last"] = {"page": here, "number": number, "feature": best.feature, "offer": offer, "done": False}
         state["shown"][best.feature] = state["shown"].get(best.feature, 0) + 1
+        if best.feature in ENVELOPE_KINDS:
+            state["envelope_chapter"] = chapter
         if best.feature == "word_bank" and best.text:
             state["words"] = [*state["words"], best.text][-200:]
         _save(book_id, state)

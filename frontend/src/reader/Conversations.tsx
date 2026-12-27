@@ -1,3 +1,5 @@
+import { buzz, claimEnvelope, currentChapter, readMomentPrefs } from "@/moments/store";
+import { crack } from "@/lib/sound";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Feather, Lock, Phone, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -61,6 +63,7 @@ export function AskPanel({
   const [level, setLevel] = useState<HelpLevel>("companion");
   // D3: on a why-question, offer "let me guess first" before the answer
   const [fork, setFork] = useState<string | null>(null);
+  const [hinted, setHinted] = useState<string | null>(null); // the why-hint leaves once they act
   const end = useRef<HTMLDivElement>(null);
   // IM4: the answer is a note in the margin, in the narrator's voice
   const narrator = useRef<Voices | null>(null);
@@ -100,6 +103,7 @@ export function AskPanel({
       return;
     }
     setText("");
+    // MOUNT: maybeAsk("talk_language")
     setTurns((t) => [...t, { q: question }]);
     setBusy(true);
     try {
@@ -192,10 +196,11 @@ export function AskPanel({
             <span className="max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.06] px-4 py-2 text-sm text-ivory">{fork}</span>
           </div>
         )}
-        {fork && (
+        {fork && hinted !== fork && (
           <p className="readout text-[9px] text-maroon-3">A WHY QUESTION · GUESS FIRST, OR PRESS ENTER TO JUST BE TOLD</p>
         )}
         {fork && (
+          <div key={fork} onClickCapture={() => setHinted(fork)}>
           <GuessFirstFork
             key={fork}
             bookId={bookId}
@@ -209,6 +214,7 @@ export function AskPanel({
             }}
             onDone={() => setFork(null)}
           />
+          </div>
         )}
         {busy && <Ink label="reading back through your pages…" />}
         <div ref={end} />
@@ -604,6 +610,27 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
   // RM1 deep: after the answer, one follow-up that sends the reader back to the text
   const [follow, setFollow] = useState(false);
   const [more, setMore] = useState("");
+  // the wonder card is an envelope: closed until tapped, and it counts as this chapter's one
+  const [opened, setOpened] = useState(false);
+  const prefs = readMomentPrefs();
+  if (!prefs.questions || prefs.never?.includes("wonder") || (bookId && !claimEnvelope(bookId, currentChapter(), `wonder:${ponder.passage_start}`))) return null;
+  if (!opened)
+    return (
+      <motion.button
+        initial={{ opacity: 0, x: 40 }}
+        animate={{ opacity: 1, x: 0, y: [0, -4, 0] }}
+        exit={{ opacity: 0 }}
+        transition={{ y: { duration: 3, repeat: Infinity } }}
+        onClick={() => {
+          crack();
+          buzz();
+          setOpened(true);
+        }}
+        className="fixed right-4 bottom-28 z-40 flex items-center gap-2 rounded-full border border-maroon-3/60 bg-room-2/95 px-4 py-2.5 text-sm text-ivory shadow-[0_0_24px_rgba(226,100,120,0.55)]"
+      >
+        <Feather size={14} className="text-maroon-3" /> I want to ask you something
+      </motion.button>
+    );
   return (
     <motion.div
       initial={{ opacity: 0, x: 40, rotate: 2, filter: "blur(10px)" }}
