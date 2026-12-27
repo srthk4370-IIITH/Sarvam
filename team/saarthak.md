@@ -1,9 +1,10 @@
 # Saarthak
 
 ## Working on now
-- Shaping the product idea before `PRD.md` is written (no code yet). Everything discussed so far is below under "Ideas".
+- Frontend rewrite (Vite + React) on `saarthak/ideas`: porting the remaining features (language/translation, camera snap, genre blocks) into `frontend/src`.
 
 ## Done
+- 2026-12-27: Rewrote the frontend from scratch (Vite + React): reading room, moments, dossiers, flying envelope, command line, Book Brain with time scrubber.
 - 2026-12-26: Compiled `features.md` (all team + creative-agent features mapped to psychology).
 - 2026-12-26: Wrote `psychology.md` (research on hooks, control, curiosity and memory; design principles for the PRD).
 - 2026-12-26: Read the hackathon page, checked the Sarvam docs, compiled the team's raw ideas, and decided the first product questions with Claude (see "Decisions so far").

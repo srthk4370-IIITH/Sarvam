@@ -415,7 +415,7 @@ export function ReaderPage() {
     const place = ann?.scene.place;
     if (!place) return;
     if (lastPlace.current && lastPlace.current !== place)
-      moments.push({ id: `scene:${place}:${page?.chapter}`, kicker: `SCENE · ${(ann!.scene.time || "now").toUpperCase()}`, line: place, why: ann!.scene.sound?.music ? `The music turns ${ann!.scene.sound.music.mood}.` : undefined, ms: 3800 });
+      moments.push({ id: `scene:${place}:${page?.chapter}`, kicker: `SCENE · ${(ann!.scene.time && ann!.scene.time !== "unknown" ? ann!.scene.time : "a new place").toUpperCase()}`, line: place, why: ann!.scene.sound?.music ? `The music turns ${ann!.scene.sound.music.mood}.` : undefined, ms: 3800 });
     lastPlace.current = place;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ann?.scene.place]);
@@ -562,7 +562,7 @@ export function ReaderPage() {
       <motion.div animate={{ opacity: awake || speaking ? 1 : 0.45 }} className="fixed bottom-6 left-6 z-30 hidden space-y-1.5 lg:block">
         <div className="readout flex items-center gap-2">
           <motion.span className={cx("h-1.5 w-1.5 rounded-full", speaking ? "bg-maroon-3" : atmosphere.playing ? "bg-ivory-2" : "bg-ivory-3/40")} animate={speaking || atmosphere.playing ? { opacity: [1, 0.3, 1] } : {}} transition={{ duration: 1.6, repeat: Infinity }} />
-          {speaking ? <span className="text-maroon-3">LISTENING{speaker ? ` · ${speaker.toUpperCase()}` : ""}</span> : preparing ? "PREPARING VOICES…" : <Scramble key={scene.place} text={`${(scene.place || "the room").toUpperCase()}${scene.time ? " · " + scene.time.toUpperCase() : ""}`} />}
+          {speaking ? <span className="text-maroon-3">LISTENING{speaker ? ` · ${speaker.toUpperCase()}` : ""}</span> : preparing ? "PREPARING VOICES…" : <Scramble key={scene.place} text={`${(scene.place || "the room").toUpperCase()}${scene.time && scene.time !== "unknown" ? " · " + scene.time.toUpperCase() : ""}`} />}
         </div>
         {page && (
           <div className="flex items-center gap-2">

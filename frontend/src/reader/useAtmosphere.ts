@@ -54,7 +54,9 @@ export function useAtmosphere(scene: Scene | null, speaking: boolean) {
     if (on && armed) apply(scene);
   }, [scene, on, armed, apply]);
 
-  useEffect(() => soundscape.duck(speaking), [speaking]);
+  useEffect(() => {
+    soundscape.duck(speaking);
+  }, [speaking]);
 
   useEffect(() => {
     const vis = () => {

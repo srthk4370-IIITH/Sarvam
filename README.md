@@ -30,11 +30,11 @@ pnpm install
 pnpm dev                    # open http://localhost:3000
 ```
 
-Optional: set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the backend isn't on `http://localhost:8000`.
+Optional: set `VITE_API_URL` in `frontend/.env.local` if the backend isn't on `http://localhost:8000`.
 
 ## Layout
 - `backend/`: engine, API and every Sarvam call (`backend/app/sarvam/`, model IDs in `models.py`). Results are cached in `backend/.cache/` during development to save credits.
-- `frontend/`: the web app (UI only).
+- `frontend/`: the web app (Vite + React SPA, UI only). `pnpm build` writes a static site to `frontend/dist`.
 
 ## Sarvam usage map
 | Model | Job | File |
@@ -74,6 +74,6 @@ fly deploy
 fly secrets set CORS_ORIGINS=https://<your-vercel-app>.vercel.app,http://localhost:3000
 
 # Frontend: import the repo in Vercel, root directory `frontend`,
-# env NEXT_PUBLIC_API_URL=https://reading-companion-api.fly.dev
+# env VITE_API_URL=https://reading-companion-api.fly.dev
 ```
 

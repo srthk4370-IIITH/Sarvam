@@ -62,7 +62,9 @@ export function AskPanel({
     else void ask(seed.q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [turns.length, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns.length, busy]);
 
   async function ask(q: string) {
     const question = q.trim();
@@ -186,7 +188,9 @@ export function TalkStage({
   const end = useRef<HTMLDivElement>(null);
   const lines = who ? (chats[who] ?? []) : [];
   const open = who !== null || people.length > 0;
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [lines.length, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [lines.length, busy]);
 
   async function send(m: string) {
     const msg = m.trim();
