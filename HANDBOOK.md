@@ -160,3 +160,14 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** checked in Chrome: feed, covers, library brain, talk with quiz-back (question spoken; judge correctly used ch 6's "four dances"), call screen opens. Not tested: real mic (call, read aloud yourself, voice clone), register dial UI, cloned narration in the reader (agent saw 130 s for one page).
 - **Dead end:** a11y settings never applied in the reader because it isn't under Shell; fixed with a root wrapper.
 - **Next:** mic tests by a human, docs/DEMO, then deploy.
+
+## 2026-12-27 17:00 IST | Saarthak | Sid's pitfalls (sid/ui LIVING_BOOK_UI.md) fixed on saarthak/ideas
+- **Did:**
+  - A1 fast start: `POST /books/{id}/cast-audio/stream` (ndjson), `lib/api.ts streamCast`, `VoiceQueue.begin/append/close`. First sound 1.5 s on an unvoiced page (was ~20 s).
+  - A3 sentence clips (dialogue per sentence, narration up to 2) + sentence glow in `Leaf.tsx` (`readingSentences`).
+  - A2 gender checked against titles/pronouns (Jane was male, now female); `GET/POST /books/{id}/voices`, `/voices/sample`; `reader/VoiceSwap.tsx` on the person card and in Settings.
+  - A4 pause/resume in place (`VoiceQueue.pause/resume`), A6 "Full cast unavailable" note.
+  - B1 illustration plates hidden; B2 chapter titles cleaned at ingest + `scripts/fix_chapter_titles.py` (90 titles fixed in Mongo); B3 onboarding device flag; B4 ingest skips contents pages (stored Meditations unchanged, re-upload to get it); B5 opening card dedupe; B6 lazy routes + lazy tools (main JS 1.06 MB -> 660 KB); L2 light-mode contrast (index.css).
+- **Result:** checked in Chrome: stream 1.5 s, sentence glow, pause/resume, voice swap list + samples, lazy tool opens, light reader readable.
+- **Known:** Brain has "Elizabeth" and "Elizabeth Bennet" as two people (two voices). A3 short translated bits ("he replied,") may read oddly in Hindi. Person card can run off the bottom on low names (page scroll fixes it). Command line Enter sent "tone dial" to Ask instead of opening the tool.
+- **Next:** Sid's look on sid/ui (updated with main) for comparison.
