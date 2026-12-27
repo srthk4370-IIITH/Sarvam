@@ -43,6 +43,8 @@ const W = 1300, H = 640, F = 1100;
 export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites: string[]; onTalk: (n: string) => void }) {
   const reduce = useReducedMotion();
   const [hover, setHover] = useState<string | null>(null);
+  const [hoverLink, setHoverLink] = useState<string | null>(null);
+  const [mouse, setMouse] = useState({ x: 0, y: 0, w: 1200, h: 600, cy: 300 });
   const [picked, setPicked] = useState<string | null>(null);
   const maxPos = rel.position;
   const minPos = Math.min(...rel.nodes.map((n) => n.first_pos), maxPos);
@@ -151,6 +153,10 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
     <div className="relative">
       <div
         className="relative cursor-grab touch-none select-none active:cursor-grabbing"
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMouse({ x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height, cy: e.clientY });
+        }}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, t: rot.t, p: rot.p };
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -166,7 +172,7 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
           drag.current = null;
         }}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-[min(72vh,720px)] w-full" onClick={() => setPicked(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-[max(320px,calc(100dvh-330px))] w-full" onClick={() => setPicked(null)}>
           <defs>
             <radialGradient id="sphere" cx="38%" cy="30%" r="75%">
               <stop offset="0%" stopColor="#3d2328" />
@@ -206,7 +212,10 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
             const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y;
             const d = `M${a.x},${a.y} Q${mx - dy * 0.1},${my + dx * 0.1} ${b.x},${b.y}`;
             return (
-              <g key={l.id}>
+              <g key={l.id} onMouseEnter={() => s && setHoverLink(l.id)} onMouseLeave={() => setHoverLink(null)} style={{ cursor: "help" }}>
+                {/* a wide invisible track so a thin bond is easy to hover */}
+                {s && <path d={d} fill="none" stroke="transparent" strokeWidth={14} />}
+                {hoverLink === l.id && <path d={d} fill="none" stroke={`rgba(${k.stroke},0.35)`} strokeWidth={7} style={{ filter: "blur(3px)" }} />}
                 <motion.path d={d} fill="none" stroke={`rgba(${k.stroke},${alpha})`} strokeWidth={(s?.kind === "romance" ? 2 : 1.2) * ((a.s + b.s) / 2)} strokeDasharray={k.dash} initial={false} animate={{ pathLength: s ? 1 : 0 }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
                 {s?.weather === "storm" && !dim && <motion.circle r={2.4} fill="rgb(226,100,120)" style={{ offsetPath: `path("${d}")` }} animate={{ offsetDistance: ["0%", "100%"] }} transition={{ duration: 2.6, repeat: Infinity, ease: "linear" }} />}
               </g>
@@ -287,7 +296,20 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
             )}
           </div>
         </div>
-        <div className="readout pointer-events-none absolute right-3 bottom-3 text-[9.5px]">DRAG TO TURN · TAP SOMEONE</div>
+        <div className="readout pointer-events-none absolute right-3 bottom-3 text-[9.5px]">HOVER A PERSON OR A BOND · DRAG TO TURN · TAP SOMEONE</div>
+
+        {/* hover: the whole story of a bond, or everyone a person is bound to, with the key */}
+        <AnimatePresence>
+          {!picked && (hoverLink || hover) && !drag.current && (
+            <HoverCard key={hoverLink ?? hover!} x={mouse.x} y={mouse.y} w={mouse.w} h={mouse.h} cy={mouse.cy}>
+              {hoverLink ? (
+                <BondStory link={rel.links.find((l) => l.id === hoverLink)!} at={at} chapters={rel.chapters} />
+              ) : (
+                <PersonBonds name={hover!} about={byId[hover!]?.about} first={byId[hover!]?.first_chapter} links={rel.links.filter((l) => (l.a === hover || l.b === hover) && linkState(l))} state={linkState} fav={favourites.includes(hover!)} />
+              )}
+            </HoverCard>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {pickedNode && (
@@ -365,5 +387,114 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
         </div>
       </div>
     </div>
+  );
+}
+
+const WEATHER: Record<string, string> = { sun: "WARM", cloud: "UNSETTLED", storm: "TENSE" };
+
+function Swatch({ kind }: { kind: RelKind }) {
+  const k = KIND[kind] ?? KIND.other;
+  return (
+    <svg width="26" height="6" className="shrink-0">
+      <line x1="0" y1="3" x2="26" y2="3" stroke={`rgb(${k.stroke})`} strokeWidth="2" strokeDasharray={k.dash} />
+    </svg>
+  );
+}
+
+function HoverCard({ x, y, w, h, cy, children }: { x: number; y: number; w: number; h: number; cy: number; children: React.ReactNode }) {
+  const left = x > w - 380;
+  const up = cy > innerHeight * 0.5;
+  const maxHeight = up ? cy - 70 : innerHeight - cy - 24;
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.92, y: 8, filter: "blur(6px)" }}
+      animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+      transition={{ type: "spring", stiffness: 380, damping: 28 }}
+      className="pointer-events-none absolute z-20 w-[340px] overflow-hidden rounded-2xl border border-maroon-3/30 bg-[rgba(18,6,9,0.94)] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,1),0_0_60px_-20px_rgba(176,42,64,0.6)] backdrop-blur-2xl"
+      style={{ left: left ? x - 360 : x + 22, maxHeight, ...(up ? { bottom: h - y - 30 } : { top: y - 30 }), transformOrigin: `${left ? "100%" : "0"} ${up ? "100%" : "0"}` }}
+    >
+      <div aria-hidden className="absolute -top-16 left-1/2 h-32 w-52 -translate-x-1/2 rounded-full bg-maroon/50 blur-3xl" />
+      <div className="relative">{children}</div>
+    </motion.div>
+  );
+}
+
+/** One bond: who, what it is now, how it got here (each change the book has shown), and the key. */
+function BondStory({ link, at, chapters }: { link: RelLink; at: number; chapters: Relations["chapters"] }) {
+  const steps = (link.history.length ? link.history : [{ pos: link.since_pos, chapter: link.since_chapter, kind: link.kind, label: link.label, weather: link.weather }]).filter((h) => h.pos <= at);
+  const now = steps[steps.length - 1];
+  if (!now) return null;
+  const k = KIND[now.kind] ?? KIND.other;
+  return (
+    <>
+      <div className="readout flex items-center justify-between text-[9.5px]">
+        <span className="flex items-center gap-2" style={{ color: `rgb(${k.stroke})` }}>
+          <Swatch kind={now.kind} /> {k.label.toUpperCase()}
+        </span>
+        <span>{WEATHER[now.weather] ?? ""}</span>
+      </div>
+      <div className="mt-2 font-serif text-[26px] leading-tight text-ivory">
+        <Scramble text={link.a} duration={380} />
+        <span className="mx-2 text-maroon-3">⟷</span>
+        <Scramble text={link.b} duration={380} delay={120} />
+      </div>
+      <p className="mt-2 font-serif text-[16px] leading-snug text-ivory-2 italic">{now.label}</p>
+      {steps.length > 1 && (
+        <ol className="mt-4 space-y-2 border-l border-maroon-3/40 pl-4">
+          {steps.map((h, i) => (
+            <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i }} className="relative">
+              <span className="absolute top-1.5 -left-[20.5px] h-2 w-2 rounded-full border border-maroon-3 bg-[#120609]" />
+              <span className="readout flex items-center gap-2 text-[9px]">
+                CH {h.chapter} · <Swatch kind={h.kind} /> {(KIND[h.kind] ?? KIND.other).label.toUpperCase()}
+              </span>
+              <span className="block text-[13px] leading-snug text-ivory-2">{h.label}</span>
+            </motion.li>
+          ))}
+        </ol>
+      )}
+      <div className="readout mt-4 text-[9px]">SINCE CH {link.since_chapter} · {chapters.find((c) => c.index === link.since_chapter)?.title.toUpperCase() ?? ""}</div>
+    </>
+  );
+}
+
+/** One person: who they are so far and every bond, each drawn in its key. */
+function PersonBonds({ name, about, first, links, state, fav }: { name: string; about?: string; first?: number; links: RelLink[]; state: (l: RelLink) => { kind: RelKind; label: string; weather: string } | null; fav: boolean }) {
+  return (
+    <>
+      <div className="readout flex justify-between text-[9.5px]">
+        <span className={fav ? "text-maroon-3" : undefined}>{fav ? "YOUR FOCUS" : "IN THE WEB"}</span>
+        <span>MET CH {first}</span>
+      </div>
+      <div className="mt-1.5 font-serif text-[28px] leading-tight text-ivory">
+        <Scramble text={name} duration={420} />
+      </div>
+      {about && <p className="mt-1.5 line-clamp-3 font-serif text-[14.5px] leading-snug text-ivory-2">{about}</p>}
+      {links.length > 0 && (
+        <div className="mt-4 space-y-2">
+          <div className="readout text-[9px]">BOUND TO · {links.length}</div>
+          {links.slice(0, 7).map((l, i) => {
+            const s = state(l)!;
+            const other = l.a === name ? l.b : l.a;
+            return (
+              <motion.div key={l.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }} className="flex items-start gap-2.5">
+                <span className="mt-2">
+                  <Swatch kind={s.kind} />
+                </span>
+                <span className="min-w-0">
+                  <span className="font-serif text-[15px] text-ivory">{other}</span>
+                  <span className="readout ml-2 text-[9px]" style={{ color: `rgb(${(KIND[s.kind] ?? KIND.other).stroke})` }}>
+                    {(KIND[s.kind] ?? KIND.other).label.toUpperCase()}
+                    {s.weather === "storm" ? " · TENSE" : ""}
+                  </span>
+                  <span className="line-clamp-1 block text-[12.5px] text-ivory-3">{s.label}</span>
+                </span>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+      <div className="readout mt-3 text-[9px]">TAP FOR THE FULL DOSSIER</div>
+    </>
   );
 }

@@ -25,25 +25,33 @@ export function fit<T extends SimulationNodeDatum>(ns: T[], W: number, H: number
 type P = SimulationNodeDatum & { id: string; kind: string; description: string; first_chapter: number };
 
 export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
-  const W = 1300, H = 600;
+  // a wide stage so places breathe: the frame follows the screen's shape
+  const W = 1800, H = typeof window !== "undefined" ? Math.round(Math.max(700, Math.min(1100, (1800 * (innerHeight - 300)) / Math.max(innerWidth - 120, 600)))) : 820;
   const [picked, setPicked] = useState<string | null>(null);
   const [who, setWho] = useState<string | null>(map.journeys[0]?.who ?? null);
   const places = useMemo(() => {
-    const ps: P[] = map.places.map((p, i) => ({ id: p.name, kind: p.kind, description: p.description, first_chapter: p.first_chapter, x: W / 2 + Math.cos(i * 2.4) * 260, y: H / 2 + Math.sin(i * 2.4) * 180 }));
+    const ps: P[] = map.places.map((p, i) => ({ id: p.name, kind: p.kind, description: p.description, first_chapter: p.first_chapter, x: W / 2 + Math.cos(i * 2.4) * 420, y: H / 2 + Math.sin(i * 2.4) * 300 }));
     const ids = new Set(ps.map((p) => p.id));
+    const linked = new Set(map.edges.flatMap((e) => [e.a, e.b]));
     const edges = map.edges.filter((e) => ids.has(e.a) && ids.has(e.b)).map((e) => ({ source: e.a, target: e.b }));
     const sim = forceSimulation(ps)
-      .force("link", forceLink<P, { source: string; target: string }>(edges).id((d) => d.id).distance(170))
-      .force("charge", forceManyBody().strength(-700))
+      .force("link", forceLink<P, { source: string; target: string }>(edges).id((d) => d.id).distance(260))
+      .force("charge", forceManyBody().strength(-2200))
       .force("center", forceCenter(W / 2, H / 2))
-      .force("collide", forceCollide(80))
-      .force("x", forceX(W / 2).strength(0.12))
-      .force("y", forceY(H / 2).strength(0.12))
+      .force("collide", forceCollide<P>((d) => Math.max(95, d.id.length * 5.5)).strength(1))
+      .force("x", forceX<P>(W / 2).strength((d) => (linked.has(d.id) ? 0.03 : 0.25)))
+      .force("y", forceY<P>(H / 2).strength((d) => (linked.has(d.id) ? 0.05 : 0.25)))
       .stop();
-    for (let i = 0; i < 300; i++) sim.tick();
-    fit(ps, W, H, 220, 80, 1.6);
+    for (let i = 0; i < 400; i++) sim.tick();
+    // stretch each axis on its own so the places fill the whole stage
+    const xs = ps.map((p) => p.x!), ys = ps.map((p) => p.y!);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    for (const p of ps) {
+      p.x = 170 + ((p.x! - x0) / Math.max(x1 - x0, 1)) * (W - 340);
+      p.y = 70 + ((p.y! - y0) / Math.max(y1 - y0, 1)) * (H - 150);
+    }
     return ps;
-  }, [map]);
+  }, [map, H]);
   const at = Object.fromEntries(places.map((p) => [p.id, p]));
   const journey = map.journeys.find((j) => j.who === who);
   // a journey is the chain of places someone passed through, in story order
@@ -53,8 +61,8 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
   const pickedPlace = picked ? map.places.find((p) => p.name === picked) : null;
 
   return (
-    <div className="relative mx-auto max-w-[1400px] px-4">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[min(60vh,640px)] w-full" onClick={() => setPicked(null)}>
+    <div className="relative h-full">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="h-[max(360px,calc(100dvh-300px))] w-full" onClick={() => setPicked(null)}>
         <defs>
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
             <path d="M40 0H0V40" fill="none" stroke="rgba(255,248,246,0.035)" />
@@ -85,13 +93,13 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
               setPicked(p.id);
             }}
           >
-            <circle cx={p.x} cy={p.y} r={picked === p.id ? 9 : 6} fill={p.first_chapter === chapter ? "rgb(226,100,120)" : "rgba(255,248,246,0.9)"} />
+            <circle cx={p.x} cy={p.y} r={picked === p.id ? 11 : 8} fill={p.first_chapter === chapter ? "rgb(226,100,120)" : "rgba(255,248,246,0.9)"} />
             <circle cx={p.x} cy={p.y} r={16} fill="none" stroke="rgba(255,248,246,0.15)" />
             {p.first_chapter === chapter && <motion.circle cx={p.x} cy={p.y} r={16} fill="none" stroke="rgb(226,100,120)" animate={{ r: [10, 30], opacity: [0.8, 0] }} transition={{ duration: 2, repeat: Infinity }} />}
-            <text x={p.x} y={p.y! - 22} textAnchor="middle" className="fill-ivory font-serif text-[16px] italic" style={{ paintOrder: "stroke", stroke: "#060405", strokeWidth: 5 }}>
+            <text x={p.x} y={p.y! - 28} textAnchor="middle" className="fill-ivory font-serif text-[25px] italic" style={{ paintOrder: "stroke", stroke: "#060405", strokeWidth: 5 }}>
               {p.id}
             </text>
-            <text x={p.x} y={p.y! + 30} textAnchor="middle" className="fill-ivory-3 font-mono text-[9px] uppercase">
+            <text x={p.x} y={p.y! + 38} textAnchor="middle" className="fill-ivory-3 font-mono text-[13px] uppercase tracking-widest">
               {p.kind}
             </text>
           </motion.g>

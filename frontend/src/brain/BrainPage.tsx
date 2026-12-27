@@ -1,6 +1,6 @@
-import { motion, useScroll, useSpring, useTransform } from "motion/react";
-import { ArrowDown, ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowDown, ArrowLeft, ArrowUp } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, brainApi, companionApi, errorText, type BookContents, type BrainView, type Envelope, type Pin } from "@/lib/api";
 import { fictionApi, type Relations, type WorldMap } from "@/lib/api-fiction";
@@ -8,7 +8,6 @@ import { readerApi, type ReaderProfile } from "@/lib/api-living";
 import { local } from "@/lib/local";
 import { Count, Scramble } from "@/ui/fx";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
-import { Room } from "@/ui/Room";
 import { InkMap, Threads } from "./Panels";
 import { worldApi, type ChapterTraits } from "@/lib/api-world";
 import { forSurface } from "@/features/registry";
@@ -16,9 +15,9 @@ import { Mount } from "@/features/Host";
 import { Web3D } from "./Web3D";
 
 /**
- * The Book Brain (PRD 6.3, R4) as one scrolling story: what the book has told you, and nothing it
- * hasn't. The web of people in depth, the places, the questions still open, and what happened,
- * each arriving as you scroll. It opens with what *you* keep coming back to.
+ * The Book Brain (PRD 6.3, R4) as a theatre in acts: what the book has told you, and nothing it
+ * hasn't. Each act fills the screen; one turn of the wheel (or a swipe, or an arrow key) draws the
+ * curtain to the next. It opens on what *you* keep coming back to.
  */
 
 type Sec = { id: string; n: string; title: string; kicker: string };
@@ -40,7 +39,6 @@ export function BrainPage() {
   const [envs, setEnvs] = useState<Envelope[]>([]);
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [err, setErr] = useState("");
-  const [active, setActive] = useState("web");
   const [traits, setTraits] = useState<ChapterTraits | null>(null);
   const [position] = useState(() => local.spot(id)?.position ?? 0);
 
@@ -70,124 +68,289 @@ export function BrainPage() {
     { ...SECTIONS[3], n: String(4 + extra.length).padStart(2, "0") },
   ];
 
-  // which section is in view
-  useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: "-45% 0px -50% 0px" });
-    allSecs.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rel, map, view, traits]);
+  const scenes: Sec[] = [{ id: "prologue", n: "00", title: "Prologue", kicker: "WHAT YOU CARRY OUT OF THE BOOK" }, ...allSecs];
+  const [idx, setIdx] = useState(0);
+  const [dir, setDir] = useState(1);
+  const lock = useRef(0);
+  const go = useCallback(
+    (to: number) => {
+      const n = Math.max(0, Math.min(scenes.length - 1, to));
+      if (n === idx || performance.now() < lock.current) return;
+      lock.current = performance.now() + 1050;
+      setDir(n > idx ? 1 : -1);
+      setIdx(n);
+    },
+    [idx, scenes.length],
+  );
 
-  const { scrollYProgress } = useScroll();
-  const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
-  const heroY = useTransform(scrollYProgress, [0, 0.2], [0, -120]);
-  const heroO = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
+  // one wheel turn / swipe / key = one act; inner scrollers get their own scroll first
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    const canScroll = (t: EventTarget | null, down: boolean) => {
+      const el = (t as HTMLElement | null)?.closest?.("[data-scroll]") as HTMLElement | null;
+      if (!el) return false;
+      return down ? el.scrollTop + el.clientHeight < el.scrollHeight - 2 : el.scrollTop > 1;
+    };
+    let acc = 0;
+    let accT = 0;
+    const wheel = (e: WheelEvent) => {
+      const x = (e.target as HTMLElement | null)?.closest?.("[data-scroll-x]") as HTMLElement | null;
+      if (x) {
+        const d = e.deltaY || e.deltaX;
+        const room = d > 0 ? x.scrollLeft + x.clientWidth < x.scrollWidth - 2 : x.scrollLeft > 1;
+        if (room) {
+          x.scrollLeft += d;
+          return;
+        }
+      }
+      if (canScroll(e.target, e.deltaY > 0)) return;
+      const now = performance.now();
+      if (now - accT > 220) acc = 0;
+      accT = now;
+      acc += e.deltaY;
+      if (Math.abs(acc) > 60) {
+        go(idx + (acc > 0 ? 1 : -1));
+        acc = 0;
+      }
+    };
+    let ty = 0;
+    let tt: EventTarget | null = null;
+    const ts = (e: TouchEvent) => {
+      ty = e.touches[0].clientY;
+      tt = e.target;
+    };
+    const te = (e: TouchEvent) => {
+      const dy = ty - e.changedTouches[0].clientY;
+      if (Math.abs(dy) > 70 && !canScroll(tt, dy > 0)) go(idx + (dy > 0 ? 1 : -1));
+    };
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.("input,textarea,[contenteditable]")) return;
+      if (["ArrowDown", "PageDown", " "].includes(e.key)) go(idx + 1);
+      else if (["ArrowUp", "PageUp"].includes(e.key)) go(idx - 1);
+      else return;
+      e.preventDefault();
+    };
+    addEventListener("wheel", wheel, { passive: true });
+    addEventListener("touchstart", ts, { passive: true });
+    addEventListener("touchend", te);
+    addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = "";
+      removeEventListener("wheel", wheel);
+      removeEventListener("touchstart", ts);
+      removeEventListener("touchend", te);
+      removeEventListener("keydown", key);
+    };
+  }, [go, idx]);
+
   const chapter = rel?.chapter ?? 0;
   const favs = profile?.favourite_people ?? [];
   const talk = (n: string) => nav(`/read/${id}?talk=${encodeURIComponent(n)}`);
+  const scene = scenes[idx];
+  const extraDef = extra.find((d) => d.id === scene.id);
+
+  let content: ReactNode;
+  if (scene.id === "prologue")
+    content = (
+      <Prologue book={book} rel={rel} map={map} view={view} profile={profile} favs={favs} talk={talk} next={() => go(1)} />
+    );
+  else if (scene.id === "web") content = rel ? <Web3D rel={rel} favourites={favs} onTalk={talk} /> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
+  else if (scene.id === "map") content = map ? <InkMap map={map} chapter={chapter} /> : <Loading label="drawing the places…" />;
+  else if (scene.id === "threads")
+    content = (
+      <div data-scroll className="scroll-thin h-full overflow-y-auto pr-2">
+        <Threads view={view} pins={pins} envs={envs} onGo={(p) => nav(`/read/${id}?at=${p}`)} />
+      </div>
+    );
+  else if (scene.id === "timeline") content = view ? <Timeline view={view} chapters={rel?.chapters ?? []} /> : <Loading label="remembering what happened…" />;
+  else if (extraDef)
+    content = (
+      <div data-scroll className="scroll-thin mx-auto h-full max-w-5xl overflow-y-auto pr-2">
+        <Mount def={extraDef} props={{ bookId: id, book, position, chapter, page: 0, language: book?.language ?? "en-IN", onJump: (p) => nav(`/read/${id}?at=${p}`), onClose: () => {} }} />
+      </div>
+    );
 
   return (
-    <div className="relative min-h-dvh">
-      <Room />
-      <motion.div className="fixed top-0 left-0 z-40 h-[2px] w-full origin-left bg-gradient-to-r from-maroon to-maroon-3" style={{ scaleX: bar }} />
+    <div className="fixed inset-0 overflow-hidden bg-[#070204] text-ivory">
+      <Stage idx={idx} />
 
-      <nav className="sticky top-0 z-30 flex items-center justify-between gap-4 px-6 py-4 backdrop-blur-md sm:px-10">
+      <nav className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-6 py-4 sm:px-10">
         <Link to={`/read/${id}`} className="readout inline-flex items-center gap-2 hover:text-ivory">
           <ArrowLeft size={12} /> BACK TO THE PAGE
         </Link>
-        <div className="flex gap-1 rounded-full border border-line bg-room-2/60 p-1">
-          {allSecs.map((s) => (
-            <a
-              key={s.id}
-              href={`#${s.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className={cx("relative rounded-full px-3.5 py-1 text-xs transition-colors", active === s.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}
-            >
-              {active === s.id && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
+        <div className="scroll-thin flex max-w-[60vw] gap-1 overflow-x-auto rounded-full border border-maroon-3/20 bg-[rgba(30,8,13,0.6)] p-1 backdrop-blur-md">
+          {scenes.map((s, i) => (
+            <button key={s.id} onClick={() => go(i)} className={cx("relative shrink-0 rounded-full px-3.5 py-1 text-xs transition-colors", idx === i ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+              {idx === i && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_24px_-4px_rgba(226,100,120,0.8)]" transition={spring} />}
               <span className="relative">{s.title}</span>
-            </a>
+            </button>
           ))}
         </div>
         <span className="readout hidden text-maroon-3 md:inline">CH {chapter} · NOTHING AHEAD</span>
       </nav>
 
-      <motion.header style={{ y: heroY, opacity: heroO }} className="relative flex min-h-[80vh] flex-col justify-center px-6 sm:px-16">
-        <div className="readout flex items-center gap-2 text-maroon-3">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-maroon-3" />
-          <Scramble text={`THE BOOK BRAIN · ${book?.title.toUpperCase() ?? ""}`} />
-        </div>
-        <h1 className="chrome chrome-sweep mt-4 font-serif text-[clamp(3.5rem,10vw,9rem)] leading-[0.9] tracking-tight" data-text="Everything so far.">
-          Everything so far.
-        </h1>
-        <div className="mt-10 grid max-w-4xl grid-cols-2 gap-8 sm:grid-cols-4">
-          {[
-            ["PEOPLE", rel?.nodes.length ?? 0],
-            ["BONDS", rel?.links.length ?? 0],
-            ["PLACES", map?.places.length ?? 0],
-            ["OPEN QUESTIONS", (view?.threads ?? []).filter((t) => !t.resolved).length],
-          ].map(([k, v], i) => (
-            <motion.div key={k as string} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.3 + i * 0.08 }}>
-              <Count value={v as number} className="block font-mono text-5xl text-ivory" />
-              <span className="readout">{k}</span>
-            </motion.div>
-          ))}
-        </div>
-        {(favs.length > 0 || (profile?.open_curiosities.length ?? 0) > 0) && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} className="mt-12 max-w-3xl font-serif text-2xl leading-snug text-ivory-2">
-            {favs.length > 0 && (
-              <>
-                You keep coming back to{" "}
-                {favs.map((f, i) => (
-                  <span key={f}>
-                    <button onClick={() => talk(f)} className="text-ivory underline decoration-maroon-3/60 decoration-1 underline-offset-4 hover:text-maroon-3">
-                      {f}
-                    </button>
-                    {i < favs.length - 2 ? ", " : i === favs.length - 2 ? " and " : ""}
-                  </span>
-                ))}
-                .{" "}
-              </>
-            )}
-            {profile?.open_curiosities[0] && <span className="text-ivory-3 italic">Still wondering: “{profile.open_curiosities[0]}”</span>}
+      {/* act rail */}
+      <div className="absolute top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 lg:flex">
+        {scenes.map((s, i) => (
+          <button key={s.id} onClick={() => go(i)} className="group flex items-center gap-3" aria-label={s.title}>
+            <span className={cx("readout text-[9px] opacity-0 transition-opacity group-hover:opacity-100", idx === i && "text-maroon-3 opacity-100")}>{s.n}</span>
+            <motion.span animate={{ height: idx === i ? 26 : 6, backgroundColor: idx === i ? "#e26478" : "rgba(255,248,246,0.25)" }} transition={spring} className="w-[3px] rounded-full" />
+          </button>
+        ))}
+      </div>
+
+      <AnimatePresence initial={false} custom={dir}>
+        <motion.section
+          key={scene.id}
+          custom={dir}
+          variants={{
+            enter: (d: number) => ({ opacity: 0, y: d * 140, scale: 1.06, filter: "blur(14px)" }),
+            center: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+            exit: (d: number) => ({ opacity: 0, y: d * -90, scale: 0.9, filter: "blur(10px) brightness(0.4)" }),
+          }}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 flex flex-col px-6 pt-20 pb-6 sm:px-16"
+        >
+          {scene.id !== "prologue" && <ActCard s={scene} />}
+          <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.9, ease: [0.22, 1, 0.36, 1] }} className="relative min-h-0 flex-1">
+            {content}
           </motion.div>
+        </motion.section>
+      </AnimatePresence>
+
+      {/* the curtain: a band of maroon light sweeps across on every change of act */}
+      <AnimatePresence>
+        <motion.div
+          key={`curtain-${idx}`}
+          initial={{ y: dir > 0 ? "100%" : "-100%" }}
+          animate={{ y: dir > 0 ? "-100%" : "100%" }}
+          transition={{ duration: 1.05, ease: [0.65, 0, 0.35, 1] }}
+          className="pointer-events-none absolute inset-x-0 z-20 h-[60vh]"
+          style={{ top: "20vh", background: "linear-gradient(180deg, transparent, rgba(138,28,46,0.55) 35%, rgba(226,100,120,0.35) 50%, rgba(138,28,46,0.55) 65%, transparent)", filter: "blur(30px)", opacity: idx === 0 && dir < 0 ? 0.6 : 1 }}
+        />
+      </AnimatePresence>
+
+      <div className="readout absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 text-[9.5px]">
+        {idx > 0 && (
+          <button onClick={() => go(idx - 1)} className="inline-flex items-center gap-1 hover:text-ivory">
+            <ArrowUp size={11} /> {scenes[idx - 1].title.toUpperCase()}
+          </button>
         )}
-        <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 2, repeat: Infinity }} className="readout absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1">
-          SCROLL <ArrowDown size={12} />
-        </motion.div>
-      </motion.header>
+        {idx > 0 && idx < scenes.length - 1 && <span className="text-ivory-3">·</span>}
+        {idx < scenes.length - 1 && (
+          <motion.button animate={{ y: [0, 3, 0] }} transition={{ duration: 2, repeat: Infinity }} onClick={() => go(idx + 1)} className="inline-flex items-center gap-1 text-ivory-2 hover:text-ivory">
+            NEXT · {scenes[idx + 1].title.toUpperCase()} <ArrowDown size={11} />
+          </motion.button>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      {err && (
-        <div className="mx-10 max-w-lg">
-          <ErrorLine>{err}</ErrorLine>
+/** The house: deep maroon, a stage light from above that drifts as the acts change, and a floor. */
+function Stage({ idx }: { idx: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_120%,rgba(110,18,34,0.55),transparent_60%),radial-gradient(70%_60%_at_0%_0%,rgba(80,12,26,0.5),transparent_70%),radial-gradient(60%_60%_at_100%_10%,rgba(70,10,22,0.45),transparent_70%)]" />
+      <motion.div
+        animate={{ x: `${(idx % 3) * 12 - 12}vw`, opacity: [0.75, 1, 0.75] }}
+        transition={{ x: { duration: 1.6, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 6, repeat: Infinity } }}
+        className="absolute -top-[30vh] left-1/2 h-[120vh] w-[70vw] -translate-x-1/2"
+        style={{ background: "conic-gradient(from 180deg at 50% 0%, transparent 42%, rgba(255,236,236,0.07) 47%, rgba(226,100,120,0.12) 50%, rgba(255,236,236,0.07) 53%, transparent 58%)", filter: "blur(18px)" }}
+      />
+      <div className="absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t from-[rgba(60,8,18,0.6)] to-transparent" />
+      <div className="absolute inset-x-[8%] bottom-[9vh] h-px bg-gradient-to-r from-transparent via-[rgba(255,236,236,0.35)] to-transparent shadow-[0_0_30px_4px_rgba(226,100,120,0.35)]" />
+      {/* grain + vignette */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.75))]" />
+    </div>
+  );
+}
+
+/** The card that announces each act: a huge outlined number, a decoding kicker, a chrome title. */
+function ActCard({ s }: { s: Sec }) {
+  return (
+    <div className="relative mb-4 flex shrink-0 items-end gap-6">
+      <motion.span
+        initial={{ opacity: 0, x: -60, letterSpacing: "0.3em" }}
+        animate={{ opacity: 1, x: 0, letterSpacing: "-0.04em" }}
+        transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+        className="font-mono text-[clamp(4rem,9vw,8rem)] leading-[0.8] text-transparent [-webkit-text-stroke:1px_rgba(226,100,120,0.6)]"
+      >
+        {s.n}
+      </motion.span>
+      <div className="pb-1">
+        <div className="readout text-maroon-3">
+          ACT {s.n} · <Scramble text={s.kicker} delay={250} />
         </div>
-      )}
+        <motion.h2
+          initial={{ opacity: 0, y: 24, clipPath: "inset(0 0 100% 0)" }}
+          animate={{ opacity: 1, y: 0, clipPath: "inset(0 0 0% 0)" }}
+          transition={{ delay: 0.2, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="chrome chrome-sweep mt-1 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-none"
+          data-text={s.title}
+        >
+          {s.title}
+        </motion.h2>
+      </div>
+      <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.5, duration: 1.2, ease: [0.22, 1, 0.36, 1] }} className="mb-3 h-px flex-1 origin-left bg-gradient-to-r from-maroon-3/70 to-transparent" />
+    </div>
+  );
+}
 
-      <Section s={SECTIONS[0]}>{rel ? <Web3D rel={rel} favourites={favs} onTalk={talk} /> : !err && <Loading label="gathering everyone you've met…" />}</Section>
-      <Section s={SECTIONS[1]}>{map ? <InkMap map={map} chapter={chapter} /> : <Loading label="drawing the places…" />}</Section>
-      <Section s={SECTIONS[2]}>
-        <Threads view={view} pins={pins} envs={envs} onGo={(p) => nav(`/read/${id}?at=${p}`)} />
-      </Section>
-      {extra.map((d, i) => (
-        <Section key={d.id} s={allSecs[3 + i]}>
-          <div className="mx-auto max-w-6xl px-6 sm:px-16">
-            <Mount def={d} props={{ bookId: id, book, position, chapter, page: 0, language: book?.language ?? "en-IN", onJump: (p) => nav(`/read/${id}?at=${p}`), onClose: () => {} }} />
-          </div>
-        </Section>
-      ))}
-      {view ? (
-        <Timeline view={view} chapters={rel?.chapters ?? []} n={allSecs[allSecs.length - 1].n} />
-      ) : (
-        <Section s={SECTIONS[3]}>
-          <Loading label="remembering what happened…" />
-        </Section>
+function Prologue({ book, rel, map, view, profile, favs, talk, next }: { book: BookContents | null; rel: Relations | null; map: WorldMap | null; view: BrainView | null; profile: ReaderProfile | null; favs: string[]; talk: (n: string) => void; next: () => void }) {
+  return (
+    <div className="flex h-full flex-col justify-center">
+      <div className="readout flex items-center gap-2 text-maroon-3">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-maroon-3" />
+        <Scramble text={`THE BOOK BRAIN · ${book?.title.toUpperCase() ?? ""}`} />
+      </div>
+      <motion.h1
+        initial={{ opacity: 0, y: 40, filter: "blur(12px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+        className="chrome chrome-sweep mt-4 font-serif text-[clamp(3.5rem,10vw,9rem)] leading-[0.9] tracking-tight"
+        data-text="Everything so far."
+      >
+        Everything so far.
+      </motion.h1>
+      <div className="mt-10 grid max-w-4xl grid-cols-2 gap-8 sm:grid-cols-4">
+        {[
+          ["PEOPLE", rel?.nodes.length ?? 0],
+          ["BONDS", rel?.links.length ?? 0],
+          ["PLACES", map?.places.length ?? 0],
+          ["OPEN QUESTIONS", (view?.threads ?? []).filter((t) => !t.resolved).length],
+        ].map(([k, v], i) => (
+          <motion.div key={k as string} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.5 + i * 0.12 }} className="border-l border-maroon-3/40 pl-4">
+            <Count value={v as number} className="block font-mono text-5xl text-ivory" />
+            <span className="readout">{k}</span>
+          </motion.div>
+        ))}
+      </div>
+      {(favs.length > 0 || (profile?.open_curiosities.length ?? 0) > 0) && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mt-12 max-w-3xl font-serif text-2xl leading-snug text-ivory-2">
+          {favs.length > 0 && (
+            <>
+              You keep coming back to{" "}
+              {favs.map((f, i) => (
+                <span key={f}>
+                  <button onClick={() => talk(f)} className="text-ivory underline decoration-maroon-3/60 decoration-1 underline-offset-4 hover:text-maroon-3">
+                    {f}
+                  </button>
+                  {i < favs.length - 2 ? ", " : i === favs.length - 2 ? " and " : ""}
+                </span>
+              ))}
+              .{" "}
+            </>
+          )}
+          {profile?.open_curiosities[0] && <span className="text-ivory-3 italic">Still wondering: “{profile.open_curiosities[0]}”</span>}
+        </motion.div>
       )}
-      <div className="h-[20vh]" />
+      <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} onClick={next} className="readout mt-12 inline-flex w-fit items-center gap-2 rounded-full border border-maroon-3/40 px-5 py-2.5 text-ivory-2 hover:border-maroon-3 hover:text-ivory">
+        RAISE THE CURTAIN <ArrowDown size={12} />
+      </motion.button>
     </div>
   );
 }
@@ -200,69 +363,30 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-/** A chapter of the Brain: its big number drifts as you scroll, the title decodes when it arrives. */
-function Section({ s, children }: { s: Sec; children: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], [80, -80]);
-  const [seen, setSeen] = useState(false);
-  return (
-    <section id={s.id} ref={ref} className="relative scroll-mt-20 py-20">
-      <motion.span style={{ y }} aria-hidden className="pointer-events-none absolute top-4 right-8 font-mono text-[clamp(6rem,16vw,14rem)] leading-none text-white/[0.035]">
-        {s.n}
-      </motion.span>
-      <motion.div onViewportEnter={() => setSeen(true)} viewport={{ once: true, margin: "-20%" }} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} transition={spring} className="mb-8 px-6 sm:px-16">
-        <div className="readout text-maroon-3">
-          {s.n} · {seen ? <Scramble text={s.kicker} /> : s.kicker}
-        </div>
-        <h2 className="mt-2 font-serif text-5xl text-ivory">{s.title}</h2>
-      </motion.div>
-      <motion.div initial={{ opacity: 0, y: 60, scale: 0.97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, margin: "-10%" }} transition={{ type: "spring", stiffness: 60, damping: 18 }}>
-        {children}
-      </motion.div>
-    </section>
-  );
-}
-
-/** What happened, as a strip that slides sideways while you scroll down. */
-function Timeline({ view, chapters, n }: { view: BrainView; chapters: { index: number; title: string }[]; n: string }) {
-  const ref = useRef<HTMLElement>(null);
+/** What happened: chapter cards on a lit rail; the wheel slides it sideways, then moves to the next act. */
+function Timeline({ view, chapters }: { view: BrainView; chapters: { index: number; title: string }[] }) {
   const by = new Map<number, string[]>();
   for (const e of view.events) by.set(e.chapter, [...(by.get(e.chapter) ?? []), e.summary]);
   const chs = [...by.keys()].sort((a, b) => a - b);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const travel = Math.max(0, chs.length * 362 - (typeof window !== "undefined" ? innerWidth - 160 : 900));
-  const x = useTransform(scrollYProgress, [0, 1], [0, -travel]);
-  const s = { ...SECTIONS[3], n };
   return (
-    <section id="timeline" ref={ref} className="relative scroll-mt-20" style={{ height: `${100 + chs.length * 25}vh` }}>
-      <div className="sticky top-16 flex h-[calc(100vh-4rem)] flex-col justify-center overflow-hidden">
-        <div className="mb-8 px-6 sm:px-16">
-          <div className="readout text-maroon-3">
-            {s.n} · {s.kicker}
+    <div data-scroll-x className="scroll-thin flex h-full items-start gap-8 overflow-x-auto overflow-y-hidden pb-6">
+      {chs.map((c, i) => (
+        <motion.section key={c} initial={{ opacity: 0, y: 40, rotateY: -20 }} animate={{ opacity: 1, y: 0, rotateY: 0 }} transition={{ delay: 0.5 + Math.min(i, 6) * 0.1, duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="w-[330px] shrink-0 rounded-2xl border border-maroon-3/15 bg-[rgba(25,6,11,0.55)] p-5 backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-4xl text-ivory">{String(c).padStart(2, "0")}</span>
+            <span className="h-px flex-1 bg-gradient-to-r from-maroon-3 to-transparent" />
           </div>
-          <h2 className="mt-2 font-serif text-5xl text-ivory">{s.title}</h2>
-        </div>
-        <motion.div style={{ x }} className="flex gap-8 px-6 sm:px-16">
-          {chs.map((c) => (
-            <section key={c} className="w-[330px] shrink-0">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-4xl text-ivory">{String(c).padStart(2, "0")}</span>
-                <span className="h-px flex-1 bg-gradient-to-r from-maroon-3 to-transparent" />
-              </div>
-              <div className="readout mt-1 truncate">{chapters.find((x) => x.index === c)?.title.toUpperCase()}</div>
-              <ol className="mt-4 space-y-3 border-l border-line pl-4">
-                {by.get(c)!.map((t, j) => (
-                  <motion.li key={j} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ ...spring, delay: j * 0.05 }} className="relative font-serif text-[15px] leading-snug text-ivory-2">
-                    <span className="absolute top-2 -left-[19.5px] h-1.5 w-1.5 rounded-full bg-ivory-3" />
-                    {t}
-                  </motion.li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </motion.div>
-      </div>
-    </section>
+          <div className="readout mt-1 truncate">{chapters.find((x) => x.index === c)?.title.toUpperCase()}</div>
+          <ol data-scroll className="scroll-thin mt-4 max-h-[46vh] space-y-3 overflow-y-auto border-l border-line pl-4">
+            {by.get(c)!.map((t, j) => (
+              <li key={j} className="relative font-serif text-[15px] leading-snug text-ivory-2">
+                <span className="absolute top-2 -left-[19.5px] h-1.5 w-1.5 rounded-full bg-maroon-3" />
+                {t}
+              </li>
+            ))}
+          </ol>
+        </motion.section>
+      ))}
+    </div>
   );
 }
