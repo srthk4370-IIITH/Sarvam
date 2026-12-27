@@ -32,10 +32,10 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
   const [error, setError] = useState("");
   const load = useCallback(() => {
     setError("");
-    loadFirstRun()
+    loadFirstRun(account.name)
       .then((s) => setState(s ?? "done"))
       .catch((e) => setError(errorText(e, "Can't reach the reading room. Try again in a moment.")));
-  }, []);
+  }, [account.name]);
   useEffect(() => {
     clearMediaToken(); // never carry the last account's token over (signed out in another tab)
     load();

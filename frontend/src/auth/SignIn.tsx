@@ -1,9 +1,20 @@
 import { useState } from "react";
+import { Choice } from "@/features/kit";
+import type { AgeBand } from "@/lib/api-you";
 import { resetPassword, signInEmail, signInGoogle, signUpEmail, firebaseOn, type AuthResult } from "@/social/auth";
 import { Button, ErrorLine, Ink, cx } from "@/ui/kit";
 import { LitCover } from "@/ui/LitCover";
 
 export const inputCls = "w-full rounded-xl border border-line-2 bg-transparent px-4 py-2.5 text-base text-ivory outline-none focus:border-maroon-3";
+
+export const AGES: { id: AgeBand; label: string }[] = [
+  { id: "under13", label: "Under 13" },
+  { id: "13to17", label: "13 to 17" },
+  { id: "18plus", label: "18 or over" },
+];
+
+/** The age tapped while creating an account, saved to the profile once it exists. Lost on reload: first run then asks. */
+export const signUpAge: { value: { age_band: AgeBand; guardian_consent: boolean } | null } = { value: null };
 
 const PROMISES = ["Hear any page read aloud, in your language.", "Ask anything. Nothing ahead of your page is given away.", "Remember what you read, long after the last page."];
 
@@ -15,6 +26,13 @@ export function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [age, setAge] = useState<AgeBand | "">("");
+  const [guardian, setGuardian] = useState(false);
+
+  /** Call just before signing in: only the create-account screen carries an age. */
+  const carryAge = () => {
+    signUpAge.value = mode === "up" && age ? { age_band: age, guardian_consent: age === "under13" && guardian } : null;
+  };
 
   async function run(p: Promise<AuthResult>, done = "") {
     setBusy(true);
@@ -39,7 +57,19 @@ export function SignIn() {
       <div className="space-y-4">
         <h1 className="font-serif text-4xl text-ivory italic">The Reading Room</h1>
         {!firebaseOn && <ErrorLine>Sign-in isn't set up on this server yet.</ErrorLine>}
-        <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => void run(signInGoogle())} className="w-full">
+        {mode === "up" && (
+          <div className="space-y-2">
+            <p className="text-sm text-ivory-3">How old are you? For younger readers we keep less.</p>
+            <Choice<AgeBand> id="signup-age" value={age as AgeBand} onChange={setAge} options={AGES} />
+            {age === "under13" && (
+              <label className="flex items-center gap-2 text-sm text-ivory-2">
+                <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} />
+                A parent or guardian says this is fine
+              </label>
+            )}
+          </div>
+        )}
+        <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => { carryAge(); void run(signInGoogle()); }} className="w-full">
           Continue with Google
         </Button>
         <div className="kicker text-center">or with email</div>
@@ -47,6 +77,7 @@ export function SignIn() {
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
+            carryAge();
             void run(mode === "in" ? signInEmail(email.trim(), password) : signUpEmail(email.trim(), password));
           }}
         >

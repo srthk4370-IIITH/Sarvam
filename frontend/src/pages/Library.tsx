@@ -1,6 +1,6 @@
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { CategoryChip, type Genre } from "@/ui/Category";
-import { BooksForYou } from "@/catalogue/BooksForYou";
+import { BooksForYou, FindABook } from "@/catalogue/BooksForYou";
 import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -126,6 +126,9 @@ export function Library() {
           </button>
         ))}
       </div>
+      <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <FindABook shelf={all} />
+      </div>
       {already && (
         <div role="status" className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center gap-3 px-6 text-sm text-ivory-2 sm:px-10">
           “{already.title}” is already on your shelf.
@@ -154,7 +157,7 @@ export function Library() {
       ) : shown.length ? (
         <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? "YOURS" : "THE ROOM'S"} />
       ) : (
-        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? "Nothing here yet. Drop a book, or open one from the room's shelf." : "The shelf is empty. Drop a book here, or find one below."}</p>
+        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? "Nothing here yet. Drop a book, or open one from the room's shelf." : "The shelf is empty. Drop a book here, or search above."}</p>
       )}
 
       {books && <LibraryBrain books={books} />}

@@ -72,7 +72,8 @@ const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean })
   </Rail>
 );
 
-function FindABook() {
+/** Search at the top of the Library: the reader's own shelf first, then the whole catalogue. */
+export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string; author: string | null }[] }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | null>(null);
   const [res, setRes] = useState<{ books: CatalogueBook[]; total: number } | null>(null);
@@ -80,6 +81,8 @@ function FindABook() {
   const [err, setErr] = useState("");
   const [tries, setTries] = useState(0);
   const active = q.trim().length >= 2 || cat !== null;
+  const needle = q.trim().toLowerCase();
+  const mine = needle.length >= 2 ? shelf.filter((b) => `${b.title} ${b.author ?? ""}`.toLowerCase().includes(needle)).slice(0, 6) : [];
   useEffect(() => {
     setErr("");
     setRes(null);
@@ -116,6 +119,16 @@ function FindABook() {
           </button>
         ))}
       </div>
+      {mine.length > 0 && (
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ivory-3">
+          On the shelf:
+          {mine.map((b) => (
+            <Link key={b.id} to={`/read/${b.id}`} className="rounded-full border border-line-2 px-3 py-1 text-ivory hover:border-maroon-3">
+              {b.title}
+            </Link>
+          ))}
+        </p>
+      )}
       {busy && <div className="mt-4"><Ink label="Looking through the catalogue…" /></div>}
       {err && <div className="mt-4"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
       {res && (
@@ -249,7 +262,7 @@ function Featured({ books }: { books: CatalogueBook[] }) {
   );
 }
 
-/** FY3, in the Library: a featured pick, a search, rows grouped by why they were picked, and readers like you. */
+/** FY3, in the Library: a featured pick, rows grouped by why they were picked, and readers like you. */
 export function BooksForYou() {
   const [data, setData] = useState<{ books: CatalogueBook[]; personal: boolean; catalogue_size: number } | null>(null);
   const [err, setErr] = useState("");
@@ -274,7 +287,6 @@ export function BooksForYou() {
       {!data && !err && <div className="mt-8"><Ink label="Choosing books for you…" /></div>}
       {data && data.books.length === 0 && <p className="mt-6 font-serif text-lg text-ivory-3 italic">The catalogue isn't downloaded yet.</p>}
       {data && data.books.length > 0 && <Featured books={data.books.slice(0, 6)} />}
-      <FindABook />
       {rows.map(([why, books]) => (
         <div key={why} className="mt-10">
           <h3 className="font-serif text-2xl text-ivory italic">{why}</h3>

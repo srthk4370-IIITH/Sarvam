@@ -1,4 +1,5 @@
-/** The first minute: handle, age, language, a book. Each step shows only while it is still missing. */
+/** The first minute: handle, language, a book. Each step shows only while it is still missing.
+ *  Age is tapped on the create-account screen; it is asked here only for an account that has none. */
 import { useEffect, useState } from "react";
 import { LANGS } from "@/features/you/common";
 import { errorText } from "@/lib/api";
@@ -9,24 +10,20 @@ import type { Account } from "@/social/auth";
 import { Choice, Kicker } from "@/features/kit";
 import { Button, ErrorLine, Ink } from "@/ui/kit";
 import { FirstPick } from "@/shelf/FirstPick";
-import { inputCls } from "./SignIn";
+import { AGES, inputCls, signUpAge } from "./SignIn";
 
 export type FirstRunState = { handle: boolean; age: boolean; language: boolean };
 
 /** What is still missing for this account, or null when nothing is. */
-export async function loadFirstRun(): Promise<FirstRunState | null> {
+export async function loadFirstRun(name?: string | null): Promise<FirstRunState | null> {
   await freshMediaToken();
-  const [me, profile] = await Promise.all([social.me(), youApi.profile()]);
+  let [me, profile] = await Promise.all([social.me(), youApi.profile()]);
+  if (!profile.age_band && signUpAge.value) profile = await youApi.patchProfile({ ...signUpAge.value, ...(name ? { name } : {}) });
+  signUpAge.value = null;
   if (profile.onboarded) local.set("onboarded", true);
   const need = { handle: !me.user, age: !profile.age_band, language: !profile.onboarded };
   return need.handle || need.age || need.language ? need : null;
 }
-
-const AGES: { id: AgeBand; label: string }[] = [
-  { id: "under13", label: "Under 13" },
-  { id: "13to17", label: "13 to 17" },
-  { id: "18plus", label: "18 or over" },
-];
 
 export function FirstRun({ account, state, onDone }: { account: NonNullable<Account>; state: FirstRunState; onDone: () => void }) {
   const [need, setNeed] = useState(state);
