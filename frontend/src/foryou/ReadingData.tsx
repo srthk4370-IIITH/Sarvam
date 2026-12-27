@@ -53,14 +53,14 @@ function Numbers({ onLeave }: { onLeave: () => void }) {
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
         {(
           [
-            ["MINUTES", stats.minutes],
-            ["PAGES", stats.pages],
-            ["BOOKS FINISHED", stats.books_finished],
-            ["DAYS READ", stats.days_read],
-            ["BOOKS STARTED", stats.books_started],
-            ["WORDS KEPT", stats.words_learned],
-            ["MEMORIES KEPT", stats.memories_kept],
-            ["MIN TODAY", stats.today.minutes],
+            ["Minutes", stats.minutes],
+            ["Pages", stats.pages],
+            ["Books finished", stats.books_finished],
+            ["Days read", stats.days_read],
+            ["Books started", stats.books_started],
+            ["Words kept", stats.words_learned],
+            ["Memories kept", stats.memories_kept],
+            ["Min today", stats.today.minutes],
           ] as [string, number][]
         ).map(([k, v]) => (
           <div key={k} className="bg-room-2 px-4 py-3">
@@ -111,7 +111,7 @@ function Numbers({ onLeave }: { onLeave: () => void }) {
           ))}
         </div>
       )}
-      {stats.minor_mode && <p className="readout">YOUNG READER MODE · NOTHING ABOUT YOUR READING IS TRACKED BEYOND THIS DEVICE</p>}
+      {stats.minor_mode && <p className="readout">Young reader mode · Nothing about your reading is tracked beyond this device</p>}
     </div>
   );
 }

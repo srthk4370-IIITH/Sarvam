@@ -77,7 +77,7 @@ export function CallScreen({ who, bookId, position, language, voice, speaking, o
   return (
     <AnimatePresence>
       {who && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex flex-col items-center overflow-hidden bg-[radial-gradient(80%_60%_at_50%_30%,rgba(90,16,30,0.55),rgba(5,2,3,0.97))] backdrop-blur-xl">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex flex-col items-center overflow-hidden bg-[radial-gradient(80%_60%_at_50%_30%,rgba(var(--glow-deep),0.55),var(--room))] backdrop-blur-xl">
           <div className="readout mt-10 text-maroon-3">
             CALLING FROM YOUR PAGE · {String(Math.floor(secs / 60)).padStart(2, "0")}:{String(secs % 60).padStart(2, "0")}
           </div>
@@ -119,7 +119,7 @@ export function CallScreen({ who, bookId, position, language, voice, speaking, o
                 rec.stop();
                 onEnd();
               }}
-              className="grid h-14 w-14 place-items-center rounded-full border border-line-2 bg-black/50 text-ivory hover:bg-[#5a0d1a]"
+              className="grid h-14 w-14 place-items-center rounded-full border border-line-2 bg-black/50 text-ivory hover:bg-[var(--maroon)]"
               aria-label="Hang up"
             >
               <PhoneOff size={20} />

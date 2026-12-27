@@ -382,7 +382,7 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 300, damping: 26 }}
-            className="relative w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-maroon-3/30 bg-[rgba(18,6,9,0.95)] p-4 shadow-[0_30px_80px_-20px_rgba(0,0,0,1),0_0_50px_-20px_rgba(226,100,120,0.7)] backdrop-blur-2xl"
+            className="relative w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-maroon-3/30 bg-room-2/95 p-4 shadow-[0_30px_80px_-20px_rgba(0,0,0,1),0_0_50px_-20px_rgba(var(--glow),0.7)] backdrop-blur-2xl"
           >
             <div aria-hidden className="pointer-events-none absolute -top-14 -right-10 h-32 w-40 rounded-full bg-maroon/40 blur-3xl" />
             <button onClick={() => { setOpen(false); stopSpeaking(); }} aria-label="Close" className="absolute top-2.5 right-2.5 text-ivory-3 hover:text-ivory">
@@ -438,10 +438,10 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
           animate={state === "listening" ? { scale: 1.2 + level * 1.1, opacity: 0.6 + level * 0.4 } : state === "speaking" ? { scale: [1.1, 1.5, 1.1], opacity: [0.5, 0.9, 0.5] } : reduce ? {} : { scale: [1, 1.25, 1], opacity: [0.35, 0.6, 0.35] }}
           transition={state === "listening" ? { duration: 0.08 } : { duration: state === "speaking" ? 0.9 : 3.6, repeat: Infinity }}
         />
-        {state === "thinking" && <motion.span className="absolute -inset-1 rounded-full" style={{ background: "conic-gradient(from 0deg, transparent, #e26478, transparent 60%)" }} animate={{ rotate: 360 }} transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }} />}
+        {state === "thinking" && <motion.span className="absolute -inset-1 rounded-full" style={{ background: "conic-gradient(from 0deg, transparent, var(--maroon-3), transparent 60%)" }} animate={{ rotate: 360 }} transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }} />}
         {state === "listening" &&
           [0, 1].map((i) => <motion.span key={i} className="absolute inset-0 rounded-full border border-maroon-3" animate={{ scale: [1, 2], opacity: [0.8, 0] }} transition={{ duration: 1.3, repeat: Infinity, delay: i * 0.65 }} />)}
-        <span className={cx("relative grid h-full w-full place-items-center rounded-full border border-maroon-3/60 text-ivory shadow-[inset_0_2px_10px_rgba(255,255,255,0.15),0_10px_30px_-8px_rgba(176,42,64,0.9)]", state === "listening" ? "bg-maroon-2" : "bg-[radial-gradient(circle_at_35%_30%,#c0394f,#6e1222_60%,#2a0710)]")}>
+        <span className={cx("relative grid h-full w-full place-items-center rounded-full border border-maroon-3/60 text-ivory shadow-[inset_0_2px_10px_rgba(255,255,255,0.15),0_10px_30px_-8px_rgba(var(--glow),0.9)]", state === "listening" ? "bg-maroon-2" : "bg-[radial-gradient(circle_at_35%_30%,var(--maroon-2),var(--maroon)_60%,rgba(var(--glow-deep),0.6))]")}>
           {state === "speaking" ? (
             <span className="flex items-end gap-[3px]">
               {[0, 1, 2, 3].map((i) => (

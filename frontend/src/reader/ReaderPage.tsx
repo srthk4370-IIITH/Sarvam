@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ChevronRight, Moon, Sun } from "lucide-react";
+import { ArrowLeft, ChevronRight, Headphones as HeadphonesIcon, Pause, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { API, api, companionApi, errorText, streamCast, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
@@ -14,7 +14,8 @@ import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
 import { VoiceQueue, moment as playMoment } from "@/lib/sound";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
-import { useMode } from "@/shell/Shell";
+import { MODE_LABEL, ModeIcon, useMode } from "@/shell/Shell";
+import { seedWho, whoColor } from "@/ui/who";
 import { Room } from "@/ui/Room";
 import { ErrorLine, Ink, Panel, cx, softSpring } from "@/ui/kit";
 import { useReadingTracker } from "@/features/you";
@@ -26,7 +27,7 @@ import { Adapted } from "@/ui/Adapted";
 import { saveCoverState } from "@/ui/Cover";
 import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
-import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
+import { Reticle } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
 import { ToolOfferCard, useToolOffer } from "./ToolOffer";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
@@ -297,6 +298,7 @@ export function ReaderPage() {
       .then((v) => {
         if (off || !v) return;
         setPeople(v.people.map((p) => p.name));
+        seedWho(v.people.map((p) => p.name));
         setBrain({ people: v.people.map((p, i) => ({ name: p.name, about: p.about, first_chapter: p.first_chapter, id: i })), events: v.events, places: v.places.length });
         setThreads(threadsFrom([], [], v.threads, book));
       })
@@ -567,8 +569,9 @@ export function ReaderPage() {
     () => (ann?.ponder && page && !local.get<boolean>(`pondered:${id}:${page.chapter}`, false) && !(depth === "light" && page.chapter % 2 === 1) ? ann.ponder : null),
     [ann, page, id, depth],
   );
+  // Living Book pass: never interrupt someone who is listening; the pause waits for the voice to stop
   useEffect(() => {
-    if (!ponder || !textRef.current) return;
+    if (!ponder || !textRef.current || speaking || preparing) return;
     const el = textRef.current.querySelector(`[data-start="${ponder.passage_start}"]`);
     if (!el) return;
     let t: ReturnType<typeof setTimeout> | null = null;
@@ -578,7 +581,7 @@ export function ReaderPage() {
           t ??= setTimeout(() => {
             setPonderOpen(true);
             playMoment("ponder");
-          }, 2200);
+          }, 9000); // Living Book pass: let the reader settle into the passage before the book asks (was 2.2 s)
         else if (t) {
           clearTimeout(t);
           t = null;
@@ -591,7 +594,7 @@ export function ReaderPage() {
       io.disconnect();
       if (t) clearTimeout(t);
     };
-  }, [ponder, page]);
+  }, [ponder, page, speaking, preparing]);
   function closePonder(kind: "answer" | "seal" | "skip", text = "") {
     if (!page || !ponder) return;
     local.set(`pondered:${id}:${page.chapter}`, true);
@@ -733,7 +736,7 @@ export function ReaderPage() {
     const t = setTimeout(() => {
       const el = textRef.current?.querySelector<HTMLElement>("[data-name]");
       if (el) setReticle({ el, label: "tap a name" });
-      moments.push({ id: "taught-room", kicker: "THE ROOM IS LISTENING", line: "Every underlined name is alive. Tap one.", why: "Select any line to ask about it or pin a question. Press / for everything else.", ms: 8000 });
+      moments.push({ id: "taught-room", kicker: "A tip", line: "Tap any underlined name to see who they are, as of this page.", why: "Select a line to ask about it. Press / for everything else.", ms: 8000 });
     }, 1800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1000,20 +1003,21 @@ export function ReaderPage() {
             <ArrowLeft size={17} />
           </Link>
           <span className="truncate font-serif text-[17px] text-ivory-2 italic">{book?.title}</span>
-          {page && <span className="hidden truncate text-xs text-ivory-3 sm:inline">· {page.chapter_title}</span>}
+          {page && <span className="hidden truncate text-xs text-ivory-3 sm:inline">· {cleanTitle(page.chapter_title)}</span>}
           <CategoryChip genre={traits?.genre} className="hidden shrink-0 lg:inline-flex" />
         </div>
         <div className="flex items-center gap-4">
           {ann && scene.place && <span className="hidden text-xs text-ivory-3 md:inline">{scene.place}</span>}
           {page && <span className="hidden text-xs text-ivory-3 tabular-nums sm:inline">{page.pages_in_chapter - page.page - 1 > 0 ? `${page.pages_in_chapter - page.page - 1} pages to the chapter's end` : "last page of the chapter"}</span>}
-          <motion.button whileTap={{ rotate: 90 }} onClick={toggleMode} className="rounded-full p-1.5 text-ivory-3 hover:bg-white/5 hover:text-ivory" aria-label="Switch light">
-            {mode === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+          <motion.button whileTap={{ rotate: 90 }} onClick={toggleMode} className="flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs text-ivory-3 hover:bg-white/5 hover:text-ivory" aria-label={`Reading mode: ${MODE_LABEL[mode]}. Switch`} title="Night, paper or sepia">
+            <ModeIcon mode={mode} size={15} />
+            <span className="hidden sm:inline">{MODE_LABEL[mode]}</span>
           </motion.button>
         </div>
       </motion.header>
       {/* the silk ribbon: progress to the chapter's end */}
       <div className="fixed top-0 left-1/2 z-30 h-[3px] w-[min(44rem,92vw)] -translate-x-1/2 overflow-hidden rounded-b-full bg-white/[0.05]">
-        <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3 shadow-[0_0_10px_rgba(212,96,111,0.8)]" animate={{ width: `${chapterProgress * 100}%` }} transition={softSpring} />
+        <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3" animate={{ width: `${chapterProgress * 100}%` }} transition={softSpring} />
       </div>
 
       <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} events={brain?.events ?? []} chapter={page?.chapter ?? 0} speaking={speaking ? speaker : null} fresh={freshPerson} favourites={profile?.favourite_people ?? []} onTalk={(n) => setTalk({ who: n })} />
@@ -1028,13 +1032,20 @@ export function ReaderPage() {
           </div>
         ) : (
           <Leaf page={page} dir={dir} onTurn={turn}>
-            <div className="mb-10 flex items-baseline justify-between gap-4">
-              <span className="kicker">{page.page === 0 ? "a new chapter" : `page ${page.page + 1} of ${page.pages_in_chapter}`}</span>
-            </div>
             {page.page === 0 && (
-              <motion.h1 initial={{ opacity: 0, y: 12, letterSpacing: "0.2em" }} animate={{ opacity: 1, y: 0, letterSpacing: "0.04em" }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} className="mb-10 text-center font-serif text-4xl font-medium text-ivory uppercase [[data-mode=light]_&]:text-ink">
-                {page.chapter_title.replace(/\.$/, "")}
-              </motion.h1>
+              <ChapterOpening
+                title={page.chapter_title}
+                book={book}
+                chapter={page.chapter}
+                active={traits?.active ?? []}
+                listening={speaking}
+                preparing={preparing}
+                onListen={() => void listen()}
+                onTool={(fid) => {
+                  const def = byId(fid);
+                  if (def && def.surface !== "moment") setTool({ def });
+                }}
+              />
             )}
             {arrivalShown && (arrival.first ? Moments.opening : arrival.awayMs > 6 * 3600e3 ? Moments.previously : null) && (
               <InPage onClose={() => setArrivalShown(false)}>
@@ -1060,6 +1071,7 @@ export function ReaderPage() {
               ponder={ponder}
               dimAfter={ponderOpen}
               speaking={speaking ? speaker : null}
+              voicing={speaking && reading != null ? { starts: [reading], who: speaker } : null}
               calling={impressions.filter((m) => m.revisit && !m.revisited).map((m) => m.character)}
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
               side={sideVoices}
@@ -1090,35 +1102,51 @@ export function ReaderPage() {
         )}
       </div>
 
-      {/* bottom-left: the room's live status */}
-      <motion.div animate={{ opacity: awake || speaking ? 1 : 0.45 }} className="fixed bottom-6 left-6 z-30 hidden space-y-1.5 lg:block">
-        <div className="readout flex items-center gap-2">
-          <motion.span className={cx("h-1.5 w-1.5 rounded-full", speaking ? "bg-maroon-3" : atmosphere.playing ? "bg-ivory-2" : "bg-ivory-3/40")} animate={speaking || atmosphere.playing ? { opacity: [1, 0.3, 1] } : {}} transition={{ duration: 1.6, repeat: Infinity }} />
-          {speaking ? <span className="text-maroon-3">LISTENING{speaker ? ` · ${speaker.toUpperCase()}` : ""}</span> : paused ? <span className="text-maroon-3">PAUSED · L TO GO ON</span> : preparing ? "PREPARING VOICES…" : <Scramble key={scene.place} text={`${(scene.place || "the room").toUpperCase()}${scene.time && scene.time !== "unknown" ? " · " + scene.time.toUpperCase() : ""}`} />}
-        </div>
-        {page && (
-          <div className="flex items-center gap-2">
-            <Ticks value={chapterProgress} count={28} />
-            <span className="readout">{String(page.page + 1).padStart(2, "0")}/{String(page.pages_in_chapter).padStart(2, "0")}</span>
-          </div>
-        )}
+      {/* the dock (Living Book pass): one quiet line at the bottom. Left: listen, and who is speaking in
+          their colour. Centre: Saarthak's "Ask the book…" pill (CommandLine). Right: where you are, and the Brain. */}
+      <motion.div animate={{ opacity: awake || speaking || preparing ? 1 : 0.4 }} transition={softSpring} className="fixed bottom-5 left-4 z-30 flex items-center gap-2 sm:left-6">
+        <button
+          onClick={() => void listen()}
+          className={cx(
+            "flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium backdrop-blur-xl transition",
+            speaking ? "border-maroon-3/50 bg-maroon/15 text-maroon-3" : "border-line-2 bg-room-2/80 text-ivory-2 hover:border-maroon-3/40 hover:text-ivory",
+          )}
+          aria-label={speaking ? "Pause" : paused ? "Resume" : "Listen to this page"}
+        >
+          {speaking ? <Pause size={15} /> : <HeadphonesIcon size={15} />}
+          <span className="hidden sm:inline">{speaking ? "Pause" : paused ? "Resume" : preparing ? "Finding voices…" : "Listen"}</span>
+        </button>
+        <AnimatePresence>
+          {speaking && speaker && (
+            <motion.span
+              key={speaker}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              className="hidden items-center gap-2 rounded-full border border-line bg-room-2/80 px-3 py-2 text-[13px] text-ivory-2 backdrop-blur-xl md:flex"
+            >
+              <span className="h-2 w-2 rounded-full" style={{ background: whoColor(speaker) ?? "var(--ivory-3)" }} />
+              <span style={{ color: whoColor(speaker) ?? undefined }}>{/^narrator$/i.test(speaker) ? "Narrator" : speaker}</span>
+              <span className="text-ivory-3">speaking</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
       </motion.div>
-      {/* bottom-right: what the Brain knows so far, live */}
-      <motion.button onClick={() => nav(`/read/${id}/brain`)} whileHover={{ y: -2 }} animate={{ opacity: awake ? 1 : 0.45 }} className="group fixed right-6 bottom-6 z-30 hidden items-center gap-4 rounded-lg border border-line bg-room-2/70 px-3.5 py-2 backdrop-blur-xl hover:border-line-2 lg:flex">
-        {[
-          ["PEOPLE", brain?.people.length ?? 0],
-          ["PLACES", brain?.places ?? 0],
-          ["THREADS", threads.length],
-        ].map(([k, v]) => (
-          <span key={k as string} className="text-left">
-            <Count value={v as number} className="block font-mono text-[15px] text-ivory" />
-            <span className="readout text-[9px]">{k}</span>
+      <motion.div animate={{ opacity: awake ? 1 : 0.4 }} transition={softSpring} className="fixed right-4 bottom-5 z-30 flex items-center gap-2 sm:right-6">
+        {page && (
+          <span className="hidden text-[13px] text-ivory-3 tabular-nums lg:inline">
+            Page {page.page + 1} of {page.pages_in_chapter}
           </span>
-        ))}
-        <span className="readout flex items-center gap-1 text-ivory-2 group-hover:text-maroon-3">
-          BRAIN <Brain size={12} />
-        </span>
-      </motion.button>
+        )}
+        <button
+          onClick={() => nav(`/read/${id}/brain`)}
+          className="flex h-10 items-center gap-2 rounded-full border border-line-2 bg-room-2/80 px-3.5 text-sm text-ivory-2 backdrop-blur-xl transition hover:border-maroon-3/40 hover:text-ivory"
+          aria-label="Open the Book Brain"
+        >
+          <Brain size={15} />
+          <span className="hidden sm:inline">{brain?.people.length ? `${brain.people.length} people so far` : "Book Brain"}</span>
+        </button>
+      </motion.div>
 
       {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
       {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
@@ -1283,14 +1311,6 @@ export function ReaderPage() {
       <SealComposer open={sealOpen} bookId={id} chapter={page?.chapter ?? 0} seed={offer?.question} onClose={() => setSealOpen(false)} onSeal={seal} />
       <EnvelopeReveal envelope={reveal} onClose={() => setReveal(null)} />
 
-      {/* speaking caption */}
-      <AnimatePresence>
-        {speaking && speaker && (
-          <motion.div key={speaker} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={cx("fixed bottom-28 left-1/2 z-30 -translate-x-1/2 rounded-full border border-line-2 bg-room-2/90 px-4 py-1.5 font-serif text-ivory italic backdrop-blur")}>
-            {speaker}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -1305,8 +1325,8 @@ function InPage({ children, onClose }: { children: ReactNode; onClose?: () => vo
   return (
     <motion.aside initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={softSpring} className="relative my-8 rounded-2xl border border-line-2 bg-white/[0.025] p-5 font-sans [[data-mode=light]_&]:bg-black/[0.03]">
       {onClose && (
-        <button onClick={onClose} className="readout absolute top-3 right-4 hover:text-ivory">
-          LATER
+        <button onClick={onClose} className="absolute top-3 right-4 text-xs text-ivory-3 hover:text-ivory">
+          Later
         </button>
       )}
       {children}
@@ -1349,5 +1369,83 @@ function ChapterEnd({ book, page, genre, sittingMs, props }: { book: BookContent
         </InPage>
       )}
     </div>
+  );
+}
+
+/** "CHAPTER I.]" → "Chapter I": scanned-edition brackets and shouting capitals go; the words stay. */
+function cleanTitle(t: string) {
+  const s = t.replace(/[\s.\]\[]+$/g, "").replace(/^[\s[]+/, "").trim();
+  if (s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/(^|\s)(\S)/g, (_m, sp: string, c: string) => sp + c.toUpperCase()).replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi|Xvii|Xviii|Xix|Xx)\b/g, (r) => r.toUpperCase());
+}
+
+/**
+ * The chapter's first page (Living Book pass, Sid). The title, then one quiet line saying what the
+ * book noticed about this chapter and what it switched on (Saarthak's traits.active[].why, decided
+ * by Prism: PRD 5.3), each one tappable. When the chapter is dialogue-heavy, the invitation to hear
+ * it with the full cast sits right here instead of behind a keyboard shortcut.
+ */
+function ChapterOpening({
+  title,
+  book,
+  chapter,
+  active,
+  listening,
+  preparing,
+  onListen,
+  onTool,
+}: {
+  title: string;
+  book: BookContents | null;
+  chapter: number;
+  active: { feature: string; label?: string; why?: string }[];
+  listening: boolean;
+  preparing: boolean;
+  onListen: () => void;
+  onTool: (feature: string) => void;
+}) {
+  const cast = active.some((a) => a.feature === "full_cast");
+  const notes = active.filter((a, i, all) => a.why && all.findIndex((b) => b.why === a.why) === i).slice(0, 3);
+  const total = book?.toc.length ?? 0;
+  return (
+    <header className="mb-12 text-center">
+      {total > 1 && <p className="mb-3 font-sans text-[13px] text-ivory-3 tabular-nums">{chapter} of {total - 1}</p>}
+      <motion.h1
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+        className="font-serif text-[2.4rem] leading-tight font-medium text-balance text-ivory sm:text-[2.9rem]"
+      >
+        {cleanTitle(title)}
+      </motion.h1>
+      {(notes.length > 0 || cast) && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.8 }} className="mx-auto mt-6 max-w-[30rem] space-y-4">
+          {notes.length > 0 && (
+            <ul className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 font-sans text-[13px] text-ivory-2">
+              <li aria-hidden className="text-maroon-3">
+                <Sparkles size={13} />
+              </li>
+              {notes.map((n, i) => (
+                <li key={n.feature} className="flex items-center gap-1.5">
+                  <button onClick={() => onTool(n.feature)} className="rounded-md underline decoration-line-2 underline-offset-4 transition hover:text-ivory hover:decoration-maroon-3" title={n.label}>
+                    {n.why}
+                  </button>
+                  {i < notes.length - 1 && <span aria-hidden className="text-ivory-3">·</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {cast && !listening && (
+            <button
+              onClick={onListen}
+              className="inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 font-sans text-sm font-medium text-[#fffaf0] shadow-[0_10px_30px_-12px_rgba(var(--glow-deep),0.8)] transition hover:bg-maroon-2"
+            >
+              <HeadphonesIcon size={15} />
+              {preparing ? "Finding everyone's voice…" : "Hear this chapter with the full cast"}
+            </button>
+          )}
+        </motion.div>
+      )}
+    </header>
   );
 }

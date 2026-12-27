@@ -8,7 +8,7 @@ export function saveCoverState(bookId: string, st: CoverState) {
   local.set(`cover:${bookId}`, st);
 }
 const MOOD_TINT: Record<string, string> = {
-  calm: "rgba(255,236,236,0.05)", joyful: "rgba(255,214,190,0.12)", romantic: "rgba(226,100,120,0.18)", tense: "rgba(176,42,64,0.28)",
+  calm: "rgba(255,236,236,0.05)", joyful: "rgba(255,214,190,0.12)", romantic: "rgba(var(--glow),0.18)", tense: "rgba(var(--glow),0.28)",
   sad: "rgba(90,110,150,0.16)", mysterious: "rgba(70,40,90,0.22)", eerie: "rgba(40,60,70,0.25)", grand: "rgba(255,220,180,0.14)",
 };
 
@@ -18,11 +18,11 @@ function hash(s: string) {
   return h >>> 0;
 }
 const GROUNDS = [
-  ["#3a0d17", "#12060a"],
-  ["#1c1416", "#070405"],
-  ["#4a1220", "#160609"],
-  ["#2a1115", "#0b0507"],
-  ["#331a1e", "#0e0708"],
+  ["#22325a", "#0b1222"],
+  ["#1a2238", "#070a14"],
+  ["#2c3a63", "#0e1428"],
+  ["#1f2a44", "#090d1a"],
+  ["#30344a", "#0c0e18"],
 ];
 
 /**
@@ -44,11 +44,11 @@ export function Cover({ title, author, className, small = false, bookId }: { tit
         {kind === 2 && (
           <>
             <ellipse cx="100" cy="300" rx="170" ry="120" fill="#050203" stroke="rgba(255,246,244,0.7)" strokeWidth="0.8" />
-            <ellipse cx="100" cy="300" rx="170" ry="126" fill="none" stroke="rgba(226,100,120,0.35)" strokeWidth="6" style={{ filter: "blur(4px)" }} />
+            <ellipse cx="100" cy="300" rx="170" ry="126" fill="none" stroke="rgba(var(--glow),0.35)" strokeWidth="6" style={{ filter: "blur(4px)" }} />
           </>
         )}
         {kind === 3 && Array.from({ length: n + 3 }, (_, i) => <line key={i} x1="30" x2="170" y1={70 + i * 12} y2={70 + i * 12} stroke="rgba(255,240,236,0.14)" strokeWidth={i % 3 === 0 ? 1.2 : 0.5} />)}
-        <circle cx="100" cy={kind === 0 ? 128 : 40} r="3" fill="rgb(226,100,120)" />
+        <circle cx="100" cy={kind === 0 ? 128 : 40} r="3" fill="rgb(var(--glow))" />
       </svg>
       {/* LC1 living cover: the story so far, for this reader */}
       {live && (
@@ -64,14 +64,14 @@ export function Cover({ title, author, className, small = false, bookId }: { tit
               return (
                 <g key={p}>
                   {next && <line x1={x} y1={y} x2={30 + (nh % 140)} y2={40 + ((nh >> 8) % 150)} stroke="rgba(255,240,236,0.08)" strokeWidth="0.5" />}
-                  <motion.circle cx={x} cy={y} r={fav ? 2.6 : 1.4} fill={fav ? "rgb(226,100,120)" : "rgba(255,246,244,0.75)"} animate={reduce ? {} : { opacity: [0.5, 1, 0.5] }} transition={{ duration: 2.5 + (ph % 30) / 10, repeat: Infinity, delay: (ph % 20) / 10 }} />
+                  <motion.circle cx={x} cy={y} r={fav ? 2.6 : 1.4} fill={fav ? "rgb(var(--glow))" : "rgba(255,246,244,0.75)"} animate={reduce ? {} : { opacity: [0.5, 1, 0.5] }} transition={{ duration: 2.5 + (ph % 30) / 10, repeat: Infinity, delay: (ph % 20) / 10 }} />
                 </g>
               );
             })}
           </svg>
           {!reduce && <motion.span aria-hidden className="absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 3.5, repeat: Infinity, repeatDelay: 6 }} />}
           {/* progress along the spine */}
-          <span className="absolute top-0 left-[7%] w-[2px] bg-maroon-3/80 shadow-[0_0_8px_rgba(226,100,120,0.8)]" style={{ height: `${Math.round(live.progress * 100)}%` }} />
+          <span className="absolute top-0 left-[7%] w-[2px] bg-maroon-3/80 shadow-[0_0_8px_rgba(var(--glow),0.8)]" style={{ height: `${Math.round(live.progress * 100)}%` }} />
         </>
       )}
       <div className={cx("absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent", small ? "p-2.5" : "p-4")}>

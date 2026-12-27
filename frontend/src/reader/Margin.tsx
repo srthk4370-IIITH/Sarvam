@@ -52,7 +52,7 @@ export function WispEmber({ wisp, note, onOpen, onIgnore }: { wisp: Wisp; note?:
               animate={{ scale: [1, 1.7, 1], opacity: [0.7, 0.25, 0.7] }}
               transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
             />
-            <span className="relative h-2 w-2 rounded-full bg-[#ffd9dc] shadow-[0_0_10px_3px_rgba(226,100,120,0.85)]" />
+            <span className="relative h-2 w-2 rounded-full bg-[#ffd9dc] shadow-[0_0_10px_3px_rgba(var(--glow),0.85)]" />
           </button>
           <AnimatePresence>
             {hover && (

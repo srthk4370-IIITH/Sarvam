@@ -52,17 +52,17 @@ export function ReadsYou() {
             <Dial label="DEPTH" options={DEPTH} value={p.depth} note={p.depth === "deep" ? "Stops ask a follow-up." : p.depth === "light" ? "A stop every other chapter." : "One stop a chapter."} />
             <div>
               <div className="readout flex justify-between">
-                <span>WELCOMES PROMPTS</span>
+                <span>Welcomes prompts</span>
                 <Count value={Math.round(p.prompt_appetite * 100)} className="text-ivory" />
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                <motion.div className="h-full rounded-full bg-gradient-to-r from-maroon to-maroon-3 shadow-[0_0_14px_rgba(226,100,120,0.8)]" initial={{ width: 0 }} whileInView={{ width: `${p.prompt_appetite * 100}%` }} viewport={{ once: true }} transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }} />
+                <motion.div className="h-full rounded-full bg-gradient-to-r from-maroon to-maroon-3 shadow-[0_0_14px_rgba(var(--glow),0.8)]" initial={{ width: 0 }} whileInView={{ width: `${p.prompt_appetite * 100}%` }} viewport={{ once: true }} transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }} />
               </div>
               <p className="mt-1.5 text-xs text-ivory-3">{p.prompt_appetite < 0.35 ? "You let prompts pass, so guesses come every 2nd or 3rd chapter." : "Guesses are offered each chapter."}</p>
             </div>
             {interests.length > 0 && (
               <div>
-                <div className="readout mb-2">WHAT PULLS YOU</div>
+                <div className="readout mb-2">What pulls you</div>
                 {interests.map(([k, v], i) => (
                   <div key={k} className="mb-1.5 flex items-center gap-3">
                     <span className="w-28 truncate text-sm text-ivory-2">{k}</span>
@@ -74,11 +74,11 @@ export function ReadsYou() {
           </div>
           <div className="space-y-8">
             <div>
-              <div className="readout mb-3">WHO YOU FOLLOW · THE WEB OPENS ON THE FIRST</div>
+              <div className="readout mb-3">Who you follow · The web opens on the first</div>
               <div className="flex flex-wrap gap-2">
                 {p.favourite_people.length ? (
                   p.favourite_people.map((f, i) => (
-                    <motion.span key={f} initial={{ opacity: 0, scale: 0.5 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ ...spring, delay: i * 0.1 }} className={cx("rounded-full border px-4 py-1.5 font-serif text-lg", i === 0 ? "border-maroon-3 bg-maroon/40 text-ivory shadow-[0_0_24px_-6px_rgba(226,100,120,0.9)]" : "border-line-2 text-ivory-2")}>
+                    <motion.span key={f} initial={{ opacity: 0, scale: 0.5 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ ...spring, delay: i * 0.1 }} className={cx("rounded-full border px-4 py-1.5 font-serif text-lg", i === 0 ? "border-maroon-3 bg-maroon/40 text-ivory shadow-[0_0_24px_-6px_rgba(var(--glow),0.9)]" : "border-line-2 text-ivory-2")}>
                       {f}
                     </motion.span>
                   ))
@@ -88,7 +88,7 @@ export function ReadsYou() {
               </div>
             </div>
             <div>
-              <div className="readout mb-3">WHAT YOU'RE WONDERING · BECOMES YOUR SEALED GUESSES</div>
+              <div className="readout mb-3">What you're wondering · Becomes your sealed guesses</div>
               <ul className="space-y-2">
                 {p.open_curiosities.slice(0, 4).map((q, i) => (
                   <motion.li key={q} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.12 * i }} className="border-l-2 border-maroon-3/60 pl-3 font-serif text-[17px] text-ivory-2 italic">
@@ -104,7 +104,7 @@ export function ReadsYou() {
                 <AnimatePresence>
                   {log.slice(0, 12).map((a, i) => (
                     <motion.div key={a.at} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.05 * i }} className="flex items-start gap-3">
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-maroon-3 shadow-[0_0_8px_rgba(226,100,120,0.9)]" />
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-maroon-3 shadow-[0_0_8px_rgba(var(--glow),0.9)]" />
                       <span>
                         <span className="font-mono text-[10px] tracking-[0.16em] text-maroon-3 uppercase">{a.what}</span>
                         <span className="block text-sm text-ivory-2">{a.why}</span>
@@ -130,7 +130,7 @@ function Dial<T extends string>({ label, options, value, note }: { label: string
       <div className="relative flex rounded-full border border-line-2 bg-black/30 p-1">
         {options.map((o) => (
           <span key={o} className={cx("relative flex-1 rounded-full py-1.5 text-center text-sm capitalize", o === value ? "text-ivory" : "text-ivory-3")}>
-            {o === value && <motion.span layoutId={`dial-${label}`} className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_20px_-4px_rgba(226,100,120,0.9)]" initial={false} transition={spring} />}
+            {o === value && <motion.span layoutId={`dial-${label}`} className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_20px_-4px_rgba(var(--glow),0.9)]" initial={false} transition={spring} />}
             <span className="relative">{o}</span>
           </span>
         ))}

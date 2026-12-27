@@ -63,7 +63,7 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
               transition={{ ...spring, delay: i * 0.08 }}
               whileHover={{ y: -4 }}
               onClick={() => nav(`/read/${s.book.id}/brain`)}
-              className="relative overflow-hidden rounded-2xl border border-maroon-3/20 bg-[radial-gradient(120%_100%_at_0%_0%,rgba(90,16,30,0.5),rgba(14,5,8,0.85)_65%)] p-5 text-left"
+              className="relative overflow-hidden rounded-2xl border border-maroon-3/20 bg-[radial-gradient(120%_100%_at_0%_0%,rgba(var(--glow-deep),0.5),rgba(var(--wash),0.06)_65%)] p-5 text-left"
             >
               <div className="font-serif text-2xl text-ivory">{s.book.title}</div>
               <div className="mt-3 grid grid-cols-3 gap-3">
@@ -84,7 +84,7 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
                   {s.profile.favourite_people.slice(0, 3).join(" · ")}
                 </div>
               )}
-              {threads[0] && <p className="mt-3 line-clamp-2 border-l-2 border-[#e0324c]/70 pl-3 font-serif text-[15px] text-ivory-2 italic">{threads[0].question}</p>}
+              {threads[0] && <p className="mt-3 line-clamp-2 border-l-2 border-[var(--maroon-3)]/70 pl-3 font-serif text-[15px] text-ivory-2 italic">{threads[0].question}</p>}
               <span className="readout mt-4 block text-[9px]">OPEN ITS BRAIN →</span>
             </motion.button>
           );
@@ -101,7 +101,7 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
                   <div className="mt-1 font-serif text-[15px] text-ivory italic">{t.a.question}</div>
                 </div>
                 <svg width="90" height="24" className="mx-auto overflow-visible">
-                  <motion.path d="M0 12 C 30 0, 60 24, 90 12" fill="none" stroke="#e0324c" strokeWidth="1.6" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.2 }} />
+                  <motion.path d="M0 12 C 30 0, 60 24, 90 12" fill="none" stroke="var(--maroon-3)" strokeWidth="1.6" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.2 }} />
                   <text x="45" y="-2" textAnchor="middle" className="fill-maroon-3 font-mono text-[9px] uppercase">
                     {t.shared.slice(0, 2).join(" · ")}
                   </text>

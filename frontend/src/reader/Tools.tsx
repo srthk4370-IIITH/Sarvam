@@ -188,7 +188,7 @@ function DockButton({ item, mouseX }: { item: DockItem; mouseX: MotionValue<numb
       aria-pressed={item.active}
       className={cx(
         "relative grid place-items-center rounded-2xl transition-colors",
-        item.active ? "bg-maroon text-ivory shadow-[0_10px_30px_-10px_rgba(163,43,60,0.9)]" : "bg-white/[0.04] text-ivory-2 ring-1 ring-white/[0.06] hover:text-ivory",
+        item.active ? "bg-maroon text-ivory shadow-[0_10px_30px_-10px_rgba(var(--glow-deep),0.9)]" : "bg-white/[0.04] text-ivory-2 ring-1 ring-white/[0.06] hover:text-ivory",
       )}
     >
       {item.icon}

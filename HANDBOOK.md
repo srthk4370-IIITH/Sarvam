@@ -137,6 +137,17 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Dead end:** uvicorn `--reload` on Windows stopped reloading; run without it and restart. A fresh backend process with `.env` MONGODB_URI fails "bad auth": start with `MONGODB_URI=` until the Atlas password is reset.
 - **Next:** R3 dynamic features (RM1-RM5), then R6, R6a, beta deploy by 21:00.
 
+## 2026-12-27 17:30 IST | Sid | Living Book UI pass on Saarthak's reader (branch sid/ui)
+- **Did:** restyled the app around what readers ask for (Reddit, App Store reviews, reading-app roundups): Night/Paper/Sepia modes with a brass accent, Literata for the book, sentence-case labels, a quiet lamp-only room while reading. Added read-along: `backend/app/cast.py` clips now carry page-local `passages`; `reader/Leaf.tsx` lights the voiced passage in the speaker's colour with their name in the margin (`ui/who.ts` gives each person one colour). New chapter opening shows `traits.active[].why`, tappable, plus a "Hear this chapter with the full cast" button. One bottom dock replaces three floating readouts. Fixed: illustration/copyright plates shown as text, "CHAPTER I.]" titles, duplicate people on the opening card, onboarding returning after skip, high contrast on light modes. Full table: `docs/living-book-ui.md`.
+- **Why:** PRD 6.3 (look and feel) and 5.3 (make the traits decision visible); Sid found the UI hard to love.
+- **Result:** works. tsc and `pnpm build` pass; backend tests 15 passed. Checked in the browser on P&P: all three modes, read-along with the narrator and Mrs. Bennet highlighted in turn, chapter opening, dock, phone width (375 px). Not checked: every one of the 60+ desk tools in each mode.
+- **Next:** Saarthak to review and decide on merging; if merged, update PRD 6.3. Open: voice gender guess, Meditations start chapter.
+
+## 2026-12-27 18:10 IST | Sid | Correction: UI change notes moved to frontend/LIVING_BOOK_UI.md
+- **Did:** the entry above points to `docs/living-book-ui.md`, but `.gitignore` ignores `Docs/` (which also matches `docs/` on macOS), so that file was never pushed. Moved it to `frontend/LIVING_BOOK_UI.md` and added checkout/run steps for `sid/ui`.
+- **Why:** so teammates and their Claude sessions can actually read the change notes.
+- **Result:** works; file is tracked and pushed on `sid/ui`.
+- **Next:** nothing.
 ## 2026-12-27 15:50 IST | Saarthak | R3, R6, R6a part 1 (voice agent, immersion fixes, score)
 - **Did:**
   - R3: RM1-RM5 + animated "adapted" chips (`ui/Adapted.tsx`) + "How it reads you" (`pages/ReadsYou.tsx`).
@@ -218,3 +229,8 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Did:** Walked the live site in Chrome (onboarding, Today, For you, reader, listening, Community, Book page, reels, sign-in window): all fine except Ask, where a why-question was held invisibly behind "guess first / just tell me". Now the question shows with a hint and Enter again just answers (`reader/Conversations.tsx`). Saarthak rotated the Sarvam key in `backend/.env`; copied to Azure app settings without printing; site redeployed.
 - **Result:** live Ask on Pride and Prejudice: question shown, Enter, pin card answer stays in the panel; served by Azure with the new key. Local key checked with an uncached call.
 - **Next:** Saarthak to finish Google sign-in on the live site; revoke the old key in the Sarvam dashboard.
+## 2026-12-28 00:00 IST | Sid | UX plan: five-reader review + fixes + new features
+- **Did:** added `UX_PLAN.md` on `sid/ui`: the 5-pillar framework, root causes of the rough experience, a phone walk of the live site (`550ccc8`) as five readers (first-timer, Hindi speaker, returning, non-fiction, social), 44 fixes in P0/P1/P2 order (cross-referenced to Saarthak's `improvements.md`), 6 new features (#45–50), the 4-tab / 1-bar / 2-gesture interface and the daily loop. Research sources listed in the file. Updated `team/sid.md`.
+- **Why:** judges score "does it work" and "polish"; on a phone the reader can't listen or turn the page, and the five-layer intro and empty Community hurt first impressions.
+- **Result:** document only; no code changed. Findings checked in the browser at 375 px on the live site.
+- **Next:** team agrees on the framework and P0; then build items 1–17 on `sid/ui`.

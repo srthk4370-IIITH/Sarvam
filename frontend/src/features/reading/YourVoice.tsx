@@ -71,7 +71,7 @@ export default function YourVoice({ bookId, book, chapter, page, language }: Fea
                   Read the lines below for about thirty seconds, and pages can be read back to you in your own voice.
                 </p>
                 <label className="flex items-start gap-3 text-sm text-ivory-2">
-                  <input type="checkbox" checked={consent} disabled={mic.recording || !!busy} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-[#e26478]" />
+                  <input type="checkbox" checked={consent} disabled={mic.recording || !!busy} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-[var(--maroon-3)]" />
                   <span>{s.consent_text}</span>
                 </label>
                 <p className="text-xs text-ivory-3">
@@ -88,7 +88,7 @@ export default function YourVoice({ bookId, book, chapter, page, language }: Fea
               <>
                 <Kicker tone="accent">YOUR VOICE IS READY</Kicker>
                 <label className="flex items-center gap-3 text-sm text-ivory-2">
-                  <input type="checkbox" checked={s.use_as_narrator} disabled={!!busy} onChange={(e) => void act("saving…", async () => status.setData(await call<Status>("/voice/use", json({ on: e.target.checked }))))} className="accent-[#e26478]" />
+                  <input type="checkbox" checked={s.use_as_narrator} disabled={!!busy} onChange={(e) => void act("saving…", async () => status.setData(await call<Status>("/voice/use", json({ on: e.target.checked }))))} className="accent-[var(--maroon-3)]" />
                   <span>Use my voice as narrator</span>
                 </label>
                 <div className="flex flex-wrap gap-2">

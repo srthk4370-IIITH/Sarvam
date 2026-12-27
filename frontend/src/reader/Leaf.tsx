@@ -3,6 +3,7 @@ import { Fragment, forwardRef, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 import type { Entity, Ponder } from "@/lib/api-living";
 import { cx } from "@/ui/kit";
+import { whoColor } from "@/ui/who";
 
 /**
  * The page (PRD 6.3 "The book is a book"). Turning forward lifts the old page from its right
@@ -50,7 +51,7 @@ export function Leaf({
           className={cx(
             "group/leaf relative touch-pan-y rounded-[22px]",
             "bg-leaf px-7 pt-12 pb-16 sm:px-14 sm:pt-16 sm:pb-20",
-            "shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_0_0_1px_rgba(255,240,232,0.05),0_60px_120px_-60px_rgba(0,0,0,0.95),0_20px_60px_-40px_rgba(124,29,42,0.5)]",
+            "shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_0_0_1px_rgba(var(--wash),0.05),0_60px_120px_-60px_rgba(0,0,0,0.95),0_20px_60px_-40px_rgba(var(--glow-deep),0.5)]",
             "[[data-mode=light]_&]:text-ink",
           )}
         >
@@ -137,12 +138,14 @@ export const LivingText = forwardRef<
     side?: Record<number, string>;
     /** wrap a passage (fold stub, 2.18) */
     wrap?: (start: number, node: ReactNode) => ReactNode;
+    /** read-along (Living Book pass): the passages being voiced now, and who is speaking */
+    voicing?: { starts: number[]; who: string | null } | null;
     /** the passage being read aloud right now (IM3) */
     reading?: number | null;
     /** A3: which sentences of that passage are being voiced, [first, last] inclusive */
     readingSentences?: [number, number] | null;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, reading, readingSentences }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing, reading, readingSentences }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -151,12 +154,21 @@ export const LivingText = forwardRef<
       byPassage.set(sp.passage_start, l);
     }
   const ponderAt = ponder ? page.passages.findIndex((p) => p.start === ponder.passage_start) : -1;
+  // scanned-edition leftovers ("[Illustration: …]", "[Copyright 1894 …]") are not the story: hide them
+  // (the cast already keeps them silent). Positions are untouched: only rendering skips them.
+  let inPlate = false;
+  const plate = page.passages.map((p) => {
+    const t = p.sentences.join(" ").trim();
+    const starts = /^\[(Illustration|Copyright)/i.test(t);
+    const hide = starts || inPlate;
+    if (starts || inPlate) inPlate = !/\]\s*\]?$/.test(t);
+    return hide;
+  });
   return (
     <div ref={ref} className="book" lang={lang.slice(0, 2)}>
       {page.passages.map((p, i) => {
+        if (plate[i]) return null;
         const text = p.sentences.join(" ");
-        // B1: illustration captions and copyright plates from scanned editions aren't story text
-        if (plate(page.passages, i)) return null;
         const segs = (byPassage.get(p.start) ?? []).sort((a, b) => a.s - b.s);
         const parts: ReactNode[] = [];
         let at = 0;
@@ -179,7 +191,7 @@ export const LivingText = forwardRef<
           return cuts.slice(0, -1).map((c, k) => {
             const on = c >= hl![0] && c < hl![1];
             return (
-              <span key={`${p.start}:h${c}`} className={cx("transition-[opacity,color,text-shadow] duration-500", on ? "text-ivory [text-shadow:0_0_18px_rgba(226,100,120,0.35)]" : "opacity-60")}>
+              <span key={`${p.start}:h${c}`} className={cx("transition-[opacity,color,text-shadow] duration-500", on ? "text-ivory [text-shadow:0_0_18px_rgba(var(--glow),0.35)]" : "opacity-60")}>
                 {italics(text.slice(c, cuts[k + 1]), `${p.start}:${c}`)}
               </span>
             );
@@ -190,6 +202,7 @@ export const LivingText = forwardRef<
           if (seg.s > at) parts.push(...textPart(at, seg.s));
           const ent = seg.ent;
           const isCalling = calling.some((c) => c.toLowerCase() === ent.name.toLowerCase());
+          const hue = ent.kind === "place" ? null : whoColor(ent.name);
           parts.push(
             <button
               key={`${p.start}:n${seg.s}`}
@@ -200,15 +213,17 @@ export const LivingText = forwardRef<
                 onName(ent, e.currentTarget);
               }}
               onPointerDown={(e) => e.stopPropagation()}
+              style={hue ? ({ "--who": hue } as React.CSSProperties) : undefined}
               className={cx(
-                "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow] duration-300",
+                "relative inline cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit underline decoration-1 underline-offset-[0.26em] transition-[text-decoration-color,text-shadow,color] duration-300",
+                hue && speaking !== ent.name && !isCalling && "who-name",
                 ent.kind === "place" ? "decoration-dashed" : "decoration-dotted",
                 hl && !(seg.s >= hl[0] && seg.s < hl[1]) && "opacity-60",
                 speaking === ent.name
-                  ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(212,96,111,0.5)]"
+                  ? "decoration-maroon-3 decoration-solid [text-shadow:0_0_16px_rgba(var(--glow),0.5)]"
                   : isCalling
                     ? "animate-pulse decoration-maroon-3 decoration-solid"
-                    : "decoration-[rgba(242,235,227,0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(212,96,111,0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
+                    : "decoration-[rgba(var(--wash),0.28)] hover:decoration-maroon-3 hover:[text-shadow:0_0_14px_rgba(var(--glow),0.35)] [[data-mode=light]_&]:decoration-[rgba(43,29,28,0.3)]",
               )}
               aria-label={`${text.slice(seg.s, seg.e)}: who is this so far`}
             >
@@ -220,19 +235,36 @@ export const LivingText = forwardRef<
         if (at < text.length) parts.push(...textPart(at, text.length));
         const isPonder = i === ponderAt;
         const voice = side?.[p.start];
+        const voiced = !!voicing?.starts.includes(p.start);
+        const voicedHue = voiced ? whoColor(voicing?.who) : null;
+        const firstVoiced = voiced && voicing!.starts[0] === p.start;
         const node = (
           <p
             key={p.start}
             data-start={p.start}
+            style={voicedHue ? ({ "--who": voicedHue } as React.CSSProperties) : undefined}
             className={cx(
-              "group/p relative transition-opacity duration-[1400ms]",
+              "group/p relative transition-[opacity,background,box-shadow] duration-[600ms]",
+              voiced && "voicing -ml-4 pl-4",
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
-              isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(212,96,111,0.8)]",
-              reading != null && (reading === p.start ? (hl ? "" : "text-ivory [text-shadow:0_0_22px_rgba(226,100,120,0.35)] ") + "before:absolute before:top-[0.35em] before:bottom-[0.35em] before:-left-4 before:w-[2px] before:rounded before:bg-ivory/80 before:shadow-[0_0_12px_rgba(255,236,236,0.9)]" : "opacity-55"),
+              isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(var(--glow),0.8)]",
+              reading != null && (reading === p.start ? (hl ? "" : "text-ivory [text-shadow:0_0_22px_rgba(var(--glow),0.35)] ") + "before:absolute before:top-[0.35em] before:bottom-[0.35em] before:-left-4 before:w-[2px] before:rounded before:bg-ivory/80 before:shadow-[0_0_12px_rgba(255,236,236,0.9)]" : "opacity-55"),
               voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >
             {voice && <span className="readout absolute -top-3.5 left-3 text-[9px] text-ivory-2">{voice}</span>}
+            {firstVoiced && voicing?.who && voicedHue && (
+              <motion.span
+                key={voicing.who}
+                initial={{ opacity: 0, x: 6 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="absolute top-[0.35em] right-[calc(100%+1.25rem)] hidden w-28 text-right font-sans text-[12px] leading-tight font-semibold md:block"
+                style={{ color: voicedHue }}
+                aria-hidden
+              >
+                {voicing.who}
+              </motion.span>
+            )}
             {parts}
             {margin?.(p.start)}
           </p>
@@ -247,14 +279,3 @@ function italics(text: string, key: string): ReactNode[] {
   return text.split(/_([^_\n]+)_/g).map((t, i) => (i % 2 ? <em key={`${key}:${i}`}>{t}</em> : <span key={`${key}:${i}`}>{t}</span>));
 }
 
-/** True for "[Illustration: …]" / "[Copyright …]" passages, including ones that continue a bracket opened earlier. */
-function plate(ps: { sentences: string[] }[], i: number): boolean {
-  const t = (k: number) => ps[k].sentences.join(" ").trim();
-  if (/^\[(Illustration|Copyright)/i.test(t(i))) return true;
-  for (let k = i - 1; k >= 0 && k >= i - 3; k--) {
-    const prev = t(k);
-    if (prev.includes("]")) return false;
-    if (/^\[(Illustration|Copyright)/i.test(prev)) return true;
-  }
-  return false;
-}

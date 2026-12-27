@@ -6,6 +6,8 @@ import "@fontsource/eb-garamond/400.css";
 import "@fontsource/eb-garamond/400-italic.css";
 import "@fontsource/eb-garamond/500.css";
 import "@fontsource/eb-garamond/600.css";
+import "@fontsource-variable/literata/opsz.css";
+import "@fontsource-variable/literata/opsz-italic.css";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/jetbrains-mono";
 import "./index.css";
@@ -56,7 +58,10 @@ const router = createBrowserRouter([
 void initAuth()?.catch(() => {});
 
 // remember the reader's mode (dark first)
-document.documentElement.dataset.mode = localStorage.getItem("bb:mode") === "\"light\"" ? "light" : "dark";
+{
+  const saved = (localStorage.getItem("bb:mode") ?? "").replace(/"/g, "");
+  document.documentElement.dataset.mode = saved === "light" || saved === "sepia" ? saved : "dark";
+}
 
 /** PE7 on every route: the saved settings apply at start, and "less motion" stops JS animations too. */
 function A11yRoot({ children }: { children: React.ReactNode }) {

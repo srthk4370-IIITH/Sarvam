@@ -43,7 +43,7 @@ export function Adapted({ what, why, book, hold = 7000, className = "" }: { what
       initial={{ opacity: 0, scale: 0.6, y: 6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 420, damping: 22 }}
-      className={`group relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-full border border-maroon-3/50 bg-[rgba(60,10,22,0.75)] py-1 pr-3 pl-1.5 text-left font-sans shadow-[0_0_30px_-8px_rgba(226,100,120,0.8)] backdrop-blur-md ${className}`}
+      className={`group relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-full border border-maroon-3/50 bg-[rgba(60,10,22,0.75)] py-1 pr-3 pl-1.5 text-left font-sans shadow-[0_0_30px_-8px_rgba(var(--glow),0.8)] backdrop-blur-md ${className}`}
       aria-label={`Adapted for you: ${what}. ${why}`}
     >
       {/* sparks on arrival */}
@@ -61,7 +61,7 @@ export function Adapted({ what, why, book, hold = 7000, className = "" }: { what
       {/* the radar dot */}
       <span className="relative grid h-5 w-5 shrink-0 place-items-center">
         {!reduce && <motion.span className="absolute inset-0 rounded-full border border-maroon-3" animate={{ scale: [0.6, 1.8], opacity: [0.9, 0] }} transition={{ duration: 1.8, repeat: Infinity }} />}
-        <span className="h-2 w-2 rounded-full bg-[#ffd9dc] shadow-[0_0_10px_2px_rgba(226,100,120,0.9)]" />
+        <span className="h-2 w-2 rounded-full bg-[#ffd9dc] shadow-[0_0_10px_2px_rgba(var(--glow),0.9)]" />
       </span>
       <AnimatePresence initial={false}>
         {show ? (

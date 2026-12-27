@@ -45,7 +45,7 @@ export function Dossiers({
   return (
     <aside aria-label="In this scene" className="fixed top-24 left-5 z-20 hidden w-[208px] flex-col gap-2.5 xl:flex">
       <div className="readout mb-1 flex items-center gap-2">
-        <span className="h-1.5 w-1.5 rounded-full bg-maroon-3 shadow-[0_0_8px_rgba(226,100,120,0.9)]" />
+        <span className="h-1.5 w-1.5 rounded-full bg-maroon-3 shadow-[0_0_8px_rgba(var(--glow),0.9)]" />
         IN THE ROOM · {tiles.length}
       </div>
       <AnimatePresence initial={false} mode="popLayout">
@@ -63,14 +63,14 @@ export function Dossiers({
               onClick={() => onTalk(t.name)}
               className={cx(
                 "group relative overflow-hidden rounded-lg border bg-room-2/85 px-3.5 pt-2.5 pb-3 text-left backdrop-blur-xl transition-colors",
-                live ? "border-maroon-3/70 shadow-[0_0_30px_-8px_rgba(226,100,120,0.7)]" : "border-line hover:border-line-2",
+                live ? "border-maroon-3/70 shadow-[0_0_30px_-8px_rgba(var(--glow),0.7)]" : "border-line hover:border-line-2",
               )}
               aria-label={`Talk to ${t.name}`}
             >
               {/* a scan line passes when the tile appears or the person is new */}
               {(fresh === t.name || live) && (
                 <motion.span
-                  className="pointer-events-none absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-[rgba(226,100,120,0.25)] to-transparent"
+                  className="pointer-events-none absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-[rgba(var(--glow),0.25)] to-transparent"
                   initial={{ x: -80 }}
                   animate={{ x: 260 }}
                   transition={{ duration: live ? 1.6 : 1.1, repeat: live ? Infinity : 0, ease: "easeInOut" }}

@@ -76,7 +76,7 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
         })}
         {jpath && (
           <g key={who}>
-            <motion.path d={jpath} fill="none" stroke="rgba(226,100,120,0.9)" strokeWidth={1.6} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 3, ease: "easeInOut" }} />
+            <motion.path d={jpath} fill="none" stroke="rgba(var(--glow),0.9)" strokeWidth={1.6} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 3, ease: "easeInOut" }} />
             <motion.circle r={5} fill="rgb(226,100,120)" style={{ offsetPath: `path("${jpath}")` }} animate={{ offsetDistance: ["0%", "100%"] }} transition={{ duration: 3, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.5 }} />
           </g>
         )}
@@ -236,11 +236,11 @@ function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => voi
         className={cx(
           "relative block w-full rounded-sm px-5 pt-6 pb-4 text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,0.95)] transition-shadow",
           n.tone === "yours" ? "bg-[linear-gradient(160deg,#5a1424,#2e0a13)]" : n.tone === "done" ? "bg-[linear-gradient(160deg,#1d1416,#120c0e)] opacity-75" : "bg-[linear-gradient(160deg,#efe6dc,#d9cbbd)]",
-          hover && "shadow-[0_26px_60px_-18px_rgba(0,0,0,1),0_0_40px_-12px_rgba(226,100,120,0.55)]",
+          hover && "shadow-[0_26px_60px_-18px_rgba(0,0,0,1),0_0_40px_-12px_rgba(var(--glow),0.55)]",
         )}
       >
         {/* pushpin */}
-        <span className="absolute top-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ff9aa8,#b02a40_55%,#4a0b16)] shadow-[0_3px_5px_rgba(0,0,0,0.6)]" />
+        <span className="absolute top-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ff9aa8,var(--maroon-2)_55%,#4a0b16)] shadow-[0_3px_5px_rgba(0,0,0,0.6)]" />
         <span className={cx("readout block text-[9px]", n.tone === "book" ? "text-[#7a2232]" : "text-maroon-3")}>{n.tag}</span>
         <span className={cx("mt-1.5 block font-serif text-[19px] leading-snug italic", n.tone === "book" ? "text-[#2b1d1c]" : "text-ivory", cut && "line-through decoration-1 decoration-ivory-3/50")}>{n.question}</span>
         {cut && <span className="absolute top-4 right-3 rotate-[-12deg] rounded border border-maroon-3/70 px-1.5 py-0.5 font-mono text-[9px] tracking-widest text-maroon-3">ANSWERED</span>}
@@ -256,7 +256,7 @@ function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => voi
                 <motion.path d="M50 30 C 46 36, 54 40, 50 46" fill="none" stroke="#c02a3f" strokeWidth="1.6" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.6, delay: 0.3 }} />
               </>
             ) : (
-              <motion.path d={hover ? "M50 0 C 50 15, 50 30, 50 46" : "M50 0 C 38 14, 62 30, 50 46"} fill="none" stroke="#e0324c" strokeWidth="1.8" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, delay: 0.2 + Math.min(i, 9) * 0.06 }} style={{ filter: "drop-shadow(0 0 3px rgba(224,50,76,0.7))" }} />
+              <motion.path d={hover ? "M50 0 C 50 15, 50 30, 50 46" : "M50 0 C 38 14, 62 30, 50 46"} fill="none" stroke="var(--maroon-3)" strokeWidth="1.8" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, delay: 0.2 + Math.min(i, 9) * 0.06 }} style={{ filter: "drop-shadow(0 0 3px rgba(var(--glow),0.7))" }} />
             )}
           </svg>
           <div className="space-y-2">
@@ -268,7 +268,7 @@ function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => voi
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...softSpring, delay: j * 0.08 }}
                 onClick={() => onGo(src.position)}
-                className="block w-full border-l-2 border-[#e0324c]/70 bg-white/[0.035] px-4 py-2.5 text-left hover:bg-white/[0.07]"
+                className="block w-full border-l-2 border-[var(--maroon-3)]/70 bg-white/[0.035] px-4 py-2.5 text-left hover:bg-white/[0.07]"
               >
                 <span className="readout block text-[9px]">{j === 0 ? "WHERE IT BEGAN" : "THEN"} · TAP TO GO THERE</span>
                 <span className="mt-1 block font-serif text-[14.5px] leading-snug text-ivory-2">{/^[“"]/.test(src.text) ? src.text.replace(/_/g, "") : `“${src.text.replace(/_/g, "")}”`}</span>

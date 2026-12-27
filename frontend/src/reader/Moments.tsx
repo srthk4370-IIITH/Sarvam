@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moment as play, type MomentSound } from "@/lib/sound";
-import { Scramble } from "@/ui/fx";
 import { cx, softSpring } from "@/ui/kit";
 
 /**
@@ -99,11 +98,11 @@ export function MomentCaption({ moment, onDismiss }: { moment: Moment | null; on
       {moment && (
         <motion.div
           key={moment.id}
-          initial={pos ? { opacity: 0, x: 30, filter: "blur(10px)" } : { opacity: 0, y: -24, filter: "blur(10px)" }}
+          initial={pos ? { opacity: 0, x: 30, filter: "blur(10px)" } : { opacity: 0, y: 14, filter: "blur(10px)" }}
           animate={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
           exit={{ opacity: 0, x: pos ? 16 : 0, y: pos ? 0 : -12, filter: "blur(8px)" }}
           transition={softSpring}
-          className={pos ? "fixed z-[55]" : "fixed top-14 left-1/2 z-[55] w-[min(560px,92vw)] -translate-x-1/2"}
+          className={pos ? "fixed z-[55]" : "fixed bottom-24 left-1/2 z-[55] w-[min(420px,92vw)] -translate-x-1/2 lg:left-6 lg:translate-x-0"}
           style={pos ?? undefined}
           role="status"
         >
@@ -120,14 +119,12 @@ export function MomentCaption({ moment, onDismiss }: { moment: Moment | null; on
             <div className="flex items-start gap-3">
               <motion.span
                 className="mt-1 h-2 w-2 shrink-0 rounded-full bg-maroon-3"
-                animate={{ boxShadow: ["0 0 0 0 rgba(226,100,120,0.8)", "0 0 0 8px rgba(226,100,120,0)"] }}
+                animate={{ boxShadow: ["0 0 0 0 rgba(var(--glow),0.8)", "0 0 0 8px rgba(var(--glow),0)"] }}
                 transition={{ duration: 1.4, repeat: Infinity }}
               />
               <div className="min-w-0 flex-1">
-                <div className="readout text-[10px] tracking-[0.14em] text-maroon-3">
-                  <Scramble text={moment.kicker} duration={550} />
-                </div>
-                <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-0.5 font-serif text-[19px] leading-snug text-ivory">
+                <div className="text-[12px] font-medium text-maroon-3">{sentence(moment.kicker)}</div>
+                <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-0.5 font-serif text-[17px] leading-snug text-ivory">
                   {moment.line}
                 </motion.div>
                 {moment.why && (
@@ -158,4 +155,17 @@ export function MomentCaption({ moment, onDismiss }: { moment: Moment | null; on
       )}
     </AnimatePresence>
   );
+}
+
+/**
+ * Living Book pass: moment kickers are written in capitals ("YOUR PIN · ANSWERED"); show them as a
+ * quiet sentence ("Your pin · answered"). Each "·" part starts with a capital.
+ */
+export function sentence(k: string) {
+  if (k !== k.toUpperCase()) return k;
+  return k
+    .toLowerCase()
+    .split(" · ")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" · ");
 }

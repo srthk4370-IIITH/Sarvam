@@ -28,10 +28,10 @@ export function Cameo({ name, size = 44, live = false }: { name: string; size?: 
         className="grid h-full w-full place-items-center rounded-full font-serif text-ivory"
         style={{
           fontSize: size * 0.42,
-          background: "radial-gradient(circle at 35% 28%, rgba(212,96,111,0.55), rgba(124,29,42,0.55) 45%, rgba(20,8,10,0.95) 78%)",
+          background: "radial-gradient(circle at 35% 28%, rgba(var(--glow),0.55), rgba(var(--glow-deep),0.55) 45%, rgba(20,8,10,0.95) 78%)",
           boxShadow: live
-            ? "0 0 0 1px rgba(212,96,111,0.9), 0 0 30px -4px rgba(212,96,111,0.8)"
-            : "0 0 0 1px rgba(255,240,232,0.1), 0 10px 24px -10px rgba(0,0,0,0.9)",
+            ? "0 0 0 1px rgba(var(--glow),0.9), 0 0 30px -4px rgba(var(--glow),0.8)"
+            : "0 0 0 1px rgba(var(--wash),0.1), 0 10px 24px -10px rgba(0,0,0,0.9)",
         }}
       >
         {initial(name)}
@@ -209,7 +209,7 @@ export function PresenceCard({
             {person && <FirstImpression key={entity.id} bookId={bookId} position={position} name={entity.name} ask={!!entity.impression_prompt} impression={impression} onDone={onImpression} />}
             <div className="mt-4 flex flex-wrap gap-2">
               {person && entity.can_talk && (
-                <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} transition={bouncy} onClick={() => onTalk(entity.name)} className="inline-flex items-center gap-1.5 rounded-full bg-maroon px-4 py-2 text-sm font-medium text-ivory shadow-[0_8px_26px_-8px_rgba(163,43,60,0.9)] hover:bg-maroon-2">
+                <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.95 }} transition={bouncy} onClick={() => onTalk(entity.name)} className="inline-flex items-center gap-1.5 rounded-full bg-maroon px-4 py-2 text-sm font-medium text-ivory shadow-[0_8px_26px_-8px_rgba(var(--glow-deep),0.9)] hover:bg-maroon-2">
                   <MessagesSquare size={14} /> Talk to {shortName(entity.name)}
                 </motion.button>
               )}
