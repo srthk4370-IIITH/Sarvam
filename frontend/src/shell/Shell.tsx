@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { Moon, Settings2, Sun } from "lucide-react";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
+import { AccountButton } from "@/social/AccountButton";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
@@ -130,6 +131,7 @@ export function Shell() {
             <button onClick={() => setSettings(true)} aria-label="Settings" className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <Settings2 size={16} />
             </button>
+            <AccountButton />
           </div>
         </header>
         <main className="relative flex-1">
