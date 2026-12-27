@@ -354,6 +354,88 @@ export function TalkStage({
   const openers = who ? [...yours, ...others, `How are you feeling, ${short}?`, "Who here do you trust least?", "What do you want most?"].slice(0, 5) : [];
   const ordered = [...people].sort((a, b) => Number(favourites.includes(b.name)) - Number(favourites.includes(a.name)));
 
+  // IM2: the character steps into the margin; the page, light and sound stay. The full stage only when asked.
+  const [stage, setStage] = useState(false);
+  const [gutter, setGutter] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!who) {
+      setStage(false);
+      return;
+    }
+    const art = document.querySelector("article")?.getBoundingClientRect();
+    const room = art ? innerWidth - art.right - 80 : 0;
+    setGutter(art && room >= 340 ? { left: art.right + 24, width: Math.min(440, room) } : null);
+  }, [who]);
+  if (who && gutter && !stage)
+    return (
+      <AnimatePresence>
+        <motion.aside
+          key={who}
+          initial={{ opacity: 0, x: 40, filter: "blur(10px)" }}
+          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, x: 20 }}
+          transition={softSpring}
+          className="fixed top-16 bottom-8 z-50 flex flex-col"
+          style={{ left: gutter.left, width: gutter.width }}
+        >
+          <div className="flex items-center gap-3 border-b border-line pb-3">
+            <Cameo name={who} size={46} live={speaking} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-serif text-2xl text-ivory">{who}</div>
+              <div className="readout text-[9px]">{speaking ? <span className="text-maroon-3">◉ SPEAKING</span> : busy ? "THINKING…" : "STEPPED INTO YOUR MARGIN · KNOWS ONLY WHAT YOU'VE READ"}</div>
+            </div>
+            <button onClick={() => setStage(true)} className="readout rounded-full border border-line-2 px-2.5 py-1 text-[9px] hover:text-ivory" title="Open the full stage">
+              FULL STAGE
+            </button>
+            <button onClick={onClose} aria-label="Close" className="text-ivory-3 hover:text-ivory">
+              <X size={15} />
+            </button>
+          </div>
+          <div className="scroll-thin min-h-0 flex-1 space-y-5 overflow-y-auto py-4 pr-2">
+            {!lines.length && (
+              <div className="flex flex-col items-start gap-2">
+                <div className="readout mb-1">{yours.length ? "FROM WHAT YOU'VE BEEN WONDERING" : "START WITH"}</div>
+                {openers.slice(0, 4).map((o, i) => (
+                  <motion.button key={o} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.15 + i * 0.06 }} onClick={() => void send(o)} className={cx("rounded-2xl border px-3.5 py-2 text-left font-serif text-[15px]", i < yours.length ? "border-maroon-3/50 bg-maroon/15 text-ivory" : "border-line-2 text-ivory-2 hover:text-ivory")}>
+                    {o}
+                  </motion.button>
+                ))}
+              </div>
+            )}
+            {lines.map((l, i) => (
+              <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring} className={cx("flex", l.role === "user" ? "justify-end" : "justify-start")}>
+                {l.role === "user" ? (
+                  <span className="max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.07] px-3.5 py-2 text-[14px] text-ivory">{l.content}</span>
+                ) : l.error ? (
+                  <ErrorLine>{l.content}</ErrorLine>
+                ) : (
+                  <div className="border-l border-maroon-3/60 pl-4">
+                    <p className="font-serif text-[18px] leading-relaxed text-ivory italic">{i === lines.length - 1 ? <Typed text={l.content} /> : l.content}</p>
+                    {l.refused && <span className="readout text-maroon-3">KEEPING A SECRET · NO SPOILERS</span>}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+            {busy && <Ink label={`${short} is thinking…`} />}
+            <div ref={end} />
+          </div>
+          <form
+            className="flex items-center gap-2 rounded-full border border-line-2 bg-room-2/90 p-1.5 pl-2 backdrop-blur"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(text);
+            }}
+          >
+            <Mic language={language} onText={(t) => void send(t)} size={36} />
+            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Say something to ${short}…`} className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-ivory placeholder:text-ivory-3 focus:outline-none" />
+            <motion.button whileTap={{ scale: 0.9 }} disabled={!text.trim() || busy} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-maroon text-ivory disabled:opacity-30" aria-label="Send">
+              <ArrowUp size={15} />
+            </motion.button>
+          </form>
+        </motion.aside>
+      </AnimatePresence>
+    );
+
   return (
     <AnimatePresence>
       {open && (
