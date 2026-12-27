@@ -14,6 +14,7 @@ import { lastSpot, local } from "@/lib/local";
 import { Room } from "@/ui/Room";
 import { cx, spring, useNote } from "@/ui/kit";
 import { useUnread } from "@/social/common";
+import { useSlow } from "@/ui/Slow";
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
 const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () => {} });
@@ -60,9 +61,10 @@ export function useMode() {
 let creditsOut = false;
 addEventListener("bb:credits-out", () => (creditsOut = true));
 const plainFetch = window.fetch.bind(window);
+const apiRoot = new URL(API || "/", location.origin).href;
 window.fetch = async (...args) => {
   const res = await plainFetch(...args);
-  if (res.status === 402 && res.url.startsWith(API)) dispatchEvent(new CustomEvent("bb:credits-out"));
+  if (res.status === 402 && res.url.startsWith(apiRoot)) dispatchEvent(new CustomEvent("bb:credits-out"));
   return res;
 };
 
@@ -80,19 +82,19 @@ function InstallCard() {
   useEffect(() => {
     const check = () => {
       // a saved place past the first line means a sitting has happened
-      if (installPrompt && !local.get("install-asked", false) && (lastSpot()?.spot.position ?? 0) > 0) setShow(true);
+      if (installPrompt && !local.get("install-asked", false) && (lastSpot()?.spot.position ?? 0) > 0) {
+        local.set("install-asked", true); // offered once, answered or not
+        setShow(true);
+      }
     };
     check();
     addEventListener("bb:installable", check);
     return () => removeEventListener("bb:installable", check);
   }, []);
   if (!show) return null;
-  const done = () => {
-    local.set("install-asked", true);
-    setShow(false);
-  };
+  const done = () => setShow(false);
   return (
-    <div role="note" className="mx-auto mb-3 flex w-fit max-w-[92vw] items-center gap-3 rounded-2xl border border-line-2 bg-room-2/95 px-4 py-2.5 text-sm text-ivory-2">
+    <div role="note" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[92vw] flex-wrap items-center gap-3 rounded-2xl border border-line-2 bg-room-2/95 px-4 py-2.5 text-sm text-ivory-2">
       <span>Keep your place one tap away.</span>
       <button onClick={() => { done(); void installPrompt?.prompt(); }} className="rounded-full bg-maroon px-3 py-1 text-ivory">Install the app</button>
       <button onClick={done} className="text-ivory-3 underline">Not now</button>
@@ -117,14 +119,19 @@ function useReminder() {
   }, [note]);
 }
 
-/** Header popovers close on an outside click; Escape and scrolling count as one. */
+/** Header popovers close on an outside click, Escape and scrolling. */
 function useHeader() {
   const header = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const dismiss = () => {
-      if (header.current?.querySelector('[aria-expanded="true"]')) document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    };
+    // press the toggle of any popover still open; deferred so one that closed itself isn't reopened
+    const dismiss = (target?: Node) =>
+      setTimeout(() => {
+        header.current?.querySelectorAll<HTMLElement>('[aria-expanded="true"]').forEach((b) => {
+          if (!target || !b.parentElement?.contains(target)) b.click();
+        });
+      });
+    const outside = (e: MouseEvent) => dismiss(e.target as Node);
     const scroll = () => {
       setScrolled(scrollY > 4);
       dismiss();
@@ -133,7 +140,9 @@ function useHeader() {
     setScrolled(scrollY > 4);
     addEventListener("scroll", scroll, { passive: true });
     addEventListener("keydown", key);
+    addEventListener("mousedown", outside);
     return () => {
+      removeEventListener("mousedown", outside);
       removeEventListener("scroll", scroll);
       removeEventListener("keydown", key);
     };
@@ -150,6 +159,7 @@ export function Shell() {
   const unread = useUnread();
   const { header, scrolled } = useHeader();
   useReminder();
+  const slow = useSlow(books === null);
   const [noCredits, setNoCredits] = useState(creditsOut);
   useEffect(() => {
     const on = () => setNoCredits(true);
@@ -236,7 +246,7 @@ export function Shell() {
             </span>
             <Link to="/library" className="hidden min-w-[8.5rem] items-center gap-2 text-xs text-ivory-3 hover:text-ivory xl:flex">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
-              {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : "waking"}
+              {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : slow ? "Still thinking..." : "waking"}
             </Link>
             <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <ModeIcon mode={mode} />
@@ -258,8 +268,8 @@ export function Shell() {
           <Outlet />
         </main>
         <InstallCard />
-        {/* MOUNT: NowPlayingBar */}
-        {/* MOUNT: NotedChip */}
+        {/* MOUNT: NowPlayingBar (from @/player) */}
+        {/* MOUNT: NotedChip (from @/memory/NotedChip) */}
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
           <button

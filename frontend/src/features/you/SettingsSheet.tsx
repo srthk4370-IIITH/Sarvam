@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
 import { local } from "@/lib/local";
-import { firebaseOn, signOutNow, watchAccount, type Account } from "@/social/auth";
+import { firebaseOn, signIn, signOutNow, watchAccount, type Account } from "@/social/auth";
 import { SpoilerSettings } from "@/social/Spoilers";
 import { Skeleton, StillThinking } from "@/ui/Slow";
 import { ReadingData } from "@/foryou/ReadingData";
@@ -154,8 +154,17 @@ function Reminder() {
 
 function AccountSettings() {
   const [acct, setAcct] = useState<Account>(null);
+  const [error, setError] = useState("");
   useEffect(() => (firebaseOn ? watchAccount(setAcct) : undefined), []);
-  if (!acct) return null;
+  if (!firebaseOn) return null;
+  if (!acct)
+    return (
+      <Section title="Account">
+        <p className="text-sm text-ivory">Not signed in</p>
+        <Button onClick={() => void signIn().then((r) => setError(r.error ?? ""))}>Sign in</Button>
+        {error && <ErrorLine>{error}</ErrorLine>}
+      </Section>
+    );
   return (
     <Section title="Account">
       <p className="truncate text-sm text-ivory">Signed in as {acct.email ?? acct.name ?? "you"}</p>
