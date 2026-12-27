@@ -7,6 +7,8 @@ position, 402 credits, 502 Sarvam trouble.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
@@ -35,7 +37,8 @@ def _run(fn, *args, **kwargs):
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+        logging.getLogger(__name__).warning("sarvam call failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 P = "/books/{book_id}/nf"

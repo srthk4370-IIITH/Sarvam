@@ -25,6 +25,16 @@ WITHOUT naming them or giving away what happens, e.g. "A father who answers ques
 Use only the notes. Reply JSON: {"picks": [{"id": str (candidate id), "hint": str}]}"""
 
 
+def _odd_card(kind: str, name: str) -> bool:
+    """'a savage', or a letter listed as a place: not someone or somewhere to meet."""
+    if kind == "question":
+        return False
+    words = re.sub(r"^(a|an|the)\s+", "", name.strip(), flags=re.I).split()
+    if not words or not words[0][:1].isupper():
+        return True
+    return kind == "place" and bool(re.search(r"\b(letter|message|note|dream|memory)\b", name, re.I))
+
+
 def opening(book_id: str, position: int = 0) -> dict:
     b = rd.book(book_id)
     first = rd.story_start_chapter(b)
@@ -46,6 +56,7 @@ def opening(book_id: str, position: int = 0) -> dict:
             if t["chapter"] == first:
                 cands.append({"id": f"question:{t['question'][:60]}", "kind": "question", "name": t["question"], "note": "",
                               "first_pos": t["pos"]})
+        cands = [c for c in cands if not _odd_card(c["kind"], c["name"])]
         if not cands:
             return {"silhouettes": [], "why": get_why(book_id), "message": "The Brain hasn't found anyone yet."}
         listing = "\n".join(f"{c['id']} ({c['kind']}): {c['note'] or c['name']}" for c in cands[:20])
@@ -68,7 +79,7 @@ def opening(book_id: str, position: int = 0) -> dict:
         saved = {"silhouettes": picks[:3], "chapter": first}
         rd.update(book_id, lambda s: s.__setitem__("opening", saved))
     out = []
-    for i, c in enumerate(saved["silhouettes"]):
+    for i, c in enumerate(x for x in saved["silhouettes"] if not _odd_card(x["kind"], x["name"])):
         lit = position >= c["first_pos"]
         out.append({"index": i, "kind": c["kind"], "hint": c["hint"], "lit": lit, "name": c["name"] if lit else None,
                     "note": c["note"] if lit else None})

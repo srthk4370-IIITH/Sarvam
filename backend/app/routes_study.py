@@ -7,6 +7,8 @@ Errors: 404 book/chapter/item not found, 403 not reached yet (spoiler wall), 400
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -36,7 +38,8 @@ def _run(fn, *args, **kwargs):
     except sarvam.CreditsExhausted:
         raise HTTPException(402, "Sarvam credits have run out. Top up the account to continue.")
     except sarvam.SarvamError as e:
-        raise HTTPException(502, f"Sarvam is having trouble right now: {e}")
+        logging.getLogger(__name__).warning("sarvam call failed: %s", e)
+        raise HTTPException(502, "Couldn't prepare this. Try again in a moment.")
 
 
 def _lang(language: str | None) -> None:

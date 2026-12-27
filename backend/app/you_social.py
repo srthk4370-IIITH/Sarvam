@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import math
 import random
@@ -21,10 +22,11 @@ import time
 import wave
 from pathlib import Path
 
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from app import brain as brain_mod
-from app import search, store
+from app import search, state, store
 from app import you
 from app.sarvam import client as sarvam
 from app.sarvam import models
@@ -352,6 +354,15 @@ def _thread_resolved_pos(book: dict, question: str) -> int | None:
     return None
 
 
+def _resolved_for(book: dict, question: str) -> int | None:
+    r = _thread_resolved_pos(book, question)
+    if r is None:
+        from app import moments
+
+        r = moments._resolved_at(book, question)
+    return r
+
+
 def create_duel(uid: str, book_id: str, position: int, guess: str, confidence: float, question: str | None) -> dict:
     prof = _require_sharing(uid)
     book = _book(book_id)
@@ -360,6 +371,9 @@ def create_duel(uid: str, book_id: str, position: int, guess: str, confidence: f
     brain_mod.build(book_id, chapter)
     v = brain_mod.view(book_id, position)
     open_q = [t["question"] for t in v["threads"] if not t["resolved"]]
+    sealed = [e["question"] for e in state.load(book_id).get("envelopes", []) if e.get("status") == "sealed"]
+    if question and question.strip().lower() in [q.strip().lower() for q in sealed]:
+        open_q = sealed  # any guess the reader sealed can be dueled
     if not open_q:
         raise HTTPException(400, "No open question at your page yet. Read on a little and try again.")
     if question:
@@ -386,7 +400,7 @@ def join_duel(uid: str, code: str, position: int, guess: str, confidence: float)
     book = _book(duel["book_id"])
     if position < duel["position"]:
         raise HTTPException(409, f"Read up to {_where(duel)} first: the question would be a spoiler.")
-    r = _thread_resolved_pos(book, duel["question"])
+    r = _resolved_for(book, duel["question"])
     if r is not None and r <= position:
         raise HTTPException(409, "You've already read the answer, so you can watch this duel but not guess.")
 
@@ -424,7 +438,7 @@ def view_duel(uid: str, code: str, position: int) -> dict:
         return {**base, "locked": True, "message": f"Opens when you reach {_where(duel)}. No spoilers."}
     brain_mod.build(duel["book_id"], search.locate(book, position)["chapter"])
     book = _book(duel["book_id"])
-    r = _thread_resolved_pos(book, duel["question"])
+    r = _resolved_for(book, duel["question"])
     open_for_me = r is not None and r <= position
     if open_for_me and any(e.get("result") is None for e in duel["entries"]):
         results = {}
@@ -592,3 +606,62 @@ def view_recommendation(code: str, position: int) -> dict:
     if opened:
         out["sealed_note"] = rec.get("sealed_note")
     return out
+
+
+# ---------------------------------------------------------------- share with friends (instead of typed codes)
+
+router = APIRouter()
+SHARE_KINDS = {"duel": "duels", "circle": "circles", "gift": "recs"}
+
+
+def _inbox_code(uid: str) -> str:
+    return hashlib.sha1(uid.encode()).hexdigest()[:20]
+
+
+def inbox(uid: str) -> list[dict]:
+    data = store.read_shared("inbox", _inbox_code(uid))
+    return (data or {}).get("items", [])
+
+
+def share_with(uid: str, kind: str, code: str, handles: list[str]) -> list[str]:
+    """Drop a duel, voice-note circle or gift into friends' inboxes. Friends only."""
+    from app.social import friends, profiles
+
+    if kind not in SHARE_KINDS:
+        raise HTTPException(400, "Unknown kind of share.")
+    prof = _require_sharing(uid)
+    item = you.load_shared(SHARE_KINDS[kind], code)
+    mine = [item.get("created_by"), item.get("user_id"), item.get("from_user"),
+            *[e.get("user_id") for e in item.get("entries", [])], *[n.get("user_id") for n in item.get("notes", [])]]
+    if uid not in mine and not any(i["code"] == code for i in inbox(uid)):
+        raise HTTPException(403, "You can only share your own.")
+    sent = []
+    for handle in handles[:12]:
+        other = profiles.need_handle_of(handle, uid)["id"]
+        if not friends.are_friends(uid, other):
+            raise HTTPException(403, "You can share with friends only.")
+        row = {"kind": kind, "code": code, "book_id": item.get("book_id"), "title": item.get("title"),
+               "from": _name(prof), "at": time.time()}
+        items = [i for i in inbox(other) if i["code"] != code]
+        store.write_shared("inbox", _inbox_code(other), {"items": [row, *items][:50]})
+        sent.append(handle)
+    return sent
+
+
+class ShareBody(BaseModel):
+    kind: str
+    code: str = Field(min_length=4, max_length=24)
+    handles: list[str] = Field(min_length=1, max_length=12)
+
+
+_verified = [Depends(you.require_verified)] if hasattr(you, "require_verified") else []
+
+
+@router.post("/you/share", dependencies=_verified)
+def post_share(body: ShareBody, uid: str = Depends(you.user_id)) -> dict:
+    return {"sent": share_with(uid, body.kind, body.code.upper(), body.handles)}
+
+
+@router.get("/you/inbox")
+def get_inbox(kind: str | None = None, book_id: str | None = None, uid: str = Depends(you.user_id)) -> list[dict]:
+    return [i for i in inbox(uid) if (not kind or i["kind"] == kind) and (not book_id or i["book_id"] == book_id)]

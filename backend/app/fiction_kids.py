@@ -17,7 +17,7 @@ from app.sarvam import client as sarvam
 
 KIDS_SYSTEM = """You help a young child (5-9) enjoy one page of a story. Use ONLY this page.
 Return JSON:
-"words": [{"word": a word from the page a child may not know (copied exactly), "emoji": 1-2 emoji that picture it,
+"words": [{"word": a word from the page a child may not know (copied exactly), "emoji": 1-2 emoji that picture what the WHOLE word means on this page (never its parts: "waistcoat-pocket" is a pocket, not a shirt and money); "" if no emoji truly fits,
            "meaning": simple meaning in 3-8 easy words}]  at most 5
 "questions": [{"q": a short fun question, "kind": "wonder"|"feel"|"spot"}]  exactly 3: one "I wonder" question, one about feelings,
            one "can you spot/find" question about this page. Never ask what happens next (that's the storyteller's job).
