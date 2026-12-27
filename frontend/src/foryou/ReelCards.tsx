@@ -98,7 +98,9 @@ function useLit(words: string[], active: boolean, playing: boolean, still: boole
 
 function Line({ r, active, playing, onPlay, audioNote }: CardProps) {
   const still = !!useReducedMotion();
-  const words = (r.text ?? "").replace(/_/g, "").replace(/^["“]+|["”]+$/g, "").split(/\s+/);
+  const all = (r.text ?? "").replace(/_/g, "").replace(/^["“]+|["”]+$/g, "").split(/\s+/);
+  // trimmed to fit the card; the full line is on its page
+  const words = all.length > 34 ? [...all.slice(0, 34), "…"] : all;
   const lit = useLit(words, active, playing, still);
   const who = r.by?.character;
   const friend = r.kind === "friend_line";

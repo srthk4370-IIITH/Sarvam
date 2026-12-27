@@ -51,6 +51,13 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
       <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text="What you're carrying">
         What you're carrying
       </h2>
+      <p className="mt-3 font-serif text-lg text-ivory-2">
+        {(() => {
+          const people = shelf.reduce((n, s) => n + (s.view?.people.length ?? 0), 0);
+          const asked = open.length;
+          return `${people} ${people === 1 ? "person" : "people"} met and ${asked} ${asked === 1 ? "question" : "questions"} still open, across ${shelf.length} ${shelf.length === 1 ? "book" : "books"}.`;
+        })()}
+      </p>
       <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {shelf.map((s, i) => {
           const threads = (s.view?.threads ?? []).filter((t) => !t.resolved);

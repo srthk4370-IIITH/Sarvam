@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { VoiceSwap } from "./VoiceSwap";
+import { Link } from "react-router";
+import { fictionApi, type Relations } from "@/lib/api-fiction";
 import { MapPin, MessageCircleQuestion, MessagesSquare, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Entity, Present } from "@/lib/api-living";
@@ -10,7 +12,8 @@ const TITLE = /^(mr|mrs|ms|miss|dr|sir|lady|lord|captain|colonel)\.?\s+/i;
 export const initial = (n: string) => (n.replace(TITLE, "")[0] ?? n[0] ?? "?").toUpperCase();
 export function shortName(n: string) {
   const m = n.match(/^(Mr|Mrs|Ms|Miss|Dr|Sir|Lady|Lord|Captain|Colonel)\.?\s+(.+)$/i);
-  return m ? `${m[1]} ${m[2].split(" ").pop()}` : n.split(" ")[0];
+  // keep the book's own form: "Mrs. Long", never "Long" or "Mrs Long"
+  return m ? `${/^(mr|mrs|ms|dr)$/i.test(m[1]) ? `${m[1]}.` : m[1]} ${m[2].split(" ").pop()}` : n.split(" ")[0];
 }
 
 /** A cameo: a small lit portrait (the initial on warm velvet). */
@@ -149,6 +152,8 @@ export function PresenceCard({
 
   const person = entity?.kind === "person";
   const quote = entity?.summary_so_far?.startsWith("\u201c");
+  // one pair of quote marks, however the text arrived
+  const summary = quote ? `\u201c${entity!.summary_so_far!.replace(/^["\u201c\s]+|["\u201d\s]+$/g, "")}\u201d` : entity?.summary_so_far;
   return (
     <AnimatePresence>
       {entity && pos && (
@@ -185,7 +190,7 @@ export function PresenceCard({
             {entity.summary_so_far && (
               <p className={cx("mt-3 font-serif text-[16px] leading-relaxed text-ivory-2", quote && "italic")}>
                 {quote && <span className="kicker mr-1.5 not-italic">first seen</span>}
-                {entity.summary_so_far}
+                {summary}
               </p>
             )}
             {yours && (yours.pins.length > 0 || yours.guesses.length > 0) && (
@@ -205,6 +210,7 @@ export function PresenceCard({
                 ))}
               </div>
             )}
+            {person && <InTheBrain key={`b:${entity.id}`} name={entity.name} bookId={bookId} position={position} />}
             {person && language && <VoiceSwap bookId={bookId} name={entity.name} language={language} position={position} />}
             {person && <FirstImpression key={entity.id} bookId={bookId} position={position} name={entity.name} ask={!!entity.impression_prompt} impression={impression} onDone={onImpression} />}
             <div className="mt-4 flex flex-wrap gap-2">
@@ -240,6 +246,34 @@ export function PresenceCard({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+const WEATHER = { sun: "clear skies", cloud: "clouded", storm: "stormy" } as Record<string, string>;
+
+/** R16: how things stand with the others, and the way to everyone you've met. */
+function InTheBrain({ name, bookId, position }: { name: string; bookId: string; position: number }) {
+  const [rel, setRel] = useState<Relations | null>(null);
+  useEffect(() => {
+    let off = false;
+    fictionApi.relations(bookId, position).then((r) => !off && setRel(r)).catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [bookId, position]);
+  const mine = rel?.links.filter((l) => l.a === name || l.b === name).slice(0, 3) ?? [];
+  return (
+    <div className="mt-3 space-y-1">
+      {mine.map((l) => (
+        <p key={l.id} className="text-[13px] leading-snug text-ivory-2">
+          <span className="readout mr-1.5">{(WEATHER[l.weather] ?? l.weather).toUpperCase()}</span>
+          with {shortName(l.a === name ? l.b : l.a)} · {l.label}
+        </p>
+      ))}
+      <Link to={`/read/${bookId}/brain#web`} className="readout inline-block text-maroon-3 hover:text-ivory">
+        SEE ALL IN THE BRAIN{rel?.nodes.length ? ` · ${rel.nodes.length} PEOPLE YOU'VE MET` : ""} →
+      </Link>
+    </div>
   );
 }
 

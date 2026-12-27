@@ -78,7 +78,7 @@ export function SocialCard({ it }: { it: NewFeedItem }) {
           <div className="min-w-0">
             <div className="readout text-maroon-3">YOU MIGHT STEP INTO</div>
             <p className="mt-1.5 font-serif text-2xl leading-tight text-ivory">{it.work.title}</p>
-            <p className="mt-2 font-serif text-[16px] leading-snug text-ivory-2">{it.reason}</p>
+            <p className="mt-2 font-serif text-[16px] leading-snug text-ivory-2 line-clamp-4">{(it as { blurb?: string | null }).blurb || it.reason}</p>
             {!!it.readers && (
               <div className="readout mt-2 inline-flex items-center gap-1.5 text-[9px]">
                 <Users size={10} /> {it.readers} READING

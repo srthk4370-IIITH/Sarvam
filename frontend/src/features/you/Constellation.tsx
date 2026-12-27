@@ -59,7 +59,9 @@ export default function Constellation() {
     setBusy(ai);
     youApi.constellation(ai).then(setSky).catch((e) => setError(errorText(e, "Couldn't draw your sky."))).finally(() => setBusy(false));
   };
-  useEffect(() => load(false), []);
+  useEffect(() => {
+    load(false);
+  }, []);
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -113,7 +115,7 @@ export default function Constellation() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="readout">
-          <Count value={counts.book ?? 0} /> BOOKS · <Count value={counts.person ?? 0} /> PEOPLE · <Count value={counts.question ?? 0} /> OPEN QUESTIONS
+          <Count value={counts.book ?? 0} /> {counts.book === 1 ? "BOOK" : "BOOKS"} · <Count value={counts.person ?? 0} /> {counts.person === 1 ? "PERSON" : "PEOPLE"} · <Count value={counts.question ?? 0} /> OPEN {counts.question === 1 ? "QUESTION" : "QUESTIONS"}
         </p>
         <Button disabled={busy || (counts.book ?? 0) < 2} onClick={() => load(true)}>{busy ? <Ink label="listening across books…" /> : <><Sparkles size={13} /> Find echoes</>}</Button>
       </div>

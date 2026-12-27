@@ -72,7 +72,11 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
           const batch = freshOrder((r.reels ?? []).filter((x) => !old.some((o) => o.id === x.id)));
           // opened from a story ring: that character's or book's reels come first
           const hit = (x: Reel) => (focus?.character ? x.by?.character === focus.character : focus?.book ? x.book_id === focus.book : false);
-          return old.length ? [...old, ...batch] : [...batch.filter(hit), ...batch.filter((x) => !hit(x))];
+          if (old.length) return [...old, ...batch];
+          const all = [...batch.filter(hit), ...batch.filter((x) => !hit(x))];
+          const open = all.findIndex((x) => !x.sealed); // never lead with a locked reel
+          if (open > 0) all.unshift(...all.splice(open, 1));
+          return all;
         });
         setNext(r.next ?? null);
       })
@@ -82,7 +86,9 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
         setLoading(false);
       });
   }, []);
-  useEffect(() => load(null), [load]);
+  useEffect(() => {
+    load(null);
+  }, [load]);
   useEffect(() => {
     if (next && !err && active >= reels.length - 3) load(next);
   }, [active, reels.length, next, err, load]);

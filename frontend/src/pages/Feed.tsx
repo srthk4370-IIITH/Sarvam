@@ -12,9 +12,10 @@ import { Sealed } from "@/foryou/Sealed";
 import { local } from "@/lib/local";
 import { TodayEpisode } from "@/features/you";
 import { Cameo } from "@/reader/People";
+import { Skel } from "@/brain/Skel";
 import { Cover } from "@/ui/Cover";
 import { Scramble } from "@/ui/fx";
-import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { ErrorLine, cx, spring } from "@/ui/kit";
 
 function positions(): Record<string, number> {
   const out: Record<string, number> = {};
@@ -38,6 +39,8 @@ const TABS = [
 
 const SOCIAL = ["friend_progress", "friend_line", "forum_post", "discover_book"];
 const KNOWN = [...SOCIAL, "character_post", "quote_of_day", "pin_answered", "pin_waiting", "envelope_sealed", "envelope_opened", "recall", "episode"];
+// only real posts carry a time: suggestions and book quotes weren't "posted"
+const TIMED = ["character_post", "forum_post", "friend_progress", "friend_line"];
 const isSocial = (it: AnyFeedItem): it is NewFeedItem => SOCIAL.includes(it.kind);
 
 /**
@@ -60,6 +63,7 @@ export function Feed() {
       .catch((e) => setErr(errorText(e, "The feed didn't load.")));
   }, [tries]);
   const open = (b: string | null, q = "") => b && nav(`/read/${b}${q}`);
+  const [started] = useState(() => Object.keys(positions()));
   const shown = tab === "friends" ? items?.filter((i) => i.kind === "friend_progress" || i.kind === "friend_line") : items;
 
   return (
@@ -67,10 +71,10 @@ export function Feed() {
       <div className="readout text-maroon-3">
         <Scramble text="FOR YOU · ONLY AS FAR AS YOU'VE READ" />
       </div>
-      <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text="Meanwhile, in your books">
-        Meanwhile, in your books
+      <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text={started.length ? "Meanwhile, in your books" : "Popular in the room"}>
+        {started.length ? "Meanwhile, in your books" : "Popular in the room"}
       </h2>
-      {items && items.length > 0 && <Stories items={items} onOpen={setReels} />}
+      {items && items.length > 0 && <Stories items={items.filter((i) => "book_id" in i && started.includes(i.book_id as string))} onOpen={setReels} />}
       <div role="tablist" className="mt-6 inline-flex gap-1 rounded-full border border-line bg-room-2/60 p-1">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => (t.id === "reels" ? setReels({}) : setTab(t.id))} className={cx("relative rounded-full px-5 py-1.5 text-sm", tab === t.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
@@ -80,7 +84,7 @@ export function Feed() {
         ))}
       </div>
       {err && <div className="mt-6"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
-      {!items && !err && <div className="mt-8"><Ink label="Gathering what happened…" /></div>}
+      {!items && !err && <Skel lines={5} className="mx-auto mt-8 max-w-xl" />}
       {shown && shown.length === 0 && (
         <p className="mt-8 font-serif text-xl text-ivory-3 italic">{tab === "friends" ? "Add a friend and what they read and keep arrives here." : "Read a few pages and your books start talking back here."}</p>
       )}
@@ -108,12 +112,12 @@ export function Feed() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium text-ivory">{who}</span>
-                    <span className="readout block truncate text-[9px]">{title && who !== title ? `${title.toUpperCase()} · ` : ""}{ago(it.at).toUpperCase()}</span>
+                    <span className="readout block truncate text-[9px]">{title && who !== title ? `${title.toUpperCase()} · ` : ""}{TIMED.includes(it.kind) ? ago(it.at).toUpperCase() : ""}</span>
                   </span>
                 </header>
               )}
               <div className={cx("px-5 pb-5", who ? "pt-3" : "pt-5")}>
-                {!who && <div className="readout mb-3 flex justify-between text-[9px]"><span className="truncate">{title.toUpperCase()}</span><span>{ago(it.at)}</span></div>}
+                {!who && <div className="readout mb-3 flex justify-between text-[9px]"><span className="truncate">{title.toUpperCase()}</span><span>{TIMED.includes(it.kind) ? ago(it.at) : ""}</span></div>}
                 {isSocial(it) ? (
                   <SocialCard it={it} />
                 ) : (it as { sealed?: boolean }).sealed ? (

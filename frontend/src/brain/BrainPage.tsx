@@ -7,12 +7,15 @@ import { fictionApi, type Relations, type WorldMap } from "@/lib/api-fiction";
 import { readerApi, type ReaderProfile } from "@/lib/api-living";
 import { local } from "@/lib/local";
 import { Count, Scramble } from "@/ui/fx";
-import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { ErrorLine, cx, spring } from "@/ui/kit";
 import { InkMap, Threads } from "./Panels";
 import { worldApi, type ChapterTraits } from "@/lib/api-world";
 import { forSurface } from "@/features/registry";
 import { Mount } from "@/features/Host";
 import { Web3D } from "./Web3D";
+import { Skel } from "./Skel";
+import { useBrainCount } from "./useBrainCount";
+import type { BrainCount } from "@/lib/api-world";
 import { VoiceAgent, setAgentContext, type AgentStep } from "@/ui/VoiceAgent";
 
 /**
@@ -53,6 +56,11 @@ export function BrainPage() {
     readerApi.profile(id).then(setProfile).catch(() => {});
     worldApi.traits(id, local.spot(id)?.chapter ?? 0).then(setTraits).catch(() => {});
   }, [id, position]);
+  const count = useBrainCount(id, position);
+  // the Brain may still be reading when the page opens: draw again once it has more
+  useEffect(() => {
+    if (count) brainApi.view(id, position).then(setView).catch(() => {});
+  }, [id, position, count?.people, count?.places, count?.threads]);
   // genre sections: the tools that are reflective rather than in-the-moment (clues, codex, timeline, argument map...)
   const g = traits?.genre;
   const extra = forSurface("brain", [g?.primary, g?.secondary]).filter((d) => {
@@ -174,6 +182,7 @@ export function BrainPage() {
 
   const chapter = rel?.chapter ?? 0;
   const favs = profile?.favourite_people ?? [];
+  const regulars = (profile as (ReaderProfile & { regulars?: string[] }) | null)?.regulars ?? [];
   const talk = (n: string) => nav(`/read/${id}?talk=${encodeURIComponent(n)}`);
   const scene = scenes[idx];
   const extraDef = extra.find((d) => d.id === scene.id);
@@ -181,17 +190,17 @@ export function BrainPage() {
   let content: ReactNode;
   if (scene.id === "prologue")
     content = (
-      <Prologue book={book} rel={rel} map={map} view={view} profile={profile} favs={favs} talk={talk} next={() => go(1)} />
+      <Prologue bookId={id} position={position} count={count} view={view} book={book} profile={profile} favs={regulars} talk={talk} next={() => go(1)} />
     );
-  else if (scene.id === "web") content = rel ? <Web3D rel={rel} favourites={favs} onTalk={talk} bookId={id} /> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
-  else if (scene.id === "map") content = map ? <InkMap map={map} chapter={chapter} /> : <Loading label="drawing the places…" />;
+  else if (scene.id === "web") content = rel ? rel.nodes.length ? <Web3D rel={rel} favourites={favs} onTalk={talk} bookId={id} /> : <Nothing>The people you meet, and what ties them, will appear here as you read.</Nothing> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
+  else if (scene.id === "map") content = map ? map.places.length ? <InkMap map={map} chapter={chapter} /> : <Nothing>The first place the book takes you will be drawn here.</Nothing> : <Loading label="drawing the places…" />;
   else if (scene.id === "threads")
     content = (
       <div data-scroll className="scroll-thin h-full overflow-y-auto pr-2">
         <Threads view={view} pins={pins} envs={envs} onGo={(p) => nav(`/read/${id}?at=${p}`)} />
       </div>
     );
-  else if (scene.id === "timeline") content = view ? <Timeline view={view} chapters={rel?.chapters ?? []} /> : <Loading label="remembering what happened…" />;
+  else if (scene.id === "timeline") content = view ? view.events.length ? <Timeline view={view} chapters={rel?.chapters ?? []} /> : <Nothing>Your first chapter will appear here when you finish it.</Nothing> : <Loading label="remembering what happened…" />;
   else if (extraDef)
     content = (
       <div data-scroll className="scroll-thin mx-auto h-full max-w-5xl overflow-y-auto pr-2">
@@ -216,7 +225,7 @@ export function BrainPage() {
             </button>
           ))}
         </div>
-        <span className="readout hidden text-maroon-3 md:inline">CH {chapter} · NOTHING AHEAD</span>
+        <span className="readout hidden text-maroon-3 md:inline">{chapter ? `CH ${chapter} · ` : ""}NOTHING AHEAD</span>
       </nav>
 
       {/* act rail */}
@@ -330,37 +339,56 @@ function ActCard({ s }: { s: Sec }) {
   );
 }
 
-function Prologue({ book, rel, map, view, profile, favs, talk, next }: { book: BookContents | null; rel: Relations | null; map: WorldMap | null; view: BrainView | null; profile: ReaderProfile | null; favs: string[]; talk: (n: string) => void; next: () => void }) {
+function Prologue({ bookId, position, count, book, view, profile, favs, talk, next }: { bookId: string; position: number; count: BrainCount | null; book: BookContents | null; view: BrainView | null; profile: ReaderProfile | null; favs: string[]; talk: (n: string) => void; next: () => void }) {
+  const open = (view?.threads ?? []).filter((t) => !t.resolved);
+  const last = view?.events[view.events.length - 1];
   return (
-    <div className="flex h-full flex-col justify-center">
-      <div className="readout flex items-center gap-2 text-maroon-3">
+    <div data-scroll className="scroll-thin flex h-full flex-col overflow-y-auto">
+      <div className="readout mt-auto flex items-center gap-2 text-maroon-3">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-maroon-3" />
-        <Scramble text={`THE BOOK BRAIN · ${book?.title.toUpperCase() ?? ""}`} />
+        <Scramble text={`THE STORY OF YOUR READING · ${book?.title.toUpperCase() ?? ""}`} />
       </div>
       <motion.h1
         initial={{ opacity: 0, y: 40, filter: "blur(12px)" }}
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-        className="chrome chrome-sweep mt-4 font-serif text-[clamp(3.5rem,10vw,9rem)] leading-[0.9] tracking-tight"
+        className="chrome chrome-sweep mt-4 font-serif text-[clamp(3rem,7vw,6rem)] leading-[0.9] tracking-tight"
         data-text="Everything so far."
       >
         Everything so far.
       </motion.h1>
-      <div className="mt-10 grid max-w-4xl grid-cols-2 gap-8 sm:grid-cols-4">
-        {[
-          ["PEOPLE", rel?.nodes.length ?? 0],
-          ["BONDS", rel?.links.length ?? 0],
-          ["PLACES", map?.places.length ?? 0],
-          ["OPEN QUESTIONS", (view?.threads ?? []).filter((t) => !t.resolved).length],
-        ].map(([k, v], i) => (
-          <motion.div key={k as string} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.5 + i * 0.12 }} className="border-l border-maroon-3/40 pl-4">
-            <Count value={v as number} className="block font-mono text-5xl text-ivory" />
-            <span className="readout">{k}</span>
-          </motion.div>
-        ))}
-      </div>
+      {last && <p className="mt-4 max-w-2xl shrink-0 font-serif text-lg text-ivory-3">Last you saw: {last.summary}</p>}
+      {!count ? (
+        <Skel className="mt-8 max-w-xl" />
+      ) : (
+        <div className="mt-8 grid max-w-4xl shrink-0 grid-cols-2 gap-8 sm:grid-cols-4">
+          {[
+            ["PEOPLE", count.people],
+            ["BONDS", count.bonds],
+            ["PLACES", count.places],
+            ["OPEN QUESTIONS", count.threads],
+          ].map(([k, v], i) => (
+            <motion.div key={k as string} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.5 + i * 0.12 }} className="border-l border-maroon-3/40 pl-4">
+              <Count value={v as number} className="block font-mono text-5xl text-ivory" />
+              <span className="readout">{k}</span>
+            </motion.div>
+          ))}
+        </div>
+      )}
+      {open.length > 0 && (
+        <ul className="mt-8 max-w-2xl shrink-0 space-y-2">
+          {open.slice(-2).map((t) => (
+            <li key={t.question}>
+              <Link to={`/read/${bookId}`} className="block border-l-2 border-maroon-3/70 pl-3 font-serif text-lg text-ivory italic hover:text-maroon-3">
+                {t.question} <span className="readout not-italic">READ ON →</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AskBrain bookId={bookId} position={position} language={book?.language ?? "en-IN"} />
       {(favs.length > 0 || (profile?.open_curiosities.length ?? 0) > 0) && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mt-12 max-w-3xl font-serif text-2xl leading-snug text-ivory-2">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mt-8 max-w-3xl shrink-0 font-serif text-2xl leading-snug text-ivory-2">
           {favs.length > 0 && (
             <>
               You keep coming back to{" "}
@@ -378,17 +406,57 @@ function Prologue({ book, rel, map, view, profile, favs, talk, next }: { book: B
           {profile?.open_curiosities[0] && <span className="text-ivory-3 italic">Still wondering: “{profile.open_curiosities[0]}”</span>}
         </motion.div>
       )}
-      <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} onClick={next} className="readout mt-12 inline-flex w-fit items-center gap-2 rounded-full border border-maroon-3/40 px-5 py-2.5 text-ivory-2 hover:border-maroon-3 hover:text-ivory">
+      <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} onClick={next} className="readout mt-8 inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-maroon-3/40 px-5 py-2.5 text-ivory-2 hover:border-maroon-3 hover:text-ivory">
         RAISE THE CURTAIN <ArrowDown size={12} />
       </motion.button>
+      <span className="mb-auto" />
     </div>
+  );
+}
+
+function Nothing({ children }: { children: ReactNode }) {
+  return <p className="grid h-[40vh] place-items-center text-center font-serif text-2xl text-ivory-3 italic">{children}</p>;
+}
+
+/** Ask what you've read; the answer never goes past your page. */
+function AskBrain({ bookId, position, language }: { bookId: string; position: number; language: string }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <form
+      className="mt-8 w-full max-w-2xl shrink-0"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!q.trim() || busy) return;
+        setBusy(true);
+        setErr("");
+        setAnswer("");
+        try {
+          setAnswer((await companionApi.ask(bookId, q.trim(), position, "companion", language)).text);
+        } catch (x) {
+          setErr(errorText(x, "Couldn't prepare this. Try again in a moment."));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="flex gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Ask the Brain" placeholder="Ask the Brain: who was that, and why?" className="min-w-0 flex-1 rounded-full border border-maroon-3/40 bg-transparent px-4 py-2.5 text-ivory placeholder:text-ivory-3 focus:outline-none" />
+        <button disabled={busy || !q.trim()} className="rounded-full bg-maroon px-5 text-sm text-ivory disabled:opacity-30">Ask</button>
+      </div>
+      {busy && <Skel lines={2} className="mt-3" />}
+      {answer && <p className="mt-3 font-serif text-lg text-ivory">{answer}</p>}
+      {err && <ErrorLine>{err}</ErrorLine>}
+    </form>
   );
 }
 
 function Loading({ label }: { label: string }) {
   return (
-    <div className="grid h-[50vh] place-items-center">
-      <Ink label={label} />
+    <div aria-label={label} className="grid h-[50vh] place-items-center">
+      <Skel lines={5} className="w-full max-w-xl" />
     </div>
   );
 }
