@@ -2,11 +2,11 @@
 
 import os
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import ingest as ingest_mod
+from app import catalogue, you
 from app import store
 from app.errors import FRIENDLY, friendly_502
 from app.sarvam import client as sarvam
@@ -74,27 +74,17 @@ MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 
 @app.post("/books")
-async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN")) -> dict:
-    """PRD 1.1: upload a PDF, EPUB or TXT; returns the book summary."""
+async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN"), uid: str = Depends(you.user_id)) -> dict:
+    """PRD 1.1: upload a PDF, EPUB or TXT onto your shelf; returns the book summary (already=True for a copy)."""
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File is larger than 100 MB.")
-    try:
-        book = ingest_mod.ingest(file.filename or "book.txt", data, language)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    except Exception as e:  # corrupt files and parser failures
-        raise HTTPException(400, f"Couldn't read this file: {e}")
-    book["language"] = language
-    store.save_book(book)
-    from app import brain as brain_mod
-    brain_mod.ensure_ahead(book["id"], 0)  # PRD 1.2: chapter 1 readable now, Brain builds ahead in the background
-    return store.summary(book)
+    return catalogue.upload(uid, file.filename or "book.txt", data, language)
 
 
 @app.get("/books")
-def books() -> list[dict]:
-    return store.list_books()
+def books(shelf: str | None = None, uid: str = Depends(you.user_id)) -> list[dict]:
+    return catalogue.shelf_books(uid, shelf)
 
 
 @app.get("/books/{book_id}")

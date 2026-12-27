@@ -7,6 +7,7 @@ adds it to the shelf. Descriptions are the catalogue's own; none are written her
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -264,8 +265,9 @@ def rank(rows: list[dict], t: dict, exclude_ids: set, exclude_keys: set, limit: 
     top = max((r.get("downloads") or 0 for r in rows), default=0)
     scored = []
     for r in rows:
-        if r["gutenberg_id"] in exclude_ids or work_key(r["title"], r["author"]) in exclude_keys or not r.get("category") \
-                or _REFERENCE.search(r["title"]):
+        key = work_key(r["title"], r["author"])
+        if r["gutenberg_id"] in exclude_ids or key in exclude_keys or key.split("|")[0] + "|" in exclude_keys \
+                or not r.get("category") or _REFERENCE.search(r["title"]):
             continue
         score = 1.5 * math.log1p(r.get("downloads") or 0) / math.log1p(top) if top else 0.0
         if r.get("description"):
@@ -289,12 +291,18 @@ def rank(rows: list[dict], t: dict, exclude_ids: set, exclude_keys: set, limit: 
             if {r["category"], r.get("subgenre")} & set(_LEANS.get(name, ())) and share > lean:
                 lean, interest = share, name
         score += 1.5 * lean
+        said = ""
+        if t.get("words"):
+            hay = set(_norm(" ".join([r["title"], *(r.get("subjects") or []), r.get("description") or ""])).split())
+            said = next((w for w in t["words"] if w in hay), "")
+            if said:
+                score += 2.5 if not liked else 1.0
         for i in dropped:  # put down early: a little less of the same
             if terms & i["terms"] and r.get("subgenre") == i["subgenre"] and r["category"] == i["category"]:
                 score -= 0.4
         if best < 0.5:
             why = (f"{reader_model.WHY[interest].capitalize()}" if interest and lean >= 0.25
-                   else "Popular on Project Gutenberg")
+                   else f"Because you like {said}" if said else "Popular on Project Gutenberg")
         scored.append((score, best_item["title"] if best_item and best >= 0.5 else None, r, why))
     scored.sort(key=lambda x: (-x[0], x[2]["gutenberg_id"]))
 
@@ -319,10 +327,35 @@ def rank(rows: list[dict], t: dict, exclude_ids: set, exclude_keys: set, limit: 
     return out
 
 
+_FILLER = {"about", "also", "book", "books", "city", "goal", "like", "likes", "read", "reading", "reader", "their", "them",
+           "they", "this", "that", "with", "want", "wants", "from", "lives", "minutes", "language", "english", "hindi",
+           "time", "night", "morning", "evening", "more", "every", "loves", "enjoys", "talk"}
+
+
+def told_words(uid: str, before_first_book: bool) -> list[str]:
+    """Words the reader told us about themselves: interests until they open a book, and what Memory kept."""
+    said: list[str] = []
+    profile = you.load_user(uid).get("profile") or {}
+    if before_first_book:
+        v = profile.get("interests") or []
+        said += v if isinstance(v, list) else [str(v)]
+    try:
+        from app import memory
+
+        said.append(memory.hints(uid))
+    except ImportError:
+        pass
+    except Exception:
+        log.exception("memory hints unavailable")
+    words = _norm(" ".join(map(str, said))).split()
+    return list(dict.fromkeys(w for w in words if len(w) > 3 and w not in _FILLER))[:20]
+
+
 def recommend(uid: str, limit: int = 12) -> dict:
     rows = entries()
     library = _library()
     t = taste(uid, library, rows)
+    t["words"] = told_words(uid, before_first_book=not t["liked"])
     exclude_ids = {b["gutenberg_id"] for b in library if b["gutenberg_id"]}
     exclude_keys = {work_key(b["title"], b["author"]) for b in library}
     return {"books": rank(rows, t, exclude_ids, exclude_keys, limit), "personal": bool(t["liked"]),
@@ -356,6 +389,7 @@ def search(q: str = "", category: str | None = None, limit: int = 24) -> dict:
 _UA = {"User-Agent": "reading-companion/0.1"}
 MAX_TEXT_BYTES = 12 * 1024 * 1024
 _add_locks: dict[int, threading.Lock] = defaultdict(threading.Lock)
+_upload_lock = threading.Lock()
 
 
 def fetch_text(gid: int) -> bytes:
@@ -375,7 +409,90 @@ def fetch_text(gid: int) -> bytes:
     raise HTTPException(502, "Couldn't fetch this book from Project Gutenberg. Try again.")
 
 
-def add_to_shelf(gid: int) -> dict:
+# ---------- the reader's own shelf, and no duplicates ----------
+
+# Shown when a stored copy carries no author (scripts/migrate_authors.py writes these into the books).
+KNOWN_AUTHORS = {
+    "pride and prejudice": "Jane Austen", "alice s adventures in wonderland": "Lewis Carroll",
+    "macbeth": "William Shakespeare", "meditations": "Marcus Aurelius", "elements of arithmetic": "Augustus De Morgan",
+    "gitanjali": "Rabindranath Tagore", "stray birds": "Rabindranath Tagore", "as a man thinketh": "James Allen",
+    "frankenstein": "Mary Shelley", "the autobiography of benjamin franklin": "Benjamin Franklin",
+    "autobiography of benjamin franklin": "Benjamin Franklin",
+}
+
+
+def title_key(title: str) -> str:
+    return work_key(title, None).split("|")[0]
+
+
+def author_for(title: str) -> str | None:
+    key = title_key(title)
+    if key in KNOWN_AUTHORS:
+        return KNOWN_AUTHORS[key]
+    names = {r.get("author") for r in entries() if title_key(r["title"]) == key and r.get("author")}
+    return names.pop() if len(names) == 1 else None
+
+
+def remember_added(uid: str, book_id: str) -> None:
+    def add(user: dict) -> None:
+        added = user.setdefault("added", [])
+        if book_id not in added:
+            added.append(book_id)
+
+    you.update_user(uid, add)
+
+
+def shelf_books(uid: str, shelf: str | None = None) -> list[dict]:
+    """Every book ("room"), or only those this reader added or opened ("mine"). Each carries `mine`."""
+    user = you.load_user(uid)
+    mine = set(user.get("added") or []) | set(user.get("books") or {})
+    out = []
+    for b in store.list_books():
+        if shelf == "mine" and b["id"] not in mine:
+            continue
+        out.append({**b, "author": b.get("author") or author_for(b.get("title") or ""), "mine": b["id"] in mine})
+    return out
+
+
+def find_duplicate(book: dict) -> dict | None:
+    """A stored book with the same file, or the same title by the same (or an unnamed) author."""
+    key, author = title_key(book.get("title") or ""), _norm(book.get("author") or "").split()
+    for b in store.iter_books():
+        if book.get("file_hash") and b.get("file_hash") == book["file_hash"]:
+            return b
+        theirs = _norm(b.get("author") or "").split()
+        if key and title_key(b.get("title") or "") == key and (not author or not theirs or author[-1] == theirs[-1]):
+            return b
+    return None
+
+
+def upload(uid: str, filename: str, data: bytes, language: str) -> dict:
+    """Ingest an uploaded file onto this reader's shelf. A copy already here is returned with already=True."""
+    try:
+        book = ingest.ingest(filename, data, language)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (sarvam.CreditsExhausted, sarvam.SarvamError):
+        raise
+    except Exception:  # corrupt files and parser failures
+        log.exception("upload failed")
+        raise HTTPException(400, "Couldn't read this file. Try a PDF, EPUB or TXT.")
+    book.update({"language": language, "file_hash": hashlib.sha256(data).hexdigest()})
+    with _upload_lock:
+        dup = find_duplicate(book)
+        if not dup:
+            store.save_book(book)
+    if dup:
+        remember_added(uid, dup["id"])
+        return {**store.summary(dup), "already": True}
+    remember_added(uid, book["id"])
+    from app import brain
+
+    brain.ensure_ahead(book["id"], 0)  # PRD 1.2: chapter 1 readable now, Brain builds ahead in the background
+    return {**store.summary(book), "already": False}
+
+
+def add_to_shelf(gid: int, uid: str | None = None) -> dict:
     """Fetch and ingest one catalogue book. Returns {id, title, already}; the Brain builds in the background."""
     row = by_id(gid)
     if not row:
@@ -383,7 +500,13 @@ def add_to_shelf(gid: int) -> dict:
     with _add_locks[gid]:
         for b in store.iter_books():
             if b.get("gutenberg_id") == gid:
+                if uid:
+                    remember_added(uid, b["id"])
                 return {"id": b["id"], "title": b["title"], "already": True}
+        if dup := find_duplicate({"title": row["title"], "author": row.get("author")}):
+            if uid:
+                remember_added(uid, dup["id"])
+            return {"id": dup["id"], "title": dup["title"], "already": True}
         language = LANGUAGES.get(row.get("language") or "en", "en-IN")
         try:
             name = re.sub(r"[/\\.]+", " ", row["title"])[:80]  # names the front matter before chapter 1
@@ -394,6 +517,8 @@ def add_to_shelf(gid: int) -> dict:
                      "source": "gutenberg", "gutenberg_id": gid, "blurb": (row.get("description") or "")[:200] or None,
                      "subjects": row.get("subjects") or [], "license": "Public domain (Project Gutenberg)"})
         book_id = store.save_book(book)
+    if uid:
+        remember_added(uid, book_id)
     from app import brain
 
     brain.ensure_ahead(book_id, 0)

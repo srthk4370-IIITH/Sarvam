@@ -72,7 +72,7 @@ def works(q: str = "", uid: str = Depends(you.user_id)) -> dict:
             continue
         if q and q.lower() not in f"{w['title']} {w['author'] or ''}".lower():
             continue
-        out.append({"work": forum.work_card(w), "members": len(doc["members"]), "posts": len(doc["posts"]),
+        out.append({"work": forum.work_card(w), "members": forum.reader_count(w, doc, uid), "posts": len(doc["posts"]),
                     "your_chapter": view.sealer.chapter(w["work_id"])})
     out.sort(key=lambda x: (x["your_chapter"] is None, -x["posts"], -x["members"], x["work"]["title"] or ""))
     return {"works": out}
@@ -95,7 +95,7 @@ def community(work_id: str, uid: str = Depends(you.user_id)) -> dict:
             # a title ahead of the reader can give the plot away
             title = f"Chapter {n}" if view.sealer.sealed(work_id, n) else c["title"]
             threads.append({"chapter": n, "title": title, "comments": counts.get(f"{forum.code_of(work_id)}ch{n}", 0)})
-        return {"work": forum.work_card(w), "members": len(doc["members"]), "posts": len(doc["posts"]),
+        return {"work": forum.work_card(w), "members": forum.reader_count(w, doc, uid), "posts": len(doc["posts"]),
                 "flairs": list(forum.FLAIRS), "joined": uid in doc["members"],
                 "your_chapter": view.sealer.chapter(work_id), "chapter_threads": threads}
 
@@ -325,12 +325,12 @@ def paragraph_counts(book_id: str, chapter: int = Query(ge=0), page: int | None 
         passages = ch["passages"] if page is None else [ch["passages"][i] for i in ch["pages"][page]]
         starts = {p["start"] for p in passages}
         view = forum.View(uid)
-        counts: dict[str, int] = {}
+        who: dict[str, set] = {}  # "N readers stopped here" counts people, not comments
         for c in view.visible(list(forum.read(work_id)["comments"].values())):
             if c.get("book_id") == book_id and c.get("passage_start") in starts \
                     and not view.sealer.sealed(work_id, c["chapter"], c["author_id"]):
-                counts[str(c["passage_start"])] = counts.get(str(c["passage_start"]), 0) + 1
-        return {"counts": counts}
+                who.setdefault(str(c["passage_start"]), set()).add(c["author_id"])
+        return {"counts": {k: len(v) for k, v in who.items()}}
 
     return _run(go)
 

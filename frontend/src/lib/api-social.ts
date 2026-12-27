@@ -5,7 +5,10 @@
 import { API, ApiError } from "@/lib/api";
 import { call, freshMediaToken, send } from "@/lib/api-you";
 
-export type UserCard = {
+/** A conversation with a book's character, listed beside friends' chats. */
+export type CharacterChat = { book_id: string; title: string; character: string; position: number; at: number; language: string; messages: { role: "user" | "assistant"; content: string }[] };
+
+export type UserCard = { sample?: boolean;
   user_id: string;
   handle: string;
   display_name?: string | null;
@@ -143,7 +146,7 @@ export const social = {
   setSpoilers: (patch: Partial<Spoilers>) => req<Spoilers>("/social/spoilers", send("PATCH", patch)),
   unseal: <T>(kind: SealKind, id: string) => req<T>("/social/unseal", post({ kind, id })),
 
-  chats: () => req<{ chats: Chat[]; invites?: Chat[] }>("/social/chats"),
+  chats: () => req<{ chats: Chat[]; invites?: Chat[]; characters?: CharacterChat[] }>("/social/chats"),
   leaveClub: (id: string) => req<{ ok: boolean }>(`/social/clubs/${e(id)}/leave`, post()),
   dm: (handle: string) => req<Chat>("/social/chats/dm", post({ handle })),
   messages: (chatId: string, before?: string) => req<{ messages: Message[] }>(`/social/chats/${e(chatId)}/messages${q({ before, limit: 50 })}`),

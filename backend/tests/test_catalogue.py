@@ -111,10 +111,10 @@ def test_recommend_uses_only_this_readers_books(local_store):
     assert store.read_catalogue() == ROWS
     store.save_book(book("aaa", "Pride and Prejudice", author="Jane Austen", gutenberg_id=1,
                          subjects=["Courtship -- Fiction"]))
-    reads("guest-a", "aaa", finished_at=time.time())
-    mine = catalogue.recommend("guest-a", 3)
+    reads("reader-a", "aaa", finished_at=time.time())
+    mine = catalogue.recommend("reader-a", 3)
     assert mine["personal"] and mine["books"][0]["title"] == "Emma"
-    other = catalogue.recommend("guest-b", 3)
+    other = catalogue.recommend("reader-b", 3)
     assert not other["personal"] and "Pride and Prejudice" not in [b["title"] for b in other["books"]]
     found = catalogue.search("pride", None)["books"]
     assert found[0]["book_id"] == "aaa"
@@ -144,3 +144,40 @@ def test_suggests_only_public_readers(local_store):
     out = catalogue.suggest_readers("me")
     assert [u["handle"] for u in out] == ["open"]
     assert out[0]["why"] == "Also reading Macbeth"
+
+
+def test_upload_twice_is_one_book_on_my_shelf(local_store):
+    text = ("CHAPTER I\n\nThought and character are one. A man is literally what he thinks.\n\n" * 3).encode()
+    catalogue.store.save_book({**catalogue.ingest.ingest("as-a-man-thinketh.txt", text), "author": "James Allen"})
+    again = catalogue.upload("reader-a", "as-a-man-thinketh.txt", text, "en-IN")
+    assert again["already"] is True
+    assert [b["id"] for b in catalogue.shelf_books("reader-a", "mine")] == [again["id"]]
+    assert catalogue.shelf_books("reader-b", "mine") == []
+    assert len(catalogue.shelf_books("reader-b", "room")) == 1
+
+
+def test_a_shelf_copy_without_an_author_is_still_not_recommended():
+    rows = [row(1, "Emma", "Jane Austen", "fiction")]
+    taste = {"liked": [], "interests": {}}
+    assert catalogue.rank(rows, taste, set(), {catalogue.work_key("Emma", None)}, 5) == []
+
+
+def test_import_drops_front_matter_and_keeps_verse():
+    raw = ("Produced by Chetan K. Jain\n\nTo T. HARA\n\nThe mind that rests is still,\n"
+           "and the leaf falls down.\nAll is quiet.\n")
+    book = catalogue.ingest.ingest("poems.txt", raw.encode())
+    said = [s for p in book["chapters"][0]["passages"] for s in p["sentences"]]
+    assert said == ["The mind that rests is still,\nand the leaf falls down.\n", "All is quiet."]
+
+
+def test_smart_upload_lands_on_this_readers_shelf_and_listening_does_not(local_store):
+    from app import reading_ingest, user_state
+
+    text = ("CHAPTER I\n\nThe lamp was lit early that evening, and the house was quiet.\n\n" * 3).encode()
+    with user_state.as_user("reader-a"):
+        first = reading_ingest.smart_upload("lamp.txt", text, "en-IN")
+    with user_state.as_user("reader-b"):
+        again = reading_ingest.smart_upload("lamp.txt", text, "en-IN")
+    assert again["duplicate"] and again["book"]["id"] == first["book"]["id"]
+    for uid in ("reader-a", "reader-b"):
+        assert [b["id"] for b in catalogue.shelf_books(uid, "mine")] == [first["book"]["id"]]

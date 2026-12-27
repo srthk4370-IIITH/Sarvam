@@ -71,6 +71,12 @@ def catalog(max_age: float = 30) -> dict[str, dict]:
         return works
 
 
+def reader_count(w: dict, doc: dict, uid: str) -> int:
+    """One count for every screen: everyone who opened the book or joined its room, the current reader included."""
+    mine = {uid} if spoilers.books_of_work(uid, w["work_id"]) else set()
+    return len(w["readers"] | set(doc["members"]) | mine)
+
+
 def work(work_id: str) -> dict:
     w = catalog().get(work_id) or catalog(max_age=0).get(work_id)
     if not w:

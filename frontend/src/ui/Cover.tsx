@@ -17,6 +17,16 @@ function hash(s: string) {
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
 }
+// A colour family for each category, so a row of books never reads as placeholders (improvements 35).
+const CLOTH: Record<string, [string, string, string]> = {
+  fiction: ["#5a1524", "#17060b", "rgb(var(--glow))"],
+  life_history: ["#4a3416", "#140d05", "rgb(222,170,90)"],
+  self_help: ["#14443a", "#051410", "rgb(96,196,164)"],
+  academic: ["#1b3050", "#070d17", "rgb(120,160,220)"],
+  ideas: ["#35245a", "#0e0919", "rgb(170,140,230)"],
+  poetry_plays: ["#4c1d48", "#150713", "rgb(220,120,200)"],
+  children: ["#7a3a12", "#220f04", "rgb(245,160,80)"],
+};
 const GROUNDS = [
   ["#22325a", "#0b1222"],
   ["#1a2238", "#070a14"],
@@ -29,11 +39,13 @@ const GROUNDS = [
  * A generated cover for any book: cloth ground, one ornament drawn from the title (rings, rays,
  * a horizon or stacked rules), a chrome title and a mono author line. Same title, same cover.
  */
-export function Cover({ title, author, className, small = false, bookId }: { title: string; author?: string | null; className?: string; small?: boolean; bookId?: string }) {
+export function Cover({ title, author, className, small = false, bookId, category }: { title: string; author?: string | null; className?: string; small?: boolean; bookId?: string; category?: string | null }) {
   const reduce = useReducedMotion();
   const live = bookId ? local.get<CoverState | null>(`cover:${bookId}`, null) : null;
   const h = hash(title);
-  const [a, b] = GROUNDS[h % GROUNDS.length];
+  const families = Object.values(CLOTH);
+  // no category known: the title still picks a family
+  const [a, b, accent] = CLOTH[category ?? ""] ?? (h % 2 ? families[(h >> 9) % families.length] : [...GROUNDS[h % GROUNDS.length], "rgb(var(--glow))"]);
   const kind = (h >> 3) % 4;
   const n = 3 + ((h >> 6) % 5);
   return (
@@ -48,7 +60,8 @@ export function Cover({ title, author, className, small = false, bookId }: { tit
           </>
         )}
         {kind === 3 && Array.from({ length: n + 3 }, (_, i) => <line key={i} x1="30" x2="170" y1={70 + i * 12} y2={70 + i * 12} stroke="rgba(255,240,236,0.14)" strokeWidth={i % 3 === 0 ? 1.2 : 0.5} />)}
-        <circle cx="100" cy={kind === 0 ? 128 : 40} r="3" fill="rgb(var(--glow))" />
+        <circle cx="100" cy={kind === 0 ? 128 : 40} r="4" fill={accent} />
+        <rect x="24" y="14" width="164" height="272" fill="none" stroke={accent} strokeOpacity="0.35" strokeWidth="0.8" />
       </svg>
       {/* LC1 living cover: the story so far, for this reader */}
       {live && (

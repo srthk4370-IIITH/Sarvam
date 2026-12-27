@@ -745,11 +745,12 @@ def _stream(r: _Reading) -> Iterator[dict]:
         yield {"done": True, "total": len(r.units)}
     except sarvam.CreditsExhausted:
         yield {"error": "Sarvam credits have run out. Top up the account to continue.", "status": 402}
-    except sarvam.SarvamError as e:
-        yield {"error": f"Sarvam is having trouble right now: {e}", "status": 502}
+    except sarvam.SarvamError:
+        log.exception("cast audio stream: Sarvam failed")
+        yield {"error": "Couldn't prepare this. Try again in a moment.", "status": 502}
     except Exception:
         log.exception("cast audio stream failed")
-        yield {"error": "Couldn't finish reading this page.", "status": 502}
+        yield {"error": "Couldn't prepare this. Try again in a moment.", "status": 502}
     finally:  # also runs when the listener goes away
         pool.shutdown(wait=False, cancel_futures=True)
         solver.shutdown(wait=False)

@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, catalogueApi, type CatalogueBook, type Category, type 
 import { social } from "@/lib/api-social";
 import { Cameo } from "@/reader/People";
 import { LitCover } from "@/ui/LitCover";
+import { Rail } from "@/shelf/Rail";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
 
 // Adding a book takes a while; it carries on if the reader switches tabs or searches again.
@@ -40,7 +41,7 @@ function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
     <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} whileHover={{ y: -6 }} className="flex w-44 shrink-0 snap-start flex-col">
       {/* the cover is an object in the room; the photo and the full description live on the book's page */}
       <button type="button" onClick={() => nav(`/book/${b.gutenberg_id}`)} aria-label={`About ${b.title}`} className="block h-64 w-full">
-        <LitCover title={b.title} author={b.author} className="h-full w-full" />
+        <LitCover title={b.title} author={b.author} category={b.category} className="h-full w-full" />
       </button>
       {b.category && <span className="readout mt-3 self-start rounded-full border border-maroon-3/40 px-2 py-0.5 text-[8.5px] text-maroon-3 uppercase">{CATEGORY_LABELS[b.category]}</span>}
       <button onClick={() => nav(`/book/${b.gutenberg_id}`)} className="mt-2 text-left"><h4 className="line-clamp-2 font-serif text-[16px] leading-tight text-ivory hover:text-maroon-3" title={b.title}>{b.title}</h4></button>
@@ -64,11 +65,11 @@ function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
 }
 
 const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean }) => (
-  <div className="-mx-1 flex snap-x gap-5 overflow-x-auto px-1 pt-1 pb-4">
+  <Rail className="-mx-1 snap-x gap-5 px-1 pt-1 pb-4">
     {books.map((b) => (
       <BookCard key={b.gutenberg_id} b={b} why={why} />
     ))}
-  </div>
+  </Rail>
 );
 
 function FindABook() {
@@ -125,7 +126,23 @@ function FindABook() {
               <Shelf books={res.books} />
             </>
           ) : (
-            <p className="font-serif text-lg text-ivory-3 italic">Nothing in the catalogue matches that.</p>
+            <div className="space-y-3">
+              <p className="font-serif text-lg text-ivory-3 italic">Nothing in the catalogue matches that.</p>
+              <div className="flex flex-wrap gap-2">
+                <label className="cursor-pointer rounded-full border border-line-2 px-4 py-1.5 text-sm text-ivory hover:border-maroon-3">
+                  Upload your own book
+                  <input
+                    type="file"
+                    accept=".epub,.pdf,.txt"
+                    hidden
+                    onChange={(e) => e.target.files?.[0] && dispatchEvent(new CustomEvent("bb:upload", { detail: e.target.files[0] }))}
+                  />
+                </label>
+                <button type="button" onClick={() => dispatchEvent(new CustomEvent("bb:open-saathi"))} className="rounded-full border border-line-2 px-4 py-1.5 text-sm text-ivory hover:border-maroon-3">
+                  Ask Saathi for something like it
+                </button>
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -160,7 +177,7 @@ function ReadersLikeYou() {
   return (
     <div className="mt-8">
       <h3 className="font-serif text-2xl text-ivory">Readers like you</h3>
-      <div className="-mx-1 mt-3 flex snap-x gap-4 overflow-x-auto px-1 pb-3">
+      <Rail className="-mx-1 mt-3 snap-x gap-4 px-1 pb-3">
         {users.map((u) => {
           const name = u.display_name || `@${u.handle}`;
           return (
@@ -168,6 +185,7 @@ function ReadersLikeYou() {
               <div className="flex items-center gap-3">
                 <Cameo name={name.replace(/^@/, "")} size={36} />
                 <Link to={`/u/${u.handle}`} className="min-w-0 truncate font-serif text-lg text-ivory hover:text-maroon-3">{name}</Link>
+                {u.sample && <span className="readout text-[8px] text-ivory-3">SAMPLE</span>}
               </div>
               <p className="mt-2 mb-3 font-serif text-[14px] text-ivory-2 italic">{u.why}</p>
               <button onClick={() => void add(u.handle)} disabled={busy === u.handle || !!asked[u.handle]} className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-sm text-ivory hover:border-maroon-3 disabled:opacity-50">
@@ -176,7 +194,7 @@ function ReadersLikeYou() {
             </div>
           );
         })}
-      </div>
+      </Rail>
       {err && <ErrorLine>{err}</ErrorLine>}
     </div>
   );
@@ -195,7 +213,7 @@ function Featured({ books }: { books: CatalogueBook[] }) {
         <motion.div key={b.gutenberg_id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={spring} className="relative grid items-center gap-8 sm:grid-cols-[200px_1fr] sm:gap-12">
           <motion.div initial={{ rotateY: -28, rotateZ: -2 }} animate={{ rotateY: -14, rotateZ: -2 }} whileHover={{ rotateY: 0, rotateZ: 0, y: -6 }} transition={spring} style={{ perspective: 900 }} className="mx-auto w-40 sm:w-full">
             <div className="aspect-[2/3]">
-              <LitCover title={b.title} author={b.author} className="h-full w-full" depth={22} />
+              <LitCover title={b.title} author={b.author} category={b.category} className="h-full w-full" depth={22} />
             </div>
           </motion.div>
           <div className="min-w-0">

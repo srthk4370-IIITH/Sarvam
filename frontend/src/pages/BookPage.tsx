@@ -1,12 +1,13 @@
 /** A book's own page (PRD 7.15, FY4): the real cover, what the catalogue says of it, and spoiler-free reviews. */
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Pencil, Plus, ShieldCheck, Star, ThumbsUp, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Plus, ShieldCheck, Star, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { errorText } from "@/lib/api";
 import { bookApi, type BookPageData, type Review, type ReviewList, type ReviewSort } from "@/lib/api-book";
 import { CATEGORY_LABELS, catalogueApi } from "@/lib/api-catalogue";
 import { useShell } from "@/shell/Shell";
+import { HearIt } from "@/shelf/HearIt";
 import { Avatar, Byline, Confirm, SafetyMenu, ago, inputCls } from "@/social/common";
 import { Cover } from "@/ui/Cover";
 import { Button, ErrorLine, Ink, cx, ease, spring } from "@/ui/kit";
@@ -38,6 +39,9 @@ export function BookPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 pt-4 pb-32 sm:px-8">
+      <Link to="/" className="readout mb-4 inline-flex items-center gap-1.5 hover:text-ivory">
+        <ArrowLeft size={12} /> BACK TO LIBRARY
+      </Link>
       {error && <ErrorLine onRetry={() => setTries((n) => n + 1)}>{error}</ErrorLine>}
       {!book && !error && (
         <div className="grid min-h-[50vh] place-items-center">
@@ -131,6 +135,7 @@ function Loaded({ book, reload }: { book: BookPageData; reload: () => void }) {
                   {adding ? <Ink label="Fetching the book…" /> : (<><Plus size={15} /> Put it on my shelf</>)}
                 </Button>
               )}
+              {(book.book_id || book.gutenberg_id != null) && <HearIt bookId={book.book_id ?? undefined} gid={book.gutenberg_id ?? undefined} />}
               <Button onClick={() => composer.current?.scrollIntoView({ behavior: "smooth", block: "center" })} className="px-5 py-3">
                 {list?.mine ? "Your review" : "Write a review"}
               </Button>
@@ -335,6 +340,7 @@ function Composer({ workId, mine, onSaved, onCancel }: { workId: string; mine: R
           </motion.div>
         )}
       </AnimatePresence>
+      <p className="text-xs text-ivory-3">You'll pick a handle to post, if you haven't yet.</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="readout text-[9.5px]">{length < MIN ? `${MIN - length} MORE CHARACTERS` : `${length} / ${MAX}`}</span>
         <div className="flex items-center gap-2">
@@ -379,6 +385,7 @@ function ReviewCard({ r, workId, onEdit, onChanged }: { r: Review; workId: strin
           <div className="flex items-center gap-2">
             <Byline user={r.user} />
             {r.mine && <span className="readout text-[8.5px] text-maroon-3">YOURS</span>}
+            {r.read_all && <span className="readout rounded-full border border-maroon-3/40 px-1.5 text-[8.5px] text-maroon-3">READ IT ALL</span>}
           </div>
           <div className="mt-0.5 flex items-center gap-2">
             <Stars value={r.rating} size={12} />
@@ -403,7 +410,18 @@ function ReviewCard({ r, workId, onEdit, onChanged }: { r: Review; workId: strin
             {vote.helpful > 0 && <span className="text-[12px] text-ivory-3">{vote.helpful} found this helpful</span>}
           </>
         ) : (
-          <motion.button whileTap={{ scale: 0.92 }} aria-pressed={vote.my_helpful} disabled={busy} onClick={() => void run(async () => setVote(await bookApi.helpful(r.id)), "That didn't save.")} className={cx(small, vote.my_helpful ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
+          <motion.button whileTap={{ scale: 0.92 }} aria-pressed={vote.my_helpful} disabled={busy} onClick={() => {
+            const before = vote; // shown at once, put back if it doesn't save
+            setVote({ my_helpful: !before.my_helpful, helpful: before.helpful + (before.my_helpful ? -1 : 1) });
+            void run(async () => {
+              try {
+                setVote(await bookApi.helpful(r.id));
+              } catch (e) {
+                setVote(before);
+                throw e;
+              }
+            }, "That didn't save.");
+          }} className={cx(small, vote.my_helpful ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
             <ThumbsUp size={12} className={cx(vote.my_helpful && "fill-current")} /> Helpful{vote.helpful ? ` · ${vote.helpful}` : ""}
           </motion.button>
         )}

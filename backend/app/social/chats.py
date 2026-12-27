@@ -133,7 +133,11 @@ def listing(uid: str) -> dict:
     mine = [c for c in db.find("chats", {"members": uid}, desc=True)
             if not (c["kind"] == "dm" and hidden.intersection(c["members"]))]
     invites = [c for c in db.find("chats", {"invited": uid}, desc=True) if c.get("created_by") not in hidden]
-    return {"chats": [chat_view(uid, c) for c in mine], "invites": [chat_view(uid, c) for c in invites]}
+    from app import character_texts
+
+    character_texts.kick(uid)  # a character may have something to say about the chapter just finished
+    return {"chats": [chat_view(uid, c) for c in mine], "invites": [chat_view(uid, c) for c in invites],
+            "characters": character_texts.talks(uid)}
 
 
 def history(uid: str, chat_id: str, before: str | None, limit: int) -> list[dict]:

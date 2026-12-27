@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { forum, type WorkRow } from "@/lib/api-social";
 import { Button, Ink, cx, spring } from "@/ui/kit";
-import { Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
+import { CommunityTabs, Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
 import { SpoilerButton } from "./Spoilers";
 
 /** /community: a room for every book; yours first. */
@@ -28,6 +28,7 @@ export default function CommunityPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-8 pb-32 sm:px-8">
+      <CommunityTabs at="rooms" />
       <PageHead
         readout="COMMUNITY · NOTHING FROM PAGES YOU HAVEN'T REACHED"
         title="Who else is in your book"
@@ -65,10 +66,11 @@ function Shelf({ title, rows }: { title: string; rows: WorkRow[] }) {
               <div className="font-serif text-2xl leading-tight text-ivory">{r.work.title}</div>
               <div className="mt-1 text-[13px] text-ivory-3">{r.work.author ?? "author unknown"}</div>
               <div className="readout mt-4 flex gap-4 text-[9.5px]">
-                <span>{r.members} READERS</span>
-                <span>{r.posts} POSTS</span>
+                {r.members > 0 && <span>{r.members} {r.members === 1 ? "READER" : "READERS"}</span>}
+                {r.posts > 0 && <span>{r.posts} {r.posts === 1 ? "POST" : "POSTS"}</span>}
                 {r.your_chapter != null && <span className="text-maroon-3">YOU · {chapterLabel(r.your_chapter)}</span>}
               </div>
+              {!r.posts && <p className="mt-1 font-serif text-sm text-ivory-3 italic">No posts yet. Be the first at chapter 1.</p>}
             </Link>
           </motion.div>
         ))}

@@ -12,7 +12,7 @@ export function coverTitle(t: string) {
  * The app's designed cover as an object in the room (PRD 7.15 FY4): it tilts toward the cursor in 3D and a
  * soft light glides over its face, only on the cover. Photographed covers live on the book page instead.
  */
-export function LitCover({ title, author, bookId, className, depth = 18 }: { title: string; author?: string | null; bookId?: string; className?: string; depth?: number }) {
+export function LitCover({ title, author, bookId, category, className, depth = 18 }: { title: string; author?: string | null; bookId?: string; category?: string | null; className?: string; depth?: number }) {
   const still = useReducedMotion();
   const px = useMotionValue(0.5);
   const py = useMotionValue(0.5);
@@ -45,7 +45,7 @@ export function LitCover({ title, author, bookId, className, depth = 18 }: { tit
       <motion.div style={{ rotateY: rotY, rotateX: rotX, transformStyle: "preserve-3d" }} className="relative h-full w-full">
         {/* the shadow on the "table" moves opposite the tilt */}
         <motion.div aria-hidden style={{ x: shadowX }} className="absolute inset-x-3 -bottom-4 h-8 rounded-[50%] bg-black/70 blur-xl" />
-        <Cover title={coverTitle(title)} author={author} bookId={bookId} className="relative h-full w-full shadow-[0_30px_50px_-22px_rgba(0,0,0,1)]" />
+        <Cover title={coverTitle(title)} author={author} bookId={bookId} category={category} className="relative h-full w-full shadow-[0_30px_50px_-22px_rgba(0,0,0,1)]" />
         {/* spine shading and page edge for depth */}
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-3 rounded-l-[6px] bg-gradient-to-r from-black/50 to-transparent" />
         <div aria-hidden className="pointer-events-none absolute inset-y-1 -right-[3px] w-[3px] rounded-r-sm bg-[repeating-linear-gradient(to_bottom,rgba(240,225,210,0.55)_0_1px,rgba(200,180,165,0.4)_1px_2px)]" style={{ transform: "translateZ(-2px)" }} />

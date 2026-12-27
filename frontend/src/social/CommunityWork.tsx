@@ -86,7 +86,9 @@ export default function CommunityWorkPage() {
   const yours = c?.your_chapter ?? null;
   const threads = new Map((c?.chapter_threads ?? []).map((t) => [t.chapter, t]));
   for (let n = 1; n <= (yours ?? 0); n++) if (!threads.has(n)) threads.set(n, { chapter: n, title: book?.toc[n]?.title, comments: 0 });
-  const strip = [...threads.values()].sort((a, b) => a.chapter - b.chapter);
+  // chapter 0 named after the book is its front matter, not a room (improvements 69)
+  const flat = (t?: string | null) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const strip = [...threads.values()].filter((t) => t.chapter > 0 || (flat(t.title) !== "" && !flat(c?.work.title).startsWith(flat(t.title)))).sort((a, b) => a.chapter - b.chapter);
 
   const openThread = (n: number) =>
     act(async () => {
@@ -104,7 +106,7 @@ export default function CommunityWorkPage() {
       {c && (
         <>
           <PageHead
-            readout={`${c.members} READERS · ${c.posts} POSTS${yours != null ? ` · YOU ARE AT CH ${yours}` : " · NOT STARTED"}`}
+            readout={[c.members > 0 && `${c.members} ${c.members === 1 ? "READER" : "READERS"}`, c.posts > 0 && `${c.posts} ${c.posts === 1 ? "POST" : "POSTS"}`, yours ? `YOU ARE AT CH ${yours}` : yours == null ? "NOT STARTED" : "JUST STARTED"].filter(Boolean).join(" · ")}
             title={c.work.title}
             aside={
               <div className="flex items-center gap-2">
@@ -129,7 +131,7 @@ export default function CommunityWorkPage() {
           />
           {strip.length > 0 && (
             <section className="mb-6">
-              <div className="kicker mb-2">Chapter threads</div>
+              <div className="kicker mb-2">Rooms by chapter</div>
               <div className="scroll-thin flex gap-2 overflow-x-auto pb-2">
                 {strip.map((t) => {
                   const ahead = t.chapter > (yours ?? 0);
@@ -144,7 +146,7 @@ export default function CommunityWorkPage() {
                         {ahead && <Lock size={9} />} CH {t.chapter}
                       </span>
                       <span className="mt-1 block truncate font-serif text-[14px] text-ivory-2">{ahead ? "ahead of you" : t.title || "Thread"}</span>
-                      <span className="readout text-[9px]">{t.comments} REPLIES</span>
+                      <span className="readout text-[9px]">{t.comments > 0 ? `${t.comments} ${t.comments === 1 ? "REPLY" : "REPLIES"}` : "BE THE FIRST"}</span>
                     </motion.button>
                   );
                 })}
@@ -170,7 +172,7 @@ export default function CommunityWorkPage() {
       </div>
       <Oops error={error} onRetry={() => setRev((r) => r + 1)} />
       {!posts && !error && <Ink label="Gathering the talk…" />}
-      {posts && !posts.length && <p className="font-serif text-xl text-ivory-3 italic">Quiet in here. Write the first thing you want to say about it.</p>}
+      {posts && !posts.length && <p className="font-serif text-xl text-ivory-3 italic">No posts yet. Be the first at chapter 1.</p>}
       <div className="space-y-4">
         <AnimatePresence initial={false}>
           {posts?.map((p) => (
@@ -200,9 +202,25 @@ function Composer({ workId, yours, book }: { workId: string; yours: number; book
   const [chapter, setChapter] = useState(yours);
   const [busy, setBusy] = useState(false);
   useEffect(() => setChapter(yours), [yours]);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [busy]);
   return (
+    <>
+    {/* the post shows at once; if it is refused the form comes back as it was */}
+    {busy && (
+      <article aria-live="polite" className="rounded-2xl border border-line bg-room-2/60 p-4 opacity-70">
+        <span className="readout text-[9px]">{slow ? "STILL THINKING..." : "POSTING · CHECKING FOR SPOILERS"}</span>
+        <h3 className="mt-2 font-serif text-xl text-ivory">{title}</h3>
+        <p className="mt-1 font-serif text-[16px] whitespace-pre-line text-ivory-2">{body}</p>
+      </article>
+    )}
     <form
-      className="space-y-4"
+      className={cx("space-y-4", busy && "hidden")}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -225,8 +243,9 @@ function Composer({ workId, yours, book }: { workId: string; yours: number; book
       <ChapterPicker value={chapter} onChange={setChapter} max={yours} book={book} />
       <p className="text-xs text-ivory-3">Readers who haven't reached that chapter see a sealed envelope.</p>
       <Button tone="wax" type="submit" disabled={!title.trim() || !body.trim() || busy}>
-        {busy ? "Checking and posting…" : "Post"}
+        Post
       </Button>
     </form>
+    </>
   );
 }

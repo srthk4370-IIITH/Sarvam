@@ -11,6 +11,8 @@ from app import reviews, you
 
 router = APIRouter()
 User = Depends(you.user_id)
+# Email accounts must be verified before others see what they write (you.require_verified, from the accounts package).
+Verified = [Depends(you.require_verified)] if hasattr(you, "require_verified") else []
 
 
 class Review(BaseModel):

@@ -10,7 +10,14 @@ export function Friends() {
   const data = useFetch(() => social.friends(), []);
   const act = useAct();
   const nav = useNavigate();
-  useEffect(() => subscribe((ev) => ev.type === "friend" && data.reload()), [data.reload]);
+  useEffect(() => {
+    const off = subscribe((ev) => {
+      if (ev.type === "friend") data.reload();
+    });
+    return () => {
+      off();
+    };
+  }, [data.reload]);
   const dm = (handle: string) => act(async () => nav(`/chats/${(await social.dm(handle)).id}`));
   const respond = (handle: string, accept: boolean) =>
     act(async () => {
@@ -93,18 +100,34 @@ function Invite() {
   const [url, setUrl] = useState("");
   const act = useAct();
   const note = useNote();
+  const link = async () => {
+    const r = await social.invite();
+    const full = new URL(r.url || `/join/${r.code}`, location.origin).href;
+    setUrl(full);
+    return full;
+  };
   const make = () =>
     act(async () => {
-      const r = await social.invite();
-      const full = new URL(r.url || `/join/${r.code}`, location.origin).href;
-      setUrl(full);
-      await navigator.clipboard?.writeText(full).then(() => note("Invite link copied.")).catch(() => {});
+      const full = await link();
+      // the phone's share sheet where there is one, the clipboard otherwise (closing the sheet is not an error)
+      if (navigator.share) await navigator.share({ title: "The Reading Room", text: "Read a book with me", url: full }).catch(() => {});
+      else await navigator.clipboard?.writeText(full).then(() => note("Invite link copied.")).catch(() => {});
+    });
+  // phones that can open the address book: pick people there, and send them the link; nothing is uploaded
+  const contacts = (navigator as Navigator & { contacts?: { select: (fields: string[], options: { multiple: boolean }) => Promise<{ tel?: string[] }[]> } }).contacts;
+  const fromContacts = () =>
+    act(async () => {
+      const picked = (await contacts!.select(["name", "tel"], { multiple: true })).flatMap((p) => p.tel?.slice(0, 1) ?? []);
+      if (!picked.length) return;
+      const text = `Read a book with me in The Reading Room: ${await link()}`;
+      location.href = `sms:${picked.join(",")}?body=${encodeURIComponent(text)}`;
     });
   return (
     <div className="space-y-2">
       <Button tone="wax" onClick={() => void make()}>
         <Link2 size={14} /> Invite a friend
       </Button>
+      {contacts && <Button onClick={() => void fromContacts()}>From your contacts</Button>}
       {url && (
         <div className="flex items-center gap-2">
           <input readOnly value={url} aria-label="Invite link" onFocus={(e) => e.target.select()} className={inputCls} />

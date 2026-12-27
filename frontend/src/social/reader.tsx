@@ -4,7 +4,7 @@ import { MessageSquare, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { forum, social, NEEDS_HANDLE, type Comment, type MarginLine } from "@/lib/api-social";
 import { Button, Ink, Panel, bouncy, cx, spring, useNote } from "@/ui/kit";
-import { Avatar, Dialog, HoldToRecord, Oops, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch } from "./common";
+import { Avatar, Dialog, HoldToRecord, Oops, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch, useMe } from "./common";
 import { HandleForm } from "./HandleHost";
 import { CommentLine } from "./PostPage";
 
@@ -42,10 +42,24 @@ export function usePageSocial(bookId: string, chapter: number | undefined, page:
   return { lines, counts, reload };
 }
 
+const heard = new Set<string>(); // voice notes already announced this visit
+
 /** Friends who marked a line in this passage: small embers in the left margin. */
 export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const [unsealed, setUnsealed] = useState<Record<string, MarginLine>>({});
+  const { me } = useMe();
+  const myId = me?.user?.user_id;
+  // a friend's voice waits until you reach its line, then says it is here (R10, R16)
+  useEffect(() => {
+    if (!myId) return;
+    for (const l of lines) {
+      if (l.sealed || !l.audio_url || l.from.user_id === myId || heard.has(l.id)) continue;
+      heard.add(l.id);
+      const who = l.from.display_name || `@${l.from.handle}`;
+      dispatchEvent(new CustomEvent("bb:moment", { detail: { id: `voice-${l.id}`, type: "interrupt", kind: "friend_voice", who, why: "left a voice note on a line you just reached", title: `${who} has something to say here`, line: l.text ?? undefined, body: "Tap their ember beside the line to hear it.", position: l.position } }));
+    }
+  }, [lines, myId]);
   if (!lines.length) return null;
   const found = lines.find((l) => l.id === open);
   const line = found && (unsealed[found.id] ?? found);
@@ -101,14 +115,19 @@ export function ParagraphBubble({ count, onOpen }: { count: number; onOpen: () =
         onOpen();
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      aria-label={count ? `${count} comments on this paragraph` : "Comment on this paragraph"}
+      aria-label={count ? `${count} ${count === 1 ? "reader" : "readers"} stopped here` : "Comment on this paragraph"}
       style={{ textIndent: 0 }}
       className={cx(
-        "absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
+        "group/b absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
         count ? "border-line-2 text-ivory-2 hover:border-maroon-3 hover:text-maroon-3" : "border-transparent text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100",
       )}
     >
       {count || <MessageSquare size={11} />}
+      {count > 0 && (
+        <span aria-hidden className="pointer-events-none absolute right-0 bottom-full mb-1 hidden rounded-md border border-line-2 bg-room px-2 py-1 whitespace-nowrap text-ivory-2 group-hover/b:block group-focus-visible/b:block">
+          {count} {count === 1 ? "reader" : "readers"} stopped here
+        </span>
+      )}
     </motion.button>
   );
 }
@@ -125,6 +144,7 @@ function ParagraphComments({ bookId, start, onPosted }: { bookId: string; start:
   const data = useFetch(() => forum.paragraph(bookId, start), [bookId, start]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState("");
   const act = useAct();
   return (
     <div className="space-y-5">
@@ -132,11 +152,14 @@ function ParagraphComments({ bookId, start, onPosted }: { bookId: string; start:
         className="space-y-2"
         onSubmit={async (e) => {
           e.preventDefault();
+          const said = body.trim();
           setBusy(true);
-          const c = await act(() => forum.paragraphComment(bookId, start, body.trim()));
+          setBody(""); // shown below at once, put back if it is refused
+          setPending(said);
+          const c = await act(() => forum.paragraphComment(bookId, start, said));
           setBusy(false);
-          if (!c) return;
-          setBody("");
+          setPending("");
+          if (!c) return setBody(said);
           data.setData({ comments: [...(data.data?.comments ?? []), c] });
           onPosted();
         }}
@@ -148,9 +171,15 @@ function ParagraphComments({ bookId, start, onPosted }: { bookId: string; start:
           </Button>
         </div>
       </form>
+      {pending && (
+        <div className="font-serif text-[17px] text-ivory-2 opacity-60">
+          {pending}
+          <span className="readout ml-2 text-[9px]">POSTING</span>
+        </div>
+      )}
       <Oops error={data.error} onRetry={data.reload} />
       {!data.data && !data.error && <Ink />}
-      {data.data && !data.data.comments.length && <p className="font-serif text-ivory-3 italic">No one has said anything here yet.</p>}
+      {data.data && !data.data.comments.length && !pending && <p className="font-serif text-ivory-3 italic">No one has said anything here yet.</p>}
       {data.data?.comments.map((c) => (
         <Thread key={c.id} bookId={bookId} start={start} c={c} onChanged={data.reload} />
       ))}

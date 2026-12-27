@@ -1,12 +1,12 @@
-import { motion } from "motion/react";
 import { Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { social, subscribe, type Chat, type Message } from "@/lib/api-social";
-import { Button, Ink, Panel, cx, spring } from "@/ui/kit";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { errorText, companionApi } from "@/lib/api";
+import { social, subscribe, type CharacterChat, type Chat, type Message } from "@/lib/api-social";
+import { Button, Ink, Panel, cx } from "@/ui/kit";
 import { ChatView } from "./ChatView";
 import { NewClub } from "./Club";
-import { Avatar, Oops, ago, useAct, useFetch, useMe } from "./common";
+import { Avatar, CommunityTabs, Oops, ago, inputCls, useAct, useFetch, useMe } from "./common";
 import { Friends } from "./Friends";
 
 const preview = (m?: Message | null) => (!m ? "Say something" : m.sealed ? "A sealed envelope" : m.kind === "voice" ? "Voice note" : m.kind === "line" ? "Sent a line" : (m.text ?? ""));
@@ -17,7 +17,8 @@ export default function ChatsPage() {
   const nav = useNavigate();
   const { me } = useMe();
   const data = useFetch(() => social.chats(), []);
-  const [tab, setTab] = useState<"chats" | "friends">("chats");
+  const [params] = useSearchParams();
+  const tab = params.get("tab") === "friends" ? "friends" : "chats";
   const [club, setClub] = useState(false);
   const act = useAct();
   useEffect(() => {
@@ -29,19 +30,15 @@ export default function ChatsPage() {
     };
   }, [data.reload]);
   const chats = data.data?.chats ?? [];
+  const characters = data.data?.characters ?? [];
+  const charId = (c: CharacterChat) => `char~${c.book_id}~${c.character}`;
+  const talking = characters.find((c) => charId(c) === id);
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-5rem)] max-w-6xl gap-4 px-3 pb-4 sm:px-8">
       <aside className={cx("flex w-full flex-col md:w-80 md:shrink-0", id && "hidden md:flex")}>
         <div className="mb-3 flex items-center justify-between">
-          <div className="flex gap-1 rounded-full border border-line p-1">
-            {(["chats", "friends"] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={cx("relative rounded-full px-4 py-1 text-xs capitalize", tab === t ? "text-ivory" : "text-ivory-3")}>
-                {tab === t && <motion.span layoutId="chat-tab" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
-                <span className="relative">{t}</span>
-              </button>
-            ))}
-          </div>
+          <CommunityTabs at={tab} />
           <span className="flex items-center gap-2">
             <Link to="/u/me" className="readout hover:text-ivory">
               YOU
@@ -78,7 +75,15 @@ export default function ChatsPage() {
                   </button>
                 </div>
               ))}
-              {data.data && !chats.length && !data.data.invites?.length && <p className="font-serif text-lg text-ivory-3 italic">No conversations yet. Add a friend, or start a book club.</p>}
+              {data.data && !chats.length && !characters.length && !data.data.invites?.length && <p className="font-serif text-lg text-ivory-3 italic">No conversations yet. Add a friend, or start a book club.</p>}
+              {characters.map((c) => (
+                <Link key={charId(c)} to={`/chats/${encodeURIComponent(charId(c))}`} className={cx("block rounded-xl border px-3 py-2.5", charId(c) === id ? "border-maroon-3/40 bg-maroon/10" : "border-line bg-room-2/60 hover:border-line-2")}>
+                  <span className="block truncate font-serif text-[17px] text-ivory">
+                    {c.character} · {c.title}
+                  </span>
+                  <span className="block truncate text-xs text-ivory-3">{c.messages.at(-1)?.content}</span>
+                </Link>
+              ))}
               {chats.map((c) => {
                 const other = c.members.find((m) => m.user_id !== me?.user?.user_id) ?? c.members[0];
                 return (
@@ -106,7 +111,9 @@ export default function ChatsPage() {
         </div>
       </aside>
       <section className={cx("min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-room-2/50 backdrop-blur-xl", !id && "hidden md:block")}>
-        {id ? (
+        {talking ? (
+          <CharacterTalk key={id} chat={talking} onSaid={data.reload} />
+        ) : id && !id.startsWith("char~") ? (
           <ChatView key={id} chatId={id} chat={chats.find((c) => c.id === id)} myId={me?.user?.user_id} />
         ) : (
           <div className="grid h-full place-items-center p-8 text-center font-serif text-xl text-ivory-3 italic">Pick a conversation.</div>
@@ -123,6 +130,64 @@ export default function ChatsPage() {
           />
         )}
       </Panel>
+    </div>
+  );
+}
+
+/** Answering a book's character. They know only what you have read. */
+function CharacterTalk({ chat, onSaid }: { chat: CharacterChat; onSaid: () => void }) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState("");
+  const [slow, setSlow] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setSlow(false);
+    if (!sending) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [sending]);
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const said = text.trim();
+    if (!said || sending) return;
+    setSending(said);
+    setText("");
+    setError("");
+    try {
+      await companionApi.talk(chat.book_id, chat.character, said, chat.position, chat.messages.slice(-8), chat.language);
+      onSaid();
+    } catch (err) {
+      setText(said);
+      setError(errorText(err, "Couldn't prepare this. Try again in a moment."));
+    } finally {
+      setSending("");
+    }
+  }
+  const messages = sending && chat.messages.at(-1)?.content !== sending && chat.messages.at(-2)?.content !== sending ? [...chat.messages, { role: "user" as const, content: sending }] : chat.messages;
+  return (
+    <div className="flex h-full flex-col">
+      <header className="border-b border-line px-4 py-3">
+        <Link to="/chats" className="readout mr-3 md:hidden">
+          BACK
+        </Link>
+        <span className="font-serif text-xl text-ivory">{chat.character}</span>
+        <span className="ml-2 text-xs text-ivory-3">{chat.title}</span>
+      </header>
+      <div className="scroll-thin flex-1 space-y-2 overflow-y-auto p-4">
+        {messages.map((m, i) => (
+          <p key={i} className={cx("max-w-[80%] rounded-2xl px-3.5 py-2 font-serif text-[17px]", m.role === "user" ? "ml-auto bg-maroon/40 text-ivory" : "border border-line text-ivory-2")}>
+            {m.content}
+          </p>
+        ))}
+        {sending && <Ink label={slow ? "Still thinking..." : `${chat.character} is writing`} />}
+      </div>
+      {error && <p role="alert" className="px-4 pb-1 text-sm text-maroon-3">{error}</p>}
+      <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Reply to ${chat.character}`} aria-label="Your reply" className={inputCls} />
+        <Button tone="wax" type="submit" disabled={!text.trim() || !!sending}>
+          Send
+        </Button>
+      </form>
     </div>
   );
 }

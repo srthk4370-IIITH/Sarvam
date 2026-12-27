@@ -166,11 +166,27 @@ export function Avatar({ user, size = 36, link = true }: { user: UserCard; size?
   );
 }
 
+const SampleTag = () => <span className="readout ml-1.5 text-[8.5px] text-ivory-3">SAMPLE READER</span>;
+
+/** Rooms · Chats · Friends: one Community (R10). */
+export function CommunityTabs({ at }: { at: "rooms" | "chats" | "friends" }) {
+  return (
+    <nav aria-label="Community" className="mb-4 flex w-fit gap-1 rounded-full border border-line p-1">
+      {([["rooms", "/community"], ["chats", "/chats"], ["friends", "/chats?tab=friends"]] as const).map(([t, to]) => (
+        <Link key={t} to={to} aria-current={at === t ? "page" : undefined} className={cx("rounded-full px-4 py-1 text-xs capitalize", at === t ? "bg-maroon text-ivory" : "text-ivory-3 hover:text-ivory")}>
+          {t}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** A handle that links to the reader; the app's own threads have a name and no page. */
 export function Byline({ user }: { user: UserCard }) {
   return user.handle ? (
     <Link to={`/u/${user.handle}`} className="truncate text-[13px] text-ivory-2 hover:text-ivory">
       @{user.handle}
+      {user.sample && <SampleTag />}
     </Link>
   ) : (
     <span className="truncate text-[13px] text-ivory-2">{user.display_name ?? "Reader"}</span>
@@ -184,6 +200,7 @@ export function PersonRow({ user, children, sub }: { user: UserCard; children?: 
       <div className="min-w-0 flex-1">
         <Link to={`/u/${user.handle}`} className="block truncate font-serif text-[17px] text-ivory hover:text-maroon-3">
           {user.display_name || `@${user.handle}`}
+          {user.sample && <SampleTag />}
         </Link>
         <span className="readout block truncate text-[9.5px]">{sub ?? (user.now_reading ? `@${user.handle} · READING ${user.now_reading.title.toUpperCase()} · CH ${user.now_reading.chapter}` : `@${user.handle}`)}</span>
       </div>
