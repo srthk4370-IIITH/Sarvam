@@ -4,6 +4,12 @@ Walked https://the-reading-room-336.pages.dev on 27 December 2026 as a new guest
 
 Sign-in check before starting: Google sign-in works on the live site (menu shows the name and "Signed in with Google"; sign out works).
 
+## 0. Stranger test (27 Dec, a friend who had never seen it)
+
+- **"The tutorial is too long. I just want to read the book."** Tours and pop-ups before the first page (see 43).
+- **"I don't know what to do, so what does the question even mean?"** The reflection prompts ("a moment to wonder") arrived before he had any context, and felt irritating (see 48, 49).
+- Submitted on the Checkpoint 3 form as the one thing we will fix: start reading straight away (one short first-run screen), and hold back questions and tool suggestions until a few pages in, with a one-line explanation the first time each appears.
+
 ## 1. First visit and onboarding
 
 1. **No hello before the questions** (confusing, S). The very first screen asks "Which language should I ask you in?" with no word about what this place is. A visitor doesn't yet know why they should answer. Suggest one line above it: "A reading room that remembers your books. Four quick questions, or skip." and say how long it takes.
@@ -127,3 +133,61 @@ Sign-in check before starting: Google sign-in works on the live site (menu shows
 2. First-visit clarity: 43, 44, 49, 48, 14, 15, 1, 2, 11.
 3. Trust and consistency: 63, 68, 19, 28 (+ remove "Scan Page"), 67, 56.
 4. Polish and missing settings: the rest, starting with 27 (narration speed, reminder time) and 52 (group desk tools).
+
+## 11. Second pass: what was untested (27 Dec evening)
+
+**Phone width (390px, checked in a frame)**
+76. **Phone readers can't turn the page** (bug, M). `reader/ReaderPage.tsx:1080` shows a button only on a chapter's last page; mid-chapter pages turn only with arrow keys or voice. On a phone a reader is stuck on page 1 of each chapter. Add next/prev buttons and swipe. (Extends 58.)
+77. **Today scrolls sideways on a phone** (bug, S). A horizontal scrollbar appears at 390px; something is wider than the screen.
+78. **Header overlaps content on phone** (bug, S). Library content ("Prejudice") scrolls under the transparent header and over the streak chip. See 38.
+79. **Mic button covers reading text on phone** (bug, S). The floating Saathi button and the Ask pill sit on the page text in the reader.
+
+**Crash**
+80. **App crash: Interview them → Letters across time** (bug, S, urgent). Franklin: open What would you do, then Interview them, then Letters across time: whole app shows "Unexpected Application Error! l is not a function". Cause: `features/nonfiction/Interview.tsx:23` `useEffect(() => end.current?.scrollIntoView(...))` returns what `scrollIntoView` returns; current Chrome returns a Promise, React treats it as the cleanup and crashes on unmount. Fix: wrap in braces `useEffect(() => { end.current?.scrollIntoView(...); }, ...)`. Check other expression-bodied effects too (`features/you/Constellation.tsx:62`, `foryou/Reels.tsx:85`, `social/Friends.tsx:13`, `features/reading/SyncedNarration.tsx:18`).
+
+**Desk tools (Pride and Prejudice unless noted)**
+- Works well: Author's world, Book club (with Join in), Hot seat (two distinct answers, Hear it), Tone dial, People you've met, Debate the author (Meditations), Try it today (As a Man Thinketh), Teach the curious kid (Arithmetic), Story corner (Alice), Recital (Gitanjali), Macbeth voices by role.
+81. **Book club has no theorist** (polish, S). Promised "a fan, a critic and a theorist"; only fan and critic speak.
+82. **Heartbeat says "No reading logged today yet"** (bug, S) after 10+ minutes of reading and a 1-day streak.
+83. **Your sitting gives three different numbers** (bug, S). "Finish Chapter I: about 2 min left", "15 min to the chapter's end", "14 pages to the chapter's end, about 13 min", in a 4-page chapter.
+84. **Brain-backed tools empty mid-chapter** (bug, M). Relationship weather ("once two people are tied together"), Guess duel ("No open question at your page yet", shown only after typing the guess), Open threads, Web all read the Brain, which counts only finished chapters. The live Brain is fully built (56/56 chapters, 36 people); include the current chapter up to the reader's position. (Root of 63.)
+85. **Study pack: five empty tabs on page 1** (polish, S). Formulas, Ideas, Cards, Practice, Quiz each say "nothing yet". Show one message until there's content.
+86. **Word bank doesn't say how** (polish, S). "Select an old word while reading and keep it" is the only hint; no visible way to keep a word.
+87. **Too many codes** (confusing, S). Guess duel uses a "friend's code", Margin voices a "circle code", Pass it on a "code", on top of the friends list. Use friends where possible.
+88. **Panel headings repeated** (polish, S). Most tool panels stack three titles ("Word bank / WORD BANK / Words you kept").
+89. **Children's book shows 23 tools** (polish, S). Alice's desk lists every fiction and general tool plus the four children's ones. Show only the children's set.
+90. **Book-of-ideas and self-help show people panels** (polish, S). Meditations offers "People you've met"; As a Man Thinketh, Gitanjali show "The Brain hasn't found anyone yet", "In the room · 0", "0 people". Hide people widgets for non-fiction categories.
+91. **Raw error to readers** (bug, S). Meditations' Before you begin: "Sarvam is having trouble right now: sarvam-105b returned malformed JSON twice." (Try again worked.) Show "Couldn't prepare this. Try again" and log the detail.
+92. **Author missing on most books** (polish, S). Debate the author says "the author of Meditations" (Marcus Aurelius). Fill authors for shelf books (note: changes work ids; see HANDBOOK).
+93. **Odd Before-you-begin cards** (polish, S). "PLACE: A letter arrives from a distant shore" (Meditations); "PERSON: a savage" (Elements of Arithmetic, from the 19th-century text).
+94. **Plays and verse lose line breaks** (polish, M). Macbeth's verse runs together as prose, speaker names inline ("DUNCAN. What bloody man…"). Keep line breaks and set speaker names apart.
+95. **"Before you begin" shows again on later pages** (polish, S). Macbeth page 2 still showed it.
+96. **Ask: hint stays after answering** (polish, S). "A why question · guess first, or press Enter" remains above the answer.
+97. **Emoji picks in Story corner** (polish, S). "waistcoat-pocket" shown as shirt + currency exchange.
+
+**Settings**
+98. **App language does nothing** (bug, M). Choosing हिन्दी saves (`ui_language`) but no screen changes, even after reload. A Hindi string file exists (`backend/data/i18n/hi-IN.json`) but the UI never uses it. Wire it up or hide the setting.
+99. **Large text breaks words** (bug, S). At 125% the Today headline wraps "A quiet nig / ht.".
+- Works: Large text, Easier letters, Show me around again. High contrast had no visible effect on Today.
+
+**Library, uploads, catalogue**
+100. **Upload makes duplicates** (bug, S). Uploading as-a-man-thinketh.txt created a second copy (`19f753a86475`) with no "already on your shelf" check. Also no progress message; it jumped straight into the reader.
+101. **Catalogue import keeps Gutenberg front matter** (bug, M). Stray Birds opens on "Produced by Chetan K. Jain and Eric Eldred" with a drop cap; the dedication "To T. HARA" became a person ("T. HARA just walked in"); the whole book is one 22-page chapter. Strip the producer/licence header and front matter on catalogue imports.
+102. **Recommends books already on the shelf** (bug, S). "The Autobiography of Benjamin Franklin" is suggested while Franklin is on the shelf (shelf copy has no Gutenberg id). Match by title/author too.
+103. **Shelf count off** (bug, S). After adding two books the header said "10 on the shelf", then 11.
+- Works: catalogue Add to shelf (Stray Birds) took ~3 s and turned into "Open"; personal rows "Because you read…", "You often ask about people".
+
+**You page**
+104. **Commute pack: no feedback on first click, wrong book** (bug, S). First press did nothing visible; second showed "Saving 1 of 16". It packed Stray Birds (last opened), not the book being read, and never says which.
+105. **Data typo** (polish, S). "One of the3 witches" in a Macbeth card.
+
+**Reels**
+106. **Locked reel first** (polish, S). The first reel was "You'll unlock this at chapter 3". Never lead with a locked reel.
+107. **"Theory poll" with no poll** (polish, S). The card has no options to vote on.
+108. **Long lines scroll inside the card** (polish, S). The Elements of Arithmetic line needs scrolling inside the 9:16 card. Trim lines to fit.
+109. **Only 8 reels** (missing, M). A short pool; repeats come quickly.
+
+**Still not tested (need you)**
+- Anything with the microphone: Saathi, Read it aloud yourself, Book journal, Margin voices, Call, Magic word, Voice navigation (Chrome would ask you for mic permission).
+- One question a day (asks for notification permission).
+- Posting a review, community post, reply, club, friend add (needs a public handle).
