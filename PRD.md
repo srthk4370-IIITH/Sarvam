@@ -491,6 +491,19 @@ Before porting the remaining features into the new UI, close the holes that brea
 | LC1 | Living covers | P1 | A book's cover grows with your reading: an ornament per person met, colour from the chapters' moods, a crack where you stopped | Endowed progress, ownership |
 | MM1 | Mirror moments | P2 | When the story is about to meet something the reader told us (onboarding, journal, talks), a quiet margin note ties the two. Gated by a Decisions API yes/no probability; adults only; off switch | Self-reference |
 | CR1 | Characters remember you | P1 | Characters keep a memory of each conversation and how the reader treated them; tone shifts accordingly; teach-back: "tell Jane what happened at the ball, she wasn't there" (recall disguised as role-play). Extends T3 | Relatedness, retrieval |
+| RA1 | Read aloud yourself | P1 | The reader reads aloud; Saaras realtime with word timestamps follows the voice, highlights the current word and turns the page hands-free; gives children's read-along (K3) exact timing | Fluency, agency |
+| VC1 | Your voice, cloned | P2 | With explicit consent, Sarvam instant voice cloning (10-15 s sample) lets a parent's voice narrate children's books, and replays the reader's own pondering answers at the payoff in their voice. Consent screen, delete any time, never for other people's voices | Relatedness, self-reference |
+| TR1 | Register dial + roman script | P1 | Mayura modes per book: classic formal, modern colloquial (e.g. Hinglish), code-mixed; output in native or roman script for readers who speak a language but read Latin script. Feeds 2.7/2.8 | Ability, identity |
+
+### 7.14 Social: the margins are social, spoilers are sealed (agreed 28 Dec; built after the first beta deploy)
+Sharing works on public-domain classics only; uploaded books stay private. Needs accounts (G11).
+
+| ID | Feature | What it does | Principle |
+| --- | --- | --- | --- |
+| SO1 | Spoiler-sealed chats | Book group chats and DMs: a message from someone further ahead arrives as a wax-sealed envelope that opens only when you reach the page it was sent from | Curiosity, relatedness, spoiler wall |
+| SO2 | Voice notes on lines | Hold a line and record; a friend hears it when they reach that line, translated into their language (Saaras translate + Bulbul, in the sender's cloned voice when they consented). Extends SH3 | Relatedness, curiosity |
+| SO3 | Read Jam | Live co-reading with friends: shared page and cast voices, talk over it (voice pipeline from V1) | Relatedness, transportation |
+| SO4 | Character posts | Characters post in your feed as of your position (spoiler-bound); replying opens a talk with them | Parasocial, spacing |
 
 ---
 
@@ -599,6 +612,7 @@ Claude (main session) builds all UI; backend and feature work goes to cheaper So
 | **R6. Mongo + Neo4j** | 28 Dec | `store` interface on MongoDB, Brain graph projected to Neo4j; JSON stays as local fallback | App runs on both stores; Neo4j feeds the 3D graph |
 | **R6a. Immersion pass** | 28-29 Dec | 7.13 in order: V1 voice agent (+V2), IM1-IM5, SC1-SC2 + AN1, FY1 For-you feed, LC1, CR1 (MM1 last) | Every tab and feature works by voice; listening turns its own pages; the score follows the scene |
 | **R7. Deploy + demo** | 29 Dec | Fly.io Mumbai + Vercel, warm 4 classics ch. 1-3, DEMO.md (fiction + one non-fiction), demo video | Live link works for a stranger |
+| **R7b. Social** | after the beta deploy | 7.14 SO1-SO4 with real accounts | Two real accounts exchange a sealed message and a voice note on a classic |
 | **R8. Submit** | 30 Dec | Fixes only, Sarvam feedback, submission | Submitted |
 
 ### Build sequence (26-27 Dec, done)
@@ -684,3 +698,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-28 | Saarthak | Frontend rewritten from scratch on Vite + React; reading room look (maroon-black + white light, EB Garamond + Manrope); motion-first pins, envelopes, page turns, desk drawer, dock | Patched Next.js UI still felt static and arbitrary; gold light disliked; right edge confusing; tools looked "just there" | New SPA with physical metaphors that move only on the reader's command; backend unchanged |
 | 2026-12-28 | Saarthak | Proposed reader-model adaptations RM1-RM5 in 6.4 (noted, not built) | Features still felt the same for every reader; the reader model was only steering a few things | Five tunings listed for team discussion before building |
 | 2026-12-28 | Saarthak | 7.13 Immersion pass: voice agent (own pipeline), immersion fixes, Sarvam-composed score, story-beat animation, For-you feed replacing Today, living covers, mirror moments, characters remember; roadmap step R6a | Features exist but reading is not yet immersive: prompts interrupt, talk leaves the page, listening has gaps, music is generic, nothing is personal like social apps | Close the holes first, then port the remaining features; Sarvam composes music (no music model), voice agent built on Saaras realtime + 105B tools + Bulbul streaming |
+| 2026-12-28 | Saarthak | RA1 read aloud yourself, VC1 your voice cloned, TR1 register dial; 7.14 social (spoiler-sealed chats, voice notes on lines, Read Jam, character posts), built after the beta deploy (R7b) | Reading and sharing were not yet personal or social the way people use apps today; several Sarvam products (word timestamps, cloning, Mayura modes) fit unmet needs | Added as P1/P2 rows; social deferred so the beta deploy stays stable |
