@@ -472,6 +472,26 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | G10 | End of a book | P1 | L | No special screen; "why I started" plays, envelopes crack, letters answered | Peak-end (light) |
 | G11 | Accounts | P0 | — | Try first; Google sign-in (Firebase) to upload or save | Low friction |
 
+### 7.13 Immersion pass (agreed 28 Dec)
+Before porting the remaining features into the new UI, close the holes that break immersion and add the layers that make the app feel alive. Order: voice agent, immersion fixes, score + story animation, For-you feed.
+
+| ID | Feature | Tier | What it does | Principle |
+| --- | --- | --- | --- | --- |
+| V1 | Voice agent | P0 | Own pipeline on our backend: browser mic → Saaras v4 realtime (WebSocket) → sarvam-105b with tool calling → app actions → Bulbul v4-flash streaming reply. Tools cover every tab and feature: turn/go to page, rewind to a moment, read aloud, pause, pace, ask, pin, seal a guess, talk to a character, open the Brain (any section), translate, recap, open the library or a book, Today. Multi-step requests are planned and run in order ("take me to where Darcy insults her, read it in Hindi, then let me ask him why"). Push-to-talk plus the magic word (D1). Speaking over the reply stops it. Character names are passed as key terms | Agency, ability |
+| V2 | Call a character | P1 | A live voice conversation with a character (same pipeline, sarvam-105b-conversations for the reply, the character's Bulbul voice), bound to the reader's position | Parasocial, transportation |
+| IM1 | Moments at breaks, in the margin | P0 | Moment captions fire only at breath marks or page ends and sit in the margin by their passage, never across the text | Calm technology |
+| IM2 | Talk inside the page | P1 | The character steps into the margin; the page, light and sound stay; full stage only when asked | Transportation |
+| IM3 | Synced listening | P0 | Next page's audio prefetched, sentence highlight follows the voice, the page turns itself | Transportation, paging |
+| IM4 | Answers as marginalia | P1 | Ask answers appear as a margin note in the narrator's hand and voice, not a chat sheet | Transportation |
+| IM5 | Varied moment wording | P1 | Moment lines are written from the scene and the reader's own actions, not templates | Novelty, self-reference |
+| SC1 | Composed score | P1 | sarvam-105b writes a score per scene (key, tempo, intensity per passage, a short leitmotif per main character); the browser plays it on sampled instruments with CC0 ambience; a character's motif plays softly when they enter or speak; silence on the tense line, a swell at the pondering passage. Sarvam has no music model, so it composes and the browser performs | Music and emotion |
+| SC2 | Genre narrators | P1 | Bulbul storytelling personas chosen by genre and mood (e.g. aditi_en_stories, rustom_en_suspense, shubh_en_audiobook), temperature for expressiveness | Transportation |
+| AN1 | Story-beat animation | P1 | The page engine tags beats per passage (a letter, a storm, music, a door, a carriage, a death); reaching that passage plays a small motion in the margin or horizon; the horizon follows story time (dawn, evening, night); a live tension line in the margin | Transportation, dual coding |
+| FY1 | For-you feed (absorbs Today) | P1 | Today becomes a personalised feed that keeps every Today element (next sitting, last thought, sealed guesses, recall, nudge) plus cards: a character "posts" as of your position, your highlighted line resurfaces, a one-line recall question, an envelope countdown, "Previously" as swipeable stories. Ranked by a taste vector (Sarvam embeddings of lingered passages, highlights, questions) and spacing due dates | Spacing, retrieval, self-reference |
+| LC1 | Living covers | P1 | A book's cover grows with your reading: an ornament per person met, colour from the chapters' moods, a crack where you stopped | Endowed progress, ownership |
+| MM1 | Mirror moments | P2 | When the story is about to meet something the reader told us (onboarding, journal, talks), a quiet margin note ties the two. Gated by a Decisions API yes/no probability; adults only; off switch | Self-reference |
+| CR1 | Characters remember you | P1 | Characters keep a memory of each conversation and how the reader treated them; tone shifts accordingly; teach-back: "tell Jane what happened at the ball, she wasn't there" (recall disguised as role-play). Extends T3 | Relatedness, retrieval |
+
 ---
 
 ## 8. Sarvam usage map
@@ -577,6 +597,7 @@ Claude (main session) builds all UI; backend and feature work goes to cheaper So
 | **R4. Brain tab + library brain** | 28 Dec | 3D relationship graph, places map, read timeline, threads; cross-book threads on Library | Brain tab opens from the reader; nothing past the reader's position appears |
 | **R5. Genre gaps** | 28 Dec | Research missing dynamic features per genre; add only pieces that fit (Saarthak picks) | Each genre has one "this is alive" moment |
 | **R6. Mongo + Neo4j** | 28 Dec | `store` interface on MongoDB, Brain graph projected to Neo4j; JSON stays as local fallback | App runs on both stores; Neo4j feeds the 3D graph |
+| **R6a. Immersion pass** | 28-29 Dec | 7.13 in order: V1 voice agent (+V2), IM1-IM5, SC1-SC2 + AN1, FY1 For-you feed, LC1, CR1 (MM1 last) | Every tab and feature works by voice; listening turns its own pages; the score follows the scene |
 | **R7. Deploy + demo** | 29 Dec | Fly.io Mumbai + Vercel, warm 4 classics ch. 1-3, DEMO.md (fiction + one non-fiction), demo video | Live link works for a stranger |
 | **R8. Submit** | 30 Dec | Fixes only, Sarvam feedback, submission | Submitted |
 
@@ -662,3 +683,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | R5 genre pieces: RD3 First impressions, A6 Shaky map, I5 The other voice, EP1-2 epics; Mongo Atlas + Neo4j Aura free tiers | Research (research/living-page.md) found these missing pieces fit existing parts; mystery, biography, self-help need nothing new | Built on Brain, presence card, Brain tab, voice cast, pondering stops; databases hosted so Fly deploy works |
 | 2026-12-28 | Saarthak | Frontend rewritten from scratch on Vite + React; reading room look (maroon-black + white light, EB Garamond + Manrope); motion-first pins, envelopes, page turns, desk drawer, dock | Patched Next.js UI still felt static and arbitrary; gold light disliked; right edge confusing; tools looked "just there" | New SPA with physical metaphors that move only on the reader's command; backend unchanged |
 | 2026-12-28 | Saarthak | Proposed reader-model adaptations RM1-RM5 in 6.4 (noted, not built) | Features still felt the same for every reader; the reader model was only steering a few things | Five tunings listed for team discussion before building |
+| 2026-12-28 | Saarthak | 7.13 Immersion pass: voice agent (own pipeline), immersion fixes, Sarvam-composed score, story-beat animation, For-you feed replacing Today, living covers, mirror moments, characters remember; roadmap step R6a | Features exist but reading is not yet immersive: prompts interrupt, talk leaves the page, listening has gaps, music is generic, nothing is personal like social apps | Close the holes first, then port the remaining features; Sarvam composes music (no music model), voice agent built on Saaras realtime + 105B tools + Bulbul streaming |
