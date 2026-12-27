@@ -24,8 +24,13 @@ import { MorningLine } from "@/components/blocks/study";
 import { TodayCard, Recall } from "@/components/TodayCard";
 import { CountUp, Dust, GlowDefs, Knot } from "@/components/sutra";
 import { Button, ErrorNote, Glass, TickProgress, cx, ease } from "@/components/ui";
+import { AmbientRoom } from "@/components/living/AmbientRoom";
+import { initial } from "@/components/living/PresenceCard";
+import { NEUTRAL_SCENE, type Scene } from "@/lib/api-living";
 
 type Minutes = 5 | 15 | 30;
+type LastRoom = { scene: Scene; present: string[]; chapter: string; at: number };
+type LastThought = { question: string; text: string };
 type Bead = "warm" | "pull" | "read" | "end";
 type Composed = {
   awayDays: number;
@@ -66,6 +71,8 @@ export default function Today() {
   const [loose, setLoose] = useState<{ threads: number; books: number } | null>(null);
   const [dateLabel, setDateLabel] = useState("");
   const [composeErr, setComposeErr] = useState("");
+  const [room, setRoom] = useState<LastRoom | null>(null);
+  const [thought, setThought] = useState<LastThought | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -106,6 +113,11 @@ export default function Today() {
       setSpot(local.spot(bookId));
       setMode("choose");
       setComposed(null);
+      // instant: the last copy of the contents, refreshed below
+      const cached = local.get<BookContents | null>(`book:${bookId}`, null);
+      if (cached) setBook((b) => b ?? cached);
+      setRoom(local.get<LastRoom | null>(`lastRoom:${bookId}`, null));
+      setThought(local.get<LastThought | null>(`lastThought:${bookId}`, null));
     });
     api
       .book(bookId)
@@ -229,7 +241,8 @@ export default function Today() {
   const chapterLeft = book && spot ? Math.max(0, (book.toc[spot.chapter]?.pages ?? 1) - spot.page - 1) : 0;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-3xl flex-col px-4 pt-10 pb-10 sm:px-8">
+    <div className="relative isolate mx-auto flex w-full max-w-3xl flex-col px-4 pt-10 pb-10 sm:px-8">
+      <AmbientRoom scene={room?.scene ?? NEUTRAL_SCENE} quiet paper="night" />
       <Dust count={60} />
 
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -254,6 +267,18 @@ export default function Today() {
             <Plus size={15} /> Add a book
           </Link>
         </Glass>
+      )}
+
+      {!book && started.length > 0 && (
+        <div className="space-y-4 pt-2" aria-label="Finding your place">
+          <div className="shimmer h-12 w-2/3 rounded-xl" />
+          <div className="shimmer h-4 w-1/3 rounded" />
+          <div className="mt-8 grid grid-cols-3 gap-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="shimmer h-24 rounded-2xl" />
+            ))}
+          </div>
+        </div>
       )}
 
       {book && spot && (
@@ -322,6 +347,43 @@ export default function Today() {
               </button>
             )}
           </div>
+
+          {/* where you left them: the scene, the people mid-moment, your last thought */}
+          {(room?.present.length || thought) && mode === "choose" && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, delay: 0.3, ease }}
+              className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4"
+            >
+              {room && room.present.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <div className="flex -space-x-2">
+                    {room.present.map((n, i) => (
+                      <Link
+                        key={n}
+                        href={`/read/${bookId}?talk=${encodeURIComponent(n)}`}
+                        title={`Talk to ${n}`}
+                        className="relative grid h-9 w-9 place-items-center rounded-full font-serif text-sm text-glow-2 ring-1 ring-white/10 transition hover:z-10 hover:scale-110 hover:ring-glow/60"
+                        style={{ background: "radial-gradient(circle at 35% 30%, rgba(255,179,158,0.3), rgba(16,16,22,0.95) 70%)", zIndex: 4 - i }}
+                      >
+                        {initial(n)}
+                      </Link>
+                    ))}
+                  </div>
+                  <p className="text-sm text-text-2">
+                    You left them{room.scene.place ? <> in <span className="font-serif text-text italic">{room.scene.place}</span></> : null}
+                    {room.scene.light.label ? <span className="text-text-3"> · {room.scene.light.label}</span> : null}
+                  </p>
+                </div>
+              )}
+              {thought && (
+                <p className="max-w-md text-sm text-text-3">
+                  You wrote: <span className="font-serif text-text-2 italic">“{thought.text.length > 90 ? thought.text.slice(0, 90) + "…" : thought.text}”</span>
+                </p>
+              )}
+            </motion.div>
+          )}
 
           {/* one decision, three choices */}
           <AnimatePresence mode="wait">

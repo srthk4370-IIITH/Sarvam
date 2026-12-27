@@ -159,6 +159,7 @@ export function Reader() {
       .book(id)
       .then((b) => {
         setBook(b);
+        local.set(`book:${id}`, b);
         const spot = local.spot(id);
         const savedLang = local.get<string>(`lang:${id}`, b.language);
         setListenLang(savedLang);
@@ -293,7 +294,12 @@ export function Reader() {
     });
     livingApi
       .annotations(id, page, position)
-      .then((a) => !off && setAnn(a))
+      .then((a) => {
+        if (off) return;
+        setAnn(a);
+        // Today lights its room from where the reader left off
+        local.set(`lastRoom:${id}`, { scene: a.scene, present: a.present.map((p) => p.name).slice(0, 4), chapter: page.chapter_title, at: Date.now() });
+      })
       .catch(() => !off && setAnn({ scene: NEUTRAL_SCENE, entities: [], present: [], ponder: null, wisp: null }));
     return () => {
       off = true;
@@ -363,6 +369,7 @@ export function Reader() {
     if (!page || !ponder) return;
     local.set(`pondered:${id}:${page.chapter}`, true);
     track(id, kind === "skip" ? "ponder_skip" : "ponder_answer", position, { question: ponder.question, text, sealed: kind === "seal" });
+    if (kind !== "skip") local.set(`lastThought:${id}`, { question: ponder.question, text });
     if (kind === "seal") void seal(ponder.question, text, 60).catch(() => {});
     if (kind === "skip") setPonderOpen(false);
     else setTimeout(() => setPonderOpen(false), 2600);
@@ -1219,6 +1226,7 @@ export function Reader() {
         handle={brain}
         voice={voice}
         initialWho={talkWho}
+        speaking={speaking}
       />
       <EnvelopeSheet
         open={panel === "envelopes"}
@@ -1264,7 +1272,7 @@ export function Reader() {
         speaking={speaking}
       />
       <EnvelopeReveal envelope={reveal} onClose={() => setReveal(null)} />
-      <div className="fixed top-14 left-5 z-30 hidden w-[min(340px,calc(100vw-24px))] xl:block">
+      <div className="fixed top-14 right-16 z-30 hidden w-[min(320px,calc(100vw-24px))] xl:block">
         <CliffResume bookId={id} currentPosition={position} onJump={(c, pg) => goTo(c, pg)} />
       </div>
       <Sheet open={narrate} onClose={() => setNarrate(false)} title="Listen along" kicker="Sentence by sentence">

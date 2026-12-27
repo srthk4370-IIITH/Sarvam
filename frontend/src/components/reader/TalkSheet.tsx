@@ -22,6 +22,7 @@ export function TalkSheet({
   handle,
   voice,
   initialWho,
+  speaking = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -33,6 +34,8 @@ export function TalkSheet({
   voice: VoiceQueue;
   /** Opened from a living name or the presence rail: go straight to that character. */
   initialWho?: { name: string; n: number } | null;
+  /** A voice is playing (the character's reply): their portrait breathes with it. */
+  speaking?: boolean;
 }) {
   const [who, setWho] = useState<string | null>(null);
   const [chats, setChats] = useState<Record<string, Line[]>>({});
@@ -163,6 +166,7 @@ export function TalkSheet({
           <button onClick={() => setWho(null)} className="inline-flex items-center gap-1 text-xs text-text-3 hover:text-text">
             <ArrowLeft size={12} /> Everyone
           </button>
+          <Portrait name={who} speaking={speaking || busy} />
           {!lines.length && (
             <div className="space-y-4">
               <p className="font-serif text-text-2 italic">
@@ -196,7 +200,9 @@ export function TalkSheet({
                 <ErrorNote>{l.content}</ErrorNote>
               ) : (
                 <div className="max-w-[90%]">
-                  <p className="font-serif text-[17px] leading-relaxed text-text">{l.content}</p>
+                  <p className="font-serif text-[17px] leading-relaxed text-text">
+                    {i === lines.length - 1 ? <Typed text={l.content} /> : l.content}
+                  </p>
                   <div className="mt-1.5 flex items-center gap-3">
                     {l.refused && <span className="label text-glow/70">keeping a secret</span>}
                     {!!l.audios?.length && (
@@ -218,6 +224,47 @@ export function TalkSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** The character in the room: a lit portrait whose aura breathes while they speak or think. */
+function Portrait({ name, speaking }: { name: string; speaking: boolean }) {
+  return (
+    <div className="relative flex flex-col items-center py-4">
+      <div className="relative grid h-24 w-24 place-items-center">
+        <motion.span
+          className="absolute inset-0 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(255,90,54,0.35), transparent 70%)" }}
+          animate={speaking ? { scale: [1, 1.35, 1], opacity: [0.6, 1, 0.6] } : { scale: 1, opacity: 0.45 }}
+          transition={speaking ? { duration: 1.6, repeat: Infinity, ease: "easeInOut" } : { duration: 0.8 }}
+        />
+        <span
+          className="relative grid h-20 w-20 place-items-center rounded-full font-serif text-4xl text-glow-2"
+          style={{
+            background: "radial-gradient(circle at 35% 30%, rgba(255,179,158,0.4), rgba(18,18,24,0.95) 72%)",
+            boxShadow: "0 0 0 1px rgba(255,255,255,0.08), 0 20px 60px -20px rgba(255,90,54,0.6)",
+          }}
+        >
+          {initial(name)}
+        </span>
+      </div>
+      <div className="mt-3 font-serif text-xl text-text">{name}</div>
+      <div className="label mt-1">{speaking ? "speaking" : "listening"}</div>
+    </div>
+  );
+}
+
+/** The newest reply arrives word by word, like someone speaking. */
+function Typed({ text }: { text: string }) {
+  const words = text.split(/(\s+)/);
+  return (
+    <>
+      {words.map((w, i) => (
+        <motion.span key={i} initial={{ opacity: 0, filter: "blur(4px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ delay: i * 0.025, duration: 0.35 }}>
+          {w}
+        </motion.span>
+      ))}
+    </>
   );
 }
 
