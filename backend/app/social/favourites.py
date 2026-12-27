@@ -6,7 +6,7 @@ import time
 
 from fastapi import HTTPException
 
-from app import reading, state, you
+from app import reading, state, you, user_state
 from app.social import books, chats, moderation, spoilers, store_social as db
 
 KINDS = ("line", "page", "post", "comment", "message")
@@ -78,7 +78,8 @@ def notes(uid: str) -> list[dict]:
         if not work:
             continue
         upto = max(int(rec.get("max_position") or 0), int(rec.get("position") or 0))
-        s = state.load(book_id)  # pins and envelopes are kept per book (app.state)
+        with user_state.as_user(uid):  # each reader has their own pins, guesses and journal
+            s, journal_all = state.load(book_id), reading.load(book_id).get("journal", [])
         pins = []
         for p in s.get("pins", []):
             if p["position"] <= upto:
@@ -91,7 +92,7 @@ def notes(uid: str) -> list[dict]:
                     e = {k: v for k, v in e.items() if k not in ("outcome", "closeness", "correct", "opened_at")}
                     e["status"] = "sealed"
                 guesses.append(e)
-        journal = [j for j in reading.load(book_id).get("journal", []) if j["position"] <= upto]
+        journal = [j for j in journal_all if j["position"] <= upto]
         voice_notes = [] if work["work_id"] in done else mine.pop(work["work_id"], [])
         done.add(work["work_id"])
         if pins or guesses or journal or voice_notes:

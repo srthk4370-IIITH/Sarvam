@@ -35,6 +35,7 @@ CLASSICS: dict[int, dict] = {
     4507: {"blurb": "A short, quiet book on how thought shapes a life."},
     20203: {"blurb": "Benjamin Franklin tells his own life, from runaway apprentice to statesman."},
     7164: {"blurb": "Tagore's song offerings, the poems that won the Nobel Prize."},
+    11: {"blurb": "A girl falls down a rabbit hole into a world where nothing behaves as it should."},
 }
 
 UA = {"User-Agent": "reading-companion-warmup/0.1 (hackathon project)"}

@@ -475,7 +475,7 @@ export const readingApi = {
     ),
   journal: (bookId: string, position?: number) =>
     request<{ entries: JournalEntry[]; summary: JournalSummary | null }>(`/books/${bookId}/journal?${q({ position })}`),
-  journalAudioUrl: (bookId: string, entryId: string) => `${API}/books/${bookId}/journal/${entryId}/audio`,
+  journalAudioUrl: (bookId: string, entryId: string) => `${API}/books/${bookId}/journal/${entryId}/audio?user=${guestId()}`,
   journalSummary: (bookId: string, language?: string) =>
     request<JournalSummary>(`/books/${bookId}/journal/summary`, post({ language: language ?? null })),
   command: (bookId: string, text: string, position: number, chapter?: number, page?: number) =>
@@ -488,7 +488,7 @@ export const readingApi = {
   setWhy: (bookId: string, input: { audio?: Blob; text?: string }) =>
     request<WhyLine>(`/books/${bookId}/why`, form({ text: input.text ?? "" }, input.audio ? ["audio", input.audio, audioName(input.audio)] : undefined)),
   why: (bookId: string) => request<WhyLine>(`/books/${bookId}/why`),
-  whyAudioUrl: (bookId: string) => `${API}/books/${bookId}/why/audio`,
+  whyAudioUrl: (bookId: string) => `${API}/books/${bookId}/why/audio?user=${guestId()}`,
   rewind: (bookId: string, query: string, position: number) => request<Rewind>(`/books/${bookId}/rewind`, post({ query, position })),
   unlockSpoiler: (bookId: string, question: string, position: number, confirm: boolean, language: string) =>
     request<SpoilerUnlock>(`/books/${bookId}/spoiler-unlock`, post({ question, position, confirm, language })),

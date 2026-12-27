@@ -33,7 +33,7 @@ export function guestId(): string {
   }
 }
 
-async function headers(extra?: HeadersInit): Promise<Headers> {
+export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   const h = new Headers(extra);
   h.set("X-User", guestId());
   if (tokenProvider) {
@@ -48,7 +48,7 @@ async function headers(extra?: HeadersInit): Promise<Headers> {
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { ...init, headers: await headers(init.headers) });
+    res = await fetch(`${API}${path}`, { ...init, headers: await identityHeaders(init.headers) });
   } catch {
     throw new ApiError("Can't reach the server. Is the backend running?", 0);
   }
@@ -71,7 +71,7 @@ export const abs = (path: string) => (path.startsWith("http") ? path : `${API}${
 
 /** Fetch a protected file (needs X-User) as an object URL. */
 export async function fileUrl(path: string): Promise<string> {
-  const res = await fetch(abs(path), { headers: await headers() });
+  const res = await fetch(abs(path), { headers: await identityHeaders() });
   if (!res.ok) throw new ApiError(res.status === 403 ? "This opens when you reach its page." : "Couldn't load audio.", res.status);
   return URL.createObjectURL(await res.blob());
 }

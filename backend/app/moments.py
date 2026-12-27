@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 
 from app import brain as brain_mod
-from app import reader_model, search, state, store
+from app import reader_model, search, state, store, user_state
 from app.sarvam import client as sarvam
 
 MOODS = {
@@ -131,6 +131,12 @@ def list_pins(book_id: str, position: int) -> list[dict]:
 
 def resolve_pins(book_id: str, chapter_index: int, chapter_end: int, chapter_text: str) -> None:
     """Called by the Brain after each chapter: does this chapter answer any open pin? (Prism)"""
+    for uid in store.sidecar_users(book_id, "state"):  # everyone's pins: this often runs in the background
+        with user_state.as_user(uid):
+            _resolve_pins(book_id, chapter_end, chapter_text)
+
+
+def _resolve_pins(book_id: str, chapter_end: int, chapter_text: str) -> None:
     pins = state.load(book_id)["pins"]
     open_pins = [p for p in pins if p.get("answer_position") is None]
     if not open_pins:

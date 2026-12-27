@@ -19,6 +19,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app import user_state
+
 load_dotenv()  # before MONGODB_URI is read below
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "books"
@@ -98,6 +100,14 @@ class JsonBackend:
 
     def sidecar_ids(self, kind: str) -> list[str]:
         return sorted(p.name.split(".")[0] for p in DATA_DIR.glob(f"*.{kind}.json"))
+
+    def user_sidecars(self) -> list[tuple[str, str]]:
+        """(book id, "<kind>~<user id>") for every reader's part of a sidecar."""
+        return sorted((p.name.split(".")[0], p.name[len(p.name.split(".")[0]) + 1:-5])
+                      for p in DATA_DIR.glob(f"*.*{user_state.SEP}*.json"))
+
+    def delete_sidecar(self, book_id: str, kind: str) -> None:
+        (DATA_DIR / f"{book_id}.{kind}.json").unlink(missing_ok=True)
 
     # users
     def _user(self, uid: str) -> Path:
@@ -203,25 +213,44 @@ def iter_books():
 
 
 def read_sidecar(book_id: str, kind: str):
-    """The sidecar document, or None if there isn't one."""
-    return backend.read_sidecar(book_id, kind)
+    """The sidecar document as the current reader sees it (app.user_state), or None if there isn't one."""
+    return user_state.read(backend, book_id, kind)
 
 
 def write_sidecar(book_id: str, kind: str, data, indent: int | None = None) -> None:
     """Replace the sidecar. Callers hold their own lock around read-modify-write."""
-    backend.write_sidecar(book_id, kind, data, indent)
+    user_state.write(backend, book_id, kind, data, indent)
     if kind in ("state", "fiction", "genre"):
         _touch(book_id)
 
 
 def delete_sidecars(kind: str) -> None:
-    """Delete this kind of sidecar for every book."""
+    """Delete this kind of sidecar for every book and every reader."""
     backend.delete_sidecars(kind)
+    for book_id, n in backend.user_sidecars():
+        if n.partition(user_state.SEP)[0] == kind:
+            backend.delete_sidecar(book_id, n)
 
 
 def sidecar_ids(kind: str) -> list[str]:
-    """Book ids that have this kind of sidecar."""
-    return backend.sidecar_ids(kind)
+    """Book ids that have this kind of sidecar, shared or the current reader's."""
+    mine = user_state.name(kind)
+    return sorted({*backend.sidecar_ids(kind), *(b for b, n in backend.user_sidecars() if n == mine)})
+
+
+def sidecar_users(book_id: str, kind: str) -> list[str]:
+    """Readers who have their own part of this book's sidecar."""
+    prefix = kind + user_state.SEP
+    return [n[len(prefix):] for b, n in backend.user_sidecars() if b == book_id and n.startswith(prefix)]
+
+
+def delete_user_sidecars(uid: str, kind: str | None = None) -> None:
+    """Delete one reader's data for every book (or just one kind of it)."""
+    for book_id, n in backend.user_sidecars():
+        k, _, owner = n.partition(user_state.SEP)
+        if owner == uid and kind in (None, k):
+            backend.delete_sidecar(book_id, n)
+            _touch(book_id)
 
 
 def read_user(uid: str) -> dict | None:

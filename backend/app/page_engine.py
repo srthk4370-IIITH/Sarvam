@@ -16,7 +16,7 @@ import re
 import time
 from collections import Counter
 
-from app import brain as brain_mod
+from app import brain as brain_mod, user_state
 from app import fiction_core as fc
 from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
@@ -641,7 +641,7 @@ def _wisp(book: dict, ch_index: int, page: int, position: int, passages: list[di
 # ---------- The endpoint ----------
 
 MEMO_SECONDS, MEMO_SIZE = 300, 256
-_memo: dict[tuple, tuple] = {}  # (book, chapter, page, position) -> (revision, expires, response)
+_memo: dict[tuple, tuple] = {}  # (book, chapter, page, position, user) -> (revision, expires, response)
 _page_ends: dict[tuple, int] = {}
 
 def annotations(book_id: str, chapter: int, page: int = 0, position: int | None = None) -> dict:
@@ -653,7 +653,7 @@ def annotations(book_id: str, chapter: int, page: int = 0, position: int | None 
             raise KeyError(book_id)
         end = _page_ends[(book_id, chapter, page)] = fc.page_end(book, chapter, page)
     position = end if position is None else position
-    key = (book_id, chapter, page, position)
+    key = (book_id, chapter, page, position, user_state.current())
     with fc.lock_for(f"annotations:{book_id}:{chapter}:{page}"):
         revision = store.revision(book_id)
         hit = _memo.get(key)

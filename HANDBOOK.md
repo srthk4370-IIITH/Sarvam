@@ -171,3 +171,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** checked in Chrome: stream 1.5 s, sentence glow, pause/resume, voice swap list + samples, lazy tool opens, light reader readable.
 - **Known:** Brain has "Elizabeth" and "Elizabeth Bennet" as two people (two voices). A3 short translated bits ("he replied,") may read oddly in Hindi. Person card can run off the bottom on low names (page scroll fixes it). Command line Enter sent "tone dial" to Ask instead of opening the tool.
 - **Next:** Sid's look on sid/ui (updated with main) for comparison.
+
+## 2026-12-27 18:17 IST | Saarthak | Privacy fix: reader data is per user
+- **Did:** notes, pins, guesses, talk memory, journal, reader model and other reader-made keys were stored per book, so every user saw them. New `app/user_state.py` splits each sidecar into a shared part and a per-user part (`<kind>~<user id>`); `app/store.py` applies it. The frontend now sends X-User on every API call (`lib/api.ts`). New `scripts/wipe_reader_data.py` (not run).
+- **Why:** privacy (several guests / Firebase users on one server).
+- **Result:** works: two guest ids on a test server could not see each other's pins, envelopes, talk memory, ask history, journal, why, notes or feed pins. `pytest tests/test_databases.py` passes, tsc passes. Old per-book reader data is now hidden (kept on disk/Mongo until the wipe script backs it up).
+- **Next:** restart :8000 to apply; run the wipe script. Signed-in (Firebase) users: journal/why audio links only carry the guest id.

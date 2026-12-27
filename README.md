@@ -58,6 +58,14 @@ By default everything is stored as JSON files in `backend/data/`. Setting env va
    ```
 4. Restart the backend. On Fly: `fly secrets set MONGODB_URI=... NEO4J_URI=... NEO4J_USER=... NEO4J_PASSWORD=...`, then run the script there once (`fly ssh console`) if the data to copy is on the volume.
 
+Wipe all reader data (profiles, notes, social; books and their caches stay). It backs up first; stop the server:
+
+```bash
+cd backend
+uv run python scripts/wipe_reader_data.py --dry-run
+uv run python scripts/wipe_reader_data.py
+```
+
 Tests (no servers needed): `uv run pytest`.
 
 ## Deploy (PRD 9.5a)

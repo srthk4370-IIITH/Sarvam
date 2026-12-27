@@ -1,7 +1,6 @@
-"""Reader state per book (envelopes, pins, echoes, character memory).
+"""Reader state per book and per reader (envelopes, pins, echoes, character memory).
 
-Stored next to the book in backend/data/books/<id>.state.json so it never races with Brain
-building. Single reader for now; per-user state arrives with Firebase Auth + MongoDB.
+The "state" sidecar. app.user_state keeps each reader's part apart; only the character posts are shared.
 """
 
 from __future__ import annotations
@@ -15,10 +14,10 @@ _lock = threading.Lock()
 
 
 def load(book_id: str) -> dict:
-    data = store.read_sidecar(book_id, "state")
-    if data is not None:
-        return data
-    return {"envelopes": [], "pins": [], "echoes": {}, "chats": {}}
+    data = store.read_sidecar(book_id, "state") or {}
+    for key, empty in (("envelopes", []), ("pins", []), ("echoes", {}), ("chats", {})):
+        data.setdefault(key, empty)
+    return data
 
 
 def update(book_id: str, fn) -> dict:

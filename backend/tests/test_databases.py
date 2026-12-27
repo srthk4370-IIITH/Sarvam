@@ -5,7 +5,7 @@ import json
 import mongomock
 import pytest
 
-from app import graph, store
+from app import graph, store, user_state
 from app.store_mongo import MongoBackend
 
 
@@ -186,3 +186,16 @@ def test_relations_match_the_store_path(neo, backend):
     neo.records = stored
     assert graph.relations_upto("abc123", 1, expect=2) == expected and expected["links"]
     assert graph.relations_upto("abc123", 1, expect=3) is None  # projection behind
+
+
+def test_reader_state_is_per_user(backend):
+    with user_state.as_user("guest-a"):
+        store.write_sidecar("abc123", "state", {"pins": ["mine"], "posts": {"p": 1}})
+    with user_state.as_user("guest-b"):
+        assert store.read_sidecar("abc123", "state") == {"posts": {"p": 1}}
+        store.write_sidecar("abc123", "state", {"pins": ["theirs"], "posts": {"p": 1}})
+    with user_state.as_user("guest-a"):
+        assert store.read_sidecar("abc123", "state")["pins"] == ["mine"]
+    assert sorted(store.sidecar_users("abc123", "state")) == ["guest-a", "guest-b"]
+    store.delete_user_sidecars("guest-a")
+    assert store.sidecar_users("abc123", "state") == ["guest-b"]

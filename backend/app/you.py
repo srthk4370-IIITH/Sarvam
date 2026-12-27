@@ -119,7 +119,8 @@ def identify(request: Request) -> dict:
             raise HTTPException(401, "Your sign-in has expired. Please sign in again.")
         uid = re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
         return {"user_id": f"fb_{uid}", "auth": "firebase", "name": claims.get("name"), "email": claims.get("email")}
-    header = (request.headers.get("x-user") or "").strip()
+    # ?user= is for URLs the browser loads itself (<audio>, <img>), which cannot send headers
+    header = (request.headers.get("x-user") or request.query_params.get("user") or "").strip()
     if header and _SAFE_ID.match(header) and not header.startswith("fb_"):
         if not firebase_enabled() or header.startswith("guest-"):
             return {"user_id": header, "auth": "header"}
@@ -186,6 +187,20 @@ def update_user(uid: str, fn: Callable[[dict], Any]) -> Any:
         return result
 
 
+def _erase_book_data(uid: str) -> None:
+    """Their notes on every book, and the recordings that go with them."""
+    from app import reading, user_state
+
+    with user_state.as_user(uid):
+        for book_id in store.sidecar_ids("reading"):
+            data = reading.load(book_id)
+            files = [f"journal-{e['id']}.{e.get('audio_ext', 'webm')}" for e in data.get("journal", []) if e.get("has_audio")]
+            files.append((data.get("why") or {}).get("audio"))
+            for f in filter(None, files):
+                (reading.MEDIA_DIR / book_id / f).unlink(missing_ok=True)
+    store.delete_user_sidecars(uid)
+
+
 def delete_user(uid: str) -> bool:
     """One-tap erase (PRD 4.3: obstruction-free)."""
     with _lock(f"user:{uid}"):
@@ -198,6 +213,7 @@ def delete_user(uid: str) -> bool:
         from app.social.erase import erase
 
         erase(uid)
+        _erase_book_data(uid)
         return store.delete_user(uid)
 
 
@@ -389,7 +405,7 @@ def patch_profile(uid: str, patch: dict) -> dict:
     if patch.get("age_band") in MINOR_BANDS:
         from app import reader_model
 
-        reader_model.forget_all()
+        reader_model.forget_all(uid)
     return get_profile(uid)
 
 

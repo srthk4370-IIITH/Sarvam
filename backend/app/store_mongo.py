@@ -133,6 +133,13 @@ class MongoBackend:
             return sorted(self.db.vectors.distinct("book_id"))
         return sorted(d["book_id"] for d in self.db.sidecars.find({"kind": kind}, {"book_id": 1}))
 
+    def user_sidecars(self) -> list[tuple[str, str]]:
+        return sorted((d["book_id"], d["kind"]) for d in self.db.sidecars.find({"kind": {"$regex": "~"}}, {"book_id": 1, "kind": 1}))
+
+    def delete_sidecar(self, book_id: str, kind: str) -> None:
+        self.db.sidecars.delete_one({"_id": f"{book_id}:{kind}"})
+        self._mem.pop(("sidecars", f"{book_id}:{kind}"), None)
+
     # ---------- users, shared documents, library index ----------
 
     def read_user(self, uid: str) -> dict | None:

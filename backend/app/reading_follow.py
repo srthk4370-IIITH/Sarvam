@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import time
 
-from app import brain as brain_mod
+from app import brain as brain_mod, user_state
 from app import reading as rd
 from app import search, store
 from app.sarvam import client as sarvam
@@ -83,8 +83,9 @@ def set_why(book_id: str, text: str | None = None, audio: bytes | None = None, f
     if audio:
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "webm"
         ext = ext if ext.isalnum() else "webm"
-        (rd.media_dir(book_id) / f"why.{ext}").write_bytes(audio)
-        entry["audio"] = f"why.{ext}"
+        name = f"why-{user_state.current()}.{ext}"
+        (rd.media_dir(book_id) / name).write_bytes(audio)
+        entry["audio"] = name
         if not entry["text"]:
             try:
                 stt = sarvam.transcribe(audio, filename, language)
