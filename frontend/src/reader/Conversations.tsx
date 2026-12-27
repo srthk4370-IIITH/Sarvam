@@ -6,7 +6,7 @@ import type { Ponder } from "@/lib/api-living";
 import type { VoiceQueue } from "@/lib/sound";
 import { ErrorLine, Ink, Panel, bouncy, cx, softSpring, spring } from "@/ui/kit";
 import { Mic } from "./Mic";
-import { Cameo, shortName } from "./People";
+import { Cameo, initial, shortName } from "./People";
 import { PinHead } from "./Pins";
 
 /** The newest words arrive one by one, out of a soft blur. */
@@ -160,6 +160,49 @@ export function AskPanel({
 // ---------- Talk to a character: a stage, not a sheet ----------
 
 type Line = ChatTurn & { audios?: string[]; refused?: boolean; error?: boolean };
+export type StagePerson = { name: string; about?: string; first_chapter?: number; bonds?: { name: string; label: string }[] };
+
+/** A portrait that breathes, and ripples outward while the person speaks. */
+function Portrait({ name, speaking, thinking }: { name: string; speaking: boolean; thinking: boolean }) {
+  return (
+    <div className="relative grid h-56 w-56 place-items-center">
+      {[0, 1, 2].map((k) => (
+        <motion.span
+          key={k}
+          className="absolute inset-0 rounded-full border border-maroon-3/50"
+          animate={speaking ? { scale: [1, 1.45], opacity: [0.6, 0] } : { scale: 1, opacity: 0 }}
+          transition={{ duration: 2.2, repeat: speaking ? Infinity : 0, delay: k * 0.7, ease: "easeOut" }}
+        />
+      ))}
+      <motion.div
+        animate={thinking ? { rotate: 360 } : { rotate: 0 }}
+        transition={thinking ? { duration: 6, repeat: Infinity, ease: "linear" } : { duration: 0.6 }}
+        className="absolute inset-0 rounded-full"
+        style={{ background: "conic-gradient(from 0deg, transparent 0 70%, rgba(226,100,120,0.9) 85%, transparent 100%)", WebkitMask: "radial-gradient(closest-side, transparent 96%, #000 97%)", mask: "radial-gradient(closest-side, transparent 96%, #000 97%)", opacity: thinking ? 1 : 0.25 }}
+      />
+      <motion.div
+        animate={{ scale: speaking ? [1, 1.03, 1] : [1, 1.012, 1] }}
+        transition={{ duration: speaking ? 0.9 : 5, repeat: Infinity, ease: "easeInOut" }}
+        className="relative grid h-48 w-48 place-items-center overflow-hidden rounded-full"
+        style={{ background: "radial-gradient(circle at 35% 28%, #3a1a20, #160b0e 62%, #070405)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 40px 90px -30px rgba(138,28,46,0.8)" }}
+      >
+        <span className="font-serif text-7xl text-ivory/90">{initial(name)}</span>
+        <span className="absolute inset-x-8 top-3 h-12 rounded-full bg-white/[0.06] blur-xl" />
+      </motion.div>
+      {/* a live voice line under the portrait */}
+      <div className="absolute -bottom-7 flex h-5 items-end gap-[3px]">
+        {Array.from({ length: 21 }, (_, k) => (
+          <motion.span
+            key={k}
+            className="w-[2px] rounded-full bg-maroon-3"
+            animate={speaking ? { height: [3, 4 + ((k * 7) % 15), 3] } : { height: 2, opacity: 0.35 }}
+            transition={{ duration: 0.5 + (k % 5) * 0.08, repeat: speaking ? Infinity : 0, ease: "easeInOut" }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function TalkStage({
   who,
@@ -171,9 +214,11 @@ export function TalkStage({
   language,
   voice,
   speaking,
+  curiosities = [],
+  favourites = [],
 }: {
   who: string | null;
-  people: string[];
+  people: StagePerson[];
   onPick: (n: string) => void;
   onClose: () => void;
   bookId: string;
@@ -181,6 +226,8 @@ export function TalkStage({
   language: string;
   voice: VoiceQueue;
   speaking: boolean;
+  curiosities?: string[];
+  favourites?: string[];
 }) {
   const [chats, setChats] = useState<Record<string, Line[]>>({});
   const [text, setText] = useState("");
@@ -188,6 +235,7 @@ export function TalkStage({
   const end = useRef<HTMLDivElement>(null);
   const lines = who ? (chats[who] ?? []) : [];
   const open = who !== null || people.length > 0;
+  const person = people.find((p) => p.name === who) ?? (who ? { name: who } : null);
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [lines.length, busy]);
@@ -211,84 +259,134 @@ export function TalkStage({
   }
 
   const short = who ? shortName(who).split(" ").pop() : "";
-  const openers = who ? [`How are you feeling, ${short}?`, "What did you make of what just happened?", "Who here do you trust least?", "What do you want most?"] : [];
+  // openers come from what *you* have been wondering, then a few that suit anyone
+  const key = (short ?? "").toLowerCase();
+  // a question *about* them becomes a question *to* them
+  const yours = curiosities
+    .filter((q) => key && q.toLowerCase().includes(key))
+    .map((q) => (/^\s*(who|what) (is|was)\b/i.test(q) ? "Tell me about yourself. Who are you, really?" : q))
+    .slice(0, 2);
+  const others = curiosities.filter((q) => !yours.includes(q)).slice(0, 1).map((q) => `What do you make of this: ${q}`);
+  const openers = who ? [...yours, ...others, `How are you feeling, ${short}?`, "Who here do you trust least?", "What do you want most?"].slice(0, 5) : [];
+  const ordered = [...people].sort((a, b) => Number(favourites.includes(b.name)) - Number(favourites.includes(a.name)));
 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex flex-col items-center bg-[rgba(10,3,4,0.82)] backdrop-blur-lg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <button onClick={onClose} className="absolute top-5 right-6 rounded-full p-2 text-ivory-3 hover:bg-white/5 hover:text-ivory" aria-label="Back to the page">
-            <X size={18} />
+        <motion.div className="fixed inset-0 z-50 overflow-hidden bg-[rgba(6,3,4,0.9)] backdrop-blur-xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div aria-hidden className="pointer-events-none absolute -bottom-[62vh] left-1/2 h-[80vh] w-[140vw] -translate-x-1/2 rounded-[50%]" style={{ boxShadow: "0 -1px 0 rgba(255,250,248,0.4), 0 -40px 120px rgba(138,28,46,0.35)" }} />
+          <button onClick={onClose} className="readout absolute top-6 right-7 z-10 inline-flex items-center gap-2 hover:text-ivory" aria-label="Back to the page">
+            BACK TO THE PAGE <X size={14} />
           </button>
           {!who ? (
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={softSpring} className="m-auto max-w-2xl px-6 text-center">
-              <div className="kicker">talk to someone you've met</div>
-              <h2 className="mt-2 font-serif text-4xl text-ivory">Who would you like to speak with?</h2>
-              <div className="mt-10 flex flex-wrap justify-center gap-6">
-                {people.map((p, i) => (
-                  <motion.button key={p} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: i * 0.04 }} whileHover={{ y: -4 }} onClick={() => onPick(p)} className="flex w-24 flex-col items-center gap-2">
-                    <Cameo name={p} size={64} />
-                    <span className="font-serif text-sm text-ivory-2">{p}</span>
+            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={softSpring} className="relative mx-auto mt-[12vh] max-w-4xl px-6 text-center">
+              <div className="readout text-maroon-3">TALK TO ANYONE YOU'VE MET · THEY KNOW ONLY WHAT YOU'VE READ</div>
+              <h2 className="chrome mt-3 font-serif text-5xl">Who would you like to speak with?</h2>
+              <div className="mt-12 flex flex-wrap justify-center gap-4">
+                {ordered.map((p, i) => (
+                  <motion.button
+                    key={p.name}
+                    initial={{ opacity: 0, y: 24, rotateX: 30 }}
+                    animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                    transition={{ ...spring, delay: i * 0.035 }}
+                    whileHover={{ y: -6 }}
+                    onClick={() => onPick(p.name)}
+                    className="group w-44 rounded-xl border border-line bg-room-2/70 p-4 text-left backdrop-blur hover:border-maroon-3/50"
+                  >
+                    <div className="readout flex justify-between text-[9px]">
+                      <span>P-{String(i + 1).padStart(2, "0")}</span>
+                      {favourites.includes(p.name) && <span className="text-maroon-3">YOUR FOCUS</span>}
+                    </div>
+                    <div className="mt-2 font-serif text-lg leading-tight text-ivory">{p.name}</div>
+                    {p.about && <div className="mt-1 line-clamp-2 text-xs text-ivory-3">{p.about}</div>}
                   </motion.button>
                 ))}
               </div>
             </motion.div>
           ) : (
-            <div className="flex h-full w-full max-w-2xl flex-col px-6">
-              <motion.div layoutId={`cameo-${who}`} className="mt-12 flex flex-col items-center">
-                <motion.div animate={speaking || busy ? { scale: [1, 1.05, 1] } : { scale: 1 }} transition={{ duration: 1.6, repeat: speaking || busy ? Infinity : 0 }}>
-                  <Cameo name={who} size={96} live={speaking} />
-                </motion.div>
-                <div className="mt-4 font-serif text-3xl text-ivory">{who}</div>
-                <div className="kicker mt-1">{speaking ? "speaking" : busy ? "thinking" : "knows only what you've read"}</div>
-              </motion.div>
-              <div className="scroll-thin mt-8 flex-1 space-y-6 overflow-y-auto pb-6">
-                {!lines.length && (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {openers.map((o, i) => (
-                      <motion.button key={o} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.2 + i * 0.06 }} onClick={() => void send(o)} className="rounded-full border border-line-2 px-4 py-2 text-sm text-ivory-2 hover:border-maroon-3/60 hover:text-ivory">
-                        {o}
-                      </motion.button>
+            <div className="relative mx-auto grid h-full max-w-6xl gap-10 px-6 pt-16 pb-6 lg:grid-cols-[340px_1fr]">
+              {/* the person */}
+              <motion.aside key={who} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={softSpring} className="hidden flex-col items-center lg:flex">
+                <Portrait name={who} speaking={speaking} thinking={busy} />
+                <h2 className="chrome mt-12 text-center font-serif text-4xl leading-tight">{who}</h2>
+                <div className="readout mt-2 text-center">{speaking ? <span className="text-maroon-3">◉ SPEAKING</span> : busy ? "THINKING…" : `KNOWS UP TO WHERE YOU ARE${person?.first_chapter != null ? ` · MET CH ${person.first_chapter}` : ""}`}</div>
+                {person?.about && <p className="mt-5 text-center font-serif text-[15px] leading-relaxed text-ivory-3">{person.about}</p>}
+                {!!person?.bonds?.length && (
+                  <div className="mt-5 w-full space-y-1.5">
+                    {person.bonds.slice(0, 4).map((b) => (
+                      <button key={b.name} onClick={() => onPick(b.name)} className="flex w-full items-baseline justify-between gap-3 text-left">
+                        <span className="font-serif text-sm text-ivory-2 hover:text-maroon-3">{b.name}</span>
+                        <span className="readout truncate text-[9.5px]">{b.label}</span>
+                      </button>
                     ))}
                   </div>
                 )}
-                {lines.map((l, i) => (
-                  <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring} className={cx("flex", l.role === "user" ? "justify-end" : "justify-start")}>
-                    {l.role === "user" ? (
-                      <span className="max-w-[80%] rounded-2xl rounded-br-md bg-white/[0.07] px-4 py-2 text-[15px] text-ivory">{l.content}</span>
-                    ) : l.error ? (
-                      <ErrorLine>{l.content}</ErrorLine>
-                    ) : (
-                      <div className="max-w-[90%]">
-                        <p className="font-serif text-[21px] leading-relaxed text-ivory">{i === lines.length - 1 ? <Typed text={l.content} /> : l.content}</p>
-                        <div className="mt-1.5 flex items-center gap-3">
-                          {l.refused && <span className="kicker text-maroon-3">keeping a secret</span>}
-                          {!!l.audios?.length && (
-                            <button onClick={() => voice.play(l.audios!)} className="inline-flex items-center gap-1 text-xs text-ivory-3 hover:text-ivory" aria-label="Hear it again">
-                              <Volume2 size={12} /> hear it
-                            </button>
-                          )}
-                        </div>
+                <div className="mt-auto flex flex-wrap justify-center gap-1.5 pt-6">
+                  {ordered.filter((p) => p.name !== who).slice(0, 8).map((p) => (
+                    <button key={p.name} onClick={() => onPick(p.name)} title={`Talk to ${p.name}`} className="grid h-9 w-9 place-items-center rounded-full border border-line bg-room-2 font-serif text-sm text-ivory-2 hover:border-maroon-3 hover:text-ivory">
+                      {initial(p.name)}
+                    </button>
+                  ))}
+                </div>
+              </motion.aside>
+              {/* the conversation */}
+              <div className="flex min-h-0 flex-col">
+                <div className="mb-4 flex items-center gap-3 lg:hidden">
+                  <Cameo name={who} size={48} live={speaking} />
+                  <div className="font-serif text-2xl text-ivory">{who}</div>
+                </div>
+                <div className="scroll-thin flex-1 space-y-7 overflow-y-auto pr-2 pb-6">
+                  {!lines.length && (
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="pt-[8vh]">
+                      <div className="readout mb-4">{yours.length ? "FROM WHAT YOU'VE BEEN WONDERING" : "START WITH"}</div>
+                      <div className="flex flex-col items-start gap-2.5">
+                        {openers.map((o, i) => (
+                          <motion.button key={o} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.25 + i * 0.07 }} whileHover={{ x: 6 }} onClick={() => void send(o)} className={cx("rounded-2xl border px-4 py-2.5 text-left font-serif text-[17px]", i < yours.length ? "border-maroon-3/50 bg-maroon/15 text-ivory" : "border-line-2 text-ivory-2 hover:text-ivory")}>
+                            {o}
+                          </motion.button>
+                        ))}
                       </div>
-                    )}
-                  </motion.div>
-                ))}
-                {busy && <Ink label={`${short} is thinking…`} />}
-                <div ref={end} />
+                    </motion.div>
+                  )}
+                  {lines.map((l, i) => (
+                    <motion.div key={i} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={spring} className={cx("flex", l.role === "user" ? "justify-end" : "justify-start")}>
+                      {l.role === "user" ? (
+                        <span className="max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.07] px-4 py-2.5 text-[15px] text-ivory">{l.content}</span>
+                      ) : l.error ? (
+                        <ErrorLine>{l.content}</ErrorLine>
+                      ) : (
+                        <div className="max-w-[92%] border-l border-maroon-3/50 pl-5">
+                          <div className="readout mb-1 text-[9.5px] text-maroon-3">{who?.toUpperCase()}</div>
+                          <p className="font-serif text-[23px] leading-relaxed text-ivory">{i === lines.length - 1 ? <Typed text={l.content} /> : l.content}</p>
+                          <div className="mt-2 flex items-center gap-4">
+                            {l.refused && <span className="readout text-maroon-3">KEEPING A SECRET · NO SPOILERS</span>}
+                            {!!l.audios?.length && (
+                              <button onClick={() => voice.play(l.audios!)} className="readout inline-flex items-center gap-1 hover:text-ivory" aria-label="Hear it again">
+                                <Volume2 size={11} /> HEAR IT AGAIN
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+                  {busy && <Ink label={`${short} is thinking…`} />}
+                  <div ref={end} />
+                </div>
+                <form
+                  className="flex items-center gap-2 rounded-full border border-line-2 bg-room-2/90 p-1.5 pl-2 backdrop-blur"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void send(text);
+                  }}
+                >
+                  <Mic language={language} onText={(t) => void send(t)} size={42} />
+                  <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Say something to ${short}… or hold the mic`} className="min-w-0 flex-1 bg-transparent px-2 text-[15px] text-ivory placeholder:text-ivory-3 focus:outline-none" />
+                  <motion.button whileTap={{ scale: 0.9 }} disabled={!text.trim() || busy} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-maroon text-ivory disabled:opacity-30" aria-label="Send">
+                    <ArrowUp size={17} />
+                  </motion.button>
+                </form>
               </div>
-              <form
-                className="mb-8 flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void send(text);
-                }}
-              >
-                <Mic language={language} onText={(t) => void send(t)} size={44} />
-                <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Say something to ${short}…`} className="min-w-0 flex-1 rounded-full border border-line-2 bg-room-2/80 px-5 py-3 text-[15px] text-ivory placeholder:text-ivory-3 focus:border-maroon-3/60 focus:outline-none" />
-                <motion.button whileTap={{ scale: 0.9 }} disabled={!text.trim() || busy} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-maroon text-ivory disabled:opacity-30" aria-label="Send">
-                  <ArrowUp size={17} />
-                </motion.button>
-              </form>
             </div>
           )}
         </motion.div>

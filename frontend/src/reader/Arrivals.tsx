@@ -37,7 +37,7 @@ export function ArrivingEnvelope({
     if (!anchor || !question) return;
     setPhase("fly");
     moment("arrive");
-    const a = setTimeout(() => setPhase("rest"), reduce ? 0 : 3200);
+    const a = setTimeout(() => setPhase("rest"), reduce ? 0 : 2200);
     const b = setTimeout(() => setPhase("leave"), 32000);
     return () => {
       clearTimeout(a);
@@ -52,10 +52,11 @@ export function ArrivingEnvelope({
 
   if (!anchor || !question) return null;
   const land = { x: Math.min(anchor.right + 110, innerWidth - 120), y: anchor.top + 90 };
+  // one gentle arc in from the edge, a single slow dip past the page corner, then rest
   const path = {
-    x: [innerWidth + 80, anchor.right + 140, anchor.right - 60, anchor.left + anchor.width * 0.62, anchor.right - 10, land.x],
-    y: [anchor.top + 220, anchor.top + 40, anchor.top - 46, anchor.top - 30, anchor.top - 8, land.y],
-    rotate: [-18, -8, 6, -4, 8, -6],
+    x: [innerWidth + 60, anchor.right + 180, land.x],
+    y: [anchor.top + 40, anchor.top + 10, land.y],
+    rotate: [-10, -4, -3],
   };
   return (
     <AnimatePresence>
@@ -68,13 +69,13 @@ export function ArrivingEnvelope({
           phase === "fly"
             ? reduce
               ? { opacity: 1 }
-              : { x: path.x, y: path.y, rotate: path.rotate, opacity: [0, 1, 1, 1, 1, 1], transition: { duration: 3.2, ease: [0.45, 0.05, 0.3, 1], times: [0, 0.22, 0.42, 0.62, 0.82, 1] } }
+              : { x: path.x, y: path.y, rotate: path.rotate, opacity: [0, 1, 1], transition: { duration: 2.2, ease: [0.22, 1, 0.36, 1], times: [0, 0.55, 1] } }
             : phase === "rest"
-              ? { x: land.x, y: [land.y, land.y - 5, land.y], rotate: [-6, -3, -6], opacity: 1, transition: { duration: 4, repeat: Infinity, ease: "easeInOut" } }
+              ? { x: land.x, y: [land.y, land.y - 2, land.y], rotate: -3, opacity: 1, transition: { duration: 5, repeat: Infinity, ease: "easeInOut" } }
               : { x: innerWidth - 24, y: innerHeight / 2, scale: 0.3, rotate: 20, opacity: 0, transition: { duration: 1, ease: [0.55, 0, 0.3, 1] } }
         }
         style={{ translateX: "-50%", translateY: "-50%" }}
-        whileHover={{ scale: 1.08 }}
+        whileHover={{ scale: 1.04 }}
         aria-label={`The book offers a guess: ${question}`}
       >
         <MiniEnvelope />

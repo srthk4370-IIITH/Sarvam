@@ -189,3 +189,19 @@ export function track(bookId: string, type: string, at_position: number, data?: 
     }
   }, 4000);
 }
+
+// ---- the reader model: what this reader keeps coming back to (PRD 6.4) ----
+
+export type ReaderProfile = {
+  interests: Record<string, number>;
+  favourite_people: string[];
+  open_curiosities: string[];
+  pace: "slow" | "steady" | "fast";
+  prompt_appetite: number;
+  depth: "light" | "medium" | "deep";
+  mood: string | null;
+};
+
+export const readerApi = {
+  profile: (bookId: string) => get<ReaderProfile>(`/books/${bookId}/reader/profile`),
+};

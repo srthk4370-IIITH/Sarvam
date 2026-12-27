@@ -1,0 +1,369 @@
+import { AnimatePresence, motion, useAnimationFrame, useReducedMotion } from "motion/react";
+import { MessagesSquare, Pause, Play } from "lucide-react";
+import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { RelKind, RelLink, Relations } from "@/lib/api-fiction";
+import { Count, Scramble } from "@/ui/fx";
+import { softSpring, spring } from "@/ui/kit";
+
+/**
+ * The relationship web in depth (PRD 6.3: calm, no bloom). People are laid out by force, given
+ * depth (the most connected sit near the middle, the rest drift front and back), and the whole web
+ * sways slowly so it reads as a space you can look into. Drag to turn it. Far people soften and
+ * dim; near ones are crisp. The time scrubber replays the story: people appear and bonds draw in
+ * the order the book introduced them. Nothing past the reader's position exists here.
+ */
+
+export const KIND: Record<RelKind, { stroke: string; dash?: string; label: string }> = {
+  romance: { stroke: "226,100,120", label: "romance" },
+  family: { stroke: "255,248,246", label: "family" },
+  friendship: { stroke: "214,200,198", label: "friendship" },
+  rivalry: { stroke: "226,100,120", dash: "6 6", label: "rivalry" },
+  acquaintance: { stroke: "160,150,150", dash: "2 5", label: "acquaintance" },
+  work: { stroke: "190,180,180", dash: "9 4", label: "work" },
+  other: { stroke: "150,140,140", label: "other" },
+};
+
+type N = SimulationNodeDatum & { id: string; about: string; first_pos: number; first_chapter: number; deg: number; z: number };
+
+function hash(s: string) {
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h);
+}
+function initials(n: string) {
+  const t = n.match(/^(Mr|Mrs|Miss|Ms|Dr|Sir|Lady|Lord|Colonel|Captain)\.?\s+/i);
+  const w = n.slice(t?.[0].length ?? 0).split(/\s+/);
+  if (t && w.length === 1) return `${t[1]} ${w[0][0]}`;
+  return (w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : "");
+}
+
+const W = 1300, H = 640, F = 1100;
+
+export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites: string[]; onTalk: (n: string) => void }) {
+  const reduce = useReducedMotion();
+  const [hover, setHover] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const maxPos = rel.position;
+  const minPos = Math.min(...rel.nodes.map((n) => n.first_pos), maxPos);
+  const [at, setAt] = useState(maxPos);
+  const [playing, setPlaying] = useState(false);
+
+  // orientation: a slow sway plus whatever the reader drags in
+  const [rot, setRot] = useState({ t: 0, p: -0.22 });
+  const drag = useRef<{ x: number; y: number; t: number; p: number } | null>(null);
+  const offset = useRef({ t: 0, p: 0 });
+  useAnimationFrame((time) => {
+    if (reduce || drag.current) return;
+    const still = picked != null;
+    if (!still) setRot({ t: Math.sin(time * 0.00011) * 0.6 + offset.current.t, p: -0.22 + Math.sin(time * 0.00007) * 0.06 + offset.current.p });
+  });
+
+  const nodes = useMemo(() => {
+    const deg: Record<string, number> = {};
+    for (const l of rel.links) {
+      deg[l.a] = (deg[l.a] ?? 0) + 1;
+      deg[l.b] = (deg[l.b] ?? 0) + 1;
+    }
+    const maxDeg = Math.max(1, ...Object.values(deg));
+    const ns: N[] = rel.nodes.map((n, i) => ({
+      id: n.name,
+      about: n.about,
+      first_pos: n.first_pos,
+      first_chapter: n.first_chapter,
+      deg: deg[n.name] ?? 0,
+      z: ((hash(n.name) % 1000) / 1000 - 0.5) * 420 * (0.3 + 0.7 * (1 - (deg[n.name] ?? 0) / maxDeg)),
+      x: W / 2 + Math.cos(i) * 200,
+      y: H / 2 + Math.sin(i) * 200,
+    }));
+    const links = rel.links.filter((l) => ns.some((n) => n.id === l.a) && ns.some((n) => n.id === l.b)).map((l) => ({ source: l.a, target: l.b }));
+    const sim = forceSimulation(ns)
+      .force("link", forceLink<N, { source: string; target: string }>(links).id((d) => d.id).distance(190).strength(0.4))
+      .force("charge", forceManyBody().strength(-1700))
+      .force("center", forceCenter(W / 2, H / 2))
+      .force("x", forceX(W / 2).strength(0.05))
+      .force("y", forceY(H / 2).strength(0.09))
+      .force("collide", forceCollide<N>().radius((d) => 58 + d.deg * 2))
+      .stop();
+    for (let i = 0; i < 320; i++) sim.tick();
+    // fit to the frame
+    const xs = ns.map((n) => n.x!), ys = ns.map((n) => n.y!);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min((W - 360) / Math.max(x1 - x0, 1), (H - 160) / Math.max(y1 - y0, 1), 2.5);
+    for (const n of ns) {
+      n.x = (n.x! - (x0 + x1) / 2) * k;
+      n.y = (n.y! - (y0 + y1) / 2) * k;
+    }
+    return ns;
+  }, [rel]);
+
+  // project every person through the current orientation
+  const proj = useMemo(() => {
+    const ct = Math.cos(rot.t), st = Math.sin(rot.t), cp = Math.cos(rot.p), sp = Math.sin(rot.p);
+    const out: Record<string, { x: number; y: number; s: number; d: number }> = {};
+    for (const n of nodes) {
+      const xr = n.x! * ct - n.z * st;
+      const zr = n.x! * st + n.z * ct;
+      const yr = n.y! * cp - zr * sp;
+      const z2 = n.y! * sp + zr * cp;
+      const s = F / (F + z2);
+      out[n.id] = { x: W / 2 + xr * s, y: H / 2 + yr * s, s, d: Math.max(0, Math.min(1, (z2 + 360) / 720)) };
+    }
+    return out;
+  }, [nodes, rot]);
+
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 10000);
+      setAt(Math.round(minPos + (maxPos - minPos) * k));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else setPlaying(false);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, minPos, maxPos]);
+
+  const linkState = (l: RelLink) => {
+    const snap = [...l.history].reverse().find((h) => h.pos <= at);
+    return snap ? { kind: snap.kind, label: snap.label, weather: snap.weather } : l.since_pos <= at ? { kind: l.kind, label: l.label, weather: l.weather } : null;
+  };
+  const focus = picked ?? hover;
+  const near = useMemo(() => {
+    if (!focus) return null;
+    const s = new Set([focus]);
+    for (const l of rel.links) {
+      if (l.a === focus) s.add(l.b);
+      if (l.b === focus) s.add(l.a);
+    }
+    return s;
+  }, [focus, rel.links]);
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const order = [...nodes].sort((a, b) => proj[b.id].d - proj[a.id].d);
+  const atChapter = [...rel.chapters].reverse().find((c) => c.start <= at) ?? rel.chapters[0];
+  const pickedNode = picked ? byId[picked] : null;
+  const pickedLinks = picked ? rel.links.filter((l) => (l.a === picked || l.b === picked) && l.since_pos <= at) : [];
+  const visible = nodes.filter((n) => n.first_pos <= at);
+
+  return (
+    <div className="relative">
+      <div
+        className="relative cursor-grab touch-none select-none active:cursor-grabbing"
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY, t: rot.t, p: rot.p };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          const t = drag.current.t + (e.clientX - drag.current.x) * 0.006;
+          const p = Math.max(-0.8, Math.min(0.5, drag.current.p - (e.clientY - drag.current.y) * 0.004));
+          setRot({ t, p });
+        }}
+        onPointerUp={() => {
+          if (drag.current) offset.current = { t: rot.t - Math.sin(performance.now() * 0.00011) * 0.6, p: rot.p + 0.22 - Math.sin(performance.now() * 0.00007) * 0.06 };
+          drag.current = null;
+        }}
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-[min(72vh,720px)] w-full" onClick={() => setPicked(null)}>
+          <defs>
+            <radialGradient id="sphere" cx="38%" cy="30%" r="75%">
+              <stop offset="0%" stopColor="#3d2328" />
+              <stop offset="55%" stopColor="#170c0f" />
+              <stop offset="100%" stopColor="#060304" />
+            </radialGradient>
+            <radialGradient id="sphereFav" cx="38%" cy="30%" r="75%">
+              <stop offset="0%" stopColor="#7a2232" />
+              <stop offset="55%" stopColor="#2a0c13" />
+              <stop offset="100%" stopColor="#0a0305" />
+            </radialGradient>
+            <radialGradient id="core" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(138,28,46,0.28)" />
+              <stop offset="100%" stopColor="rgba(138,28,46,0)" />
+            </radialGradient>
+            {[1, 2, 3].map((b) => (
+              <filter key={b} id={`dof${b}`} x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation={b * 0.9} />
+              </filter>
+            ))}
+          </defs>
+          {/* a faint floor and a warm core give the space depth */}
+          <ellipse cx={W / 2} cy={H / 2} rx={420} ry={260} fill="url(#core)" />
+          {[1, 2, 3, 4].map((r) => (
+            <ellipse key={r} cx={W / 2} cy={H * 0.86} rx={150 * r * (1 + Math.sin(rot.t) * 0.04)} ry={22 * r * (0.6 - rot.p * 0.8)} fill="none" stroke={`rgba(255,248,246,${0.07 - r * 0.012})`} />
+          ))}
+
+          {/* bonds */}
+          {rel.links.map((l) => {
+            const s = linkState(l);
+            const a = proj[l.a], b = proj[l.b];
+            if (!a || !b || !byId[l.a] || !byId[l.b]) return null;
+            const k = s ? KIND[s.kind] ?? KIND.other : KIND.other;
+            const dim = focus != null && l.a !== focus && l.b !== focus;
+            const depth = (a.d + b.d) / 2;
+            const alpha = s ? (dim ? 0.05 : (s.kind === "acquaintance" ? 0.35 : 0.85) * (1 - depth * 0.6)) : 0;
+            const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y;
+            const d = `M${a.x},${a.y} Q${mx - dy * 0.1},${my + dx * 0.1} ${b.x},${b.y}`;
+            return (
+              <g key={l.id}>
+                <motion.path d={d} fill="none" stroke={`rgba(${k.stroke},${alpha})`} strokeWidth={(s?.kind === "romance" ? 2 : 1.2) * ((a.s + b.s) / 2)} strokeDasharray={k.dash} initial={false} animate={{ pathLength: s ? 1 : 0 }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
+                {s?.weather === "storm" && !dim && <motion.circle r={2.4} fill="rgb(226,100,120)" style={{ offsetPath: `path("${d}")` }} animate={{ offsetDistance: ["0%", "100%"] }} transition={{ duration: 2.6, repeat: Infinity, ease: "linear" }} />}
+              </g>
+            );
+          })}
+
+          {/* people, far first */}
+          {order.map((n) => {
+            const p = proj[n.id];
+            const shown = n.first_pos <= at;
+            const r = (18 + Math.min(n.deg, 8) * 1.8) * p.s;
+            const dim = near && !near.has(n.id);
+            const isFocus = focus === n.id;
+            const fav = favourites.includes(n.id);
+            const blur = isFocus ? 0 : p.d > 0.78 ? 3 : p.d > 0.62 ? 2 : p.d > 0.5 ? 1 : 0;
+            return (
+              <motion.g
+                key={n.id}
+                initial={false}
+                animate={{ opacity: shown ? (dim ? 0.14 : 1 - p.d * 0.45) : 0, scale: shown ? 1 : 0.2 }}
+                transition={shown ? { ...spring, damping: 14 } : { duration: 0.3 }}
+                style={{ transformOrigin: `${p.x}px ${p.y}px`, cursor: "pointer", pointerEvents: shown ? "auto" : "none" }}
+                filter={blur ? `url(#dof${blur})` : undefined}
+                onMouseEnter={() => setHover(n.id)}
+                onMouseLeave={() => setHover(null)}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPicked((x) => (x === n.id ? null : n.id));
+                }}
+              >
+                {(isFocus || fav) && <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke={isFocus ? "rgba(226,100,120,0.9)" : "rgba(226,100,120,0.45)"} strokeWidth={1} strokeDasharray={fav && !isFocus ? "2 4" : undefined} />}
+                <ellipse cx={p.x} cy={p.y + r * 1.25} rx={r * 0.75} ry={r * 0.16} fill="rgba(0,0,0,0.55)" />
+                <circle cx={p.x} cy={p.y} r={r} fill={fav ? "url(#sphereFav)" : "url(#sphere)"} />
+                {/* rim light from above */}
+                <path d={`M${p.x - r * 0.8},${p.y - r * 0.55} A${r},${r} 0 0 1 ${p.x + r * 0.8},${p.y - r * 0.55}`} fill="none" stroke="rgba(255,250,248,0.55)" strokeWidth={1} />
+                <text x={p.x} y={p.y + 4.5 * p.s} textAnchor="middle" className="fill-ivory font-serif" style={{ fontSize: 14 * p.s }}>
+                  {initials(n.id)}
+                </text>
+                {(p.s > 0.92 || isFocus || near?.has(n.id)) && (
+                  <text x={p.x} y={p.y + r + 17} textAnchor="middle" className="fill-ivory-2 font-serif" style={{ fontSize: 13 * Math.max(p.s, 0.9), paintOrder: "stroke", stroke: "#060405", strokeWidth: 5 }}>
+                    {n.id}
+                  </text>
+                )}
+              </motion.g>
+            );
+          })}
+        </svg>
+
+        {/* readouts */}
+        <div className="pointer-events-none absolute top-2 left-2 space-y-4">
+          <div className="flex gap-6">
+            <span>
+              <Count value={visible.length} className="block font-mono text-3xl text-ivory" />
+              <span className="readout text-[9px]">PEOPLE MET</span>
+            </span>
+            <span>
+              <Count value={rel.links.filter((l) => linkState(l)).length} className="block font-mono text-3xl text-ivory" />
+              <span className="readout text-[9px]">BONDS</span>
+            </span>
+          </div>
+          <div className="space-y-1">
+            {(["romance", "family", "friendship", "rivalry", "acquaintance"] as RelKind[]).map((k) => (
+              <div key={k} className="readout flex items-center gap-2 text-[9.5px]">
+                <svg width="22" height="4">
+                  <line x1="0" y1="2" x2="22" y2="2" stroke={`rgb(${KIND[k].stroke})`} strokeWidth="1.5" strokeDasharray={KIND[k].dash} />
+                </svg>
+                {KIND[k].label.toUpperCase()}
+              </div>
+            ))}
+            <div className="readout flex items-center gap-2 text-[9.5px]">
+              <span className="mx-2 h-1.5 w-1.5 rounded-full bg-maroon-3" /> TENSE RIGHT NOW
+            </div>
+            {favourites.length > 0 && (
+              <div className="readout flex items-center gap-2 text-[9.5px] text-maroon-3">
+                <span className="mx-1.5 h-2.5 w-2.5 rounded-full border border-dashed border-maroon-3" /> WHO YOU KEEP ASKING ABOUT
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="readout pointer-events-none absolute right-3 bottom-3 text-[9.5px]">DRAG TO TURN · TAP SOMEONE</div>
+
+        <AnimatePresence>
+          {pickedNode && (
+            <motion.aside
+              key={pickedNode.id}
+              initial={{ opacity: 0, x: 30, filter: "blur(8px)" }}
+              animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={softSpring}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="scroll-thin absolute top-2 right-2 max-h-[64vh] w-[330px] cursor-auto overflow-y-auto rounded-xl border border-line-2 bg-room-2/92 p-5 backdrop-blur-2xl"
+            >
+              <div className="readout flex justify-between text-[9.5px]">
+                <span>DOSSIER · P-{String(nodes.indexOf(pickedNode) + 1).padStart(2, "0")}</span>
+                <span>MET IN CH {pickedNode.first_chapter}</span>
+              </div>
+              <h3 className="mt-1.5 font-serif text-3xl text-ivory">
+                <Scramble text={pickedNode.id} duration={500} />
+              </h3>
+              {favourites.includes(pickedNode.id) && <div className="readout mt-1 text-maroon-3">YOU KEEP COMING BACK TO THEM</div>}
+              {pickedNode.about && <p className="mt-2 font-serif text-[15px] leading-relaxed text-ivory-2">{pickedNode.about}</p>}
+              {pickedLinks.length > 0 && (
+                <div className="mt-4 space-y-2.5">
+                  <div className="readout text-[9.5px]">BOUND TO</div>
+                  {pickedLinks.slice(0, 7).map((l, i) => {
+                    const other = l.a === pickedNode.id ? l.b : l.a;
+                    const s = linkState(l)!;
+                    return (
+                      <motion.button key={l.id} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.05 * i }} onClick={() => setPicked(other)} className="block w-full text-left">
+                        <span className="font-serif text-[15px] text-ivory hover:text-maroon-3">{other}</span>
+                        <span className="readout line-clamp-1 block text-[10px]" style={{ color: `rgb(${KIND[s.kind]?.stroke ?? KIND.other.stroke})` }}>
+                          {s.label}
+                          {l.history.length > 1 ? ` · changed ${l.history.length - 1}×` : ""}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              )}
+              <button onClick={() => onTalk(pickedNode.id)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-maroon py-2 text-sm text-ivory hover:bg-maroon-2">
+                <MessagesSquare size={14} /> Talk to {/^(Mr|Mrs|Miss|Ms|Dr|Sir|Lady|Lord|Colonel|Captain)\b/i.test(pickedNode.id) ? pickedNode.id : pickedNode.id.split(" ")[0]}
+              </button>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* time: watch the web grow */}
+      <div className="mx-auto mt-2 flex max-w-3xl items-center gap-4">
+        <motion.button
+          whileTap={{ scale: 0.9 }}
+          onClick={() => {
+            if (!playing && at >= maxPos) setAt(minPos);
+            setPlaying((p) => !p);
+          }}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-maroon text-ivory shadow-[0_0_30px_-6px_rgba(226,100,120,0.8)]"
+          aria-label={playing ? "Pause" : "Replay the story"}
+        >
+          {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
+        </motion.button>
+        <div className="flex-1">
+          <div className="relative h-6">
+            {rel.chapters
+              .filter((c) => c.start <= maxPos)
+              .map((c) => (
+                <span key={c.index} className="absolute top-0 h-6 w-px bg-line-2" style={{ left: `${((c.start - minPos) / Math.max(maxPos - minPos, 1)) * 100}%` }} />
+              ))}
+            <input type="range" min={minPos} max={maxPos} value={at} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} className="absolute inset-0 w-full accent-[#e26478]" aria-label="Move through the story" />
+          </div>
+          <div className="readout mt-1 flex justify-between text-[10px]">
+            <span>FIRST MEETING</span>
+            <span className="text-ivory-2">CH {atChapter?.index} · {atChapter?.title.toUpperCase()}</span>
+            <span>WHERE YOU ARE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

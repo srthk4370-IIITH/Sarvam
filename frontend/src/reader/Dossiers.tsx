@@ -18,6 +18,7 @@ export function Dossiers({
   chapter,
   speaking,
   fresh,
+  favourites = [],
   onTalk,
 }: {
   present: string[];
@@ -26,6 +27,7 @@ export function Dossiers({
   chapter: number;
   speaking: string | null;
   fresh: string | null;
+  favourites?: string[];
   onTalk: (name: string) => void;
 }) {
   const tiles = useMemo(
@@ -76,7 +78,7 @@ export function Dossiers({
               )}
               <div className="readout flex items-center justify-between text-[9.5px]">
                 <span>P-{String(t.id + 1).padStart(2, "0")}</span>
-                <span className={live ? "text-maroon-3" : fresh === t.name ? "text-ivory" : ""}>{live ? "◉ SPEAKING" : fresh === t.name ? "NEW" : "IN SCENE"}</span>
+                <span className={live || favourites.includes(t.name) ? "text-maroon-3" : fresh === t.name ? "text-ivory" : ""}>{live ? "◉ SPEAKING" : fresh === t.name ? "NEW" : favourites.includes(t.name) ? "YOUR FOCUS" : "IN SCENE"}</span>
               </div>
               <div className="mt-1 truncate font-serif text-[18px] leading-tight text-ivory">
                 <Scramble text={t.name} duration={600} delay={i * 80} />

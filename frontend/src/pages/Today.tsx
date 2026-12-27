@@ -2,7 +2,9 @@ import { motion } from "motion/react";
 import { ArrowRight, Feather } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { api, type BookContents } from "@/lib/api";
+import { api, companionApi, type BookContents, type Envelope, type Pin } from "@/lib/api";
+import { readerApi, type ReaderProfile } from "@/lib/api-living";
+import { Cover } from "@/ui/Cover";
 import { youApi, type Stats } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
@@ -28,11 +30,19 @@ export function Today() {
   const [book, setBook] = useState<BookContents | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [mins, setMins] = useState(15);
+  const [profile, setProfile] = useState<ReaderProfile | null>(null);
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [envs, setEnvs] = useState<Envelope[]>([]);
   const room = last ? local.get<LastRoom | null>(`lastRoom:${last.bookId}`, null) : null;
   const thought = last ? local.get<{ question: string; text: string } | null>(`lastThought:${last.bookId}`, null) : null;
 
   useEffect(() => {
-    if (last) api.book(last.bookId).then(setBook).catch(() => {});
+    if (last) {
+      api.book(last.bookId).then(setBook).catch(() => {});
+      readerApi.profile(last.bookId).then(setProfile).catch(() => {});
+      companionApi.pins(last.bookId, last.spot.position).then(setPins).catch(() => {});
+      companionApi.envelopes(last.bookId, last.spot.position).then(setEnvs).catch(() => {});
+    }
     youApi.stats().then(setStats).catch(() => {});
   }, [last]);
 
@@ -75,7 +85,14 @@ export function Today() {
               <span>WHERE YOU LEFT IT</span>
               <span>{Math.round(progress * 100)}% THROUGH</span>
             </div>
-            <div className="mt-4 font-serif text-4xl leading-tight text-ivory">{book?.title ?? <Ink />}</div>
+            <div className="mt-4 flex items-start gap-5">
+              {book && (
+                <motion.div initial={{ rotateY: -30, opacity: 0 }} animate={{ rotateY: -12, opacity: 1 }} whileHover={{ rotateY: 0 }} transition={softSpring} style={{ perspective: 800 }} className="hidden shrink-0 sm:block">
+                  <Cover title={book.title} author={book.author} small className="aspect-[2/3] w-24 shadow-[0_24px_40px_-16px_rgba(0,0,0,1)]" />
+                </motion.div>
+              )}
+              <div className="font-serif text-4xl leading-tight text-ivory">{book?.title ?? <Ink />}</div>
+            </div>
             {book?.author && <div className="mt-1 font-serif text-lg text-ivory-3 italic">{book.author}</div>}
             {room?.scene?.place && (
               <div className="mt-6 font-serif text-lg leading-relaxed text-ivory-2">
@@ -125,6 +142,26 @@ export function Today() {
                 <p className="mt-2 font-serif text-[17px] text-ivory-2 italic">{thought.question}</p>
                 <p className="mt-2 font-serif text-lg text-ivory">“{thought.text}”</p>
                 <p className="readout mt-3 text-[10px]">STILL THINK SO? THE BOOK MAY TELL YOU TONIGHT.</p>
+              </motion.div>
+            )}
+
+            {(profile || pins.length > 0 || envs.length > 0) && (
+              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.42 }} className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
+                <div className="readout">WAITING FOR YOU IN THERE</div>
+                <ul className="mt-3 space-y-2 font-serif text-[16px] leading-snug text-ivory-2">
+                  {pins.filter((p) => p.answered).length > 0 && (
+                    <li>
+                      <span className="text-maroon-3">●</span> {pins.filter((p) => p.answered).length} of your pinned questions {pins.filter((p) => p.answered).length === 1 ? "has" : "have"} been answered.
+                    </li>
+                  )}
+                  {pins.filter((p) => !p.answered).length > 0 && <li>○ Still pinned: “{pins.filter((p) => !p.answered)[0].question}”</li>}
+                  {envs.filter((e) => e.status === "sealed").length > 0 && <li>✉ {envs.filter((e) => e.status === "sealed").length} sealed {envs.filter((e) => e.status === "sealed").length === 1 ? "guess is" : "guesses are"} waiting to open.</li>}
+                  {profile?.favourite_people[0] && (
+                    <li>
+                      You keep coming back to <button onClick={() => nav(`/read/${last.bookId}?talk=${encodeURIComponent(profile.favourite_people[0])}`)} className="text-ivory underline decoration-maroon-3/60 underline-offset-4 hover:text-maroon-3">{profile.favourite_people[0]}</button>. Talk to them?
+                    </li>
+                  )}
+                </ul>
               </motion.div>
             )}
 

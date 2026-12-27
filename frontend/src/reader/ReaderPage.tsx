@@ -3,7 +3,8 @@ import { ArrowLeft, ChevronRight, Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, companionApi, errorText, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
-import { livingApi, track, NEUTRAL_SCENE, type Annotations, type Entity } from "@/lib/api-living";
+import { livingApi, readerApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type ReaderProfile } from "@/lib/api-living";
+import { fictionApi, type Relations } from "@/lib/api-fiction";
 import { getImpressions, type Impression } from "@/lib/api-genre";
 import { worldApi } from "@/lib/api-world";
 import { local } from "@/lib/local";
@@ -54,6 +55,8 @@ export function ReaderPage() {
   const [reticle, setReticle] = useState<{ el: HTMLElement; label: string } | null>(null);
   const [offer, setOffer] = useState<{ question: string; rect: DOMRect } | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [profile, setProfile] = useState<ReaderProfile | null>(null);
+  const [rel, setRel] = useState<Relations | null>(null);
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -189,6 +192,24 @@ export function ReaderPage() {
     // once per page
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, page]);
+
+  // what this reader keeps coming back to: refreshed each chapter, and after you ask or talk
+  useEffect(() => {
+    if (!page) return;
+    readerApi.profile(id).then(setProfile).catch(() => {});
+    fictionApi.relations(id, position).then(setRel).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, page?.chapter]);
+  const stagePeople = useMemo(
+    () =>
+      (brain?.people ?? []).map((p) => ({
+        name: p.name,
+        about: p.about,
+        first_chapter: p.first_chapter,
+        bonds: (rel?.links ?? []).filter((l) => l.a === p.name || l.b === p.name).map((l) => ({ name: l.a === p.name ? l.b : l.a, label: l.label })),
+      })),
+    [brain, rel],
+  );
 
   const scene = ann?.scene ?? NEUTRAL_SCENE;
   const atmosphere = useAtmosphere(ann ? scene : null, speaking);
@@ -424,6 +445,9 @@ export function ReaderPage() {
   useEffect(() => {
     if (!page || offer || page.page + 1 < Math.ceil(page.pages_in_chapter * 0.6)) return;
     if (local.get<boolean>(`offered:${id}:${page.chapter}`, false)) return;
+    // a reader who lets prompts pass gets fewer of them (every 2nd or 3rd chapter)
+    const a = profile?.prompt_appetite ?? 0.6;
+    if (page.chapter % (a >= 0.5 ? 1 : a >= 0.3 ? 2 : 3) !== 0) return;
     let off = false;
     const t = setTimeout(() => {
       companionApi
@@ -514,7 +538,7 @@ export function ReaderPage() {
         <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3 shadow-[0_0_10px_rgba(212,96,111,0.8)]" animate={{ width: `${chapterProgress * 100}%` }} transition={softSpring} />
       </div>
 
-      <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} events={brain?.events ?? []} chapter={page?.chapter ?? 0} speaking={speaking ? speaker : null} fresh={freshPerson} onTalk={(n) => setTalk({ who: n })} />
+      <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} events={brain?.events ?? []} chapter={page?.chapter ?? 0} speaking={speaking ? speaker : null} fresh={freshPerson} favourites={profile?.favourite_people ?? []} onTalk={(n) => setTalk({ who: n })} />
       <Desk pins={pins} envelopes={envelopes} threads={threads} onJump={jumpTo} onOpenEnvelope={setReveal} />
 
       <div className="mx-auto w-full max-w-[44rem] px-3 pt-20 pb-40 sm:px-6">
@@ -643,12 +667,15 @@ export function ReaderPage() {
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
       <TalkStage
         who={talk?.who ?? null}
-        people={talk ? people : []}
+        people={talk ? stagePeople : []}
+        curiosities={profile?.open_curiosities ?? []}
+        favourites={profile?.favourite_people ?? []}
         onPick={(n) => setTalk({ who: n })}
         onClose={() => {
           local.set("talkedOnce", true);
           setTalk(null);
           voice.stop();
+          readerApi.profile(id).then(setProfile).catch(() => {});
         }}
         bookId={id}
         position={position}
