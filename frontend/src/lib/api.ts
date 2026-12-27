@@ -1,3 +1,4 @@
+import { announceNoted } from "@/lib/api-memory";
 import { identityHeaders } from "@/lib/api-you";
 
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -198,9 +199,9 @@ export type Mood = "calm" | "tense" | "sad" | "joyful" | "mysterious";
 
 export const companionApi = {
   ask: (id: string, question: string, position: number, helpLevel: HelpLevel, language: string) =>
-    request<AskResponse>(`/books/${id}/ask`, json({ question, position, help_level: helpLevel, language })),
+    request<AskResponse>(`/books/${id}/ask`, json({ question, position, help_level: helpLevel, language })).then(announceNoted),
   talk: (id: string, character: string, message: string, position: number, history: ChatTurn[], language: string) =>
-    request<TalkResponse>(`/books/${id}/talk`, json({ character, message, position, history, language })),
+    request<TalkResponse>(`/books/${id}/talk`, json({ character, message, position, history, language })).then(announceNoted),
 
   envelopes: (id: string, position: number) => request<Envelope[]>(`/books/${id}/envelopes?position=${position}`),
   seal: (id: string, question: string, guess: string, confidence: number, position: number) =>

@@ -1,0 +1,1367 @@
+{
+"common.close": {
+"src": "Close",
+"out": "बंद करें",
+"fallback": false
+},
+"common.back": {
+"src": "Back",
+"out": "वापस",
+"fallback": false
+},
+"common.next": {
+"src": "Next",
+"out": "अगला",
+"fallback": false
+},
+"common.skip": {
+"src": "Skip",
+"out": "छोड़ें",
+"fallback": false
+},
+"common.save": {
+"src": "Save",
+"out": "बचाएं",
+"fallback": false
+},
+"common.cancel": {
+"src": "Cancel",
+"out": "रद्द करें",
+"fallback": false
+},
+"common.done": {
+"src": "Done",
+"out": "हो गया",
+"fallback": false
+},
+"common.try_again": {
+"src": "Try again",
+"out": "फिर से कोशिश करें",
+"fallback": false
+},
+"common.send": {
+"src": "Send",
+"out": "भेजें",
+"fallback": false
+},
+"common.share": {
+"src": "Share",
+"out": "साझा करें",
+"fallback": false
+},
+"common.copy": {
+"src": "Copy",
+"out": "कॉपी करें",
+"fallback": false
+},
+"common.copied": {
+"src": "Copied",
+"out": "कॉपी किया गया",
+"fallback": false
+},
+"common.download": {
+"src": "Download",
+"out": "डाउनलोड करें",
+"fallback": false
+},
+"common.on": {
+"src": "On",
+"out": "पर",
+"fallback": false
+},
+"common.off": {
+"src": "Off",
+"out": "पर",
+"fallback": false
+},
+"common.loading": {
+"src": "A moment…",
+"out": "एक पल...",
+"fallback": false
+},
+"common.coming_soon": {
+"src": "Coming soon",
+"out": "जल्द आ रहा है",
+"fallback": false
+},
+"common.outside_the_book": {
+"src": "Outside the book",
+"out": "किताब के बाहर",
+"fallback": false
+},
+"common.hold_to_talk": {
+"src": "Hold to talk",
+"out": "बात करने के लिए पकड़ें",
+"fallback": false
+},
+"common.recording": {
+"src": "Recording, release to send",
+"out": "रिकॉर्ड कर रहे हैं, भेजने के लिए जारी करें",
+"fallback": false
+},
+"common.listening": {
+"src": "Listening…",
+"out": "सुन रहे हैं...",
+"fallback": false
+},
+"common.type_instead": {
+"src": "Type instead",
+"out": "इसके बजाय टाइप करें",
+"fallback": false
+},
+"common.play": {
+"src": "Play",
+"out": "चलाएं",
+"fallback": false
+},
+"common.pause": {
+"src": "Pause",
+"out": "रोकें",
+"fallback": false
+},
+"common.chapter": {
+"src": "Chapter {n}",
+"out": "अध्याय {n}",
+"fallback": false
+},
+"common.page": {
+"src": "Page {n}",
+"out": "पृष्ठ {n}",
+"fallback": false
+},
+"common.minutes": {
+"src": "{n} min",
+"out": "{n} मिनट",
+"fallback": false
+},
+"common.server_down": {
+"src": "Can't reach the server. Is the backend running?",
+"out": "सर्वर तक नहीं पहुंच पा रहे हैं। क्या बैकएंड चल रहा है?",
+"fallback": false
+},
+"common.credits_out": {
+"src": "Sarvam credits have run out. Top up the account to continue.",
+"out": "सर्वम क्रेडिट खत्म हो गए हैं। जारी रखने के लिए खाता टॉप अप करें।",
+"fallback": false
+},
+"common.busy": {
+"src": "Sarvam is busy right now. Try again in a moment.",
+"out": "सर्वम अभी व्यस्त हैं। एक पल में फिर से कोशिश करें।",
+"fallback": false
+},
+"nav.today": {
+"src": "Today",
+"out": "आज",
+"fallback": false
+},
+"nav.library": {
+"src": "Library",
+"out": "पुस्तकालय",
+"fallback": false
+},
+"nav.reader": {
+"src": "Reader",
+"out": "पाठक",
+"fallback": false
+},
+"nav.you": {
+"src": "You",
+"out": "तुम",
+"fallback": false
+},
+"nav.back_to_library": {
+"src": "Back to library",
+"out": "पुस्तकालय पर वापस",
+"fallback": false
+},
+"nav.command": {
+"src": "Ask or jump to…",
+"out": "पूछो या कूद जाओ...",
+"fallback": false
+},
+"library.title": {
+"src": "Library",
+"out": "पुस्तकालय",
+"fallback": false
+},
+"library.add_book": {
+"src": "Add a book",
+"out": "एक किताब जोड़ें",
+"fallback": false
+},
+"library.upload": {
+"src": "Upload a PDF, EPUB or TXT",
+"out": "एक पीडीएफ, ईपीयूबी या टीएक्सटी अपलोड करें",
+"fallback": false
+},
+"library.scan": {
+"src": "Snap pages",
+"out": "पृष्ठ स्नैप करें",
+"fallback": false
+},
+"library.opening": {
+"src": "Opening your book",
+"out": "अपनी किताब खोलना",
+"fallback": false
+},
+"library.private_note": {
+"src": "Uploaded books stay private to you.",
+"out": "अपलोड की गई किताबें आपके लिए निजी रहती हैं।",
+"fallback": false
+},
+"reader.previous_page": {
+"src": "Previous page",
+"out": "पिछला पृष्ठ",
+"fallback": false
+},
+"reader.next_page": {
+"src": "Next page",
+"out": "अगला पृष्ठ",
+"fallback": false
+},
+"reader.listen": {
+"src": "Listen in",
+"out": "सुनो",
+"fallback": false
+},
+"reader.speed": {
+"src": "Speed",
+"out": "गति",
+"fallback": false
+},
+"reader.end_of_chapter": {
+"src": "End of chapter",
+"out": "अध्याय का अंत",
+"fallback": false
+},
+"reader.the_end": {
+"src": "The end.",
+"out": "अंत।",
+"fallback": false
+},
+"reader.help_starts_at": {
+"src": "Help starts at",
+"out": "मदद शुरू होती है",
+"fallback": false
+},
+"reader.snap_page": {
+"src": "Snap the paper page you're on",
+"out": "कागज का वह पृष्ठ स्नैप करें जिस पर आप हैं",
+"fallback": false
+},
+"reader.why_tools": {
+"src": "Why these tools?",
+"out": "ये उपकरण क्यों?",
+"fallback": false
+},
+"reader.tools_reason": {
+"src": "Switched on because of what this chapter is like. Open one only if you want it.",
+"out": "इस अध्याय के कारण चालू किया गया है। यदि आप चाहते हैं तो ही एक खोलें।",
+"fallback": false
+},
+"reader.nothing_special": {
+"src": "Nothing special here. Just read.",
+"out": "यहाँ कुछ खास नहीं है। बस पढ़ें।",
+"fallback": false
+},
+"reader.translation_beside": {
+"src": "The translation appears beside the original while you listen.",
+"out": "सुनते समय अनुवाद मूल के बगल में दिखाई देता है।",
+"fallback": false
+},
+"reader.this_book_other_language": {
+"src": "This book, in another language",
+"out": "यह किताब, दूसरी भाषा में",
+"fallback": false
+},
+"ask.title": {
+"src": "Ask",
+"out": "पूछो",
+"fallback": false
+},
+"ask.kicker": {
+"src": "Only what you've read",
+"out": "केवल वही जो आपने पढ़ा है",
+"fallback": false
+},
+"ask.placeholder": {
+"src": "Who is this again? Why did they…",
+"out": "यह फिर से कौन है? उन्होंने ऐसा क्यों किया...",
+"fallback": false
+},
+"ask.intro": {
+"src": "Ask about anything you've read so far.",
+"out": "आपने अब तक जो कुछ भी पढ़ा है उसके बारे में पूछें।",
+"fallback": false
+},
+"ask.looking": {
+"src": "Looking only at pages you've read…",
+"out": "केवल आपके द्वारा पढ़े गए पृष्ठों को देखें...",
+"fallback": false
+},
+"help_dial.label": {
+"src": "Help dial",
+"out": "मदद डायल करें",
+"fallback": false
+},
+"help_dial.explorer": {
+"src": "Explorer",
+"out": "एक्सप्लोरर",
+"fallback": false
+},
+"help_dial.explorer_hint": {
+"src": "Hints first. You do the finding.",
+"out": "संकेत पहले। आप खोज करते हैं।",
+"fallback": false
+},
+"help_dial.companion": {
+"src": "Companion",
+"out": "साथी",
+"fallback": false
+},
+"help_dial.companion_hint": {
+"src": "Points you to the passage first.",
+"out": "पहले आपको मार्ग की ओर इशारा करता है।",
+"fallback": false
+},
+"help_dial.guide": {
+"src": "Guide",
+"out": "मार्गदर्शक",
+"fallback": false
+},
+"help_dial.guide_hint": {
+"src": "Straight answers when you ask.",
+"out": "जब आप पूछते हैं तो सीधे जवाब।",
+"fallback": false
+},
+"help_dial.default_for_new_books": {
+"src": "Default for new books",
+"out": "नई किताबों के लिए डिफ़ॉल्ट",
+"fallback": false
+},
+"help_dial.this_book": {
+"src": "This book",
+"out": "यह किताब",
+"fallback": false
+},
+"brain.title": {
+"src": "Book Brain",
+"out": "पुस्तक मस्तिष्क",
+"fallback": false
+},
+"brain.kicker": {
+"src": "Spoiler-safe, up to your page",
+"out": "स्पॉइलर-सुरक्षित, आपके पृष्ठ तक",
+"fallback": false
+},
+"brain.people": {
+"src": "People",
+"out": "लोग",
+"fallback": false
+},
+"brain.places": {
+"src": "Places",
+"out": "स्थान",
+"fallback": false
+},
+"brain.threads": {
+"src": "Open threads",
+"out": "थ्रेड खोलें",
+"fallback": false
+},
+"brain.no_people": {
+"src": "No one yet. Keep reading.",
+"out": "अभी तक कोई नहीं। पढ़ते रहें।",
+"fallback": false
+},
+"brain.no_places": {
+"src": "No places yet.",
+"out": "अभी तक कोई स्थान नहीं।",
+"fallback": false
+},
+"brain.nothing_open": {
+"src": "Nothing open right now.",
+"out": "अभी कुछ भी खुला नहीं है।",
+"fallback": false
+},
+"brain.threads_intro": {
+"src": "Questions the book has raised so far. Never the answers.",
+"out": "किताब ने अब तक जो सवाल उठाए हैं। जवाब कभी नहीं।",
+"fallback": false
+},
+"envelopes.title": {
+"src": "Sealed envelopes",
+"out": "सील लिफाफे",
+"fallback": false
+},
+"envelopes.kicker": {
+"src": "Your predictions",
+"out": "आपकी भविष्यवाणियां",
+"fallback": false
+},
+"envelopes.intro": {
+"src": "Seal a guess. The book will open it when it knows.",
+"out": "एक अनुमान सील करें। जब किताब जान जाएगी तो वह इसे खोल देगी।",
+"fallback": false
+},
+"envelopes.placeholder": {
+"src": "What do you think happens next?",
+"out": "आपको क्या लगता है कि आगे क्या होगा?",
+"fallback": false
+},
+"envelopes.how_sure": {
+"src": "How sure?",
+"out": "कितना यकीन?",
+"fallback": false
+},
+"envelopes.your_guess": {
+"src": "Your guess",
+"out": "आपका अनुमान",
+"fallback": false
+},
+"envelopes.the_question": {
+"src": "The question",
+"out": "प्रश्न",
+"fallback": false
+},
+"envelopes.opened": {
+"src": "An envelope opened",
+"out": "एक लिफाफा खोला गया",
+"fallback": false
+},
+"envelopes.called_it": {
+"src": "You called it.",
+"out": "आपने इसे बुलाया।",
+"fallback": false
+},
+"envelopes.missed": {
+"src": "The book surprised you.",
+"out": "किताब ने आपको आश्चर्यचकित कर दिया।",
+"fallback": false
+},
+"pins.title": {
+"src": "Hmm…",
+"out": "हम्म...",
+"fallback": false
+},
+"pins.kicker": {
+"src": "Questions you're carrying",
+"out": "आपके द्वारा उठाए जा रहे प्रश्न",
+"fallback": false
+},
+"pins.placeholder": {
+"src": "What are you wondering?",
+"out": "आप क्या सोच रहे हैं?",
+"fallback": false
+},
+"pins.empty": {
+"src": "Nothing pinned yet. Wonder out loud.",
+"out": "अभी तक कुछ भी पिन नहीं किया गया है। जोर से आश्चर्य करें।",
+"fallback": false
+},
+"pins.promise": {
+"src": "We won't answer it. The book will, and you'll hear a chime.",
+"out": "हम इसका जवाब नहीं देंगे। किताब देगी और आपको एक झंकार सुनाई देगी।",
+"fallback": false
+},
+"previously.title": {
+"src": "Previously in…",
+"out": "पहले...",
+"fallback": false
+},
+"previously.welcome_back": {
+"src": "Welcome back",
+"out": "वापस स्वागत है",
+"fallback": false
+},
+"previously.tell_first": {
+"src": "Let me tell you first",
+"out": "मैं आपको पहले बताती हूँ",
+"fallback": false
+},
+"previously.just_recap": {
+"src": "Just play the recap",
+"out": "बस रीकैप चलाओ",
+"fallback": false
+},
+"previously.say_what_you_remember": {
+"src": "Say what you remember. We'll fill the gaps.",
+"out": "जो याद है वो कहो। हम खाली जगह भर देंगे।",
+"fallback": false
+},
+"previously.placeholder": {
+"src": "Last time…",
+"out": "पिछली बार...",
+"fallback": false
+},
+"today.title": {
+"src": "Your daily episode",
+"out": "आपका दैनिक एपिसोड",
+"fallback": false
+},
+"today.recording": {
+"src": "Recording today's episode. This takes a few seconds…",
+"out": "आज के एपिसोड को रिकॉर्ड कर रहा हूँ। इसमें कुछ सेकंड लगेंगे...",
+"fallback": false
+},
+"today.answer_placeholder": {
+"src": "From memory…",
+"out": "स्मृति से...",
+"fallback": false
+},
+"export.title": {
+"src": "Export",
+"out": "निर्यात",
+"fallback": false
+},
+"export.private_use": {
+"src": "For your private use only.",
+"out": "केवल आपके निजी उपयोग के लिए।",
+"fallback": false
+},
+"onboarding.kicker": {
+"src": "Let's set you up",
+"out": "चलिए आपको सेट करते हैं",
+"fallback": false
+},
+"onboarding.pick_language": {
+"src": "Which language should the app speak?",
+"out": "ऐप को कौन सी भाषा बोलनी चाहिए?",
+"fallback": false
+},
+"onboarding.pick_language_hint": {
+"src": "You can change this any time in You.",
+"out": "आप इसे कभी भी यू में बदल सकते हैं।",
+"fallback": false
+},
+"onboarding.voice_or_type": {
+"src": "Answer by voice, or type. Skip anything.",
+"out": "आवाज़ से जवाब दें, या टाइप करें। कुछ भी छोड़ दें।",
+"fallback": false
+},
+"onboarding.q_languages": {
+"src": "Which language do you like to read in, and which language do you like to talk in?",
+"out": "आप किस भाषा में पढ़ना पसंद करते हैं, और किस भाषा में बात करना पसंद करते हैं?",
+"fallback": false
+},
+"onboarding.q_goal": {
+"src": "How many minutes a day would you like to read? Even ten is great.",
+"out": "आप प्रतिदिन कितने मिनट पढ़ना चाहेंगे? दस भी बहुत अच्छा है।",
+"fallback": false
+},
+"onboarding.q_you": {
+"src": "Which city are you in, what do you do, and what do you love? I'll use it for examples.",
+"out": "आप किस शहर में हैं, आप क्या करते हैं, और आपको क्या पसंद है? मैं इसका उपयोग उदाहरणों के लिए करूँगा।",
+"fallback": false
+},
+"onboarding.heard": {
+"src": "I heard",
+"out": "मैंने सुना",
+"fallback": false
+},
+"onboarding.understood": {
+"src": "Here's what I understood",
+"out": "मैंने जो समझा वो ये है",
+"fallback": false
+},
+"onboarding.looks_right": {
+"src": "Looks right",
+"out": "ठीक लगता है",
+"fallback": false
+},
+"onboarding.say_again": {
+"src": "Say it again",
+"out": "इसे फिर से कहो",
+"fallback": false
+},
+"onboarding.age_title": {
+"src": "How old are you?",
+"out": "आपकी उम्र क्या है?",
+"fallback": false
+},
+"onboarding.age_hint": {
+"src": "Only so we can set safe defaults. We never guess it.",
+"out": "केवल इसलिए ताकि हम सुरक्षित डिफ़ॉल्ट सेट कर सकें। हम इसका कभी अनुमान नहीं लगाते।",
+"fallback": false
+},
+"onboarding.age_under13": {
+"src": "Under 13",
+"out": "13 से कम उम्र के",
+"fallback": false
+},
+"onboarding.age_13to17": {
+"src": "13 to 17",
+"out": "13 से 17",
+"fallback": false
+},
+"onboarding.age_18plus": {
+"src": "18 or older",
+"out": "18 या उससे अधिक उम्र के",
+"fallback": false
+},
+"onboarding.guardian": {
+"src": "A parent or guardian is with me and agrees",
+"out": "मेरे साथ एक माता-पिता या अभिभावक है और सहमत है",
+"fallback": false
+},
+"onboarding.finish": {
+"src": "Start reading",
+"out": "पढ़ना शुरू करें",
+"fallback": false
+},
+"onboarding.try_classic": {
+"src": "Try a free classic, no sign-in",
+"out": "एक मुफ्त क्लासिक आज़माएं, साइन-इन नहीं",
+"fallback": false
+},
+"onboarding.skip_all": {
+"src": "Skip setup",
+"out": "सेटअप छोड़ें",
+"fallback": false
+},
+"onboarding.reading_language": {
+"src": "Reading language",
+"out": "पढ़ने की भाषा",
+"fallback": false
+},
+"onboarding.talk_language": {
+"src": "Talk language",
+"out": "बातचीत की भाषा",
+"fallback": false
+},
+"onboarding.daily_goal": {
+"src": "Daily goal",
+"out": "दैनिक लक्ष्य",
+"fallback": false
+},
+"onboarding.city": {
+"src": "City",
+"out": "शहर",
+"fallback": false
+},
+"onboarding.job": {
+"src": "What you do",
+"out": "आप क्या करते हैं",
+"fallback": false
+},
+"onboarding.interests": {
+"src": "What you love",
+"out": "आपको क्या पसंद है",
+"fallback": false
+},
+"profile.kicker": {
+"src": "You",
+"out": "आप",
+"fallback": false
+},
+"profile.title": {
+"src": "Your reading self",
+"out": "आपका पढ़ने वाला आप",
+"fallback": false
+},
+"profile.name": {
+"src": "Name",
+"out": "नाम",
+"fallback": false
+},
+"profile.name_placeholder": {
+"src": "What should we call you?",
+"out": "हमें आपको क्या कहना चाहिए?",
+"fallback": false
+},
+"profile.languages": {
+"src": "Languages",
+"out": "भाषाएँ",
+"fallback": false
+},
+"profile.app_language": {
+"src": "App language",
+"out": "ऐप भाषा",
+"fallback": false
+},
+"profile.goal": {
+"src": "Daily goal",
+"out": "दैनिक लक्ष्य",
+"fallback": false
+},
+"profile.goal_value": {
+"src": "{n} minutes a day",
+"out": "{n} मिनट प्रतिदिन",
+"fallback": false
+},
+"profile.about_you": {
+"src": "About you",
+"out": "आपके बारे में",
+"fallback": false
+},
+"profile.about_hint": {
+"src": "Used for examples from your world. Never shared.",
+"out": "आपके संसार से उदाहरणों के लिए उपयोग किया गया। कभी साझा नहीं किया गया।",
+"fallback": false
+},
+"profile.city_placeholder": {
+"src": "Bengaluru",
+"out": "बेंगलुरु",
+"fallback": false
+},
+"profile.job_placeholder": {
+"src": "Designer, student, nurse…",
+"out": "डिजाइनर, छात्र, नर्स...",
+"fallback": false
+},
+"profile.interests_placeholder": {
+"src": "Cricket, cooking, the metro…",
+"out": "क्रिकेट, खाना बनाना, मेट्रो...",
+"fallback": false
+},
+"profile.age_band": {
+"src": "Age band",
+"out": "आयु बैंड",
+"fallback": false
+},
+"profile.privacy": {
+"src": "Privacy",
+"out": "गोपनीयता",
+"fallback": false
+},
+"profile.erase": {
+"src": "Erase my profile and stats",
+"out": "मेरी प्रोफ़ाइल और आँकड़े मिटा दें",
+"fallback": false
+},
+"profile.erase_confirm": {
+"src": "This erases your profile, stats and streak on this server. Your books stay.",
+"out": "यह इस सर्वर पर आपकी प्रोफ़ाइल, आँकड़े और स्ट्रीक मिटा देता है। आपकी किताबें रहती हैं।",
+"fallback": false
+},
+"profile.erased": {
+"src": "Erased. You're starting fresh.",
+"out": "मिटा दिया गया। आप नए सिरे से शुरू कर रहे हैं।",
+"fallback": false
+},
+"profile.saved": {
+"src": "Saved",
+"out": "सहेजा गया",
+"fallback": false
+},
+"profile.history": {
+"src": "Books you've opened",
+"out": "आपके द्वारा खोली गई पुस्तकें",
+"fallback": false
+},
+"profile.translating_ui": {
+"src": "Translating the app into {language}…",
+"out": "ऐप को {language} में अनुवादित करना...",
+"fallback": false
+},
+"accessibility.title": {
+"src": "Accessibility",
+"out": "अभिगम्यता",
+"fallback": false
+},
+"accessibility.large_text": {
+"src": "Large text",
+"out": "बड़ा पाठ",
+"fallback": false
+},
+"accessibility.text_size": {
+"src": "Text size",
+"out": "पाठ का आकार",
+"fallback": false
+},
+"accessibility.line_spacing": {
+"src": "Line spacing",
+"out": "पंक्ति रिक्ति",
+"fallback": false
+},
+"accessibility.high_contrast": {
+"src": "High contrast",
+"out": "उच्च कंट्रास्ट",
+"fallback": false
+},
+"accessibility.reduce_motion": {
+"src": "Reduce motion",
+"out": "गति कम करें",
+"fallback": false
+},
+"accessibility.dyslexia_font": {
+"src": "Dyslexia-friendly font",
+"out": "डिस्लेक्सिया-अनुकूल फ़ॉन्ट",
+"fallback": false
+},
+"accessibility.voice_navigation": {
+"src": "Voice navigation",
+"out": "आवाज़ नेविगेशन",
+"fallback": false
+},
+"accessibility.voice_navigation_hint": {
+"src": "Say 'next page', 'go back' or 'read aloud' while holding the mic.",
+"out": "माइक पकड़ते हुए 'अगला पृष्ठ', 'वापस जाएं' या 'ज़ोर से पढ़ें' कहें।",
+"fallback": false
+},
+"accessibility.screen_reader_hints": {
+"src": "Extra screen-reader descriptions",
+"out": "अतिरिक्त स्क्रीन-रीडर विवरण",
+"fallback": false
+},
+"accessibility.captions": {
+"src": "Text under every voice clip",
+"out": "प्रत्येक आवाज क्लिप के नीचे पाठ",
+"fallback": false
+},
+"accessibility.audio_first": {
+"src": "Open books in listen mode",
+"out": "सुनने के मोड में किताबें खोलें",
+"fallback": false
+},
+"streak.title": {
+"src": "Daily streak",
+"out": "दैनिक स्ट्रीक",
+"fallback": false
+},
+"streak.opt_in": {
+"src": "Keep a streak",
+"out": "एक लकीर बनाए रखें",
+"fallback": false
+},
+"streak.opt_in_hint": {
+"src": "Optional. Reading days in a row, with freezes you earn by reading. No guilt if you stop.",
+"out": "वैकल्पिक. पढ़ने के दिनों में लगातार, फ्रीज के साथ जो आप पढ़ने के द्वारा अर्जित करते हैं। यदि आप रुकते हैं तो कोई अपराध नहीं।",
+"fallback": false
+},
+"streak.days": {
+"src": "{n}-day streak",
+"out": "{n}-दिन लकीर",
+"fallback": false
+},
+"streak.today_done": {
+"src": "Today counts",
+"out": "आज गिनती",
+"fallback": false
+},
+"streak.minutes_to_go": {
+"src": "{n} min to count today",
+"out": "{n} आज की गिनती के लिए मिनट",
+"fallback": false
+},
+"streak.freezes": {
+"src": "{n} freezes",
+"out": "{n} फ्रीज",
+"fallback": false
+},
+"streak.freeze_hint": {
+"src": "A freeze covers a missed day automatically. Earn one every 3 days you meet your goal.",
+"out": "एक फ्रीज एक छूटे हुए दिन को स्वचालित रूप से कवर करता है। हर 3 दिन में एक अर्जित करें जब आप अपने लक्ष्य को पूरा करते हैं।",
+"fallback": false
+},
+"streak.best": {
+"src": "Best {n}",
+"out": "सर्वश्रेष्ठ {n}",
+"fallback": false
+},
+"streak.off": {
+"src": "Streak off",
+"out": "लकीर बंद",
+"fallback": false
+},
+"streak.turn_off": {
+"src": "Turn the streak off",
+"out": "लकीर बंद करें",
+"fallback": false
+},
+"stats.title": {
+"src": "Reading stats",
+"out": "पढ़ने के आंकड़े",
+"fallback": false
+},
+"stats.kicker": {
+"src": "What you've read",
+"out": "आपने जो पढ़ा है",
+"fallback": false
+},
+"stats.minutes": {
+"src": "Minutes",
+"out": "मिनट",
+"fallback": false
+},
+"stats.pages": {
+"src": "Pages",
+"out": "पृष्ठ",
+"fallback": false
+},
+"stats.books": {
+"src": "Books",
+"out": "पुस्तकें",
+"fallback": false
+},
+"stats.finished": {
+"src": "Finished",
+"out": "समाप्त",
+"fallback": false
+},
+"stats.words": {
+"src": "Words learned",
+"out": "सीखे गए शब्द",
+"fallback": false
+},
+"stats.memories": {
+"src": "Memories kept",
+"out": "यादें रखी गईं",
+"fallback": false
+},
+"stats.last_14_days": {
+"src": "Last 14 days",
+"out": "पिछले 14 दिन",
+"fallback": false
+},
+"stats.today_goal": {
+"src": "Today {m} of {g} min",
+"out": "आज {m} का {g} मिनट",
+"fallback": false
+},
+"stats.empty": {
+"src": "Open a book and your reading will show up here.",
+"out": "एक किताब खोलें और आपका पठन यहां दिखाई देगा।",
+"fallback": false
+},
+"stats.minor_note": {
+"src": "Only totals are kept for readers under 18.",
+"out": "18 वर्ष से कम उम्र के पाठकों के लिए केवल कुल रखे जाते हैं।",
+"fallback": false
+},
+"nudge.title": {
+"src": "Cliffhanger nudge",
+"out": "क्लिफहैंगर धक्का",
+"fallback": false
+},
+"nudge.hint": {
+"src": "One notification a day at most, built from a question you're already carrying. Never a spoiler, never guilt.",
+"out": "एक दिन में एक अधिसूचना, एक प्रश्न से निर्मित जो आप पहले से ही ले रहे हैं। कभी भी एक स्पॉइलर नहीं, कभी भी अपराध नहीं।",
+"fallback": false
+},
+"nudge.enable": {
+"src": "Turn on the nightly nudge",
+"out": "रात्रि के धक्का को चालू करें",
+"fallback": false
+},
+"nudge.enabled": {
+"src": "Nudge on for this device",
+"out": "इस उपकरण के लिए धक्का",
+"fallback": false
+},
+"nudge.disable": {
+"src": "Turn off",
+"out": "बंद करें",
+"fallback": false
+},
+"nudge.preview": {
+"src": "Preview tonight's nudge",
+"out": "आज रात के धक्का का पूर्वावलोकन करें",
+"fallback": false
+},
+"nudge.send_now": {
+"src": "Send it now",
+"out": "इसे अभी भेजें",
+"fallback": false
+},
+"nudge.blocked": {
+"src": "Notifications are blocked in this browser's settings.",
+"out": "इस ब्राउज़र की सेटिंग में सूचनाएं अवरुद्ध हैं।",
+"fallback": false
+},
+"nudge.unsupported": {
+"src": "This browser can't receive notifications. Install the app to your home screen first.",
+"out": "यह ब्राउज़र सूचनाएं प्राप्त नहीं कर सकता है। पहले ऐप को अपनी होम स्क्रीन पर इंस्टॉल करें।",
+"fallback": false
+},
+"nudge.minor_off": {
+"src": "Off by default for readers under 18. You can turn it on.",
+"out": "18 वर्ष से कम उम्र के पाठकों के लिए डिफ़ॉल्ट रूप से बंद। आप इसे चालू कर सकते हैं।",
+"fallback": false
+},
+"card.title": {
+"src": "Share your take",
+"out": "अपना ले लो",
+"fallback": false
+},
+"card.kicker": {
+"src": "Your words, never the pages",
+"out": "आपके शब्द, कभी भी पृष्ठ नहीं",
+"fallback": false
+},
+"card.quote": {
+"src": "A line from the book",
+"out": "पुस्तक से एक पंक्ति",
+"fallback": false
+},
+"card.quote_hint": {
+"src": "Up to 25 words from a page you've read. Leave empty and we'll pick one from your page.",
+"out": "आपके द्वारा पढ़े गए पृष्ठ से 25 शब्द तक। खाली छोड़ दें और हम आपके पृष्ठ से एक चुनेंगे।",
+"fallback": false
+},
+"card.take": {
+"src": "Your take",
+"out": "आपका ले लो",
+"fallback": false
+},
+"card.take_placeholder": {
+"src": "What did this line do to you?",
+"out": "इस पंक्ति ने आपके साथ क्या किया?",
+"fallback": false
+},
+"card.clip": {
+"src": "Add a 10 s clip in the cast voice",
+"out": "कास्ट आवाज में 10 एस क्लिप जोड़ें",
+"fallback": false
+},
+"card.make": {
+"src": "Make the card",
+"out": "कार्ड बनाएं",
+"fallback": false
+},
+"card.making": {
+"src": "Checking the line and recording the clip…",
+"out": "पंक्ति की जांच करना और क्लिप रिकॉर्ड करना ...",
+"fallback": false
+},
+"card.save_png": {
+"src": "Save image",
+"out": "छवि सहेजें",
+"fallback": false
+},
+"card.copy_link": {
+"src": "Copy link",
+"out": "लिंक कॉपी करें",
+"fallback": false
+},
+"card.not_read": {
+"src": "That line isn't in the pages you've read.",
+"out": "वह पंक्ति आपके द्वारा पढ़े गए पृष्ठों में नहीं है।",
+"fallback": false
+},
+"duel.title": {
+"src": "Guess duel",
+"out": "अनुमान द्वंद्व",
+"fallback": false
+},
+"duel.kicker": {
+"src": "Sealed predictions with friends",
+"out": "दोस्तों के साथ सीलबंद भविष्यवाणियां",
+"fallback": false
+},
+"duel.intro": {
+"src": "Seal a guess on one of the book's open questions and send a friend the code. Each of you sees the answer only when you reach the page.",
+"out": "पुस्तक के खुले प्रश्नों में से एक पर एक अनुमान सील करें और एक मित्र को कोड भेजें। आप में से प्रत्येक उत्तर केवल तभी देखता है जब आप पृष्ठ पर पहुंच जाते हैं।",
+"fallback": false
+},
+"duel.classics_only": {
+"src": "Duels work on free classics, so friends can read the same book.",
+"out": "द्वंद्व मुक्त क्लासिक्स पर काम करते हैं, इसलिए दोस्त एक ही किताब पढ़ सकते हैं।",
+"fallback": false
+},
+"duel.start": {
+"src": "Start a duel",
+"out": "एक द्वंद्व शुरू करें",
+"fallback": false
+},
+"duel.join": {
+"src": "Join with a code",
+"out": "एक कोड के साथ जुड़ें",
+"fallback": false
+},
+"duel.code_placeholder": {
+"src": "Duel code",
+"out": "द्वंद्व कोड",
+"fallback": false
+},
+"duel.your_guess": {
+"src": "Your guess",
+"out": "आपका अनुमान",
+"fallback": false
+},
+"duel.sealed": {
+"src": "Sealed",
+"out": "सील",
+"fallback": false
+},
+"duel.locked": {
+"src": "Keep reading. This opens at {where}.",
+"out": "पढ़ना जारी रखें। यह {where} पर खुलता है।",
+"fallback": false
+},
+"duel.waiting": {
+"src": "Waiting for the book to answer.",
+"out": "उत्तर देने के लिए पुस्तक की प्रतीक्षा कर रहा है।",
+"fallback": false
+},
+"duel.players": {
+"src": "{n} players",
+"out": "{n} खिलाड़ी",
+"fallback": false
+},
+"duel.called_it": {
+"src": "called it",
+"out": "इसे कहा",
+"fallback": false
+},
+"duel.share": {
+"src": "Send this code to a friend: {code}",
+"out": "इस कोड को एक मित्र को भेजें: {code}",
+"fallback": false
+},
+"notes.title": {
+"src": "Margin voices",
+"out": "मार्जिन आवाजें",
+"fallback": false
+},
+"notes.kicker": {
+"src": "Notes that wait for you at the page",
+"out": "नोट्स जो पृष्ठ पर आपके लिए इंतजार करते हैं",
+"fallback": false
+},
+"notes.intro": {
+"src": "Leave a voice note at this page. Friends hear it only when they get here, in their own language.",
+"out": "इस पृष्ठ पर एक आवाज नोट छोड़ें। दोस्त इसे तभी सुनते हैं जब वे यहां आते हैं, अपनी भाषा में।",
+"fallback": false
+},
+"notes.record": {
+"src": "Hold to record a note",
+"out": "एक नोट रिकॉर्ड करने के लिए पकड़ें",
+"fallback": false
+},
+"notes.circle": {
+"src": "Circle code",
+"out": "सर्कल कोड",
+"fallback": false
+},
+"notes.circle_placeholder": {
+"src": "Join a friend's circle",
+"out": "एक दोस्त के सर्कल में शामिल हों",
+"fallback": false
+},
+"notes.waiting_ahead": {
+"src": "{n} notes waiting further on",
+"out": "{n} नोट्स आगे इंतजार कर रहे हैं",
+"fallback": false
+},
+"notes.listen_original": {
+"src": "Original",
+"out": "मूल",
+"fallback": false
+},
+"notes.listen_translated": {
+"src": "In my language",
+"out": "मेरी भाषा में",
+"fallback": false
+},
+"notes.classics_only": {
+"src": "Voice notes work on free classics.",
+"out": "आवाज नोट्स मुफ्त क्लासिक्स पर काम करते हैं।",
+"fallback": false
+},
+"recommend.title": {
+"src": "Recommend with a sealed hook",
+"out": "एक सीलबंद हुक के साथ सिफारिश करें",
+"fallback": false
+},
+"recommend.kicker": {
+"src": "A question to carry in",
+"out": "एक सवाल जो ले जाने के लिए है",
+"fallback": false
+},
+"recommend.message_placeholder": {
+"src": "Why they'd love it…",
+"out": "वे इसे क्यों पसंद करेंगे...",
+"fallback": false
+},
+"recommend.sealed_placeholder": {
+"src": "What you thought when you got there (opens at that page)",
+"out": "जब आप वहां पहुंचे तो आपने क्या सोचा (उस पृष्ठ पर खुलता है)",
+"fallback": false
+},
+"recommend.to_placeholder": {
+"src": "Friend's name (optional)",
+"out": "दोस्त का नाम (वैकल्पिक)",
+"fallback": false
+},
+"recommend.make": {
+"src": "Make the recommendation",
+"out": "सिफारिश करें",
+"fallback": false
+},
+"recommend.hook": {
+"src": "Carry this question in",
+"out": "इस सवाल को ले जाएं",
+"fallback": false
+},
+"recommend.sealed_note": {
+"src": "A sealed note from {name}",
+"out": "{name} से एक सीलबंद नोट",
+"fallback": false
+},
+"recommend.opens_at": {
+"src": "Opens when the book answers it",
+"out": "जब किताब इसका जवाब देती है तो खुलता है",
+"fallback": false
+},
+"recommend.open_code": {
+"src": "Open a recommendation code",
+"out": "एक सिफारिश कोड खोलें",
+"fallback": false
+},
+"classics.title": {
+"src": "Free classics",
+"out": "मुफ्त क्लासिक्स",
+"fallback": false
+},
+"classics.kicker": {
+"src": "No sign-in. Ready to read",
+"out": "कोई साइन-इन नहीं। पढ़ने के लिए तैयार",
+"fallback": false
+},
+"classics.open": {
+"src": "Open",
+"out": "खोलें",
+"fallback": false
+},
+"classics.warm": {
+"src": "Voices ready",
+"out": "आवाज तैयार हैं",
+"fallback": false
+},
+"classics.empty": {
+"src": "The shelf is being stocked.",
+"out": "शेल्फ में स्टॉक किया जा रहा है।",
+"fallback": false
+},
+"constellation.title": {
+"src": "Your library sky",
+"out": "आपका पुस्तकालय आकाश",
+"fallback": false
+},
+"constellation.kicker": {
+"src": "Only what you've read",
+"out": "केवल वही जो आपने पढ़ा है",
+"fallback": false
+},
+"constellation.empty": {
+"src": "Read a little and your sky will light up.",
+"out": "थोड़ा पढ़ें और आपका आकाश प्रकाशित हो जाएगा।",
+"fallback": false
+},
+"constellation.find_echoes": {
+"src": "Find echoes across books",
+"out": "पुस्तकों में प्रतिध्वनि खोजें",
+"fallback": false
+},
+"constellation.legend_book": {
+"src": "Books",
+"out": "पुस्तकें",
+"fallback": false
+},
+"constellation.legend_person": {
+"src": "People",
+"out": "लोग",
+"fallback": false
+},
+"constellation.legend_place": {
+"src": "Places",
+"out": "स्थान",
+"fallback": false
+},
+"constellation.legend_question": {
+"src": "Open questions",
+"out": "खुले प्रश्न",
+"fallback": false
+},
+"constellation.legend_idea": {
+"src": "Ideas",
+"out": "विचार",
+"fallback": false
+},
+"commute.title": {
+"src": "Commute pack",
+"out": "कम्यूट पैक",
+"fallback": false
+},
+"commute.hint": {
+"src": "Download your next session (text and audio) to read or listen offline.",
+"out": "अपने अगले सत्र (पाठ और ऑडियो) को ऑफ़लाइन पढ़ने या सुनने के लिए डाउनलोड करें।",
+"fallback": false
+},
+"commute.download": {
+"src": "Download for offline",
+"out": "ऑफ़लाइन के लिए डाउनलोड करें",
+"fallback": false
+},
+"commute.downloading": {
+"src": "Saving {done} of {total}…",
+"out": "{total} के {done} को सहेजा जा रहा है...",
+"fallback": false
+},
+"commute.ready": {
+"src": "Ready offline: {pages} pages · {minutes} min of listening",
+"out": "ऑफ़लाइन के लिए तैयार: {pages} पृष्ठ · {minutes} सुनने का मिनट",
+"fallback": false
+},
+"commute.no_sw": {
+"src": "Offline needs the app installed or the service worker on.",
+"out": "ऑफ़लाइन को ऐप इंस्टॉल करने या सर्विस वर्कर को चालू करने की आवश्यकता है।",
+"fallback": false
+},
+"ending.why_started": {
+"src": "When you started, you said",
+"out": "जब आपने शुरू किया, तो आपने कहा",
+"fallback": false
+},
+"ending.envelopes": {
+"src": "Your envelopes cracked open",
+"out": "आपके लिफाफे खुल गए",
+"fallback": false
+},
+"ending.never_answered": {
+"src": "Some questions the book never answered",
+"out": "कुछ सवाल जिनके जवाब किताब ने कभी नहीं दिए",
+"fallback": false
+},
+"ending.pins_closed": {
+"src": "Questions you carried, now answered",
+"out": "आपके द्वारा ले जाने वाले प्रश्न, अब उत्तर दिए गए",
+"fallback": false
+},
+"ending.letters": {
+"src": "Replies to your letters",
+"out": "आपके पत्रों के उत्तर",
+"fallback": false
+},
+"ending.journey": {
+"src": "{days} days with this book",
+"out": "इस पुस्तक के साथ {days} दिन",
+"fallback": false
+},
+"ending.recommend": {
+"src": "Know someone who'd love this?",
+"out": "क्या आप किसी ऐसे व्यक्ति को जानते हैं जो इसे पसंद करेगा?",
+"fallback": false
+},
+"analogy.button": {
+"src": "Explain with my world",
+"out": "मेरी दुनिया के साथ समझाएं",
+"fallback": false
+},
+"analogy.loading": {
+"src": "Finding an example from your world…",
+"out": "अपनी दुनिया से एक उदाहरण ढूंढना...",
+"fallback": false
+},
+"analogy.meaning": {
+"src": "In the book",
+"out": "किताब में",
+"fallback": false
+},
+"analogy.your_world": {
+"src": "In your world",
+"out": "आपकी दुनिया में",
+"fallback": false
+}
+}
