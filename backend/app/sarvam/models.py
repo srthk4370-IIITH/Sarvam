@@ -27,6 +27,26 @@ NARRATOR_VOICES: dict[str, str] = {
     "gu-IN": "pooja_gu_conversational",
 }
 
+# Storytelling narrators by kind of book or scene, in order of preference (bulbul:v4-flash personas; names checked
+# against the speaker list the API returns, 27 Dec 2026). Used only when the reader hasn't picked a narrator.
+GENRE_NARRATORS: dict[str, dict[str, tuple[str, ...]]] = {
+    "en-IN": {
+        "suspense": ("rustom_en_suspense", "varun_en_suspense"),
+        "romance": ("chandrika_en_stories", "ishita_en_stories"),
+        "epic": ("shubh_en_audiobook", "sarang_en_narration"),
+        "children": ("nupur_en_kids",),
+        "biography": ("girish_en_documentary",),
+        "study": ("shubh_en_narration_gentle",),
+    },
+    "hi-IN": {
+        "suspense": ("mukul_hi_suspense",),
+        "romance": ("sanchita_hi_romantic",),
+        "epic": ("shubh_hi_stories_mixed",),
+        "children": ("chhavi_hi_kids", "kunal_hi_kids"),
+        "biography": ("ratan_hi_documentary", "anand_hi_documentary"),
+    },
+}
+
 LANGUAGE_NAMES: dict[str, str] = {
     "en-IN": "English",
     "hi-IN": "हिन्दी (Hindi)",

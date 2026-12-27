@@ -8,12 +8,15 @@ questions about the future become hmm pins (layer 5) or are refused in character
 from __future__ import annotations
 
 import json
+import logging
 
 from app import brain as brain_mod
 from app import define
 from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
 from app.sarvam import models
+
+log = logging.getLogger(__name__)
 
 TOOLS = [
     {"type": "function", "function": {
@@ -73,13 +76,25 @@ def _run_tool(book: dict, position: int, name: str, args: dict) -> str:
     return "unknown tool"
 
 
-def _agent(book: dict, position: int, system: str, user: str, model: str = models.LLM) -> dict:
+def _final(content: str | None) -> dict | None:
+    """The agent's reply as a dict; prose without JSON is taken as the text; broken JSON is None."""
+    out = sarvam.parse_json(content)
+    if out.get("text") or out.get("reply") or out.get("kind") == "pin":
+        return out
+    text = (content or "").strip()
+    return {"kind": "answer", "text": text} if text and "{" not in text else None
+
+
+def _agent(book: dict, position: int, system: str, user: str, model: str = models.LLM) -> dict | None:
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     for _ in range(MAX_STEPS):
         msg = sarvam.chat(messages, model=model, tools=TOOLS, max_tokens=6000)
         calls = getattr(msg, "tool_calls", None) or []
         if not calls:
-            return sarvam.parse_json(msg.content) or {"kind": "answer", "text": (msg.content or "").strip()}
+            result = _final(msg.content)
+            if result:
+                return result
+            break
         messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": [
             {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}} for c in calls]})
         for c in calls:
@@ -90,14 +105,67 @@ def _agent(book: dict, position: int, system: str, user: str, model: str = model
             messages.append({"role": "tool", "tool_call_id": c.id, "content": _run_tool(book, position, c.function.name, args)})
     messages.append({"role": "user", "content": "Give your final JSON answer now."})
     msg = sarvam.chat(messages, model=model, max_tokens=3000, json_mode=True)
-    return sarvam.parse_json(msg.content) or {"kind": "answer", "text": (msg.content or "").strip()}
+    return _final(msg.content)
+
+
+PLAIN_SYSTEM = """You are a reading companion. Answer the reader's question using ONLY the passages given: they are all the
+reader has read. Never use outside knowledge of the book and never say or hint how anything turns out.
+Help style: {style}
+Answer in plain text (no JSON), at most 3 sentences, in the language with code {language}.
+If the passages do not answer it, reply with exactly NOT_YET."""
+
+
+def _quote_reply(hits: list[dict]) -> dict:
+    """No model words at all: just the closest line already read."""
+    if not hits:
+        return {"kind": "pin", "text": ""}
+    line = hits[0]["text"]
+    line = line if len(line) <= 300 else line[:300].rsplit(" ", 1)[0] + "…"
+    return {"kind": "pointer", "text": f"Look at this part again: “{line}”", "source_positions": [hits[0]["position"]],
+            "quoted": True}
+
+
+def _plain_answer(book: dict, position: int, question: str, style: str, language: str, hits: list[dict]) -> dict:
+    """Fallback when the agent fails: one plain-text reply grounded in the retrieved passages."""
+    # the retrieved passages plus what directly follows the best ones (the reply to a line is often the answer)
+    near = _evidence(book, position, hits[:3], hits)
+    passages = "\n\n".join(d["text"][:900] for d in sorted(near, key=lambda d: d["position"]))
+    try:
+        msg = sarvam.chat([{"role": "system", "content": PLAIN_SYSTEM.format(style=style, language=language)},
+                           {"role": "user", "content": f"Passages:\n{passages}\n\nQuestion: {question}"}], max_tokens=12000)
+    except sarvam.CreditsExhausted:
+        raise
+    except sarvam.SarvamError:
+        log.warning("plain answer failed", exc_info=True)
+        return _quote_reply(hits)
+    text = (msg.content or "").strip()
+    if "NOT_YET" in text:
+        return {"kind": "pin", "text": ""}
+    if not text:
+        return _quote_reply(hits)
+    return {"kind": "answer", "text": text, "source_positions": [h["position"] for h in hits[:3]]}
+
+
+def _evidence(book: dict, position: int, sources: list[dict], hits: list[dict]) -> list[dict]:
+    """What the spoiler check may treat as read: the cited passages, their neighbours and the retrieved ones."""
+    docs = search.readable(book, position)
+    at = {d["position"]: i for i, d in enumerate(docs)}
+    near = [docs[j] for s in sources if s["position"] in at
+            for j in range(at[s["position"]], min(len(docs), at[s["position"]] + 3))]
+    return list({d["position"]: d for d in [*near, *hits]}.values())
 
 
 def _spoiler_check(book: dict, position: int, text: str, sources: list[dict]) -> bool:
     """Prism (layer 4): does the answer reveal anything beyond the passages read?"""
     if not text:
         return False
-    state_doc = {"book": book["title"], "answer": text, "passages_read_excerpts": [s["text"][:400] for s in sources][:4]}
+    excerpts, budget = [], 9000
+    for s in sources:
+        excerpts.append(s["text"][: min(1200, budget)])
+        budget -= len(excerpts[-1])
+        if budget <= 0:
+            break
+    state_doc = {"book": book["title"], "answer": text, "passages_read_excerpts": excerpts}
     leaked, _ = sarvam.is_yes(
         state_doc,
         "Does the answer reveal or strongly hint at future plot events, outcomes or facts that are NOT supported by the passages read excerpts?",
@@ -110,8 +178,15 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
     book = store.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
-    brain_mod.build(book_id, search.locate(book, position)["chapter"])
-    defined = define.answer(book, question, position, help_level, language)
+    # never wait for the Brain: answer from search with what exists, and let it catch up in the background
+    brain_mod.ensure_ahead(book_id, search.locate(book, position)["chapter"], ahead=0)
+    try:
+        defined = define.answer(book, question, position, help_level, language)
+    except sarvam.CreditsExhausted:
+        raise
+    except sarvam.SarvamError:
+        log.warning("definition failed, asking the agent", exc_info=True)
+        defined = None
     if defined:
         if defined["kind"] == "pin":
             defined["text"] = PIN_TEXT.get(language[:2], PIN_TEXT["en"])
@@ -119,8 +194,18 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
         reader_model.record(book_id, "ask", position, text=question, kind=defined["kind"])
         return defined
     style = HELP_STYLE.get(help_level, HELP_STYLE["companion"])
-    result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language)
-                    + reader_model.ask_context(book_id, position), question)
+    try:
+        result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language)
+                        + reader_model.ask_context(book_id, position), question)
+    except sarvam.CreditsExhausted:
+        raise
+    except sarvam.SarvamError:
+        log.warning("ask agent failed", exc_info=True)
+        result = None
+    hits = search.search(book, position, question, k=6)
+    hits = [h for h in hits if h["text"]]
+    if not result:
+        result = _plain_answer(book, position, question, style, language, hits)
 
     positions = [p for p in result.get("source_positions", []) if isinstance(p, int) and p <= position]
     docs = {d["position"]: d for d in search.readable(book, position)}
@@ -134,9 +219,18 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
     text = result.get("text", "")
     if kind == "pointer" and result.get("answer"):
         text = f"{text}\n\n{result['answer']}"
-    if kind != "pin" and (define.future_names(book, position, text, question)
-                          or _spoiler_check(book, position, text, sources)):
-        kind, text = "pin", "That's something the book answers later. Want to keep it as your question? I'll tell you when you reach the answer."
+    if kind != "pin" and not result.get("quoted"):  # a bare quote from read pages needs no check
+        try:
+            if (define.future_names(book, position, text, question)
+                    or _spoiler_check(book, position, text, _evidence(book, position, sources, hits))):
+                kind = "pin"
+        except sarvam.CreditsExhausted:
+            raise
+        except sarvam.SarvamError:  # unchecked model words are not shown
+            log.warning("spoiler check failed, quoting instead", exc_info=True)
+            quoted = _quote_reply(hits)
+            kind, text = quoted["kind"], quoted["text"]
+            sources = [{"position": h["position"], "chapter": h["chapter"], "page": h["page"], "text": h["text"][:500]} for h in hits[:1]]
 
     if kind == "pin":
         # Never trust the model's wording for a future question: it may hint at what happens (spoiler eval, Derbyshire).
@@ -178,9 +272,9 @@ def talk(book_id: str, character: str, message: str, position: int, history: lis
                    + "; ".join(m["content"] for m in memory if m["role"] == "user"))
     system += reader_model.talk_context(book_id)
     convo = "\n".join(f"{h.get('role')}: {h.get('content')}" for h in history[-8:])
-    result = _agent(book, position, system, f"{convo}\nreader: {message}" if convo else message, model=models.LLM)
+    result = _agent(book, position, system, f"{convo}\nreader: {message}" if convo else message, model=models.LLM) or {}
 
-    reply = result.get("reply") or result.get("text") or ""
+    reply = result.get("reply") or result.get("text") or "Forgive me, I lost my thread. Ask me that once more?"
     if define.future_names(book, position, reply, message):
         reply, result = "Ah, you run ahead of me. Ask me once you have read a little further.", {"refused_spoiler": True}
     state.update(book_id, lambda s: s["chats"].setdefault(character.lower(), []).extend(

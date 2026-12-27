@@ -301,6 +301,26 @@ def _guess_gender(name: str) -> str:
     return "male"
 
 
+def genre_voices(book: dict, language: str, mood: str | None = None) -> tuple[str, ...]:
+    """Storytelling narrators that suit this book's genre and the page's mood (empty: keep the default)."""
+    genre = book.get("genre") or {}
+    primary, sub = genre.get("primary"), genre.get("subgenre")
+    if primary == "children":
+        kind = "children"
+    elif primary == "life_history":
+        kind = "biography"
+    elif primary in ("self_help", "academic", "ideas"):
+        kind = "study"
+    elif primary == "fiction":
+        if sub == "mystery_thriller" or mood in ("eerie", "mysterious"):
+            kind = "suspense"
+        else:
+            kind = {"romance_drama": "romance", "fantasy_scifi": "epic", "adventure": "epic"}.get(sub)
+    else:
+        kind = None
+    return models.GENRE_NARRATORS.get(language, {}).get(kind, ())
+
+
 def voices_for(book_id: str, names: list[str], language: str, about: dict[str, str] | None = None) -> dict[str, str]:
     """Stable character -> voice map for a language. New characters get the least-used voice of their kind."""
     names = [n for n in dict.fromkeys(names) if n and n != NARRATOR]
@@ -312,6 +332,7 @@ def voices_for(book_id: str, names: list[str], language: str, about: dict[str, s
         traits = _traits(book_id, names, about or {})
         data = _load(book_id)
         vmap: dict[str, str] = data["voices"].setdefault(language, {})
+        reserved = genre_voices(store.get_book(book_id) or {}, language)[:1]  # kept for the narrator
         pools = VOICE_POOLS.get(language, {})
         for n in names:
             if n in vmap:
@@ -319,7 +340,7 @@ def voices_for(book_id: str, names: list[str], language: str, about: dict[str, s
             t = traits.get(n, {"gender": _guess_gender(n), "age": "adult"})
             kind = "child" if t.get("age") == "child" and pools.get("child") else t.get("gender", "male")
             other = "female" if kind == "male" else "male"
-            pool = [v for v in pools.get(kind) or pools.get(other) or [] if v != narrator]
+            pool = [v for v in pools.get(kind) or pools.get(other) or [] if v not in (narrator, *reserved)]
             if not pool:
                 vmap[n] = narrator
                 continue
@@ -337,7 +358,11 @@ def cast(book_id: str, chapter: int, page: int, language: str | None = None) -> 
     book, ch = _book_and_chapter(book_id, chapter, page)
     about = {p["name"]: p.get("about", "") for p in _people_cached(book_id, ch, page)}
     voices = voices_for(book_id, names, language, about)
-    voices = {NARRATOR: models.NARRATOR_VOICES[language], **voices}
+    from app import page_engine, reading_voice
+
+    narrator = reading_voice.narrator_for(book_id, language, page_engine.cached_mood(book_id, chapter, page),
+                                          taken=set(voices.values()))
+    voices = {NARRATOR: narrator, **voices}
     return {"chapter": chapter, "page": page, "language": language, "segments": att["segments"], "voices": voices}
 
 

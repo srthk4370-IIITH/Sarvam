@@ -148,6 +148,38 @@ def speak(text: str, language: str, pace: float = 1.0, pitch: float | None = Non
     return [speak_one(chunk, language, speaker, pace, pitch, loudness, temperature) for chunk in split_text(text, 1500)]
 
 
+def extract_json(content: str) -> dict:
+    """The first {...} block of a model reply, tolerating trailing commas, raw newlines in strings and text around it.
+    Raises json.JSONDecodeError when there is no usable object."""
+    start = content.find("{")
+    if start < 0:
+        raise json.JSONDecodeError("no JSON object", content, 0)
+    depth, in_string, escaped, end = 0, False, False, len(content)
+    for i in range(start, len(content)):
+        c = content[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif c == "\\":
+                escaped = True
+            elif c == '"':
+                in_string = False
+        elif c == '"':
+            in_string = True
+        elif c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                break
+    block = content[start:end]
+    try:
+        return json.loads(block, strict=False)
+    except json.JSONDecodeError:
+        return json.loads(re.sub(r",(\s*[}\]])", r"\1", block), strict=False)
+
+
 def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = True) -> dict:
     """Ask sarvam-105b for a JSON object. Cached by prompt during development."""
     payload = {"system": system, "user": user, "model": models.LLM, "max_tokens": max_tokens}
@@ -162,11 +194,7 @@ def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = Tru
             temperature=0.2,
         )
         content = resp.choices[0].message.content or "{}"
-        content = content.strip()
-        if content.startswith("```"):
-            content = content.strip("`").removeprefix("json").strip()
-        start, end = content.find("{"), content.rfind("}")
-        return json.loads(content[start : end + 1]) if start >= 0 else {}
+        return extract_json(content) if "{" in content else {}
 
     def call_with_repair() -> dict:
         for _ in range(2):  # the model occasionally returns cut-off or malformed JSON
@@ -198,12 +226,8 @@ def chat(messages: list[dict], model: str = models.LLM, tools: list[dict] | None
 
 
 def parse_json(content: str | None) -> dict:
-    content = (content or "").strip()
-    start, end = content.find("{"), content.rfind("}")
-    if start < 0:
-        return {}
     try:
-        return json.loads(content[start : end + 1])
+        return extract_json(content or "")
     except json.JSONDecodeError:
         return {}
 

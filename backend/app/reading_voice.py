@@ -93,8 +93,13 @@ def choose_narrator(book_id: str, language: str, voice: str) -> dict:
     return {"language": language, "voice": voice}
 
 
-def narrator_for(book_id: str, language: str) -> str:
-    return rd.load(book_id).get("narrator", {}).get(language) or models.NARRATOR_VOICES[language]
+def narrator_for(book_id: str, language: str, mood: str | None = None, taken: set[str] | tuple = ()) -> str:
+    """The reader's pick; else a storytelling voice for the genre and mood that no character is using; else the default."""
+    chosen = rd.load(book_id).get("narrator", {}).get(language)
+    if chosen:
+        return chosen
+    suited = cast_mod.genre_voices(rd.book(book_id), language, mood)
+    return next((v for v in suited if v not in taken), models.NARRATOR_VOICES[language])
 
 
 # ---------- 2.5 Sentence-timed narration ----------
@@ -146,7 +151,7 @@ def narrate(book_id: str, chapter: int, page: int, language: str | None = None, 
     language = language or src_lang
     if language not in models.NARRATOR_VOICES:
         raise ValueError(f"Language {language} is not supported yet.")
-    voice = narrator_for(book_id, language)
+    voice = narrator_for(book_id, language, mood)
     ch = rd.chapter(b, chapter)
     units: list[tuple[int, str]] = []  # (position, sentence as spoken in `language`)
     approximate = language != src_lang

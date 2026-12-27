@@ -23,6 +23,7 @@ import { getOtherVoice } from "@/lib/api-genre";
 import { studyApi } from "@/lib/api-study";
 import { WispEmber, QueryMark } from "./Margin";
 import { Adapted } from "@/ui/Adapted";
+import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
@@ -404,7 +405,26 @@ export function ReaderPage() {
       .confuse(id, Math.min(start, position))
       .then(() => moments.push({ id: `confused:${start}`, kicker: "MARKED · ??", line: "Noted. This comes back once you've read further, or in Today.", ms: 3200 }))
       .catch(() => moments.push({ id: `confused-err:${start}`, kicker: "COULDN'T MARK", line: "The companion didn't answer. Try again in a moment.", ms: 3200 }));
-  const atmosphere = useAtmosphere(ann ? scene : null, speaking);
+  // SC1: the composed score for this page (sarvam-105b writes it; the browser performs it)
+  const [composed, setComposed] = useState<Score | null>(null);
+  useEffect(() => {
+    if (!page) return;
+    let off = false;
+    fetchScore(id, page.chapter, page.page, position).then((s) => !off && setComposed(s));
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, page]);
+  const atmosphere = useAtmosphere(ann ? scene : null, speaking, composed);
+  // the score follows the reader: intensity by passage, silence on the tense line, a swell at the stop,
+  // and a character's motif when they step in or start to speak
+  useEffect(() => {
+    if (speaking && speaker && speaker !== "narrator") score.motif(speaker);
+  }, [speaker, speaking]);
+  useEffect(() => {
+    if (freshPerson) setTimeout(() => score.motif(freshPerson), 1200);
+  }, [freshPerson]);
 
   // ---------- turning pages ----------
   const turn = useCallback(
@@ -798,6 +818,12 @@ export function ReaderPage() {
     const r = el?.getBoundingClientRect();
     if (el && r && (r.top < 80 || r.bottom > innerHeight - 120)) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [reading]);
+
+  // SC1 cue: the score follows the passage being read
+  useEffect(() => {
+    if (!composed || !page) return;
+    score.at(reading ?? page.passages[0]?.start ?? 0);
+  }, [composed, reading, page]);
 
   // ---------- V1: the voice agent's steps, carried out on this page ----------
   useEffect(() => {
