@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { CircleHelp } from "lucide-react";
 import type { Wisp } from "@/lib/api-living";
 import { softSpring } from "@/ui/kit";
 
@@ -91,11 +92,11 @@ export function QueryMark({ onMark }: { onMark: () => void }) {
       aria-label="I'm confused here"
       title="Confused here? Mark it."
       className={
-        "absolute top-[0.3em] -right-9 font-mono text-[12px] tracking-tight transition-opacity sm:-right-11 " +
+        "absolute top-[0.3em] -right-9 transition-opacity sm:-right-11 " +
         (done ? "text-maroon-3 opacity-100" : "text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100")
       }
     >
-      ??
+      <CircleHelp size={15} />
     </button>
   );
 }

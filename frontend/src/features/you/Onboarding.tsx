@@ -104,6 +104,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     stop.current();
     try {
       const p = await youApi.patchProfile({
+        // the language picked first is the default everywhere, unless they chose otherwise
+        reading_language: lang,
+        talk_language: lang,
         ...(skipped ? {} : settings),
         ui_language: lang,
         ...(age ? { age_band: age, guardian_consent: age === "under13" && guardian } : {}),
@@ -137,7 +140,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step === "language" && (
             <>
               <h2 className="font-serif text-4xl leading-tight text-ivory italic">Which language should I ask you in?</h2>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {LANGS.map((l) => (
                   <button key={l.code} aria-pressed={lang === l.code} onClick={() => { setLang(l.code); setPrompts([]); }} className={cx("rounded-xl border px-3 py-3 text-left", lang === l.code ? "border-maroon-3/60 bg-maroon/15" : "border-line-2 hover:border-ivory-3/40")}>
                     <span className="block text-base text-ivory">{l.name}</span>

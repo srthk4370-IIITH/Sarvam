@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ChevronRight, Headphones as HeadphonesIcon, Pause, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Headphones as HeadphonesIcon, MessageCircleQuestion, MessageSquareText, Pause, Sparkles, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { API, api, companionApi, errorText, streamCast, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
@@ -38,7 +38,7 @@ import { EnvelopeReveal, SealComposer } from "./Envelope";
 import { Leaf, LivingText } from "./Leaf";
 import { PresenceCard } from "./People";
 import { MarginPins } from "./Pins";
-import { Desk, SelectionBar, useSelection } from "./Tools";
+import { BarItem, Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
 import { CategoryChip } from "@/ui/Category";
@@ -115,6 +115,8 @@ export function ReaderPage() {
     return { first: !spot, awayMs: spot ? Date.now() - spot.at : 0, at: Date.now() };
   });
   const [arrivalShown, setArrivalShown] = useState(true);
+  // calm start: nothing offers itself until the reader has read a page of this visit
+  const [turned, setTurned] = useState(false);
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -161,7 +163,7 @@ export function ReaderPage() {
   }, [voice]);
 
   const textRef = useRef<HTMLDivElement>(null);
-  const { picked, clear: clearPick } = useSelection(textRef);
+  const { picked, clear: clearPick, hold: holdPick } = useSelection(textRef);
   const language = book?.language ?? "en-IN";
 
   // ---------- open the book where the reader left it ----------
@@ -210,9 +212,12 @@ export function ReaderPage() {
           hops.current++;
           return setAt({ chapter: p.chapter, page: p.page - 1 });
         }
+        const jumped = t != null;
         target.current = null;
         hops.current = 0;
         setPage(p);
+        // a turned page opens at its first line (a jump lands where it was aimed)
+        if (!jumped) requestAnimationFrame(() => scrollTo({ top: 0 }));
       })
       .catch((e) => !off && setPageErr(errorText(e)));
     return () => {
@@ -472,6 +477,7 @@ export function ReaderPage() {
       if (!page || !book) return;
       setDir(d);
       clearPick();
+      setTurned(true);
       const next = page.page + d;
       if (next >= 0 && next < page.pages_in_chapter) setAt({ chapter: page.chapter, page: next });
       else if (d > 0 && page.chapter + 1 < book.toc.length) setAt({ chapter: page.chapter + 1, page: 0 });
@@ -566,8 +572,8 @@ export function ReaderPage() {
   // RM1: light readers get a stop every other chapter; deep readers get a follow-up after answering
   const depth = profile?.depth ?? "medium";
   const ponder = useMemo(
-    () => (ann?.ponder && page && !local.get<boolean>(`pondered:${id}:${page.chapter}`, false) && !(depth === "light" && page.chapter % 2 === 1) ? ann.ponder : null),
-    [ann, page, id, depth],
+    () => (ann?.ponder && page && turned && !local.get<boolean>(`pondered:${id}:${page.chapter}`, false) && !(depth === "light" && page.chapter % 2 === 1) ? ann.ponder : null),
+    [ann, page, id, depth, turned],
   );
   // Living Book pass: never interrupt someone who is listening; the pause waits for the voice to stop
   useEffect(() => {
@@ -626,6 +632,79 @@ export function ReaderPage() {
     }, 900);
     return () => clearTimeout(t);
   }, [pagePins, page]);
+
+  // ---------- turning pages with a thumb: swipe, or tap the outer edges (Kindle's tap zones) ----------
+  const busyRef = useRef(false);
+  useEffect(() => {
+    let x0 = 0, y0 = 0, t0 = 0, live = false;
+    const skip = (el: EventTarget | null) => !!(el as Element)?.closest?.("button,a,input,textarea,select,[role=button],[role=dialog],[data-no-turn]");
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || busyRef.current || skip(e.target)) return void (live = false);
+      live = true; x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+    };
+    const up = (e: PointerEvent) => {
+      if (!live || e.pointerType !== "touch") return;
+      live = false;
+      const dx = e.clientX - x0, dy = e.clientY - y0, dt = Date.now() - t0;
+      if (getSelection()?.toString()) return;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 50 && dt < 700) return turn(dx < 0 ? 1 : -1);
+      // a quick tap in the outer fifth of the screen turns the page; the middle is for reading and names
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 300) {
+        if (e.clientX > innerWidth * 0.82) turn(1);
+        else if (e.clientX < innerWidth * 0.18) turn(-1);
+      }
+    };
+    addEventListener("pointerdown", down, { passive: true });
+    addEventListener("pointerup", up, { passive: true });
+    return () => {
+      removeEventListener("pointerdown", down);
+      removeEventListener("pointerup", up);
+    };
+  }, [turn]);
+
+  // ---------- hold a line (phones): a long press on any passage opens the line menu ----------
+  // listens on the document: while a page animates in, the old and new pages briefly both exist
+  useEffect(() => {
+    textRef.current?.classList.add("hold-line");
+  });
+  useEffect(() => {
+    let timer = 0, x0 = 0, y0 = 0;
+    const cancel = () => clearTimeout(timer);
+    const inPage = (t: EventTarget | null) => {
+      const passage = (t as Element)?.closest?.("[data-start]") as HTMLElement | null;
+      return passage && textRef.current?.contains(passage) ? passage : null;
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || busyRef.current || (e.target as Element)?.closest?.("button,a,[role=button]")) return;
+      const passage = inPage(e.target);
+      if (!passage) return;
+      x0 = e.clientX; y0 = e.clientY;
+      timer = window.setTimeout(() => {
+        navigator.vibrate?.(12);
+        holdPick({ text: (passage.innerText || "").trim().slice(0, 300), position: Number(passage.dataset.start ?? 0), rect: passage.getBoundingClientRect() });
+      }, 480);
+    };
+    const move = (e: PointerEvent) => {
+      if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) cancel();
+    };
+    const menu = (e: Event) => {
+      if (inPage(e.target) && matchMedia("(pointer: coarse)").matches) e.preventDefault();
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", cancel);
+    document.addEventListener("pointercancel", cancel);
+    document.addEventListener("contextmenu", menu);
+    return () => {
+      cancel();
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", cancel);
+      document.removeEventListener("pointercancel", cancel);
+      document.removeEventListener("contextmenu", menu);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---------- the dock wakes when you come near the bottom or stop reading ----------
   useEffect(() => {
@@ -755,7 +834,8 @@ export function ReaderPage() {
 
   // past the middle of a chapter, the book offers a guess: an envelope flies in
   useEffect(() => {
-    if (!page || offer || page.page + 1 < Math.ceil(page.pages_in_chapter * 0.6)) return;
+    // only once the reader has turned a page this visit (never the moment a book opens)
+    if (!page || !turned || offer || page.page + 1 < Math.ceil(page.pages_in_chapter * 0.6)) return;
     if (local.get<boolean>(`offered:${id}:${page.chapter}`, false)) return;
     // a reader who lets prompts pass gets fewer of them (every 2nd or 3rd chapter)
     const a = profile?.prompt_appetite ?? 0.6;
@@ -980,12 +1060,14 @@ export function ReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!page]);
 
+  // a panel or card is open: thumbs scroll it, they don't turn the page
+  busyRef.current = !!(tool || askOpen || talk || calling || sealOpen || reveal || cmdOpen || sending || paraAt != null || settingsOpen || openEnt);
   // TO1: tools offer themselves when the page calls for them
   const toolOffer = useToolOffer(
     id,
     page,
     position,
-    !!(moments.current || tool || askOpen || talk || calling || sealOpen || reveal || cmdOpen || sending || paraAt != null || settingsOpen || ponderOpen || openEnt || picked),
+    !turned || !!(moments.current || tool || askOpen || talk || calling || sealOpen || reveal || cmdOpen || sending || paraAt != null || settingsOpen || ponderOpen || openEnt || picked),
     setTool,
   );
   const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
@@ -1098,13 +1180,14 @@ export function ReaderPage() {
               </motion.button>
             )}
             <MarginPins pins={pagePins} tops={pinTops} fresh={freshPin} onJump={jumpTo} />
+            <div aria-hidden className="h-28 md:hidden" />
           </Leaf>
         )}
       </div>
 
       {/* the dock (Living Book pass): one quiet line at the bottom. Left: listen, and who is speaking in
           their colour. Centre: Saarthak's "Ask the book…" pill (CommandLine). Right: where you are, and the Brain. */}
-      <motion.div animate={{ opacity: awake || speaking || preparing ? 1 : 0.4 }} transition={softSpring} className="fixed bottom-5 left-4 z-30 flex items-center gap-2 sm:left-6">
+      <motion.div animate={{ opacity: awake || speaking || preparing ? 1 : 0.4 }} transition={softSpring} className="fixed bottom-5 left-4 z-30 hidden items-center gap-2 sm:left-6 md:flex">
         <button
           onClick={() => void listen()}
           className={cx(
@@ -1132,7 +1215,7 @@ export function ReaderPage() {
           )}
         </AnimatePresence>
       </motion.div>
-      <motion.div animate={{ opacity: awake ? 1 : 0.4 }} transition={softSpring} className="fixed right-4 bottom-5 z-30 flex items-center gap-2 sm:right-6">
+      <motion.div animate={{ opacity: awake ? 1 : 0.4 }} transition={softSpring} className="fixed right-4 bottom-5 z-30 hidden items-center gap-2 sm:right-6 md:flex">
         {page && (
           <span className="hidden text-[13px] text-ivory-3 tabular-nums lg:inline">
             Page {page.page + 1} of {page.pages_in_chapter}
@@ -1148,7 +1231,46 @@ export function ReaderPage() {
         </button>
       </motion.div>
 
-      {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
+      {/* phones: the reading bar under the thumb. Its top edge is the ribbon of how far through the chapter you are;
+          the Listen button carries the colour of whoever is speaking. */}
+      {page && (
+        <div data-no-turn className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-room/95 backdrop-blur-md md:hidden">
+          <div aria-hidden className="absolute inset-x-0 -top-px h-[2px] bg-maroon-3/80 origin-left transition-transform duration-500" style={{ transform: `scaleX(${(page.page + 1) / Math.max(page.pages_in_chapter, 1)})` }} />
+          <div className="mx-auto flex max-w-md items-center gap-1 px-2 pt-2">
+            <button onClick={() => turn(-1)} aria-label="Previous page" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ivory-3 active:bg-white/5">
+              <ChevronLeft size={20} />
+            </button>
+            <button
+              onClick={() => void listen()}
+              aria-label={speaking ? "Pause" : paused ? "Resume" : "Listen to this page"}
+              className={cx("relative flex h-11 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-full border px-4 text-[14px] font-medium transition", speaking ? "border-transparent bg-maroon/20 text-ivory" : "border-line-2 bg-room-2 text-ivory-2")}
+            >
+              {speaking && <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: whoColor(speaker ?? "") ?? "var(--maroon-3)" }} />}
+              {speaking ? <Pause size={16} /> : <HeadphonesIcon size={16} />}
+              <span className="truncate" style={speaking && speaker ? { color: whoColor(speaker) ?? undefined } : undefined}>
+                {speaking ? (speaker && !/^narrator$/i.test(speaker) ? speaker : "Narrator") : paused ? "Resume" : preparing ? "Finding voices…" : "Listen"}
+              </span>
+            </button>
+            <button onClick={() => setCmdOpen(true)} aria-label="Ask the book or find a tool" className="flex h-11 shrink-0 flex-col items-center justify-center px-2.5 text-[11px] text-ivory-3 active:text-ivory">
+              <MessageCircleQuestion size={18} />
+              Ask
+            </button>
+            <button onClick={() => nav(`/read/${id}/brain`)} aria-label="Open the Book Brain" className="flex h-11 shrink-0 flex-col items-center justify-center px-2.5 text-[11px] text-ivory-3 active:text-ivory">
+              <Brain size={18} />
+              Brain
+            </button>
+            <button onClick={() => turn(1)} aria-label="Next page" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ivory-3 active:bg-white/5">
+              <ChevronRight size={20} />
+            </button>
+          </div>
+          <p className="pt-0.5 text-center text-[11px] text-ivory-3 tabular-nums">
+            Page {page.page + 1} of {page.pages_in_chapter}
+            {page.pages_in_chapter - page.page - 1 > 0 ? ` · ${page.pages_in_chapter - page.page - 1} to the chapter's end` : " · last page of the chapter"}
+          </p>
+        </div>
+      )}
+
+      {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="right-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:right-6 md:bottom-24" />}
       {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
       {speaking && book && language.slice(0, 2) !== (book.language ?? "en").slice(0, 2) && clips.current?.[clipIdx] && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 mx-auto w-fit max-w-[min(760px,92vw)] rounded-xl bg-black/80 px-5 py-3 text-center backdrop-blur">
@@ -1170,7 +1292,7 @@ export function ReaderPage() {
             .map((d) => ({ id: `f:${d.id}`, label: d.title, hint: d.blurb, icon: <d.icon size={16} />, run: () => (d.surface === "settings" ? setSettingsOpen(true) : setTool({ def: d })) }))
         } language={language} awake={awake} onAsk={(q) => { setAskSeed({ q, n: Date.now() }); setAskOpen(true); }} />
 
-      <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
+      <MomentCaption moment={picked ? null : moments.current} onDismiss={moments.dismiss} />
       <ToolOfferCard tool={toolOffer} />
       {reticle && <Reticle target={reticle.el} label={reticle.label} onDone={() => setReticle(null)} hold={3200} />}
       <ArrivingEnvelope
@@ -1199,7 +1321,18 @@ export function ReaderPage() {
         onPin={(q, pos) => void addPin(q, pos)}
         onSend={(pk) => setSending({ text: pk.text, position: pk.position, chapter: chapterAt(pk.position) })}
         extra={(pk) => (
-          <FavouriteButton kind="line" refId={`${id}:${pk.position}`} bookId={id} workId={book ? workIdFor(book) : undefined} chapter={chapterAt(pk.position)} text={pk.text.split(/\s+/).slice(0, 25).join(" ")} title={book?.title} />
+          <>
+            <BarItem icon={<MessageSquareText size={14} />} label="Comment" onClick={() => { setParaAt(pk.position); clearPick(); }} />
+            <BarItem
+              icon={<Volume2 size={14} />}
+              label="Hear it"
+              onClick={() => {
+                if (book) void api.readAloud(pk.text, language, book.language, 1).then((r) => voice.play(r.audios)).catch(() => {});
+                clearPick();
+              }}
+            />
+            <FavouriteButton kind="line" refId={`${id}:${pk.position}`} bookId={id} workId={book ? workIdFor(book) : undefined} chapter={chapterAt(pk.position)} text={pk.text.split(/\s+/).slice(0, 25).join(" ")} title={book?.title} />
+          </>
         )}
         lineTools={lineTools}
         onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })}
@@ -1264,15 +1397,19 @@ export function ReaderPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
+      <AnimatePresence>{ponderOpen && ponder && !(askOpen || talk || tool || paraAt != null || openEnt || calling) && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
       {/* first-time guidance: the spotlight tour once, then a short intro the first time you open each kind of book */}
       {page && book && <Spotlight id="reader" steps={READER_TOUR} delay={2600} />}
-      {page && (
+      {page && turned && (
         <GenreIntro
           genre={traits?.genre?.primary}
-          tools={FEATURES.filter((f) => f.surface === "desk" && f.genres.includes((traits?.genre?.primary ?? "") as never)).map((f) => ({ id: f.id, title: f.title, blurb: f.blurb }))}
+          // the tools this book's traits switched on, not every tool for the genre (a romance isn't offered a clue board)
+          tools={(traits?.active?.length
+            ? traits.active.map((a) => FEATURES.find((f) => f.id === a.feature)).filter((f): f is (typeof FEATURES)[number] => !!f && f.surface !== "moment")
+            : FEATURES.filter((f) => f.surface === "desk" && f.genres.includes((traits?.genre?.primary ?? "") as never))
+          ).map((f) => ({ id: f.id, title: f.title, blurb: f.blurb }))}
           onShow={() => setDeskTour(true)}
         />
       )}
@@ -1281,7 +1418,7 @@ export function ReaderPage() {
           id={`desk-${traits?.genre?.primary}`}
           delay={150}
           onDone={() => setDeskTour(false)}
-          steps={[{ target: () => document.querySelector('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "YOUR DESK", title: "Hover here for this book's tools", body: "The tools for this kind of book live on the right edge. Hover it, or press / and type what you want." }]}
+          steps={[{ target: () => document.querySelector('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "Your desk", title: "This book's tools live here", body: "Click the tab on the right edge, or tap Ask and type what you want." }]}
         />
       )}
       <CallScreen who={calling} bookId={id} position={position} language={language} voice={voice} speaking={speaking} onEnd={() => setCalling(null)} />

@@ -1,16 +1,35 @@
 {
-  "name": "Reading companion",
-  "short_name": "Companion",
-  "description": "Read any book in your language, spoiler-free. Built on Sarvam AI.",
+  "name": "The Reading Room",
+  "short_name": "Reading Room",
+  "description": "Listen to any book in your language with a full cast. Nothing ever spoils what you haven't read. Built on Sarvam AI.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#050506",
-  "theme_color": "#050506",
-  "categories": ["books", "education"],
+  "background_color": "#121a2e",
+  "theme_color": "#121a2e",
+  "categories": [
+    "books",
+    "education"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

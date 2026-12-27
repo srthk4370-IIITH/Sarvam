@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { forum, type WorkRow } from "@/lib/api-social";
 import { Button, Ink, cx, spring } from "@/ui/kit";
-import { Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
+import { Oops, PageHead, inputCls, useBooks, useFetch, workIdFor } from "./common";
 import { SpoilerButton } from "./Spoilers";
 
 /** /community: a room for every book; yours first. */
@@ -23,8 +23,17 @@ export default function CommunityPage() {
   const extra: WorkRow[] = books
     .filter((b) => !rows.some((r) => r.work.work_id === workIdFor(b)) && (!asked || b.title.toLowerCase().includes(asked.toLowerCase())))
     .map((b) => ({ work: { work_id: workIdFor(b), title: b.title, author: b.author }, members: 0, posts: 0, your_chapter: null }));
-  const yours = [...rows.filter((r) => mineIds.has(r.work.work_id) || r.your_chapter != null), ...extra];
-  const others = rows.filter((r) => !yours.includes(r));
+  // one room per title (the shelf can hold the same book twice), busiest rooms first, so it never opens on a row of zeros
+  const seen = new Set<string>();
+  const once = (r: WorkRow) => {
+    const k = r.work.title.trim().toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
+  const busy = (a: WorkRow, b: WorkRow) => (b.your_chapter != null ? 1 : 0) - (a.your_chapter != null ? 1 : 0) || b.posts + b.members - (a.posts + a.members);
+  const yours = [...rows.filter((r) => mineIds.has(r.work.work_id) || r.your_chapter != null), ...extra].sort(busy).filter(once);
+  const others = rows.filter((r) => !yours.includes(r)).sort(busy).filter(once);
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-8 pb-32 sm:px-8">
@@ -63,11 +72,17 @@ function Shelf({ title, rows }: { title: string; rows: WorkRow[] }) {
           <motion.div key={r.work.work_id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(i, 10) * 0.04 }} whileHover={{ y: -3 }}>
             <Link to={`/community/${r.work.work_id}`} className="block rounded-2xl border border-line bg-room-2/70 p-5 hover:border-line-2">
               <div className="font-serif text-2xl leading-tight text-ivory">{r.work.title}</div>
-              <div className="mt-1 text-[13px] text-ivory-3">{r.work.author ?? "author unknown"}</div>
-              <div className="readout mt-4 flex gap-4 text-[9.5px]">
-                <span>{r.members} READERS</span>
-                <span>{r.posts} POSTS</span>
-                {r.your_chapter != null && <span className="text-maroon-3">YOU · {chapterLabel(r.your_chapter)}</span>}
+              {r.work.author && !/unknown/i.test(r.work.author) && <div className="mt-1 text-[13px] text-ivory-3">{r.work.author}</div>}
+              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ivory-3">
+                {r.members + r.posts > 0 ? (
+                  <>
+                    {r.members > 0 && <span>{r.members} {r.members === 1 ? "reader" : "readers"}</span>}
+                    {r.posts > 0 && <span>{r.posts} {r.posts === 1 ? "post" : "posts"}</span>}
+                  </>
+                ) : (
+                  <span className="italic">Quiet so far. Start the first thread.</span>
+                )}
+                {r.your_chapter != null && <span className="text-maroon-3">{r.your_chapter ? `You're at chapter ${r.your_chapter}` : "You're reading this"}</span>}
               </div>
             </Link>
           </motion.div>

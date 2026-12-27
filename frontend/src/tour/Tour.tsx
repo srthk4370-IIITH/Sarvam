@@ -16,19 +16,17 @@ export type TourStep = { target: () => Element | null; kicker: string; title: st
 const byText = (sel: string, text: string) => () => Array.from(document.querySelectorAll(sel)).find((e) => e.textContent?.includes(text)) ?? null;
 const q = (sel: string) => () => document.querySelector(sel);
 
+const visible = (sel: string) => () => [...document.querySelectorAll(sel)].find((e) => (e as HTMLElement).offsetParent !== null) ?? null;
 export const READER_TOUR: TourStep[] = [
-  { target: q("article [data-name]"), kicker: "01 · THE PEOPLE", title: "Every underlined name is alive", body: "Tap one to see who they are so far, what you've wondered about them, and to talk to them. They only know what you've read." },
-  { target: q('[aria-label^="Hold to talk to Saathi"]'), kicker: "02 · SAATHI", title: "Hold Space and just say it", body: "“Read this slowly in Hindi”, “who is Darcy?”, “pin why she's angry”. Saathi does anything in the app for you, by voice." },
-  { target: byText("button", "Ask the book"), kicker: "03 · ASK", title: "Ask the book anything", body: "Answers come from the pages you've read, with the lines they came from. Questions about later get pinned, never spoiled." },
-  { target: q('[aria-label="Your desk: pins and sealed guesses"]'), kicker: "04 · YOUR DESK", title: "Tools that suit this book", body: "Hover the right edge: the desk changes with the kind of book. A mystery gets a clue board; a textbook gets flashcards." },
-  { target: byText("button", "BRAIN"), kicker: "05 · THE BRAIN", title: "Everything so far, nothing ahead", body: "People, places, open threads and a timeline, built as you read. Press B any time." },
-  { target: () => document.querySelector("article"), kicker: "06 · LISTEN", title: "Press L to hear it", body: "The whole cast reads, each in their own voice; the sentence being read glows and the page turns itself. Select any line for more." },
-];
+  { target: q("article [data-name]"), kicker: "The people", title: "Tap a glowing name", body: "See who they are so far, and talk to them. They only know what you've read." },
+  { target: visible('[aria-label="Listen to this page"]'), kicker: "Listen", title: "Hear the whole cast", body: "Every character in their own voice, in your language. The line being read glows." },
+  { target: () => null, kicker: "Any line", title: "Press and hold a line", body: "Keep it, comment, ask about it, or hear it again. On a computer, select it. Swipe or tap the edges to turn the page." },
+]
 
 export const HOME_TOUR: TourStep[] = [
-  { target: () => byText("button", "Step back in")() ?? byText("button", "Go to the shelf")(), kicker: "01 · TODAY", title: "One door into your book", body: "Pick a book and the room remembers where you stopped, who was there, and how far you'll get in the time you have." },
-  { target: byText("h2", "Meanwhile"), kicker: "02 · FOR YOU", title: "Your books talk back", body: "Characters post about what just happened to them, the book answers your pinned questions, friends share lines. Nothing past your page." },
-  { target: byText("a", "Community"), kicker: "03 · COMMUNITY", title: "Every book has a room of readers", body: "Theories, questions and chapter threads. Anything from further ahead stays sealed until you get there." },
+  { target: () => byText("button", "Step back in")() ?? byText("button", "Go to the shelf")(), kicker: "Today", title: "One door into your book", body: "Pick a book and the room remembers where you stopped, who was there, and how far you'll get in the time you have." },
+  { target: byText("h2", "Meanwhile"), kicker: "For you", title: "Your books talk back", body: "Characters post about what just happened to them, the book answers your pinned questions, friends share lines. Nothing past your page." },
+  { target: byText("a", "Community"), kicker: "Community", title: "Every book has a room of readers", body: "Theories, questions and chapter threads. Anything from further ahead stays sealed until you get there." },
 ];
 
 export function tourDone(id: string) {
@@ -101,7 +99,9 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
   if (!step) return null;
   (window as unknown as { __bbTour?: boolean }).__bbTour = true;
   const pad = 10;
-  const hole = box && { x: box.left - pad, y: box.top - pad, w: Math.min(box.width, innerWidth - 40) + pad * 2, h: Math.min(box.height, innerHeight * 0.6) + pad * 2 };
+  // a target still off screen (a phone, a long page) gets no ring: the card waits in the middle instead
+  const onScreen = box && box.bottom > 0 && box.top < innerHeight;
+  const hole = box && onScreen && { x: box.left - pad, y: box.top - pad, w: Math.min(box.width, innerWidth - 40) + pad * 2, h: Math.min(box.height, innerHeight * 0.6) + pad * 2 };
   // caption beside the ring: below if there's room, else above; centred if no target
   const cardW = 340;
   const below = hole ? hole.y + hole.h + 220 < innerHeight : true;
@@ -134,7 +134,7 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
           style={{ ...cardStyle, width: cardW }}
         >
           <div className="readout flex items-center justify-between text-maroon-3">
-            <Scramble text={step.kicker} />
+            {step.kicker}
             <button onClick={finish} aria-label="Skip the tour" className="text-ivory-3 hover:text-ivory">
               <X size={14} />
             </button>
@@ -194,7 +194,7 @@ export function GenreIntro({ genre, tools, onShow }: { genre: string | null | un
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[85] grid place-items-center bg-black/60 backdrop-blur-sm" onClick={close}>
         <motion.div initial={{ y: 30, scale: 0.96, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={softSpring} onClick={(e) => e.stopPropagation()} className="w-[min(520px,92vw)] rounded-2xl border border-maroon-3/40 bg-room-2/95 p-6 shadow-[0_40px_120px_-30px_rgba(0,0,0,1)]">
           <div className="readout text-maroon-3">
-            <Scramble text={`YOUR FIRST TIME WITH ${g.label.toUpperCase()}`} />
+            {`Your first time with ${g.label}`}
           </div>
           <h3 className="chrome mt-2 font-serif text-4xl leading-tight">The room changes for {g.label}</h3>
           <p className="mt-3 text-[15px] leading-relaxed text-ivory-2">{g.line}</p>

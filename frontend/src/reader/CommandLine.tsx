@@ -58,7 +58,7 @@ export function CommandLine({
   return (
     <>
       <AnimatePresence>{open && <motion.div className="fixed inset-0 z-40 bg-[rgba(4,2,3,0.5)] backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />}</AnimatePresence>
-      <motion.div layout transition={softSpring} className={cx("fixed bottom-5 left-1/2 z-50 -translate-x-1/2", open ? "w-[min(600px,94vw)]" : "w-auto")} animate={{ opacity: open || awake ? 1 : 0.55 }}>
+      <motion.div layout transition={softSpring} className={cx("fixed bottom-5 left-1/2 z-50 -translate-x-1/2", open ? "w-[min(600px,94vw)]" : "hidden w-auto md:block")} animate={{ opacity: open || awake ? 1 : 0.55 }}>
         {open ? (
           <motion.div layoutId="cmd" transition={softSpring} className="overflow-hidden rounded-2xl border border-line-2 bg-room-2/95 shadow-[0_40px_100px_-30px_rgba(0,0,0,1)] backdrop-blur-2xl">
             <div className="max-h-[50vh] overflow-y-auto p-2">

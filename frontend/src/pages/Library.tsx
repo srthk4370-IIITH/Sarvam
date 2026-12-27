@@ -1,7 +1,8 @@
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { CategoryChip, type Genre } from "@/ui/Category";
 import { BooksForYou } from "@/catalogue/BooksForYou";
-import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Square, Upload, Volume2 } from "lucide-react";
+import { useOpening } from "@/ui/Opening";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { errorText, uploadWithProgress, type BookSummary } from "@/lib/api";
@@ -61,7 +62,7 @@ export function Library() {
 
   return (
     <div
-      className="relative mx-auto w-full overflow-x-hidden pb-24"
+      className="relative mx-auto w-full overflow-x-clip pb-24"
       onDragOver={(e) => {
         e.preventDefault();
         setDropping(true);
@@ -188,6 +189,9 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
     return () => removeEventListener("keydown", k);
   });
   const item = items[focus];
+  const { opening, playOpening, stopOpening } = useOpening();
+  // turning to another book stops the one being previewed
+  useEffect(() => stopOpening(), [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   const spot = item ? local.spot(item.id) : null;
   const room = item ? local.get<LastRoom | null>(`lastRoom:${item.id}`, null) : null;
   const progress = spot && item ? spot.position / Math.max(item.total, 1) : 0;
@@ -252,9 +256,24 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
                   <motion.div className="h-full bg-maroon-3" initial={{ width: 0 }} animate={{ width: `${progress * 100}%` }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
                 </div>
               )}
-              <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(var(--glow),0.8)] hover:bg-maroon-2">
-                {spot ? "Step back in" : "Open it"} <ArrowRight size={14} />
-              </motion.button>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(var(--glow),0.8)] hover:bg-maroon-2">
+                  {spot ? "Step back in" : "Open it"} <ArrowRight size={14} />
+                </motion.button>
+                {!spot && (
+                  <motion.button whileTap={{ scale: 0.96 }} onClick={() => void playOpening(item.id)} className="inline-flex items-center gap-2 rounded-full border border-line-2 px-4 py-2.5 text-sm text-ivory-2 hover:border-maroon-3/50 hover:text-ivory" aria-label="Hear how this book begins">
+                    {opening?.id === item.id ? <Square size={12} /> : <Volume2 size={14} />}
+                    {opening?.id === item.id ? (opening.phase === "loading" ? "Finding the voice…" : "Stop") : "Hear how it begins"}
+                  </motion.button>
+                )}
+              </div>
+              <AnimatePresence>
+                {opening?.id === item.id && opening.line && (
+                  <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mx-auto mt-4 max-w-md font-serif text-[17px] leading-snug text-ivory-2 italic">
+                    “{opening.line}”
+                  </motion.p>
+                )}
+              </AnimatePresence>
             </motion.div>
           )}
         </AnimatePresence>

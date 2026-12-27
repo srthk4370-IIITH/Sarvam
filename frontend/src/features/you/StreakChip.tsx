@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Flame, Snowflake } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText } from "@/lib/api";
 import { youApi, type Streak } from "@/lib/api-you";
 import { Count } from "@/ui/fx";
@@ -26,8 +26,8 @@ function StreakDetail({ s, set }: { s: Streak; set: (s: Streak) => void }) {
       <Kicker>Daily reading</Kicker>
       {!s.opt_in ? (
         <>
-          <p className="font-serif text-lg text-ivory-2">Count the days you read, if you want to. Freezes you earn by reading cover the days you can't.</p>
-          <Button tone="wax" disabled={busy} onClick={() => void toggle(true)}>Keep a streak</Button>
+          <p className="font-serif text-lg text-ivory-2">A few minutes a day keeps it going. Freezes you earn by reading cover the days you can't.</p>
+          <Button tone="wax" disabled={busy} onClick={() => void toggle(true)}>Commit to reading daily</Button>
         </>
       ) : (
         <>
@@ -36,7 +36,7 @@ function StreakDetail({ s, set }: { s: Streak; set: (s: Streak) => void }) {
             <Count value={s.current} className="font-serif text-6xl text-maroon-3" />
             <span className="readout">{s.current === 1 ? "DAY" : "DAYS"} · BEST {s.best}</span>
           </div>
-          <p className="text-sm text-ivory-2">{s.today_done ? "Today is counted." : `${s.minutes_needed_today} more minutes counts today.`}</p>
+          <p className="text-sm text-ivory-2">{s.today_done ? "Today is counted. Anything more goes to your daily goal." : `${s.minutes_needed_today} more ${s.minutes_needed_today === 1 ? "minute keeps" : "minutes keep"} the streak today. Your daily goal is separate, in Settings.`}</p>
           <div className="flex items-center gap-2" aria-label={`${s.freezes} freezes`}>
             {Array.from({ length: s.max_freezes }, (_, i) => (
               <motion.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: i * 0.04 }} className={cx("grid h-8 w-8 place-items-center rounded-full border", i < s.freezes ? "border-ivory-2 text-ivory" : "border-line text-ivory-3/50")}>
@@ -63,12 +63,28 @@ export function StreakPanel() {
 export function StreakChip() {
   const { data: s, setData } = useLoad(() => youApi.streak(), []);
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // closes on a click outside, Escape or scroll
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const off = () => setOpen(false);
+    addEventListener("pointerdown", away);
+    addEventListener("keydown", esc);
+    addEventListener("scroll", off, { passive: true });
+    return () => {
+      removeEventListener("pointerdown", away);
+      removeEventListener("keydown", esc);
+      removeEventListener("scroll", off);
+    };
+  }, [open]);
   if (!s) return null;
   return (
-    <div className="relative inline-block" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cx("readout inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5", s.opt_in && s.today_done ? "border-maroon-3/50 bg-maroon/10 text-maroon-3" : "border-line-2 hover:text-ivory")}>
+    <div ref={box} className="relative inline-block">
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cx("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium text-ivory-2", s.opt_in && s.today_done ? "border-maroon-3/50 bg-maroon/10 text-maroon-3" : "border-line-2 hover:text-ivory")}>
         <Flame size={12} />
-        {s.opt_in ? `${s.current}-DAY STREAK` : "KEEP A STREAK"}
+        {s.opt_in ? (s.current > 0 ? `${s.current}-day streak` : "Streak starts today") : "Keep a streak"}
         {s.opt_in && s.freezes > 0 && <><Snowflake size={10} />{s.freezes}</>}
       </button>
       <AnimatePresence>

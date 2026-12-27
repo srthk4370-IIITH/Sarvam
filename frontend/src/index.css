@@ -130,6 +130,13 @@ body,
 #root {
   min-height: 100%;
 }
+/* app, not website: nothing sticks out sideways, no rubber-band reload, no grey tap flash */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
 html {
   background: var(--room);
   color-scheme: dark;
@@ -328,4 +335,28 @@ input[type="range"] {
 [data-mode="light"] article.bg-leaf,
 [data-mode="sepia"] article.bg-leaf {
   box-shadow: 0 1px 2px rgba(30, 37, 64, 0.06), 0 28px 60px -32px rgba(30, 37, 64, 0.22) !important;
+}
+
+/* the phone's safe areas (notch, home bar), for the bottom tab bar and the reading bar */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+.mb-tabbar {
+  margin-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .mb-tabbar {
+    margin-bottom: 0;
+  }
+}
+/* long-press on a line: don't let the phone's own text menu fight ours */
+.hold-line {
+  -webkit-touch-callout: none;
+}
+/* on touch screens a long press opens our line menu, so the phone's word selection stays out of the way */
+@media (hover: none) and (pointer: coarse) {
+  .hold-line {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }

@@ -5,9 +5,10 @@
 ## Working on now
 - `sid/ui`: the "Living Book" UI pass on top of Saarthak's reader (see `frontend/LIVING_BOOK_UI.md`). Waiting for Saarthak's review.
 - Proposal for the PRD: the system that builds every genre's features from a few shared parts.
-- `UX_PLAN.md`: every UX issue + fix (phone, onboarding, trust, navigation), 6 new features, the simplest interface. Next: build P0 (items 1–17) on `sid/ui`.
+- `UX_PLAN.md`: P0 built on `sid/ui` (phone app pass). Next: P1 items; waiting for Saarthak to review and merge.
 
 ## Done
+- 2026-12-28: `sid/ui` phone-first app pass: merged Saarthak's latest; PWA plus ribbon icon, bottom tabs, reader phone bar with speaker-coloured Listen, swipe/tap turns, hold-a-line menu, calm start (right genre tools after the first turn), "Hear how it begins" in Library. See HANDBOOK.
 - 2026-12-26: Read the repo and `team/saarthak.md`. Wrote the proposal below.
 - 2026-12-28: `UX_PLAN.md`: five-reader phone walk of the live site + research on Duolingo, Spotify, Kindle/Audible, Wattpad, Fable; 50 numbered fixes and features.
 - 2026-12-27: `sid/ui`: Night/Paper/Sepia modes, Literata, character colours, read-along (voiced passage lit in the speaker's colour; `cast-audio` clips now carry `passages`), chapter opening that shows the traits decision, one bottom dock, calmer moments, and five small bug fixes. Details: `frontend/LIVING_BOOK_UI.md`.

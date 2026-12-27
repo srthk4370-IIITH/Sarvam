@@ -16,8 +16,11 @@ export type Picked = { text: string; position: number; rect: DOMRect };
 /** Watches text selections inside the page and reports what was picked and where. */
 export function useSelection(container: RefObject<HTMLElement | null>) {
   const [picked, setPicked] = useState<Picked | null>(null);
+  const held = useRef(0);
   useEffect(() => {
     const up = () => {
+      // a long press just chose a whole line: lifting the finger must not clear it
+      if (Date.now() - held.current < 900) return;
       setTimeout(() => {
         const sel = getSelection();
         const text = sel?.toString().trim() ?? "";
@@ -36,7 +39,15 @@ export function useSelection(container: RefObject<HTMLElement | null>) {
       document.removeEventListener("keyup", clear);
     };
   }, [container]);
-  return { picked, clear: () => setPicked(null) };
+  return {
+    picked,
+    clear: () => setPicked(null),
+    /** hold-a-line on a phone: pick a whole passage without the phone's own selection */
+    hold: (p: Picked) => {
+      held.current = Date.now();
+      setPicked(p);
+    },
+  };
 }
 
 export function SelectionBar({
@@ -136,7 +147,7 @@ export function SelectionBar({
   );
 }
 
-function BarItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+export function BarItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} transition={bouncy} onClick={onClick} aria-label={label} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 whitespace-nowrap sm:px-3 text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory">
       {icon}

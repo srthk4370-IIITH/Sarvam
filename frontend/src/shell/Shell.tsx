@@ -14,6 +14,7 @@ import { local } from "@/lib/local";
 import { Room } from "@/ui/Room";
 import { cx, spring } from "@/ui/kit";
 import { useUnread } from "@/social/common";
+import { Ribbon } from "@/ui/Ribbon";
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
 const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () => {} });
@@ -112,7 +113,7 @@ export function Shell() {
             <span className="hidden font-serif text-xl tracking-tight whitespace-nowrap text-ivory italic sm:inline">the reading room</span>
           </NavLink>
 
-          <nav className="relative order-last mx-auto flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
+          <nav className="relative order-last mx-auto hidden items-center md:flex gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
             {NAV.map((n) => {
               const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
               return (
@@ -144,9 +145,34 @@ export function Shell() {
             <AccountButton />
           </div>
         </header>
-        <main className="relative flex-1">
+        <main className="mb-tabbar relative flex-1">
           <Outlet />
         </main>
+        {/* phones: the five places sit under the thumb, like every app people keep */}
+        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-room/95 pt-1.5 backdrop-blur-md md:hidden">
+          {NAV.map((n) => {
+            const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+            return (
+              <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex flex-col items-center gap-1 py-1.5 text-[12px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3")}>
+                <span className="relative grid h-[18px] place-items-center">
+                  {active ? (
+                    <motion.span layoutId="tab-ribbon" transition={spring} className="block">
+                      <Ribbon className="h-[18px] w-3 text-maroon-3" />
+                    </motion.span>
+                  ) : (
+                    <span className="mt-2 block h-1 w-1 rounded-full bg-ivory-3/50" />
+                  )}
+                  {n.to === "/chats" && unread > 0 && (
+                    <span className="absolute -top-1 left-3 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>
+                      {unread}
+                    </span>
+                  )}
+                </span>
+                {n.label}
+              </NavLink>
+            );
+          })}
+        </nav>
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
           <SettingsSheet onClose={() => setSettings(false)} />
           <button
@@ -161,7 +187,7 @@ export function Shell() {
           </button>
         </Panel>
         {/* the chat composer sits where the voice button floats */}
-        {!pathname.startsWith("/chats") && <VoiceAgent />}
+        {!pathname.startsWith("/chats") && <VoiceAgent className="right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:right-6 md:bottom-6" />}
         <AnimatePresence>
           {!onboard && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && <WhatsNew />}
