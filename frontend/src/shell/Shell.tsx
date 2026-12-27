@@ -16,6 +16,7 @@ import { lastSpot, local } from "@/lib/local";
 import { Room } from "@/ui/Room";
 import { cx, spring, useNote } from "@/ui/kit";
 import { useUnread } from "@/social/common";
+import { t, useT } from "@/i18n";
 import { useSlow } from "@/ui/Slow";
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
@@ -154,6 +155,7 @@ function useHeader() {
 
 /** The outside of the book: a quiet top line, the room, and the page below it. */
 export function Shell() {
+  useT(); // re-render the tabs when the screen language changes
   const [books, setBooks] = useState<BookSummary[] | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const { pathname } = useLocation();
@@ -231,7 +233,7 @@ export function Shell() {
               return (
                 <NavLink key={n.to} to={n.to} className={cx("relative rounded-full px-2.5 py-1.5 sm:px-4 text-[13px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
                   {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-white/[0.07] ring-1 ring-white/10" transition={spring} />}
-                  <span className="relative">{n.label}</span>
+                  <span className="relative">{t(`nav.${n.label.toLowerCase()}`, n.label)}</span>
                   {n.to === "/community" && unread > 0 && (
                     <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={spring} className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>
                       {unread}
