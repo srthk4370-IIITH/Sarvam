@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { RelKind, RelLink, Relations } from "@/lib/api-fiction";
 import { Count, Scramble } from "@/ui/fx";
 import { softSpring, spring } from "@/ui/kit";
+import { Adapted } from "@/ui/Adapted";
 
 /**
  * The relationship web in depth (PRD 6.3: calm, no bloom). People are laid out by force, given
@@ -81,12 +82,14 @@ function initials(n: string) {
 
 const W = 1300, H = 640, F = 1100;
 
-export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites: string[]; onTalk: (n: string) => void }) {
+export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; favourites: string[]; onTalk: (n: string) => void; bookId?: string }) {
   const reduce = useReducedMotion();
   const [hover, setHover] = useState<string | null>(null);
   const [hoverLink, setHoverLink] = useState<string | null>(null);
   const [mouse, setMouse] = useState({ x: 0, y: 0, w: 1200, h: 600, cy: 300 });
-  const [picked, setPicked] = useState<string | null>(null);
+  // RM4: the web opens on the person this reader asks about most, already lit, dossier ready
+  const openOn = favourites.find((f) => rel.nodes.some((n) => n.name === f)) ?? null;
+  const [picked, setPicked] = useState<string | null>(openOn);
   const maxPos = rel.position;
   const minPos = Math.min(...rel.nodes.map((n) => n.first_pos), maxPos);
   const [at, setAt] = useState(maxPos);
@@ -209,6 +212,11 @@ export function Web3D({ rel, favourites, onTalk }: { rel: Relations; favourites:
 
   return (
     <div className="relative">
+      {openOn && (
+        <div className="absolute -top-2 left-1/2 z-20 -translate-x-1/2">
+          <Adapted book={bookId} what={`opened on ${openOn}`} why="You ask about them most, so the web starts there." />
+        </div>
+      )}
       <div
         className="relative cursor-grab touch-none select-none active:cursor-grabbing"
         onMouseMove={(e) => {

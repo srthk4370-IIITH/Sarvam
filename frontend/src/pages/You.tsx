@@ -8,6 +8,7 @@ import { ErrorLine, Ink, softSpring, spring } from "@/ui/kit";
 import { forSurface } from "@/features/registry";
 import { Mount } from "@/features/Host";
 import { lastSpot } from "@/lib/local";
+import { ReadsYou } from "./ReadsYou";
 
 /** You (PRD 6.3): your reading, as instrument readouts. Nothing to manage, just what's true. */
 export function You() {
@@ -105,6 +106,7 @@ export function You() {
           {stats.minor_mode && <p className="readout mt-8">YOUNG READER MODE · NOTHING ABOUT YOUR READING IS TRACKED BEYOND THIS DEVICE</p>}
         </>
       )}
+      <ReadsYou />
       {forSurface("you", ["any"])
         .filter((d) => !["onboarding", "today", "streak", "add_book", "page_report", "export_book"].includes(d.id))
         .map((d, i) => (

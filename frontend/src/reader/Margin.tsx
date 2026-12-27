@@ -9,7 +9,7 @@ const KIND: Record<string, string> = { return: "SOMEONE RETURNS", pin_near: "YOU
  * A wisp (PRD 6.4): the book noticing something with you. An ember drifts into the margin beside the
  * passage; hover shows one line, tap acts. Ignored, it cools and fades before the page ends.
  */
-export function WispEmber({ wisp, onOpen, onIgnore }: { wisp: Wisp; onOpen: (w: Wisp) => void; onIgnore: () => void }) {
+export function WispEmber({ wisp, note, onOpen, onIgnore }: { wisp: Wisp; note?: string; onOpen: (w: Wisp) => void; onIgnore: () => void }) {
   const [hover, setHover] = useState(false);
   const [gone, setGone] = useState(false);
   const used = useRef(false);
@@ -66,6 +66,7 @@ export function WispEmber({ wisp, onOpen, onIgnore }: { wisp: Wisp; onOpen: (w: 
                 <span className="readout block text-maroon-3">{KIND[wisp.kind] ?? "THE BOOK NOTICES"}</span>
                 <span className="mt-1 block font-serif text-[15px] leading-snug text-ivory">{wisp.text}</span>
                 {acts && <span className="readout mt-1.5 block">TAP THE EMBER</span>}
+                {note && <span className="readout mt-1.5 block text-maroon-3">ADAPTED · {note}</span>}
               </motion.span>
             )}
           </AnimatePresence>

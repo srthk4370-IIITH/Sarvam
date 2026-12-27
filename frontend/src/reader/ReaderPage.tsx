@@ -22,6 +22,7 @@ import { FoldablePassage, useFold } from "@/features/reading";
 import { getOtherVoice } from "@/lib/api-genre";
 import { studyApi } from "@/lib/api-study";
 import { WispEmber, QueryMark } from "./Margin";
+import { Adapted } from "@/ui/Adapted";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
@@ -80,6 +81,7 @@ export function ReaderPage() {
   const [freshPerson, setFreshPerson] = useState<string | null>(null);
   const [reticle, setReticle] = useState<{ el: HTMLElement; label: string } | null>(null);
   const [offer, setOffer] = useState<{ question: string; rect: DOMRect } | null>(null);
+  const [offerOwn, setOfferOwn] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [rel, setRel] = useState<Relations | null>(null);
@@ -337,7 +339,21 @@ export function ReaderPage() {
       .catch(() => {});
   }, [id, page, traits]);
   // wisps: at most one a page; fewer for readers who let them pass (the reader model learns from wisp_ignored)
-  const wisp = ann?.wisp && (profile?.prompt_appetite ?? 0.6) >= 0.25 ? ann.wisp : ann?.wisp?.kind === "pin_near" ? ann.wisp : null;
+  // RM2: slow, willing readers get up to one ember a page; fast readers, or those who let embers fade,
+  // one a chapter and only the strongest kinds
+  const sparse = profile ? profile.pace === "fast" || profile.prompt_appetite < 0.35 : false;
+  const wisp = useMemo(() => {
+    const w = ann?.wisp;
+    if (!w || !page) return null;
+    if (!sparse) return w;
+    if (!["pin_near", "return"].includes(w.kind)) return null;
+    const k = `wisped:${id}:${page.chapter}`;
+    const seenAt = local.get<string | null>(k, null);
+    const here = `${page.page}`;
+    if (seenAt && seenAt !== here) return null;
+    local.set(k, here);
+    return w;
+  }, [ann, page, sparse, id]);
   const openWisp = useCallback(
     (w: NonNullable<typeof wisp>) => {
       track(id, "wisp_opened", position, { kind: w.kind });
@@ -444,9 +460,15 @@ export function ReaderPage() {
     setEnvelopes((l) => [env, ...l]);
     if (page) local.set(`offered:${id}:${page.chapter}`, true);
     setOffer(null);
+    setOfferOwn(null);
   }
 
-  const ponder = useMemo(() => (ann?.ponder && page && !local.get<boolean>(`pondered:${id}:${page.chapter}`, false) ? ann.ponder : null), [ann, page, id]);
+  // RM1: light readers get a stop every other chapter; deep readers get a follow-up after answering
+  const depth = profile?.depth ?? "medium";
+  const ponder = useMemo(
+    () => (ann?.ponder && page && !local.get<boolean>(`pondered:${id}:${page.chapter}`, false) && !(depth === "light" && page.chapter % 2 === 1) ? ann.ponder : null),
+    [ann, page, id, depth],
+  );
   useEffect(() => {
     if (!ponder || !textRef.current) return;
     const el = textRef.current.querySelector(`[data-start="${ponder.passage_start}"]`);
@@ -633,9 +655,20 @@ export function ReaderPage() {
         .suggestEnvelope(id, page.chapter)
         .then((r) => {
           const art = textRef.current?.closest("article");
-          if (off || !r.question || !art) return;
-          setOffer({ question: r.question, rect: art.getBoundingClientRect() });
-          moments.push({ id: `offer:${page.chapter}`, kicker: "THE BOOK OFFERS A GUESS", line: "Something is about to turn. What do you think happens?", why: "Seal your guess in the envelope by the page. It opens itself when the story gets there.", ms: 6500 });
+          // RM5: if the reader is already wondering "will… / does… / who will…", the envelope asks *their* question
+          const own = (profile?.open_curiosities ?? []).find((q) => /^\s*(will|does|did|who will|is|are|would|can)\b/i.test(q) && !local.get<string[]>(`ownOffered:${id}`, []).includes(q));
+          const question = own ?? r.question;
+          if (off || !question || !art) return;
+          if (own) local.set(`ownOffered:${id}`, [...local.get<string[]>(`ownOffered:${id}`, []), own]);
+          setOffer({ question, rect: art.getBoundingClientRect() });
+          if (own) setOfferOwn(own);
+          moments.push({
+            id: `offer:${page.chapter}`,
+            kicker: own ? "ADAPTED · YOUR OWN QUESTION, SEALED" : "THE BOOK OFFERS A GUESS",
+            line: own ? `You wondered: “${own}” Guess now; it opens itself when the story answers.` : "Something is about to turn. What do you think happens?",
+            why: own ? "Built from what you keep asking (your reader model)." : "Seal your guess in the envelope by the page. It opens itself when the story gets there.",
+            ms: 7500,
+          });
         })
         .catch(() => {});
     }, 5000);
@@ -744,7 +777,15 @@ export function ReaderPage() {
                 {arrival.first && Moments.opening ? (
                   <Moments.opening {...momentProps} onClose={() => setArrivalShown(false)} />
                 ) : Moments.previously ? (
-                  <Moments.previously {...momentProps} awayMs={arrival.awayMs} onClose={() => setArrivalShown(false)} />
+                  <>
+                    <Adapted
+                      book={id}
+                      what={arrival.awayMs < 864e5 ? "just your last line" : arrival.awayMs < 3 * 864e5 ? "a short recap" : "the full recap"}
+                      why={arrival.awayMs < 864e5 ? "You were here earlier today." : `You've been away ${Math.round(arrival.awayMs / 864e5)} days.`}
+                      className="mb-3"
+                    />
+                    <Moments.previously {...momentProps} awayMs={arrival.awayMs} onClose={() => setArrivalShown(false)} />
+                  </>
                 ) : null}
               </InPage>
             )}
@@ -761,7 +802,7 @@ export function ReaderPage() {
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>
-                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
+                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
                 </>
               )}
@@ -893,7 +934,14 @@ export function ReaderPage() {
         }
       />
 
-      <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
+      <AnimatePresence>
+        {offer && offerOwn && (
+          <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed top-16 left-1/2 z-40 -translate-x-1/2">
+            <Adapted book={id} what="your own question, sealed" why={`You keep asking: “${offerOwn}”`} hold={9000} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} depth={depth} bookId={id} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} bookId={id} position={position} language={language} seed={askSeed} onGoTo={jumpTo} onPinned={() => void refreshPins(position, false)} />
       <TalkStage

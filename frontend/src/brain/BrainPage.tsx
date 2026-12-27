@@ -154,7 +154,7 @@ export function BrainPage() {
     content = (
       <Prologue book={book} rel={rel} map={map} view={view} profile={profile} favs={favs} talk={talk} next={() => go(1)} />
     );
-  else if (scene.id === "web") content = rel ? <Web3D rel={rel} favourites={favs} onTalk={talk} /> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
+  else if (scene.id === "web") content = rel ? <Web3D rel={rel} favourites={favs} onTalk={talk} bookId={id} /> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
   else if (scene.id === "map") content = map ? <InkMap map={map} chapter={chapter} /> : <Loading label="drawing the places…" />;
   else if (scene.id === "threads")
     content = (

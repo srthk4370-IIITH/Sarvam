@@ -8,6 +8,7 @@ import { ErrorLine, Ink, Panel, bouncy, cx, softSpring, spring } from "@/ui/kit"
 import { Mic } from "./Mic";
 import { Cameo, initial, shortName } from "./People";
 import { GuessFirstFork } from "@/features/reading";
+import { Adapted } from "@/ui/Adapted";
 import { PinHead } from "./Pins";
 
 /** The newest words arrive one by one, out of a soft blur. */
@@ -420,9 +421,12 @@ export function TalkStage({
 
 // ---------- a pondering stop ----------
 
-export function PonderCard({ ponder, language, onAnswer, onSeal, onSkip }: { ponder: Ponder; language: string; onAnswer: (t: string) => void; onSeal: (t: string) => void; onSkip: () => void }) {
+export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswer, onSeal, onSkip }: { ponder: Ponder; language: string; depth?: "light" | "medium" | "deep"; bookId?: string; onAnswer: (t: string) => void; onSeal: (t: string) => void; onSkip: () => void }) {
   const [text, setText] = useState("");
   const [done, setDone] = useState<null | "kept" | "sealed">(null);
+  // RM1 deep: after the answer, one follow-up that sends the reader back to the text
+  const [follow, setFollow] = useState(false);
+  const [more, setMore] = useState("");
   return (
     <motion.div
       initial={{ opacity: 0, x: 40, rotate: 2, filter: "blur(10px)" }}
@@ -442,8 +446,25 @@ export function PonderCard({ ponder, language, onAnswer, onSeal, onSkip }: { pon
               keep reading
             </button>
           </div>
+          {depth !== "medium" && (
+            <Adapted
+              book={bookId}
+              what={depth === "light" ? "a stop every other chapter" : "a follow-up after you answer"}
+              why={depth === "light" ? "You like to keep moving, so these come less often." : "You go deep, so the book asks one more."}
+              className="mb-3"
+            />
+          )}
           <p className="font-serif text-[22px] leading-snug text-ivory italic">{ponder.question}</p>
-          {done ? (
+          {follow && !done ? (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 border-l-2 border-maroon-3 pl-3">
+              <p className="font-serif text-[17px] text-ivory-2 italic">And what in the book made you think that? Find the line.</p>
+              <textarea value={more} onChange={(e) => setMore(e.target.value)} rows={2} placeholder="the line, or why…" className="mt-2 w-full resize-none rounded-xl border border-line-2 bg-transparent px-3 py-2 font-serif text-[15px] text-ivory placeholder:text-ivory-3 focus:outline-none" />
+              <div className="mt-2 flex justify-end gap-2">
+                <button onClick={() => { if (depth === "deep") setFollow(true); else { onAnswer(text.trim()); setDone("kept"); } }} className="text-xs text-ivory-3 hover:text-ivory">skip</button>
+                <button disabled={!more.trim()} onClick={() => { onAnswer(`${text.trim()} (because: ${more.trim()})`); setDone("kept"); }} className="rounded-full bg-maroon px-4 py-1.5 text-xs text-ivory disabled:opacity-30">keep both</button>
+              </div>
+            </motion.div>
+          ) : done ? (
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 font-serif text-maroon-3 italic">
               {done === "sealed" ? "Sealed. It's on your desk." : "Kept. It will come back to you."}
             </motion.p>
