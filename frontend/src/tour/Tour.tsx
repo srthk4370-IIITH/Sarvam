@@ -20,6 +20,7 @@ export const READER_TOUR: TourStep[] = [];
 
 export const HOME_TOUR: TourStep[] = [
   { target: () => byText("button", "Step back in")() ?? byText("button", "Go to the shelf")(), kicker: "TIP", title: "One door into your book", body: "Pick a book and the room remembers where you stopped." },
+  { target: () => document.querySelector('button[aria-label^="Hold to talk to Saathi"]'), kicker: "TIP", title: "Hold to talk to Saathi", body: "Ask about what you have read, or say where to go. Holding Space works too." },
 ];
 
 export function tourDone(id: string) {
