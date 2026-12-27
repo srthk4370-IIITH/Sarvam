@@ -7,9 +7,29 @@ import { useReducedMotion } from "motion/react";
  * a faint maroon atmosphere above it. Sparse stars, fine grain, vignette. `pulse` briefly
  * brightens the rim when something happens (a moment arriving).
  */
-export function Room({ focus = false, pulse = 0 }: { focus?: boolean; pulse?: number }) {
+/** How the scene lights the room, inside the maroon + white palette (PRD F4, 28 Dec). */
+export type RoomLight = { intensity?: number; label?: string; time?: string; weather?: string };
+
+function lightOf(l?: RoomLight) {
+  const label = `${l?.label ?? ""} ${l?.time ?? ""} ${l?.weather ?? ""}`.toLowerCase();
+  const night = /night|midnight|evening|dusk|dark/.test(label);
+  const day = /morning|noon|day|afternoon|sun|dawn|bright/.test(label) && !night;
+  const candle = /candle|lamp|fire|hearth|ball/.test(label);
+  const storm = /storm|rain|thunder|cold|grey|gray|fog|mist/.test(label);
+  const base = Math.max(0.55, Math.min(1.25, 0.6 + (l?.intensity ?? 0.5)));
+  return {
+    white: base * (day ? 1.25 : night ? 0.55 : storm ? 0.7 : 1),
+    maroon: night ? 1.6 : candle ? 1.3 : storm ? 0.55 : day ? 0.8 : 1,
+    flicker: candle && !day,
+    storm,
+  };
+}
+
+export function Room({ focus = false, pulse = 0, light }: { focus?: boolean; pulse?: number; light?: RoomLight }) {
   const reduce = useReducedMotion();
-  const glow = (focus ? 0.8 : 1) * (1 + pulse * 0.6);
+  const L = lightOf(light);
+  const glow = (focus ? 0.8 : 1) * (1 + pulse * 0.6) * L.white;
+  const wine = (focus ? 0.8 : 1) * (1 + pulse * 0.4) * L.maroon;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-room">
       {/* the horizon */}
@@ -22,10 +42,13 @@ export function Room({ focus = false, pulse = 0 }: { focus?: boolean; pulse?: nu
           transform: "translateX(-50%)",
           borderRadius: "50%",
           background: "radial-gradient(closest-side, #080506 96%, transparent 100%)",
-          boxShadow: `0 -1px 0 0 rgba(255,250,248,${0.7 * glow}), 0 -4px 18px 0 rgba(255,236,236,${0.3 * glow}), 0 -30px 90px 6px rgba(226,100,120,${0.16 * glow}), 0 -90px 200px 40px rgba(138,28,46,${0.12 * glow})`,
-          transition: "box-shadow 1.6s cubic-bezier(.22,1,.36,1)",
+          boxShadow: `0 -1px 0 0 rgba(255,250,248,${Math.min(1, 0.7 * glow)}), 0 -4px 18px 0 rgba(255,236,236,${0.3 * glow}), 0 -30px 90px 6px rgba(226,100,120,${0.16 * wine}), 0 -90px 200px 40px rgba(138,28,46,${0.12 * wine})`,
+          transition: "box-shadow 3s cubic-bezier(.22,1,.36,1)",
+          animation: L.flicker && !reduce ? "candle 3.2s ease-in-out infinite" : undefined,
         }}
       />
+      {/* storms: a cold hush, and now and then a far flash along the horizon */}
+      {L.storm && !reduce && <div className="storm-flash absolute inset-x-0 bottom-0 h-1/2" />}
       {/* a whisper of light from above */}
       <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% -10%, rgba(255,247,244,0.05), transparent 70%)" }} />
       {!reduce && <Stars />}

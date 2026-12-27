@@ -18,6 +18,10 @@ import { useMode } from "@/shell/Shell";
 import { Room } from "@/ui/Room";
 import { ErrorLine, Ink, Panel, cx, softSpring } from "@/ui/kit";
 import { useReadingTracker } from "@/features/you";
+import { FoldablePassage, useFold } from "@/features/reading";
+import { getOtherVoice } from "@/lib/api-genre";
+import { studyApi } from "@/lib/api-study";
+import { WispEmber, QueryMark } from "./Margin";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
@@ -282,6 +286,45 @@ export function ReaderPage() {
   const lineTools = useMemo(() => forSurface("line", genres).filter(fits), [genres, fits]);
 
   const scene = ann?.scene ?? NEUTRAL_SCENE;
+
+  // ---------- R1: the margin (wisps, ?? marks, the other voice, folds) ----------
+  const fold = useFold(id, page?.chapter ?? 0, page?.page ?? 0);
+  const studyBook = ["academic", "ideas", "self_help"].includes(traits?.genre?.primary ?? "");
+  const [sideVoices, setSideVoices] = useState<Record<number, string>>({});
+  useEffect(() => {
+    setSideVoices({});
+    if (!page || traits?.genre?.primary !== "ideas") return;
+    const WHO: Record<string, string> = { opponent: "THE VIEW BEING ANSWERED", quoted_other: "SOMEONE QUOTED" };
+    getOtherVoice(id, page.chapter, page.page)
+      .then((v) => setSideVoices(Object.fromEntries(v.voices.filter((x) => x.voice && x.voice !== "author").map((x) => [x.passage_start, WHO[x.voice!] ?? "ANOTHER VOICE"]))))
+      .catch(() => {});
+  }, [id, page, traits]);
+  // wisps: at most one a page; fewer for readers who let them pass (the reader model learns from wisp_ignored)
+  const wisp = ann?.wisp && (profile?.prompt_appetite ?? 0.6) >= 0.25 ? ann.wisp : ann?.wisp?.kind === "pin_near" ? ann.wisp : null;
+  const openWisp = useCallback(
+    (w: NonNullable<typeof wisp>) => {
+      track(id, "wisp_opened", position, { kind: w.kind });
+      const [verb, arg] = (w.action ?? "none").split(":");
+      if (verb === "open_presence") {
+        const ent = ann?.entities.find((e) => e.id === arg);
+        const el = ent && textRef.current?.querySelector<HTMLElement>(`[data-name="${CSS.escape(ent.name)}"]`);
+        if (ent && el) setOpenEnt({ entity: ent, el });
+      } else if (verb === "open_pin") {
+        const p = pins.find((x) => x.id === arg);
+        if (p) {
+          setAskSeed({ q: p.question, n: Date.now() });
+          setAskOpen(true);
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ann, pins, position, id],
+  );
+  const markConfused = (start: number) =>
+    void studyApi
+      .confuse(id, Math.min(start, position))
+      .then(() => moments.push({ id: `confused:${start}`, kicker: "MARKED · ??", line: "Noted. This comes back once you've read further, or in Today.", ms: 3200 }))
+      .catch(() => moments.push({ id: `confused-err:${start}`, kicker: "COULDN'T MARK", line: "The companion didn't answer. Try again in a moment.", ms: 3200 }));
   const atmosphere = useAtmosphere(ann ? scene : null, speaking);
 
   // ---------- turning pages ----------
@@ -606,7 +649,7 @@ export function ReaderPage() {
 
   return (
     <div className="relative min-h-dvh">
-      <Room focus pulse={moments.pulse} />
+      <Room focus pulse={moments.pulse} light={ann ? { intensity: scene.light?.intensity, label: `${scene.light?.label ?? ""} ${scene.mood ?? ""}`, time: scene.time, weather: scene.weather } : undefined} />
 
       {/* top line */}
       <motion.header animate={{ opacity: awake ? 1 : 0.25, y: awake ? 0 : -6 }} transition={softSpring} className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-5 py-4 sm:px-8">
@@ -668,6 +711,14 @@ export function ReaderPage() {
               speaking={speaking ? speaker : null}
               calling={impressions.filter((m) => m.revisit && !m.revisited).map((m) => m.character)}
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
+              side={sideVoices}
+              wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
+              margin={(start) => (
+                <>
+                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignored", position, { kind: wisp.kind })} />}
+                  {studyBook && <QueryMark onMark={() => markConfused(start)} />}
+                </>
+              )}
               lang={language}
             />
             {lastPage && <ChapterEnd book={book} page={page} genre={traits?.genre?.primary ?? null} sittingMs={Date.now() - arrival.at} props={momentProps} />}
@@ -784,6 +835,16 @@ export function ReaderPage() {
           setAskOpen(true);
         }}
         onPin={(q) => void addPin(q, position)}
+        yours={
+          openEnt
+            ? (() => {
+                const n = openEnt.entity.name.toLowerCase();
+                const short = n.split(" ").slice(-1)[0];
+                const has = (t: string) => t.toLowerCase().includes(n) || (short.length > 3 && t.toLowerCase().includes(short));
+                return { pins: pins.filter((p) => has(p.question)), guesses: envelopes.filter((e) => has(`${e.question} ${e.guess}`)) };
+              })()
+            : undefined
+        }
       />
 
       <AnimatePresence>{ponderOpen && ponder && <PonderCard key={ponder.passage_start} ponder={ponder} language={language} onAnswer={(t) => closePonder("answer", t)} onSeal={(t) => closePonder("seal", t)} onSkip={() => closePonder("skip")} />}</AnimatePresence>

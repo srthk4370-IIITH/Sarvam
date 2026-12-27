@@ -92,6 +92,7 @@ export function PresenceCard({
   onTalk,
   onAsk,
   onPin,
+  yours,
 }: {
   entity: Entity | null;
   anchor: HTMLElement | null;
@@ -103,6 +104,8 @@ export function PresenceCard({
   onTalk: (n: string) => void;
   onAsk: (q: string) => void;
   onPin: (q: string) => void;
+  /** the reader's own pins and sealed guesses that mention this name */
+  yours?: { pins: { id: string; question: string; answered: boolean }[]; guesses: { id: string; question: string; guess: string; status: string }[] };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number; up: boolean; ox: number } | null>(null);
@@ -181,6 +184,23 @@ export function PresenceCard({
                 {quote && <span className="kicker mr-1.5 not-italic">first seen</span>}
                 {entity.summary_so_far}
               </p>
+            )}
+            {yours && (yours.pins.length > 0 || yours.guesses.length > 0) && (
+              <div className="mt-3 space-y-1.5 border-l-2 border-maroon-3/70 pl-3">
+                <div className="readout text-maroon-3">YOURS ABOUT {entity.name.toUpperCase()}</div>
+                {yours.guesses.slice(0, 2).map((g) => (
+                  <p key={g.id} className="text-[13px] leading-snug text-ivory-2">
+                    <span className="readout mr-1.5">{g.status === "sealed" ? "SEALED" : "OPENED"}</span>
+                    <span className="font-serif italic">“{g.guess}”</span>
+                  </p>
+                ))}
+                {yours.pins.slice(0, 2).map((p) => (
+                  <p key={p.id} className="text-[13px] leading-snug text-ivory-2">
+                    <span className="readout mr-1.5">{p.answered ? "ANSWERED" : "PINNED"}</span>
+                    {p.question}
+                  </p>
+                ))}
+              </div>
             )}
             {person && <FirstImpression key={entity.id} bookId={bookId} position={position} name={entity.name} ask={!!entity.impression_prompt} impression={impression} onDone={onImpression} />}
             <div className="mt-4 flex flex-wrap gap-2">

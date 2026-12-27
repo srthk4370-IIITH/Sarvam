@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type Variants } from "motion/react";
-import { forwardRef, type ReactNode } from "react";
+import { Fragment, forwardRef, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 import type { Entity, Ponder } from "@/lib/api-living";
 import { cx } from "@/ui/kit";
@@ -131,8 +131,14 @@ export const LivingText = forwardRef<
     calling: string[];
     onName: (e: Entity, el: HTMLElement) => void;
     lang: string;
+    /** something in the margin beside a passage (wisp ember, ?? mark) */
+    margin?: (start: number) => ReactNode;
+    /** passages voiced by someone other than the author (I5): side-lit, with a label */
+    side?: Record<number, string>;
+    /** wrap a passage (fold stub, 2.18) */
+    wrap?: (start: number, node: ReactNode) => ReactNode;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -181,19 +187,24 @@ export const LivingText = forwardRef<
         }
         if (at < text.length) parts.push(...italics(text.slice(at), `${p.start}:${at}`));
         const isPonder = i === ponderAt;
-        return (
+        const voice = side?.[p.start];
+        const node = (
           <p
             key={p.start}
             data-start={p.start}
             className={cx(
-              "relative transition-opacity duration-[1400ms]",
+              "group/p relative transition-opacity duration-[1400ms]",
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
               isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(212,96,111,0.8)]",
+              voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >
+            {voice && <span className="readout absolute -top-3.5 left-3 text-[9px] text-ivory-2">{voice}</span>}
             {parts}
+            {margin?.(p.start)}
           </p>
         );
+        return wrap ? <Fragment key={p.start}>{wrap(p.start, node)}</Fragment> : node;
       })}
     </div>
   );

@@ -212,3 +212,23 @@ input[type="range"] {
   to { background-position: -120% 0; }
 }
 [data-mode="light"] .chrome { background: none; color: var(--ink); filter: none; }
+
+/* scene light (Room): candle flicker and a far storm flash, maroon + white only */
+@keyframes candle {
+  0%, 100% { filter: brightness(1); }
+  23% { filter: brightness(1.12); }
+  41% { filter: brightness(0.92); }
+  67% { filter: brightness(1.06); }
+}
+.storm-flash {
+  background: radial-gradient(70% 60% at 60% 100%, rgba(255,250,248,0.18), transparent 70%);
+  opacity: 0;
+  animation: flash 11s linear infinite;
+}
+@keyframes flash {
+  0%, 92%, 100% { opacity: 0; }
+  93% { opacity: 1; }
+  94% { opacity: 0.2; }
+  95.5% { opacity: 0.8; }
+  97% { opacity: 0; }
+}
