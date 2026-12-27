@@ -325,6 +325,7 @@ def default_profile() -> dict:
         "city": None,
         "job": None,
         "accessibility": dict(DEFAULT_ACCESSIBILITY),
+        "moments": None,  # glimpse/envelope choices; None until the reader makes one
         "nudges": None,  # None = default for the age band (on for adults once subscribed, off for minors)
         "onboarded": False,
         "onboarded_by": None,  # "voice" | "typed" | "skipped"
@@ -419,6 +420,17 @@ def validate_patch(patch: dict, current: dict) -> dict:
         if key in patch:
             v = (str(patch[key]).strip()[:60] if patch[key] else None)
             out[key] = v or None
+    if isinstance(patch.get("moments"), dict):
+        m = dict(current.get("moments") or {})
+        new = patch["moments"]
+        for k in ("glimpses", "questions", "firstTipAnswered"):
+            if k in new:
+                m[k] = bool(new[k])
+        if new.get("frequency") in ("rarely", "sometimes", "often"):
+            m["frequency"] = new["frequency"]
+        if "never" in new:
+            m["never"] = _clean_list(new["never"], limit=30)
+        out["moments"] = m
     if "nudges" in patch:
         out["nudges"] = None if patch["nudges"] is None else bool(patch["nudges"])
     if "onboarded" in patch:

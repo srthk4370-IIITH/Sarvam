@@ -3,10 +3,11 @@ import { cx } from "@/ui/kit";
 import { MOMENTS, READING, usePref, writePref, type MomentPrefs, type ReadingPrefs, type Theme } from "./prefs";
 
 /** Text, theme and prompts, without leaving the book. */
-export function AaMenu({ open, onClose, exam }: { open: boolean; onClose: () => void; exam?: ReactNode }) {
+export function AaMenu({ open, onClose, exam, kids }: { open: boolean; onClose: () => void; exam?: ReactNode; kids?: boolean }) {
   const [reading, setReading] = usePref<ReadingPrefs>("reading-prefs", READING);
   const [prompts, setPrompts] = usePref<MomentPrefs>("moments-prefs", MOMENTS);
   const [theme] = usePref<Theme>("mode", "dark");
+  const [readAlong, setReadAlong] = usePref("kids-read-along", true);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => {
@@ -58,6 +59,15 @@ export function AaMenu({ open, onClose, exam }: { open: boolean; onClose: () => 
             </Choice>
           ))}
         </Row>
+        {kids && (
+          <Row label="Read along">
+            {[true, false].map((v) => (
+              <Choice key={String(v)} on={readAlong === v} onClick={() => setReadAlong(v)}>
+                {v ? "On" : "Off"}
+              </Choice>
+            ))}
+          </Row>
+        )}
         {(["glimpses", "questions"] as const).map((k) => (
           <Row key={k} label={k === "glimpses" ? "Glimpses" : "Questions"}>
             {[true, false].map((v) => (

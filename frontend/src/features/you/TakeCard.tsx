@@ -9,7 +9,7 @@ import { Switch } from "./common";
 
 const MAX_WORDS = 25;
 
-function Preview({ card }: { card: Card }) {
+export function Preview({ card }: { card: Card }) {
   const [playing, setPlaying] = useState(false);
   const [note, setNote] = useState("");
   const audio = useRef<HTMLAudioElement | null>(null);

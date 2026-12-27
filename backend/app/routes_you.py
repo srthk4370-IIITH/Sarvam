@@ -6,7 +6,7 @@ Sarvam errors map to 402 (credits) and 502 (Sarvam trouble) through main.py's ha
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -270,11 +270,12 @@ class TakeCardBody(BaseModel):
     quote: str | None = Field(default=None, max_length=400)
     clip: bool = True
     language: str | None = None
+    kind: Literal["take", "finished", "called_it"] = "take"
 
 
 @router.post("/you/cards")
 def create_card(body: TakeCardBody, uid: str = User) -> dict:
-    return you_social.create_take_card(uid, body.book_id, body.position, body.take, body.quote, body.clip, body.language)
+    return you_social.create_take_card(uid, body.book_id, body.position, body.take, body.quote, body.clip, body.language, body.kind)
 
 
 @router.get("/you/cards/{code}.png")

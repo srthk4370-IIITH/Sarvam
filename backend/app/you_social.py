@@ -135,7 +135,7 @@ def trim_wav(b64: str, seconds: float) -> bytes:
 
 
 def create_take_card(uid: str, book_id: str, position: int, take: str, quote: str | None,
-                     clip: bool = True, language: str | None = None) -> dict:
+                     clip: bool = True, language: str | None = None, kind: str = "take") -> dict:
     book = _book(book_id)
     prof = you.load_user(uid)["profile"]
     take = take.strip()
@@ -151,7 +151,7 @@ def create_take_card(uid: str, book_id: str, position: int, take: str, quote: st
     lang = language or book.get("language", "en-IN")
     code = you.new_code(8)
     card = {
-        "code": code, "kind": "take", "book_id": book_id, "title": book["title"], "author": book.get("author"),
+        "code": code, "kind": kind, "book_id": book_id, "title": book["title"], "author": book.get("author"),
         "chapter": hit["chapter"], "chapter_title": hit.get("chapter_title"), "quote": quote,
         "quote_words": len(quote.split()), "take": take[:400], "by": _name(prof), "user_id": uid,
         "created_at": time.time(), "clip": None, "speaker": None, "public_book": bool(book.get("public")),
@@ -182,6 +182,8 @@ def card_clip(code: str) -> Path:
 
 
 # ---- rendering
+
+KICKERS = {"take": "A READER'S TAKE", "finished": "FINISHED THE BOOK", "called_it": "I CALLED IT"}
 
 W, H = 1080, 1350
 INK = (5, 6, 10)
@@ -254,7 +256,7 @@ def render_png(code: str) -> bytes:
         pts = [(x, y0 + 40 * math.sin(x / 180 + i) + rnd.randint(-3, 3)) for x in range(0, W + 20, 20)]
         d.line(pts, fill=(30 + i * 2, 30 + i * 2, 34 + i * 2), width=1)
     m = 96
-    d.text((m, 110), "A READER'S TAKE", font=_font("mono", 26), fill=TEXT3)
+    d.text((m, 110), KICKERS.get(card.get("kind"), KICKERS["take"]), font=_font("mono", 26), fill=TEXT3)
     d.line((m, 160, m + 64, 160), fill=GLOW, width=2)
     qfont = _font("indic" if _non_latin(card["quote"]) else "serif_italic", 54)
     y = 220
@@ -337,7 +339,7 @@ def render_svg(code: str) -> str:
 </style></defs>
 <rect width="{W}" height="{H}" fill="#05060a"/><rect width="{W}" height="{H}" fill="url(#g1)"/><rect width="{W}" height="{H}" fill="url(#g2)"/>
 {stars}
-<text x="96" y="134" class="l">A READER'S TAKE</text><line x1="96" y1="160" x2="160" y2="160" stroke="#e4572e" stroke-width="2"/>
+<text x="96" y="134" class="l">{_esc(KICKERS.get(card.get("kind"), KICKERS["take"]))}</text><line x1="96" y1="160" x2="160" y2="160" stroke="#e4572e" stroke-width="2"/>
 {q}{t}
 <text x="96" y="{H - 122}" class="by">{_esc(card['by'])}</text>
 <text x="96" y="{H - 80}" class="f">{_esc(foot)}</text>

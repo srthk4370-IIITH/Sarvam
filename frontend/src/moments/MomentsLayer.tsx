@@ -9,7 +9,7 @@ import { crack } from "@/lib/sound";
 import { byId, named } from "@/features/registry";
 import { Button, cx, softSpring } from "@/ui/kit";
 import { EnvelopeCard } from "./EnvelopeCard";
-import { buzz, claimEnvelope, envelopeSpent, readMomentPrefs, runners, setCurrentChapter, writeMomentPrefs, type MomentRequest } from "./store";
+import { buzz, claimEnvelope, envelopeSpent, readMomentPrefs, runners, setCurrentChapter, syncMomentPrefs, writeMomentPrefs, type MomentRequest } from "./store";
 
 type PageMoments = { glimpses: MomentRequest[]; envelope: MomentRequest | null; interrupts: MomentRequest[] };
 
@@ -67,6 +67,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
   useEffect(() => {
     const on = () => setPrefs(readMomentPrefs());
     addEventListener("bb:prefs", on);
+    void syncMomentPrefs();
     return () => removeEventListener("bb:prefs", on);
   }, []);
 

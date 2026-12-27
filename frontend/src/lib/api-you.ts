@@ -125,6 +125,8 @@ export type Profile = {
   job: string | null;
   accessibility: Accessibility;
   nudges: boolean | null;
+  /** glimpse/envelope choices, so they follow the account */
+  moments?: { glimpses?: boolean; questions?: boolean; frequency?: "rarely" | "sometimes" | "often"; firstTipAnswered?: boolean; never?: string[] } | null;
   onboarded: boolean;
   onboarded_by: "voice" | "typed" | "skipped" | null;
   policy: Policy;
@@ -410,7 +412,7 @@ export const youApi = {
   setWhy: (bookId: string, why: string) => call<{ why: string }>(`/you/books/${bookId}/why`, send("PUT", { why })),
   ending: (bookId: string, position: number) => call<Ending>(`/you/books/${bookId}/ending?position=${position}`),
 
-  createCard: (body: { book_id: string; position: number; take: string; quote?: string; clip?: boolean; language?: string }) =>
+  createCard: (body: { book_id: string; position: number; take: string; quote?: string; clip?: boolean; language?: string; kind?: "take" | "finished" | "called_it" }) =>
     call<TakeCard>("/you/cards", send("POST", body)),
   card: (code: string) => call<TakeCard>(`/you/cards/${code}`),
 
