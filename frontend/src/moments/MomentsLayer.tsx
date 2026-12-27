@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { call } from "@/lib/api-you";
 import { livingApi } from "@/lib/api-living";
+import { studyApi } from "@/lib/api-study";
+import { useRoomFor } from "@/ui/VoiceAgent";
 import { local } from "@/lib/local";
 import { crack } from "@/lib/sound";
 import { byId, named } from "@/features/registry";
@@ -62,6 +64,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
   const lastKey = `moments-last:${bookId}`;
   const [lastVisit] = useState(() => ({ at: local.get<number>(lastKey, 0), now: Date.now() }));
   const wide = useWide();
+  const { lift } = useRoomFor(); // phone: how much the reader bar and now-playing take
   const nav = useNavigate();
 
   useEffect(() => {
@@ -178,7 +181,11 @@ export function MomentsLayer(props: MomentsLayerProps) {
 
   const leave = (keep: boolean) => {
     local.set(`left:${bookId}`, new Date().toDateString());
-    if (keep) void (named("saveCliff") as unknown as ((b: string, p: number) => void) | null)?.(bookId, position);
+    if (keep) {
+      void (named("saveCliff") as unknown as ((b: string, p: number) => void) | null)?.(bookId, position);
+      // the morning half: the sentence they stopped on, from the book itself, comes back on Today
+      studyApi.saveLine(bookId, position, position).catch(() => {});
+    }
     nav(leaving ?? "/library");
   };
 
@@ -201,7 +208,10 @@ export function MomentsLayer(props: MomentsLayerProps) {
 
   return (
     <>
-      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-3 bottom-24 left-3 items-center")}>
+      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-[5.75rem] bottom-24 left-3 items-center")}
+        // phone: sit above the bar and now-playing, and beside Saathi, never on them
+        style={!wide && lift ? { bottom: lift + 12 } : undefined}
+      >
         <AnimatePresence mode="wait">
           {askFirst ? (
             <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?">
@@ -241,7 +251,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" role="dialog" aria-label="Before you go">
           <div className="w-[min(400px,92vw)] rounded-2xl border border-line-2 bg-room-2 p-5 font-sans">
             <h3 className="font-serif text-2xl text-ivory">Before you go</h3>
-            <p className="mt-1 text-sm text-ivory-3">Keep this spot as a cliff bookmark, and a line comes back to you in the morning.</p>
+            <p className="mt-1 text-sm text-ivory-3">Keep this spot as a cliff bookmark, and the line you stopped on comes back to you in the morning.</p>
             <div className="mt-4 flex gap-2">
               <Button tone="wax" onClick={() => { local.set("reminder", { on: true, time: "08:00" }); dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "reminder" } })); leave(true); }}>Keep it</Button>
               <Button tone="quiet" onClick={() => leave(false)}>Just leave</Button>

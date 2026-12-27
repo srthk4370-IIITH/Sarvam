@@ -114,6 +114,12 @@ def cached_mood(book_id: str, chapter: int, page: int) -> str | None:
     return ((_load(book_id).get("pages", {}).get(f"{chapter}:{page}") or {}).get("scene") or {}).get("mood")
 
 
+def cached_confrontation(book_id: str, chapter: int, page: int) -> bool:
+    """Did two people clash on an already-annotated page (no AI call)? Older notes only have the mood."""
+    hit = _load(book_id).get("pages", {}).get(f"{chapter}:{page}") or {}
+    return hit.get("confrontation", (hit.get("scene") or {}).get("mood") == "tense")
+
+
 # ---------- Entities (local, no AI) ----------
 
 def _slug(s: str) -> str:
@@ -234,6 +240,7 @@ book and never mention anything that happens later. Return ONE flat JSON object 
 "present": names, exactly as in the people list, of people PHYSICALLY in the scene on this page: they speak, act or are
   spoken to here. Never include someone who is only talked about, remembered, expected or written of.
 "speaking": every name in "present" that has a line of dialogue on this page
+"confrontation": true only if two people in the scene openly quarrel, accuse, refuse or challenge each other on this page
 If the page argues or explains instead of telling a scene, use place "a quiet study", place_kind "study", mood "calm"."""
 
 PONDER_RULE = """
@@ -410,7 +417,7 @@ def _annotate_ai(book: dict, ch_index: int, page: int) -> dict:
         _check_place(scene, f"{tail}\n{text}")
         if page:
             _keep_place(scene, (_load(book_id).get("pages", {}).get(f"{ch_index}:{page - 1}") or {}).get("scene"))
-        result = {"scene": scene, "ponder": ponder,
+        result = {"scene": scene, "ponder": ponder, "confrontation": data.get("confrontation") is True,
                   "present": [{"name": n, "speaking": n in speaking} for n in dict.fromkeys(names("present") + names("speaking"))]}
         _save(book_id, "pages", key, result)
         return result
