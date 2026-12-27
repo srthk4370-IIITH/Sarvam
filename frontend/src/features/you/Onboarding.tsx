@@ -29,7 +29,7 @@ const Chips = ({ s }: { s: OnboardingSettings }) => (
 
 /** PE1: "Set it up by voice", the optional way after sign-in. Say or type how you like to read; nothing is saved
  * until you say it's right. The name comes from the account and the age is asked at sign-up. */
-export function Onboarding({ onDone }: { onDone: () => void }) {
+export function Onboarding({ onDone, onSkip = onDone }: { onDone: () => void; onSkip?: () => void }) {
   const [heard, setHeard] = useState<(OnboardingParse & { typed: boolean }) | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <div className="mx-auto w-full max-w-xl space-y-5">
       <div className="flex items-center justify-between gap-3">
         <Kicker decode>Set it up by voice</Kicker>
-        <button onClick={onDone} className="text-xs text-ivory-3 hover:text-ivory">Not now</button>
+        <button type="button" onClick={onSkip} className="text-xs text-ivory-3 hover:text-ivory">Not now</button>
       </div>
       <h2 className="font-serif text-3xl leading-snug text-ivory italic">How do you like to read?</h2>
       <p className="text-sm text-ivory-3">Languages, minutes a day, what you enjoy. Say as much or as little as you like.</p>

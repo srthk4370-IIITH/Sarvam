@@ -46,6 +46,8 @@ def talks(uid: str) -> list[dict]:
             if turns:
                 out.append({"book_id": book_id, "title": book.get("title"), "character": names.get(key, key.title()),
                             "position": position, "at": turns[-1].get("at") or rec.get("last_at") or 0,
+                            # set while their text waits for an answer
+                            "texted_at": turns[-1].get("at") if turns[-1].get("unprompted") else None,
                             "language": book.get("language") or "en-IN",
                             "messages": [{"role": t["role"], "content": t["content"]} for t in turns[-30:]]})
     out.sort(key=lambda c: -c["at"])

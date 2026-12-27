@@ -79,6 +79,7 @@ export default function ChatsPage() {
               {data.data && !chats.length && !characters.length && !data.data.invites?.length && <p className="font-serif text-lg text-ivory-3 italic">No conversations yet. Add a friend, or start a book club.</p>}
               {characters.map((c) => (
                 <Link key={charId(c)} to={`/chats/${encodeURIComponent(charId(c))}`} className={cx("block rounded-xl border px-3 py-2.5", charId(c) === id ? "border-maroon-3/40 bg-maroon/10" : "border-line bg-room-2/60 hover:border-line-2")}>
+                  {c.texted_at && <span className="readout block text-[9px] text-maroon-3">TEXTED YOU</span>}
                   <span className="block truncate font-serif text-[17px] text-ivory">
                     {c.character} · {c.title}
                   </span>

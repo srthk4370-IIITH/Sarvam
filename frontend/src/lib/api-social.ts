@@ -6,7 +6,7 @@ import { API, ApiError } from "@/lib/api";
 import { call, freshMediaToken, send } from "@/lib/api-you";
 
 /** A conversation with a book's character, listed beside friends' chats. */
-export type CharacterChat = { book_id: string; title: string; character: string; position: number; at: number; language: string; messages: { role: "user" | "assistant"; content: string }[] };
+export type CharacterChat = { book_id: string; title: string; character: string; position: number; at: number; texted_at?: number | null; language: string; messages: { role: "user" | "assistant"; content: string }[] };
 
 export type UserCard = { sample?: boolean;
   user_id: string;

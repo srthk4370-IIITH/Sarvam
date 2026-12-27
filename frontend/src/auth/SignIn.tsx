@@ -16,6 +16,9 @@ export const AGES: { id: AgeBand; label: string }[] = [
 /** The age tapped while creating an account, saved to the profile once it exists. Lost on reload: first run then asks. */
 export const signUpAge: { value: { age_band: AgeBand; guardian_consent: boolean } | null } = { value: null };
 
+/** "Set up by voice", picked while creating an account: first run opens with talking instead of tapping. */
+export const signUpVoice = { value: false };
+
 const PROMISES = ["Hear any page read aloud, in your language.", "Ask anything. Nothing ahead of your page is given away.", "Remember what you read, long after the last page."];
 
 /** The first screen: a living cover, three promises, and the two ways in. */
@@ -28,10 +31,12 @@ export function SignIn() {
   const [note, setNote] = useState("");
   const [age, setAge] = useState<AgeBand | "">("");
   const [guardian, setGuardian] = useState(false);
+  const [byVoice, setByVoice] = useState(false);
 
   /** Call just before signing in: only the create-account screen carries an age. */
   const carryAge = () => {
     signUpAge.value = mode === "up" && age ? { age_band: age, guardian_consent: age === "under13" && guardian } : null;
+    signUpVoice.value = mode === "up" && byVoice;
   };
 
   async function run(p: Promise<AuthResult>, done = "") {
@@ -67,6 +72,10 @@ export function SignIn() {
                 A parent or guardian says this is fine
               </label>
             )}
+            <label className="flex items-center gap-2 text-sm text-ivory-2">
+              <input type="checkbox" checked={byVoice} onChange={(e) => setByVoice(e.target.checked)} />
+              Set up by voice: say how you like to read instead of tapping
+            </label>
           </div>
         )}
         <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => { carryAge(); void run(signInGoogle()); }} className="w-full">

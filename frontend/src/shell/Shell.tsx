@@ -4,6 +4,7 @@ import { NowPlayingBar } from "@/player";
 import { NotedChip } from "@/memory/NotedChip";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
 import { AccountButton } from "@/social/AccountButton";
+import { TextedYou } from "@/social/TextedYou";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
@@ -292,6 +293,7 @@ export function Shell() {
         <AnimatePresence>
           {!onboard && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && <WhatsNew />}
+          {!onboard && <TextedYou />}
           {onboard && (
             <motion.div role="dialog" aria-modal="true" aria-label="Welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">

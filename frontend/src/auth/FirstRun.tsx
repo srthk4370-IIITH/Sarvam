@@ -10,8 +10,9 @@ import { local } from "@/lib/local";
 import type { Account } from "@/social/auth";
 import { Choice, Kicker } from "@/features/kit";
 import { Button, ErrorLine, Ink } from "@/ui/kit";
+import { Onboarding } from "@/features/you/Onboarding";
 import { FirstPick } from "@/shelf/FirstPick";
-import { AGES, inputCls, signUpAge } from "./SignIn";
+import { AGES, inputCls, signUpAge, signUpVoice } from "./SignIn";
 
 export type FirstRunState = { handle: boolean; age: boolean; language: boolean };
 
@@ -32,6 +33,15 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
   const [error, setError] = useState("");
   const [young, setYoung] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [voice, setVoice] = useState(() => signUpVoice.value);
+
+  /** Set up by voice has saved the languages: on to the first book, as after tapping one. */
+  const spoken = () => {
+    signUpVoice.value = false;
+    dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "bb:ui-lang" } }));
+    setNeed((n) => ({ ...n, language: false }));
+    setPicking(true);
+  };
 
   async function save(work: () => Promise<unknown>, step: keyof FirstRunState) {
     setBusy(true);
@@ -88,6 +98,8 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
             </div>
           )}
         </>
+      ) : voice ? (
+        <Onboarding onDone={spoken} onSkip={() => { signUpVoice.value = false; setVoice(false); }} />
       ) : (
         <>
           <h1 className="font-serif text-3xl text-ivory italic">Which language do you like?</h1>
@@ -99,6 +111,7 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
               </button>
             ))}
           </div>
+          <Button type="button" disabled={busy} onClick={() => setVoice(true)} className="justify-self-start">Or set up by voice</Button>
         </>
       )}
       {busy && <Ink label="saving…" />}
