@@ -253,3 +253,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Sid wanted the book as an object you can turn, an attractive demo cover, a tap that resumes reading, and book fonts throughout.
 - **Result:** works. Checked at 1280 and 375 px: drag spins it, the spine shows, a tap lands on Chapter II page 1 (the saved spot). tsc and build OK. The board-opening animation wasn't captured on screen (too quick for the browser tool), so watch it once.
 - **Next:** nothing.
+
+## 2026-12-29 00:45 IST | Sid | Light mode is the default
+- **Did:** `frontend/src/main.tsx`: a reader who hasn't picked a mode now starts in light (maroon room, white page); a saved choice still wins. Compared with the live site in light mode at 1280 px.
+- **Why:** Sid's call.
+- **Result:** works. On the live site in light mode the "Still up?" heading and the genre intro's title are dark-on-maroon and barely readable; on `sid/ui` both are readable.
+- **Next:** nothing.

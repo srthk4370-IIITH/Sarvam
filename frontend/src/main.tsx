@@ -53,10 +53,10 @@ const router = createBrowserRouter([
 // Google sign-in, when configured; before the first request so it carries the token
 void initAuth()?.catch(() => {});
 
-// remember the reader's mode (dark first)
+// remember the reader's mode (light first)
 {
   const saved = (localStorage.getItem("bb:mode") ?? "").replace(/"/g, "");
-  document.documentElement.dataset.mode = saved === "light" || saved === "sepia" ? saved : "dark";
+  document.documentElement.dataset.mode = saved === "dark" || saved === "sepia" ? saved : "light";
 }
 
 /** PE7 on every route: the saved settings apply at start, and "less motion" stops JS animations too. */
