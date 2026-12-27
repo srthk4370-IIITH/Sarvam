@@ -142,3 +142,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** PRD 6.3 (look and feel) and 5.3 (make the traits decision visible); Sid found the UI hard to love.
 - **Result:** works. tsc and `pnpm build` pass; backend tests 15 passed. Checked in the browser on P&P: all three modes, read-along with the narrator and Mrs. Bennet highlighted in turn, chapter opening, dock, phone width (375 px). Not checked: every one of the 60+ desk tools in each mode.
 - **Next:** Saarthak to review and decide on merging; if merged, update PRD 6.3. Open: voice gender guess, Meditations start chapter.
+
+## 2026-12-27 18:10 IST | Sid | Correction: UI change notes moved to frontend/LIVING_BOOK_UI.md
+- **Did:** the entry above points to `docs/living-book-ui.md`, but `.gitignore` ignores `Docs/` (which also matches `docs/` on macOS), so that file was never pushed. Moved it to `frontend/LIVING_BOOK_UI.md` and added checkout/run steps for `sid/ui`.
+- **Why:** so teammates and their Claude sessions can actually read the change notes.
+- **Result:** works; file is tracked and pushed on `sid/ui`.
+- **Next:** nothing.
