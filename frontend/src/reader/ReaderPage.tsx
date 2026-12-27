@@ -39,6 +39,13 @@ import { useAtmosphere } from "./useAtmosphere";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
 
+/** IM5: moment lines vary, built from the scene and the reader's own trail, never one template. */
+function pick<T>(seed: string, options: T[]): T {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return options[Math.abs(h) % options.length];
+}
+
 const saveCliff = named<never>("saveCliff") as unknown as ((bookId: string, position: number) => void) | null;
 const SettingsSheet = named<{ bookId?: string; onClose: () => void; children?: ReactNode }>("SettingsSheet");
 const Narrator = byId("narrator_audition")?.component ?? null;
@@ -464,7 +471,7 @@ export function ReaderPage() {
       playMoment("discover");
       if (!local.get<boolean>("taught:pin", false)) {
         local.set("taught:pin", true);
-        moments.push({ id: "taught-pin", kicker: "PINNED · IN THE MARGIN", line: "Your question is pinned beside the line.", why: "Keep reading. When the book answers it, the pin turns and calls you back." });
+        moments.push({ id: "taught-pin", kicker: "PINNED · IN THE MARGIN", line: pick(question, [`“${question.slice(0, 60)}${question.length > 60 ? "…" : ""}” is pinned beside the line.`, "Your question is pinned beside the line.", "Pinned. The book will know when it answers you."]), why: "Keep reading. When the book answers it, the pin turns and calls you back." });
       }
     } catch (e) {
       moments.push({ id: `err:${Date.now()}`, kicker: "PIN · FAILED", line: errorText(e, "Couldn't pin that.") });
@@ -598,8 +605,18 @@ export function ReaderPage() {
       moments.push({
         id: `met:${who}`,
         kicker: `NEW PERSON · P-${String((brain?.people.findIndex((p) => p.name === who) ?? 0) + 1).padStart(2, "0")}`,
-        line: `${who} walks into your story.`,
-        why: "They're in the room now, on the left. They know only what you've read.",
+        line: (() => {
+          const about = brain?.people.find((p) => p.name === who)?.about;
+          const where = ann?.scene.place;
+          const fav = profile?.favourite_people?.[0];
+          return pick(who, [
+            `${who} walks into your story${where ? `, here in ${where}` : ""}.`,
+            about ? `${who}: ${about.split(/[.;]/)[0].toLowerCase().replace(/^(a|an|the) /, (m) => m)}.` : `Someone new: ${who}.`,
+            fav && fav !== who ? `${who} enters, and ${fav.split(" ").pop()} will have an opinion.` : `${who} has just stepped onto the page.`,
+            `A new face${ann?.scene.mood ? ` in a ${ann.scene.mood} room` : ""}: ${who}.`,
+          ]);
+        })(),
+        why: pick(who + "w", ["They're in the room now, on the left. They know only what you've read.", "Tap their name any time; they can't see past your page.", "They'll remember what you ask them."]),
         sound: "discover",
         ms: 6500,
         action: { label: `talk to ${who.split(" ").pop()}`, run: () => setTalk({ who }) },
@@ -704,7 +721,16 @@ export function ReaderPage() {
       moments.push({
         id: `ch:${prevChapter.current}`,
         kicker: `CHAPTER ${prevChapter.current} · COMPLETE`,
-        line: np > 0 || npl > 0 ? `The Brain grew: ${np > 0 ? `${np} new ${np === 1 ? "person" : "people"}` : ""}${np > 0 && npl > 0 ? ", " : ""}${npl > 0 ? `${npl} new ${npl === 1 ? "place" : "places"}` : ""}.` : "The Brain has woven in what you just read.",
+        line: (() => {
+          const grew = np > 0 || npl > 0 ? `${np > 0 ? `${np} new ${np === 1 ? "person" : "people"}` : ""}${np > 0 && npl > 0 ? " and " : ""}${npl > 0 ? `${npl} new ${npl === 1 ? "place" : "places"}` : ""}` : "";
+          const mine = pins.filter((p) => p.position != null && p.position >= (book?.toc[prevChapter.current!]?.start ?? 0)).length;
+          const sealed = envelopes.filter((e) => e.status === "sealed").length;
+          return pick(`ch${prevChapter.current}`, [
+            grew ? `The Brain grew: ${grew}.` : "The Brain has woven in what you just read.",
+            mine ? `You left ${mine} question${mine > 1 ? "s" : ""} in that chapter; the Brain is holding ${mine > 1 ? "them" : "it"}.` : grew ? `${grew[0].toUpperCase()}${grew.slice(1)} joined the web.` : "Another chapter in the web.",
+            sealed ? `${sealed} sealed guess${sealed > 1 ? "es" : ""} still waiting. The story is getting closer.` : `Chapter ${prevChapter.current} is part of you now.`,
+          ]);
+        })(),
         why: "See how everyone is connected, only as far as you've read.",
         sound: "arrive",
         ms: 7000,
