@@ -11,9 +11,13 @@ Prism results are cached on disk by the client helper, and also kept on the book
 
 from __future__ import annotations
 
+import logging
+import re
 import threading
 
 from app import reader_model, store
+
+log = logging.getLogger(__name__)
 from app.sarvam import client as sarvam
 
 # ---------- Vocabularies ----------
@@ -214,6 +218,47 @@ def _story_chapters(book: dict) -> list[dict]:
 
 # ---------- Detect: genre blend (book level) ----------
 
+# Library catalogue subjects -> our category, checked in this order (most specific first).
+_CATALOGUE = [
+    (r"juvenile|children's|children'?s literature|nursery", "children"),
+    (r"poetry|poems|drama|tragedies|comedies|plays|verse", "poetry_plays"),
+    (r"autobiograph|biograph|memoir|diaries|correspondence|history\b|historical", "life_history"),
+    (r"self-help|success|conduct of life|new thought|mental healing", "self_help"),
+    (r"textbook|study and teaching|arithmetic|mathematics|grammar|science -- ", "academic"),
+    (r"philosophy|ethics|stoics|essays|political science", "ideas"),
+    (r"fiction|stories|novel", "fiction"),
+]
+
+
+def catalogue_subjects(book: dict) -> list[str]:
+    """Subjects and bookshelves from the Project Gutenberg catalogue (Gutendex), cached on the book."""
+    if "subjects" in book:
+        return book["subjects"] or []
+    gid = book.get("gutenberg_id")
+    subjects: list[str] = []
+    if gid:
+        import json as _json
+        import urllib.request as _url
+
+        try:
+            req = _url.Request(f"https://gutendex.com/books/?ids={int(gid)}", headers={"User-Agent": "reading-companion/0.1"})
+            r = (_json.load(_url.urlopen(req, timeout=45)).get("results") or [{}])[0]
+            subjects = [*r.get("subjects", []), *r.get("bookshelves", [])]
+        except Exception as e:  # catalogue down: decide from the text alone, try again next time
+            log.warning("catalogue lookup failed for %s: %s", gid, e)
+            return []
+    _save_key(book["id"], "subjects", lambda _old: subjects)
+    return subjects
+
+
+def _catalogue_category(subjects: list[str]) -> str | None:
+    text = " | ".join(subjects).lower()
+    for pattern, cat in _CATALOGUE:
+        if re.search(pattern, text):
+            return cat
+    return None
+
+
 def genre_blend(book_id: str, refresh: bool = False) -> dict:
     book = _book(book_id)
     if book.get("genre") and not refresh:
@@ -224,8 +269,10 @@ def genre_blend(book_id: str, refresh: bool = False) -> dict:
     per = STATE_CHARS // max(len(picks), 1)
     contents = ", ".join(c["title"] for c in book["chapters"][:30])
     sample = "\n\n".join(f"## {c['title']}\n{_sample(_text(c), per)}" for c in picks)
+    subjects = catalogue_subjects(book)
     state = (f"Book title: {book['title']}\nAuthor: {book.get('author') or 'unknown'}\n"
-             f"Contents: {contents}\n\nSample of the text:\n{sample}")
+             + (f"Library catalogue subjects: {'; '.join(subjects[:12])}\n" if subjects else "")
+             + f"Contents: {contents}\n\nSample of the text:\n{sample}")
 
     ans = sarvam.decide(state, {
         "category": {"type": "choice",
@@ -245,6 +292,15 @@ def genre_blend(book_id: str, refresh: bool = False) -> dict:
     sub_probs = {k: round(float(v), 3) for k, v in (ans["subgenre"].get("probabilities") or {}).items()}
     sub = ans["subgenre"].get("choice") or (max(sub_probs, key=sub_probs.get) if sub_probs else None)
     classic_p = round(float(ans["classic"].get("noul", 0.0)), 3)
+    # cross-check with the library catalogue: when it clearly names a category, it wins and the
+    # model's pick (if different) becomes the secondary genre
+    source = "sarvam-prism"
+    cat = _catalogue_category(subjects)
+    if cat and cat != primary:
+        primary, secondary = cat, (primary if primary != cat else secondary)
+        source = "catalogue+sarvam-prism"
+    elif cat:
+        source = "catalogue+sarvam-prism"
 
     genre = {
         "primary": primary,
@@ -255,7 +311,8 @@ def genre_blend(book_id: str, refresh: bool = False) -> dict:
         "subgenre_probabilities": sub_probs,
         "classic_probability": classic_p,
         "user_set": False,
-        "source": "sarvam-prism",
+        "source": source,
+        "subjects": subjects[:12],
     }
     _save_key(book_id, "genre", lambda _old: genre)
     return genre
