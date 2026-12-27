@@ -3,11 +3,13 @@ import { Mic, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { API } from "@/lib/api";
+import { identityHeaders } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
 import { music } from "@/lib/sound";
 import { FEATURES } from "@/features/registry";
 import { Scramble } from "@/ui/fx";
 import { cx } from "@/ui/kit";
+import { useSlow } from "@/ui/Slow";
 
 /**
  * V1 voice agent (PRD 7.13). Hold Space (or the orb) and speak; or, with the magic word on, just say
@@ -60,12 +62,56 @@ function remember(user: string, assistant: string) {
   local.set("agentHistory", [...history(), { role: "user", content: user }, { role: "assistant", content: assistant }].slice(-8));
 }
 
+/** Hands-busy mode: short spoken commands, nothing else. */
+const COMMANDS: [RegExp, string][] = [
+  [/^(next( page)?|turn( the)? page)$/, "next"],
+  [/^(go )?back$|^previous( page)?$/, "back"],
+  [/^who('?s| is) (that|this)$/, "who"],
+  [/^(read )?slower( please)?$/, "slower"],
+  [/^(read )?faster( please)?$/, "faster"],
+  [/^(pause|stop)( reading)?$/, "pause"],
+  [/^(play|resume|continue)( reading)?$/, "play"],
+];
+const commandIn = (text: string) => {
+  const t = text.replace(MAGIC, "").toLowerCase().replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+  return COMMANDS.find(([re]) => re.test(t))?.[1];
+};
+
+/** Is a sheet or dialog open, and how much of the bottom do the reader bars take? */
+function useRoomFor() {
+  const [room, setRoom] = useState({ covered: false, lift: 0 });
+  useEffect(() => {
+    let id = 0;
+    const measure = () => {
+      id = 0;
+      const covered = !!document.querySelector('[role="dialog"], [aria-modal="true"]');
+      let lift = 0;
+      document.querySelectorAll("[data-bottom-bar], [data-now-playing]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.height) lift = Math.max(lift, innerHeight - r.top);
+      });
+      setRoom((x) => (x.covered === covered && x.lift === lift ? x : { covered, lift }));
+    };
+    const queue = () => (id ||= requestAnimationFrame(measure));
+    const watch = new MutationObserver(queue);
+    watch.observe(document.body, { childList: true, subtree: true });
+    addEventListener("resize", queue);
+    measure();
+    return () => {
+      watch.disconnect();
+      removeEventListener("resize", queue);
+      cancelAnimationFrame(id);
+    };
+  }, []);
+  return room;
+}
+
 async function post<T>(path: string, init: RequestInit): Promise<T> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 45000);
   let r: Response;
   try {
-    r = await fetch(`${API}${path}`, { ...init, signal: ctl.signal });
+    r = await fetch(`${API}${path}`, { ...init, headers: await identityHeaders(init.headers), signal: ctl.signal });
   } catch {
     throw new Error("That took too long. Try asking again, or more simply.");
   } finally {
@@ -95,6 +141,27 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
   const queue = useRef<string[]>([]);
   const raf = useRef(0);
   const viaMagic = useRef(false);
+  const slow = useSlow(state === "thinking");
+  const { covered, lift } = useRoomFor();
+  const [hands, setHands] = useState(false);
+  const handsRef = useRef(false);
+  handsRef.current = hands;
+  const reading = loc.pathname.startsWith("/read/");
+  const [intro, setIntro] = useState(false);
+  useEffect(() => {
+    if (!reading || local.get("saathi-intro-seen", false)) return;
+    const t = setTimeout(() => setIntro(true), 6000);
+    return () => clearTimeout(t);
+  }, [reading]);
+  const seen = useCallback(() => {
+    setIntro(false);
+    local.set("saathi-intro-seen", true);
+  }, []);
+  useEffect(() => {
+    if (!intro) return;
+    const t = setTimeout(seen, 12000);
+    return () => clearTimeout(t);
+  }, [intro, seen]);
 
   // where we are, for screens that don't set it themselves
   useEffect(() => {
@@ -192,6 +259,18 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
       setState("thinking");
       setOpen(true);
       try {
+        if (handsRef.current && viaMagic.current) {
+          const fd = new FormData();
+          fd.append("audio", blob, "speech.webm");
+          fd.append("language", "en-IN");
+          const { text } = await post<{ text: string }>("/stt", { method: "POST", body: fd });
+          const cmd = commandIn(text ?? "");
+          setState("idle");
+          setOpen(false);
+          setHeard(text ?? "");
+          if (cmd) dispatchEvent(new CustomEvent("bb:reader-command", { detail: { cmd } }));
+          return;
+        }
         if (viaMagic.current) {
           // magic word: transcribe first, act only if it was meant for us
           const fd = new FormData();
@@ -289,7 +368,8 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
 
   // hold Space anywhere (not while typing)
   useEffect(() => {
-    const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement)?.closest?.("input,textarea,[contenteditable],select");
+    // Space still presses buttons and switches for keyboard users
+    const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement)?.closest?.('input,textarea,[contenteditable],select,button,a,[role="dialog"]');
     const down = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.repeat || typing(e) || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
@@ -321,7 +401,7 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
     return () => removeEventListener("bb:prefs", on);
   }, []);
   useEffect(() => {
-    if (!magicOn) return;
+    if (!magicOn && !hands) return;
     let alive = true;
     let ac: AudioContext | null = null;
     let s: MediaStream | null = null;
@@ -370,11 +450,25 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
       s?.getTracks().forEach((t) => t.stop());
       if (stream.current === s) stream.current = null;
     };
-  }, [magicOn, start, stop]);
+  }, [magicOn, hands, start, stop]);
 
   const big = state !== "idle";
   return (
-    <div className={cx("fixed z-[60] flex flex-col items-end gap-3", className)}>
+    <div className={cx("fixed z-[60] flex-col items-end gap-3", covered ? "hidden" : "flex", className)} style={lift ? { bottom: lift + 12 } : undefined}>
+      {intro && (
+        <div role="note" className="w-60 rounded-2xl border border-line-2 bg-room-2/95 p-3 text-[13px] text-ivory-2 shadow-xl">
+          This is Saathi. Hold to ask about what you have read, or say where to go.
+          <button onClick={seen} className="mt-1 block text-maroon-3 underline">Got it</button>
+        </div>
+      )}
+      {(hands || (!open && state !== "idle")) && heard && (
+        <p role="status" className="max-w-60 rounded-lg bg-black/80 px-3 py-1.5 text-right text-xs text-ivory">Heard: {heard}</p>
+      )}
+      {(reading || hands) && (
+        <button type="button" aria-pressed={hands} onClick={() => { setHands((h) => !h); setHeard(""); setOpen(false); }} title="Say: next, go back, who's that, slower, faster, pause" className={cx("rounded-full border px-3 py-1 text-[11px]", hands ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 bg-room-2/80 text-ivory-3")}>
+          Hands busy{hands ? ": listening" : ""}
+        </button>
+      )}
       <AnimatePresence>
         {open && (heard || turn || err || state !== "idle") && (
           <motion.div
@@ -391,7 +485,8 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
             <div className="relative space-y-2.5">
               <div className="readout text-maroon-3">{state === "listening" ? "LISTENING · RELEASE TO SEND" : state === "thinking" ? "THINKING" : state === "speaking" ? "SPEAKING · TALK TO INTERRUPT" : "SAATHI"}</div>
               {state === "listening" && !heard && <p className="font-serif text-lg text-ivory-3 italic">Say what you want: “who is Mr. Darcy so far?”, “open the word bank”, “read this aloud slowly in Hindi”…</p>}
-              {heard && <p className="font-serif text-[17px] leading-snug text-ivory">“{heard}”</p>}
+              {heard && <p className="font-serif text-[17px] leading-snug text-ivory"><span className="readout mr-2 text-[9px]">HEARD</span>“{heard}”</p>}
+              {slow && <p role="status" className="text-sm text-ivory-3 italic">Still thinking...</p>}
               {state === "thinking" && (
                 <div className="flex gap-1.5">
                   {[0, 1, 2].map((i) => (
@@ -422,8 +517,11 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
         type="button"
         aria-label={state === "listening" ? "Release to send" : "Hold to talk to Saathi (or hold Space)"}
         title="Hold to talk (or hold Space)"
+        onKeyDown={(e) => !e.repeat && (e.key === "Enter" || e.key === " ") && void start(false)}
+        onKeyUp={(e) => (e.key === "Enter" || e.key === " ") && stop()}
         onPointerDown={(e) => {
           e.preventDefault();
+          seen();
           void start(false);
         }}
         onPointerUp={stop}
