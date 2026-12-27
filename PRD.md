@@ -515,6 +515,29 @@ Any book can be social, never its text: items may quote at most 25 words with a 
 
 ---
 
+### 7.15 Tools that come out on their own, Their world, catalogue, richer reels (agreed 27 Dec)
+**Tools offer themselves (TO1).** Desk tools stay on the desk, and the ones below also surface on their own as a margin offer when the page calls for them (a tense two-person scene, a clue, a new word, a chapter end). One offer at a time, only at a pause; no fixed cap, but the pace adapts to the reader: offers they open come more, offers they let pass come less, and any tool can be muted per book. Each offer says why it came ("a new person just walked in").
+
+| Category | Offers itself |
+| --- | --- |
+| Every book | Word bank (an unusual word), People you've met (a new person), Heartbeat (the tensest moment), Who is telling (the narrator changes) |
+| Fiction | Hot seat, Clue tracker (mysteries), Book club (chapter end), plus Relationship weather, World rules (fantasy), Fair-play check (mysteries) |
+| Life and history | Their world (new, below), Interview them, Letters across time |
+| Self-help | Takeaways (chapter end), Try it today, My rulebook |
+| Academic | Guess the next step, Teach the curious kid, Study pack (chapter end) |
+| Ideas | Debate the author, Thinkers' table |
+| Poetry and plays | Voices by role / Recital |
+
+**Their world (TW1).** Lives and histories: when the page names a year, place, custom or event, a card offers itself with when this is, what was going on around them, and why the author writes this way (audience, era, purpose). Background is marked as background; anything about the book comes from its text.
+
+**Category is visible.** Every book shows its category (and sub-genre) on the shelf and in the reader; the reader can correct it.
+
+**Plays are voiced by speaker.** Speech prefixes ("MACBETH.") name the speaker directly; no guessing.
+
+**Catalogue and recommendations (FY3).** A catalogue of books (title, author, description, category) is downloaded and stored as metadata only, never the text. For you suggests books from it, based on what you read and enjoy, and adds any of them to the shelf in one tap (the text is fetched then). It also suggests readers with overlapping books (public profiles only).
+
+**Reels (FY2b).** Reels mix in community posts and discussions about the same books (sealed by the spoiler rule), so scrolling can drop you into a good discussion; cards vary in form and motion.
+
 ## 8. Sarvam usage map
 
 All Sarvam calls live in one backend module (`backend/app/sarvam/`), with model IDs defined in one place (`backend/app/sarvam/models.py`). The key is read from `SARVAM_API_KEY` on the server only.
@@ -719,4 +742,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | R6a part 1 built: V1 voice agent (`/agent/turn`, `/agent/voice`: Saaras v4 -> sarvam-105b JSON plan of steps -> Bulbul; hold Space, orb, magic word "Saathi", barge-in, typed "Ask Saathi"); IM1 margin moments at breaks; IM2 talk in the margin; IM3 synced listening (highlight + page turns itself); IM4 answers as marginalia in the narrator's voice; IM5 varied moment lines; SC1 composed score (`/books/{id}/score`, WebAudio synthesis, no samples); SC2 genre narrators | Immersion holes found on 27 Dec | FY1, LC1, CR1, MM1, V2, AN1 move after the beta deploy |
 | 2026-12-27 | Saarthak | Deploy moved later; built FY1 For-you feed (Today), LC1 living covers, CR1 characters remember you + teach-back, V2 call a character, RA1 read aloud yourself, TR1 register dial + roman script, VC1 your voice cloned (consent first), G5 library brain, PE7 accessibility working on every route | Saarthak: finish what's left before deploying | Captions show only when listening in a language other than the book's (the glowing passage is the caption otherwise) |
 | 2026-12-27 | Saarthak | Social redesigned: accounts (Firebase Google), friends, DMs + clubs over WebSockets, send a line / voice notes, book forums (Wattpad + Reddit), chapter-tag spoiler rule with opt-out, For-you social feed with reels, You page of favourites/profile/notes (analytics to Settings); any book (never its text) instead of classics only | Saarthak: social is the next big section; classics-only shut out most books | Contract in `backend/SOCIAL_API.md`; spoiler helper `app/social/spoilers.py`; Read Jam designed now, built later |
-
+| 2026-12-27 | Saarthak | Tools offer themselves per category (TO1), Their world (TW1), category shown, plays voiced by speaker, book catalogue + recommendations (FY3), reels mix in community posts (FY2b) | Saarthak testing as a new reader: features hid on the desk, the guess offer had nowhere to write, autobiographies gave no sense of their time, Macbeth was all narrator, For you never suggested books, reels felt mundane | Margin offers chosen per category by Saarthak and paced by the reader model; Gutenberg-catalogue metadata store; reels interleave community posts |
