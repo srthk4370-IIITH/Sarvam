@@ -182,3 +182,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Result:** checked in Chrome: stream 1.5 s, sentence glow, pause/resume, voice swap list + samples, lazy tool opens, light reader readable.
 - **Known:** Brain has "Elizabeth" and "Elizabeth Bennet" as two people (two voices). A3 short translated bits ("he replied,") may read oddly in Hindi. Person card can run off the bottom on low names (page scroll fixes it). Command line Enter sent "tone dial" to Ask instead of opening the tool.
 - **Next:** Sid's look on sid/ui (updated with main) for comparison.
+
+## 2026-12-28 00:00 IST | Sid | UX plan: five-reader review + fixes + new features
+- **Did:** added `UX_PLAN.md` on `sid/ui`: the 5-pillar framework, root causes of the rough experience, a phone walk of the live site (`550ccc8`) as five readers (first-timer, Hindi speaker, returning, non-fiction, social), 44 fixes in P0/P1/P2 order (cross-referenced to Saarthak's `improvements.md`), 6 new features (#45–50), the 4-tab / 1-bar / 2-gesture interface and the daily loop. Research sources listed in the file. Updated `team/sid.md`.
+- **Why:** judges score "does it work" and "polish"; on a phone the reader can't listen or turn the page, and the five-layer intro and empty Community hurt first impressions.
+- **Result:** document only; no code changed. Findings checked in the browser at 375 px on the live site.
+- **Next:** team agrees on the framework and P0; then build items 1–17 on `sid/ui`.
