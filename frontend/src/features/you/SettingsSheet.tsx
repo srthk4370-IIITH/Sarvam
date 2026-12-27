@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
 import { local } from "@/lib/local";
+import { useT } from "@/i18n";
 import { firebaseOn, signInGoogle, signOutNow, watchAccount, type Account } from "@/social/auth";
 import { SpoilerSettings } from "@/social/Spoilers";
 import { Skeleton, StillThinking } from "@/ui/Slow";
@@ -109,32 +110,34 @@ function usePref<T>(key: string, fallback: T): [T, (v: T) => void] {
 }
 
 function ReadingSettings() {
+  const t = useT();
   const [theme, setTheme] = usePref<"dark" | "light" | "sepia">("mode", (document.documentElement.dataset.mode as "dark") ?? "dark");
   const [reading, setReading] = usePref<ReadingPrefs>("reading-prefs", READING);
   const [speed, setSpeed] = usePref("narration-speed", 1);
   const [turn, setTurn] = usePref("auto-turn", false);
   return (
-    <Section title="Reading">
-      <p className="text-sm text-ivory">Theme</p>
-      <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: "Night" }, { id: "light", label: "Paper" }, { id: "sepia", label: "Sepia" }]} />
-      <p className="text-sm text-ivory">Font</p>
-      <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: "Serif" }, { id: "sans", label: "Sans" }, { id: "easier", label: "Easier letters" }]} />
-      <Range label="Narration speed" value={speed} min={0.8} max={1.5} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={setSpeed} />
-      <Switch checked={turn} onChange={setTurn} label="Auto-turn the page" hint="Turns when read-aloud reaches the end of a page." />
+    <Section title={t("settings.reading", "Reading")}>
+      <p className="text-sm text-ivory">{t("settings.theme", "Theme")}</p>
+      <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: t("settings.night", "Night") }, { id: "light", label: t("settings.paper", "Paper") }, { id: "sepia", label: t("settings.sepia", "Sepia") }]} />
+      <p className="text-sm text-ivory">{t("settings.font", "Font")}</p>
+      <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: t("settings.serif", "Serif") }, { id: "sans", label: t("settings.sans", "Sans") }, { id: "easier", label: t("settings.easier", "Easier letters") }]} />
+      <Range label={t("settings.speed", "Narration speed")} value={speed} min={0.8} max={1.5} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={setSpeed} />
+      <Switch checked={turn} onChange={setTurn} label={t("settings.autoTurn", "Auto-turn the page")} hint={t("settings.autoTurnHint", "Turns when read-aloud reaches the end of a page.")} />
     </Section>
   );
 }
 
 function MomentSettings({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [m, setM] = usePref<MomentPrefs>("moments-prefs", MOMENTS);
   useEffect(() => void syncMomentPrefs(), []);
   return (
-    <Section title="While you read">
-      <Switch checked={m.glimpses} onChange={(glimpses) => setM({ ...m, glimpses })} label="Glimpses" hint="Small notes about the world of the page." />
-      <Switch checked={m.questions} onChange={(questions) => setM({ ...m, questions })} label="Questions" hint="A question now and then, to help it stick." />
-      <p className="text-sm text-ivory">How often</p>
-      <Choice id="frequency" value={m.frequency} onChange={(frequency) => setM({ ...m, frequency })} options={[{ id: "rarely", label: "Rarely" }, { id: "sometimes", label: "Sometimes" }, { id: "often", label: "Often" }]} />
-      <Link to="/room-guide" onClick={onClose} className="block text-sm text-maroon-3 underline">What can this room do?</Link>
+    <Section title={t("settings.whileRead", "While you read")}>
+      <Switch checked={m.glimpses} onChange={(glimpses) => setM({ ...m, glimpses })} label={t("settings.glimpses", "Glimpses")} hint={t("settings.glimpsesHint", "Small notes about the world of the page.")} />
+      <Switch checked={m.questions} onChange={(questions) => setM({ ...m, questions })} label={t("settings.questions", "Questions")} hint={t("settings.questionsHint", "A question now and then, to help it stick.")} />
+      <p className="text-sm text-ivory">{t("settings.howOften", "How often")}</p>
+      <Choice id="frequency" value={m.frequency} onChange={(frequency) => setM({ ...m, frequency })} options={[{ id: "rarely", label: t("settings.rarely", "Rarely") }, { id: "sometimes", label: t("settings.sometimes", "Sometimes") }, { id: "often", label: t("settings.often", "Often") }]} />
+      <Link to="/room-guide" onClick={onClose} className="block text-sm text-maroon-3 underline">{t("settings.roomGuide", "What can this room do?")}</Link>
     </Section>
   );
 }

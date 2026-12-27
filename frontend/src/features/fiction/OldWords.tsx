@@ -25,6 +25,7 @@ export default function OldWords({ bookId, chapter, page, position, language, se
         </div>
       )}
       {word && <Meaning key={word} bookId={bookId} word={word} position={selection?.position ?? position} language={language} />}
+      <p className="text-sm text-ivory-3">To keep a word, tap it below and press Keep this word. While reading, you can also hold a line and choose Keep this word.</p>
       <Kicker>old words on this page</Kicker>
       <Loaded state={list} label="finding old words…">
         {(d) =>
