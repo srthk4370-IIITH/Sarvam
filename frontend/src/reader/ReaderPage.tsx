@@ -1030,6 +1030,7 @@ export function ReaderPage() {
       />
       <AaMenu open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
       <NowPlayingBar />
+      {/* MOUNT: MomentsLayer bookId chapter page position genre subgenre pageIndex rightPanelOpen onOpenTool={openTool} onJump={jumpTo} */}
       {/* MOUNT: BrainReveal bookId position open onClose */}
       {/* MOUNT: BookEndRitual bookId onClose */}
 
