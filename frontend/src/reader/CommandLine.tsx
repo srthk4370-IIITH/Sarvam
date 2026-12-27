@@ -17,7 +17,6 @@ export function CommandLine({
   commands,
   onAsk,
   language,
-  awake,
   extra,
 }: {
   /** more matches for a typed query (every feature in the registry) */
@@ -27,7 +26,6 @@ export function CommandLine({
   commands: Command[];
   onAsk: (q: string) => void;
   language: string;
-  awake: boolean;
 }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -58,7 +56,7 @@ export function CommandLine({
   return (
     <>
       <AnimatePresence>{open && <motion.div className="fixed inset-0 z-40 bg-[rgba(4,2,3,0.5)] backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />}</AnimatePresence>
-      <motion.div layout transition={softSpring} className={cx("fixed bottom-5 left-1/2 z-50 -translate-x-1/2", open ? "w-[min(600px,94vw)]" : "w-auto")} animate={{ opacity: open || awake ? 1 : 0.55 }}>
+      <motion.div layout transition={softSpring} className={"fixed bottom-5 left-1/2 z-50 w-[min(600px,94vw)] -translate-x-1/2"} animate={{ opacity: open ? 1 : 0 }}>
         {open ? (
           <motion.div layoutId="cmd" transition={softSpring} className="overflow-hidden rounded-2xl border border-line-2 bg-room-2/95 shadow-[0_40px_100px_-30px_rgba(0,0,0,1)] backdrop-blur-2xl">
             <div className="max-h-[50vh] overflow-y-auto p-2">
@@ -117,13 +115,7 @@ export function CommandLine({
               </button>
             </form>
           </motion.div>
-        ) : (
-          <motion.button layoutId="cmd" transition={softSpring} onClick={() => setOpen(true)} whileHover={{ y: -2 }} className="group flex items-center gap-3 rounded-full border border-line-2 bg-room-2/85 py-2 pr-2.5 pl-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,1)] backdrop-blur-xl">
-            <MessageCircleQuestion size={15} className="text-maroon-3" />
-            <span className="text-sm text-ivory-2 group-hover:text-ivory">Ask the book…</span>
-            <kbd className="readout rounded border border-line-2 px-1.5">/</kbd>
-          </motion.button>
-        )}
+        ) : null}
       </motion.div>
     </>
   );

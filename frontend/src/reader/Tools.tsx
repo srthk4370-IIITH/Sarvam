@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
-import { Brain, Headphones, Lightbulb, Mail, MessageCircleQuestion, MessagesSquare, Music2, Send as SendIcon, Square, VolumeX } from "lucide-react";
+import { Brain, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Envelope, Pin } from "@/lib/api";
 import type { LooseThread } from "@/lib/threads";
@@ -17,6 +17,13 @@ export type Picked = { text: string; position: number; rect: DOMRect };
 export function useSelection(container: RefObject<HTMLElement | null>) {
   const [picked, setPicked] = useState<Picked | null>(null);
   useEffect(() => {
+    let late: ReturnType<typeof setTimeout>;
+    const changed = () => {
+      clearTimeout(late);
+      late = setTimeout(() => {
+        if (getSelection()?.toString().trim()) up();
+      }, 450);
+    };
     const up = () => {
       setTimeout(() => {
         const sel = getSelection();
@@ -31,7 +38,10 @@ export function useSelection(container: RefObject<HTMLElement | null>) {
     const clear = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
     document.addEventListener("pointerup", up);
     document.addEventListener("keyup", clear);
+    document.addEventListener("selectionchange", changed);
     return () => {
+      clearTimeout(late);
+      document.removeEventListener("selectionchange", changed);
       document.removeEventListener("pointerup", up);
       document.removeEventListener("keyup", clear);
     };
@@ -39,27 +49,35 @@ export function useSelection(container: RefObject<HTMLElement | null>) {
   return { picked, clear: () => setPicked(null) };
 }
 
+export type LineActions = {
+  keep: (p: Picked) => void;
+  keepWord: (p: Picked) => void;
+  voiceNote: (p: Picked) => void;
+  comment: (p: Picked) => void;
+  ask: (p: Picked) => void;
+  lost: (p: Picked) => void;
+  goingOn: (p: Picked) => void;
+  hear: (p: Picked) => void;
+  hearHindi: (p: Picked) => void;
+  seal: (p: Picked) => void;
+  share: (p: Picked) => void;
+  pin: (q: string, position: number) => void;
+  send: (p: Picked) => void;
+};
+
+/** Hold or select a line: one menu with everything you can do to it. */
 export function SelectionBar({
   picked,
-  onAsk,
-  onExplain,
-  onPin,
   onClose,
+  actions,
   lineTools = [],
   onLineTool,
-  onSend,
-  extra,
 }: {
-  onSend?: (picked: Picked) => void;
-  /** more controls at the end of the bar (the favourite heart) */
-  extra?: (picked: Picked) => ReactNode;
+  picked: Picked | null;
+  onClose: () => void;
+  actions: LineActions;
   lineTools?: FeatureDef[];
   onLineTool?: (def: FeatureDef, picked: Picked) => void;
-  picked: Picked | null;
-  onAsk: (q: string) => void;
-  onExplain: (text: string) => void;
-  onPin: (q: string, position: number) => void;
-  onClose: () => void;
 }) {
   const [pinning, setPinning] = useState(false);
   const [more, setMore] = useState(false);
@@ -69,79 +87,107 @@ export function SelectionBar({
     setMore(false);
     setQ("");
   }, [picked]);
+  useEffect(() => {
+    if (!picked) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [picked, onClose]);
   if (!picked) return null;
-  const half = innerWidth < 640 ? 130 : 240;
-  const x = Math.max(half, Math.min(innerWidth - half, picked.rect.left + picked.rect.width / 2));
-  const y = picked.rect.top - 12;
   const short = picked.text.length > 40 ? picked.text.slice(0, 40) + "…" : picked.text;
+  const done = () => {
+    getSelection()?.removeAllRanges();
+    onClose();
+  };
+  const oneWord = picked.text.split(/\s+/).length <= 3;
+  const items: [string, ((p: Picked) => void) | null][] = [
+    ["Keep", actions.keep],
+    ["Keep this word", oneWord ? actions.keepWord : null],
+    ["Voice note", actions.voiceNote],
+    ["Comment", actions.comment],
+    ["Ask about this", actions.ask],
+    ["I'm lost here", actions.lost],
+    ["What's going on here", actions.goingOn],
+    ["Hear it read", actions.hear],
+    ["Hear it in Hindi", actions.hearHindi],
+    ["Seal a guess here", actions.seal],
+    ["Share card", actions.share],
+    ["Send", actions.send],
+  ];
+  const cell = "min-h-11 rounded-xl px-2 py-2 text-[13px] leading-tight text-ivory-2 hover:bg-white/[0.06] hover:text-ivory disabled:opacity-35";
   return (
-    <AnimatePresence>
-      <motion.div
-        key={picked.text}
-        initial={{ opacity: 0, y: 8, scale: 0.9 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0 }}
-        transition={bouncy}
-        className="fixed z-50 -translate-x-1/2 -translate-y-full"
-        style={{ left: x, top: y }}
-        onPointerUp={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-0.5 rounded-full border border-line-2 bg-room-3/95 p-1 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.95)] backdrop-blur-xl">
-          {pinning ? (
-            <form
-              className="flex items-center gap-2 px-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                onPin(q.trim() || `Why “${short}”?`, picked.position);
-                getSelection()?.removeAllRanges();
-                onClose();
+    <motion.div
+      role="menu"
+      aria-label="This line"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={bouncy}
+      className="scroll-thin fixed inset-x-2 bottom-[5.25rem] z-50 mx-auto max-h-[55dvh] max-w-xl overflow-y-auto rounded-2xl border border-line-2 bg-room-3 p-2 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.95)]"
+      onPointerUp={(e) => e.stopPropagation()}
+    >
+      <p className="truncate px-2 pb-1 font-serif text-sm text-ivory-3 italic">“{short}”</p>
+      {pinning ? (
+        <form
+          className="flex items-center gap-2 px-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            actions.pin(q.trim() || `Why “${short}”?`, picked.position);
+            done();
+          }}
+        >
+          <PinHead size={11} />
+          <input autoFocus aria-label="Your question" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`hm, why “${short}”?`} className="min-w-0 flex-1 bg-transparent py-2 font-serif text-[15px] text-ivory italic placeholder:text-ivory-3 focus:outline-none" />
+          <button className="rounded-full bg-maroon px-3 py-1 text-xs text-ivory">pin</button>
+        </form>
+      ) : (
+        <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4">
+          {items.map(([label, run]) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              disabled={!run}
+              title={run ? undefined : "Select one word to keep it"}
+              className={cell}
+              onClick={() => {
+                run?.(picked);
+                done();
               }}
             >
-              <PinHead size={11} />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`hm, why “${short}”?`} className="w-64 bg-transparent py-1.5 font-serif text-[15px] text-ivory italic placeholder:text-ivory-3 focus:outline-none" />
-              <button className="rounded-full bg-maroon px-3 py-1 text-xs text-ivory">pin</button>
-            </form>
-          ) : (
-            <>
-              <BarItem icon={<MessageCircleQuestion size={14} />} label="Ask" onClick={() => { onAsk(`About “${short}”: `); onClose(); }} />
-              <BarItem icon={<Lightbulb size={14} />} label="Explain" onClick={() => { onExplain(picked.text); onClose(); }} />
-              <BarItem icon={<PinHead size={9} />} label="Pin a question" onClick={() => setPinning(true)} />
-              {onSend && <BarItem icon={<SendIcon size={14} />} label="Send" onClick={() => { onSend(picked); getSelection()?.removeAllRanges(); onClose(); }} />}
-              {extra?.(picked)}
-              {lineTools.length > 0 && <BarItem icon={<span className="font-mono text-[11px]">···</span>} label="More" onClick={() => setMore((m) => !m)} />}
-            </>
+              {label}
+            </button>
+          ))}
+          <button type="button" role="menuitem" className={cell} onClick={() => setPinning(true)}>
+            Pin a question
+          </button>
+          {lineTools.length > 0 && (
+            <button type="button" role="menuitem" aria-expanded={more} className={cell} onClick={() => setMore((m) => !m)}>
+              More ···
+            </button>
           )}
         </div>
-        <AnimatePresence>
-          {more && !pinning && (
-            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 grid max-h-64 grid-cols-2 gap-0.5 overflow-y-auto rounded-2xl border border-line-2 bg-room-3/95 p-1 backdrop-blur-xl">
-              {lineTools.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => {
-                    onLineTool?.(d, picked);
-                    onClose();
-                  }}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
-                >
-                  <d.icon size={13} />
-                  {d.title}
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
-function BarItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
-  return (
-    <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.94 }} transition={bouncy} onClick={onClick} aria-label={label} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 whitespace-nowrap sm:px-3 text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory">
-      {icon}
-      <span className="hidden sm:inline">{label}</span>
-    </motion.button>
+      )}
+      {more && !pinning && (
+        <div className="mt-1.5 grid grid-cols-2 gap-0.5 border-t border-line pt-1.5">
+          {lineTools.map((d) => (
+            <button
+              key={d.id}
+              role="menuitem"
+              onClick={() => {
+                onLineTool?.(d, picked);
+                done();
+              }}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
+            >
+              <d.icon size={13} />
+              {d.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </motion.div>
   );
 }
 
@@ -206,9 +252,14 @@ function DockButton({ item, mouseX }: { item: DockItem; mouseX: MotionValue<numb
 
 export const DockIcons = { Headphones, Square, MessageCircleQuestion, MessagesSquare, Mail, Brain, Music2, VolumeX };
 
-// ---------- your desk: the right edge, a drawer of your things ----------
+// ---------- your desk: the Tools drawer ----------
+
+const GROUPS = { understand: "Understand", play: "Play", remember: "Remember", share: "Share", more: "More" } as const;
 
 export function Desk({
+  open,
+  onClose,
+  picks,
   pins,
   envelopes,
   threads,
@@ -216,7 +267,17 @@ export function Desk({
   onOpenEnvelope,
   tools = [],
   onTool,
+  quick = [],
+  simple,
 }: {
+  open: boolean;
+  onClose: () => void;
+  /** the three for this book and chapter, each with its reason */
+  picks: { def: FeatureDef; why: string }[];
+  /** plain actions at the top (talk, seal, Brain, settings) */
+  quick?: { label: string; run: () => void }[];
+  /** kids: one list, no grouping */
+  simple?: boolean;
   tools?: DeskTool[];
   onTool?: (def: FeatureDef) => void;
   pins: Pin[];
@@ -225,65 +286,86 @@ export function Desk({
   onJump: (position: number) => void;
   onOpenEnvelope: (e: Envelope) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [open, onClose]);
   const openPins = pins.filter((p) => !p.answered);
   const sealed = envelopes.filter((e) => e.status === "sealed");
-  const count = openPins.length + sealed.length + tools.filter((t) => t.active).length;
   const bookThreads = threads.filter((t) => t.kind === "question" && !t.closed).slice(0, 6);
+  if (!open) return null;
+  const others = tools.map((t) => t.def).filter((d) => !picks.some((p) => p.def.id === d.id));
+  const grouped = simple
+    ? [["more", others] as const]
+    : (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((g) => [g, others.filter((d) => ((d as { group?: string }).group ?? "more") === g)] as const);
+  const row = (def: FeatureDef, why: string, picked: boolean) => (
+    <button
+      key={def.id}
+      type="button"
+      onClick={() => {
+        onTool?.(def);
+        onClose();
+      }}
+      className="group flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/[0.04]"
+    >
+      <span className={cx("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border", picked ? "border-maroon-3/50 text-maroon-3" : "border-line-2 text-ivory-3")}>
+        <def.icon size={14} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">{def.title}</span>
+        <span className="block text-[12px] leading-snug text-ivory-3">{why}</span>
+      </span>
+    </button>
+  );
   return (
-    <div className="fixed top-0 right-0 bottom-0 z-40 hidden md:block" onMouseLeave={() => setOpen(false)}>
-      {/* the tab */}
-      <motion.button
-        onMouseEnter={() => setOpen(true)}
-        onClick={() => setOpen((o) => !o)}
-        animate={{ x: open ? -340 : 0 }}
-        transition={softSpring}
-        className="absolute top-1/2 right-0 flex -translate-y-1/2 flex-col items-center gap-3 rounded-l-2xl border border-r-0 border-line-2 bg-room-2/85 px-2.5 py-5 backdrop-blur-xl"
-        aria-label="Your desk: pins and sealed guesses"
-      >
-        <span className="text-[10px] font-semibold tracking-[0.2em] text-ivory-3 uppercase [writing-mode:vertical-rl]">{tools.length ? "desk · tools" : "your desk"}</span>
-        <span className="flex flex-col items-center gap-1.5">
-          {openPins.slice(0, 3).map((p) => (
-            <PinHead key={p.id} size={9} />
-          ))}
-          {sealed.slice(0, 3).map((e) => (
-            <span key={e.id} className="block h-2.5 w-3.5 rounded-[1px] bg-[#e7dccb] shadow-[inset_0_-4px_0_rgba(0,0,0,0.08)]" />
-          ))}
-        </span>
-        {count > 0 && <span className="text-[11px] font-bold text-maroon-3 tabular-nums">{count}</span>}
-      </motion.button>
-      {/* the drawer */}
+    <>
+      <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} aria-hidden />
       <motion.div
-        initial={false}
-        animate={{ x: open ? 0 : 360 }}
+        role="dialog"
+        aria-label="Tools"
+        initial={{ x: 40, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
         transition={softSpring}
-        className="scroll-thin absolute top-0 right-0 h-full w-[340px] overflow-y-auto border-l border-line-2 bg-room-2/95 px-6 py-8 shadow-[-30px_0_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-2xl"
+        className="scroll-thin fixed top-0 right-0 z-50 h-full w-[min(340px,100vw)] overflow-y-auto border-l border-line-2 bg-room-2 px-5 py-6 pb-28 shadow-[-30px_0_80px_-30px_rgba(0,0,0,0.95)]"
       >
-        {tools.length > 0 && (
-          <section className="mb-9">
-            <div className="kicker mb-1">tools for this book</div>
-            <h3 className="font-serif text-2xl text-ivory">Reach for one</h3>
-            <div className="mt-4 space-y-1.5">
-              {tools.map((t, i) => (
-                <motion.button
-                  key={t.def.id}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: open ? 1 : 0, x: open ? 0 : 20 }}
-                  transition={{ ...spring, delay: open ? 0.03 * i : 0 }}
-                  onClick={() => onTool?.(t.def)}
-                  className="group flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/[0.04]"
-                >
-                  <span className={cx("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border", t.active ? "border-maroon-3/50 text-maroon-3" : "border-line-2 text-ivory-3")}>
-                    <t.def.icon size={14} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">{t.def.title}</span>
-                    <span className="readout block truncate text-[9.5px]">{t.why ? t.why.toUpperCase() : t.def.blurb}</span>
-                  </span>
-                </motion.button>
-              ))}
-            </div>
+        <button type="button" autoFocus onClick={onClose} className="readout float-right p-2 hover:text-ivory">
+          CLOSE
+        </button>
+        {quick.length > 0 && (
+          <div className="clear-both mb-5 flex flex-wrap gap-1.5 pt-2">
+            {quick.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  a.run();
+                }}
+                className="rounded-full border border-line-2 px-3 py-1.5 text-[13px] text-ivory-2 hover:text-ivory"
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {picks.length > 0 && (
+          <section className="mb-6">
+            <div className="kicker mb-2">for this chapter</div>
+            {picks.map((p) => row(p.def, p.why, true))}
           </section>
+        )}
+        {grouped.map(
+          ([g, list]) =>
+            list.length > 0 && (
+              <section key={g} className="mb-5">
+                <div className="kicker mb-2">{simple ? "more to try" : GROUPS[g]}</div>
+                {list.map((d) => row(d, d.blurb, false))}
+              </section>
+            ),
         )}
         <div className="kicker mb-1">your desk</div>
         <h3 className="font-serif text-2xl text-ivory">What you're waiting on</h3>
@@ -296,8 +378,8 @@ export function Desk({
               <motion.button
                 key={p.id}
                 initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: open ? 1 : 0, x: open ? 0 : 20 }}
-                transition={{ ...spring, delay: open ? 0.05 * i : 0 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ ...spring, delay: 0.03 * i }}
                 onClick={() => p.position != null && onJump(p.answered && p.answer_position != null ? p.answer_position : p.position)}
                 className="flex w-full items-start gap-3 text-left"
               >
@@ -312,15 +394,15 @@ export function Desk({
 
         <section className="mt-8">
           <div className="kicker mb-3">sealed guesses · {sealed.length}</div>
-          {envelopes.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Seal a guess from the dock; it opens itself when the story gets there.</p>}
+          {envelopes.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Seal a guess from Tools; it opens itself when the story gets there.</p>}
           <div className="grid grid-cols-2 gap-3">
             {envelopes.map((e, i) => (
               <motion.button
                 key={e.id}
                 initial={{ opacity: 0, y: 10, rotate: 0 }}
-                animate={{ opacity: open ? 1 : 0, y: open ? 0 : 10, rotate: ((i % 3) - 1) * 2 }}
+                animate={{ opacity: 1, y: 0, rotate: ((i % 3) - 1) * 2 }}
                 whileHover={{ y: -3, rotate: 0 }}
-                transition={{ ...spring, delay: open ? 0.05 * i : 0 }}
+                transition={{ ...spring, delay: 0.03 * i }}
                 onClick={() => e.status === "opened" && onOpenEnvelope(e)}
                 className="relative h-20 rounded-[4px] bg-[#e7dccb] p-2 text-left shadow-[0_10px_24px_-10px_rgba(0,0,0,0.8)]"
                 title={e.question}
@@ -352,6 +434,6 @@ export function Desk({
           </section>
         )}
       </motion.div>
-    </div>
+    </>
   );
 }

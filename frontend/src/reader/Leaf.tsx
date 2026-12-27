@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type Variants } from "motion/react";
-import { Fragment, forwardRef, type ReactNode } from "react";
+import { Fragment, forwardRef, useRef, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 import type { Entity, Ponder } from "@/lib/api-living";
 import { cx } from "@/ui/kit";
@@ -25,6 +25,10 @@ export function Leaf({
   const controls = useDragControls();
   const tilt = useTransform(x, [-260, 0, 260], [10, 0, -10]);
   const lift = useTransform(x, [-260, 0, 260], [0.35, 0, 0.35]);
+  // tap zones and swipe: a tap that only clears a selection, or lands on a control, never turns
+  const hadSelection = useRef(false);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const busy = (t: EventTarget) => !!(t as Element).closest("button,a,input,textarea,select,label,form,aside,audio,[role=dialog],[data-notap]");
 
   return (
     <div className="relative grid" style={{ perspective: 2400 }}>
@@ -47,6 +51,23 @@ export function Leaf({
             else if (i.offset.x > 90 || i.velocity.x > 500) onTurn(-1);
           }}
           style={{ x, rotateY: tilt, gridArea: "1 / 1", transformOrigin: "left center", transformStyle: "preserve-3d", backfaceVisibility: "hidden" }}
+          onPointerDown={() => (hadSelection.current = !!getSelection()?.toString())}
+          onClick={(e) => {
+            if (hadSelection.current || getSelection()?.toString() || busy(e.target)) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const at = (e.clientX - r.left) / r.width;
+            if (at > 2 / 3) onTurn(1);
+            else if (at < 0.14) onTurn(-1);
+          }}
+          onTouchStart={(e) => (touch.current = busy(e.target) || (e.target as Element).closest("[data-edge]") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+          onTouchEnd={(e) => {
+            const from = touch.current;
+            touch.current = null;
+            if (!from || getSelection()?.toString()) return;
+            const dx = e.changedTouches[0].clientX - from.x;
+            const dy = e.changedTouches[0].clientY - from.y;
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) onTurn(dx < 0 ? 1 : -1);
+          }}
           className={cx(
             "group/leaf relative touch-pan-y rounded-[22px]",
             "bg-leaf px-7 pt-12 pb-16 sm:px-14 sm:pt-16 sm:pb-20",
@@ -70,7 +91,11 @@ export function Leaf({
             <div
               key={d}
               onPointerDown={(e) => controls.start(e)}
-              onClick={() => onTurn(d)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTurn(d);
+              }}
+              data-edge
               className={cx("group/edge absolute top-0 bottom-0 z-10 w-10 cursor-grab active:cursor-grabbing", d < 0 ? "left-0" : "right-0")}
               aria-hidden
             >
@@ -141,8 +166,12 @@ export const LivingText = forwardRef<
     reading?: number | null;
     /** A3: which sentences of that passage are being voiced, [first, last] inclusive */
     readingSentences?: [number, number] | null;
+    /** plays and verse: keep line breaks, set speaker names apart */
+    verse?: boolean;
+    /** Aa menu: size, spacing, font */
+    style?: React.CSSProperties;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, reading, readingSentences }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, reading, readingSentences, verse, style }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -152,7 +181,7 @@ export const LivingText = forwardRef<
     }
   const ponderAt = ponder ? page.passages.findIndex((p) => p.start === ponder.passage_start) : -1;
   return (
-    <div ref={ref} className="book" lang={lang.slice(0, 2)}>
+    <div ref={ref} className={cx("book", verse && "whitespace-pre-line")} style={style} lang={lang.slice(0, 2)}>
       {page.passages.map((p, i) => {
         const text = p.sentences.join(" ");
         // B1: illustration captions and copyright plates from scanned editions aren't story text
@@ -174,13 +203,13 @@ export const LivingText = forwardRef<
           hl = [a, b];
         }
         const textPart = (from: number, to: number) => {
-          if (!hl) return italics(text.slice(from, to), `${p.start}:${from}`);
+          if (!hl) return words(text.slice(from, to), `${p.start}:${from}`, verse);
           const cuts = [from, ...hl.filter((x) => x > from && x < to), to];
           return cuts.slice(0, -1).map((c, k) => {
             const on = c >= hl![0] && c < hl![1];
             return (
               <span key={`${p.start}:h${c}`} className={cx("transition-[opacity,color,text-shadow] duration-500", on ? "text-ivory [text-shadow:0_0_18px_rgba(226,100,120,0.35)]" : "opacity-60")}>
-                {italics(text.slice(c, cuts[k + 1]), `${p.start}:${c}`)}
+                {words(text.slice(c, cuts[k + 1]), `${p.start}:${c}`, verse)}
               </span>
             );
           });
@@ -242,6 +271,20 @@ export const LivingText = forwardRef<
     </div>
   );
 });
+
+/** In plays, "DUNCAN." gets its own line and small capitals. */
+function words(text: string, key: string, verse?: boolean): ReactNode[] {
+  if (!verse) return italics(text, key);
+  return text.split(/(?<![A-Za-z])([A-Z]{3,}(?: [A-Z]{2,})*\.)/g).map((t, i) =>
+    i % 2 ? (
+      <span key={`${key}:s${i}`} className="mt-2 block text-[0.78em] tracking-[0.14em] text-maroon-3">
+        {t}
+      </span>
+    ) : (
+      <Fragment key={`${key}:v${i}`}>{italics(t, `${key}:${i}`)}</Fragment>
+    ),
+  );
+}
 
 function italics(text: string, key: string): ReactNode[] {
   return text.split(/_([^_\n]+)_/g).map((t, i) => (i % 2 ? <em key={`${key}:${i}`}>{t}</em> : <span key={`${key}:${i}`}>{t}</span>));
