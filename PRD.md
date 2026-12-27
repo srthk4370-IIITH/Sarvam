@@ -275,6 +275,16 @@ Bottom tabs on phone, side rail on desktop:
 
 **Dynamic by default.** A per-book *reader model* (what the reader asks about, pins, guesses, skips, lingers on, and their stated mood and goal) steers every feature mid-read: which wisp appears, which lens wakes, how deep answers go, which pondering stop is chosen, and what Today composes. Features keep their core idea; the reader model only changes *when* and *how* they show.
 
+**Reader-model adaptations (proposed 28 Dec, under discussion, not built).** Five more places where the reader model (`/books/{id}/reader/profile`: favourite people, open curiosities, interests, pace, depth, prompt appetite) should change *how* a feature shows, never *what* it is:
+
+| # | Feature it tunes | Signal | Change | Principle |
+| --- | --- | --- | --- | --- |
+| RM1 | Pondering stops | depth (light / medium / deep) | Light: a stop every other chapter, one short question. Medium: as now. Deep: the same stop plus one follow-up after the reader answers | Flow (challenge matched to the reader) |
+| RM2 | Wisps | pace + prompt appetite | Slow, willing readers: up to one per page. Fast readers or those who let wisps fade: one per chapter at most, and only the strongest kind (pin near answer, returning character) | Calm technology; ignoring counts as an answer |
+| RM3 | "Previously in…" (1.14, 2.20) | time since last sitting | Under a day: just the last line. 1-3 days: short recap. Over 3 days: full recap, chapter by chapter, with "tell me first" offered | Retrieval matched to forgetting |
+| RM4 | Brain web (F10) | favourite people | The web opens on the person the reader asks about most, already lit, with their dossier ready | Self-reference |
+| RM5 | Sealed envelopes (2.10) | open curiosities | When the reader has an open "will…/does…/who will…" question of their own, the offered envelope uses it instead of the Brain's suggestion | Self-reference, pretesting |
+
 **Every kind of book gets its world.** Fiction: scene light, cast, characters to talk to. Biography and history: the era's light and sound, the subject at the reader's own age. Self-help: the reader's own rulebook growing at the margin. Academic and ideas: the argument's shape drawn as you read, thinkers to argue with. Poetry and plays: recital, roles, the line's sound. Children's: read-along glow and storyteller voice.
 
 ---
@@ -651,3 +661,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Living page (6.4) + strict roadmap R1-R8; soundscape on by default; ambient light behind the page allowed | Features worked but their benefit wasn't felt: Brain unseen, talk hidden, reader page mundane | Calm-technology layers (light, sound, living names, presence rail, wisps, pondering stops, Brain tab), a reader model steering every feature, roadmap followed strictly |
 | 2026-12-27 | Saarthak | R5 genre pieces: RD3 First impressions, A6 Shaky map, I5 The other voice, EP1-2 epics; Mongo Atlas + Neo4j Aura free tiers | Research (research/living-page.md) found these missing pieces fit existing parts; mystery, biography, self-help need nothing new | Built on Brain, presence card, Brain tab, voice cast, pondering stops; databases hosted so Fly deploy works |
 | 2026-12-28 | Saarthak | Frontend rewritten from scratch on Vite + React; reading room look (maroon-black + white light, EB Garamond + Manrope); motion-first pins, envelopes, page turns, desk drawer, dock | Patched Next.js UI still felt static and arbitrary; gold light disliked; right edge confusing; tools looked "just there" | New SPA with physical metaphors that move only on the reader's command; backend unchanged |
+| 2026-12-28 | Saarthak | Proposed reader-model adaptations RM1-RM5 in 6.4 (noted, not built) | Features still felt the same for every reader; the reader model was only steering a few things | Five tunings listed for team discussion before building |
