@@ -9,6 +9,7 @@ import { youApi, type ClassicBook } from "@/lib/api-you";
 import { uploadToShelf } from "@/lib/api-catalogue";
 import { local } from "@/lib/local";
 import { useShell } from "@/shell/Shell";
+import { t, useT } from "@/i18n";
 import { Cover } from "@/ui/Cover";
 import { bestRank } from "@/shelf/best";
 import { HearIt } from "@/shelf/HearIt";
@@ -33,7 +34,10 @@ const WAITING: Record<string, string> = {
   academic: "Its lessons are waiting for you.",
   ideas: "Its ideas are waiting to be argued with.",
 };
-const waiting = (category?: string | null) => WAITING[category ?? ""] ?? "Its first page is waiting.";
+const waiting = (category?: string | null) => {
+  const line = WAITING[category ?? ""];
+  return line ? t(`library.waiting.${category}`, line) : t("library.waiting.other", "Its first page is waiting.");
+};
 
 /**
  * The library (PRD 6.3) as a turntable: your books stand in a slow arc, the one facing you comes
@@ -41,6 +45,7 @@ const waiting = (category?: string | null) => WAITING[category ?? ""] ?? "Its fi
  * wait on a second arc. Drop a file anywhere to add a book.
  */
 export function Library() {
+  useT(); // re-render when the screen language changes
   const nav = useNavigate();
   const { books, refresh } = useShell();
   const [classics, setClassics] = useState<ClassicBook[]>([]);
@@ -66,7 +71,7 @@ export function Library() {
       if (b.already) setAlready(b);
       else nav(`/read/${b.id}`);
     } catch (e) {
-      setErr(errorText(e, "Couldn't read that file."));
+      setErr(errorText(e, t("library.read_failed", "Couldn't read that file.")));
     } finally {
       setUploading(null);
     }
@@ -105,32 +110,32 @@ export function Library() {
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={softSpring} className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-6 px-6 pt-8 sm:px-10">
         <div>
           <div className="readout">
-            <Scramble text={`${tab === "mine" ? "YOUR SHELF" : "THE ROOM'S SHELF"} · ${shown.length} ${shown.length === 1 ? "BOOK" : "BOOKS"}`} />
+            <Scramble text={`${tab === "mine" ? t("library.your_shelf", "Your shelf") : t("library.room_shelf", "The room's shelf")} · ${shown.length} ${shown.length === 1 ? t("library.book", "book") : t("library.books", "books")}`.toUpperCase()} />
           </div>
-          <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-none tracking-tight" data-text="Your library">
-            Your library
+          <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-none tracking-tight" data-text={t("library.title", "Your library")}>
+            {t("library.title", "Your library")}
           </h1>
         </div>
         <div className="flex items-center gap-3">
           <input ref={file} type="file" accept=".epub,.pdf,.txt" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
           <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => setAdding(true)} disabled={uploading != null} className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-room-2/70 px-4 py-2 text-sm text-ivory-2 hover:text-ivory disabled:opacity-60">
-            <Upload size={14} /> Add a book
+            <Upload size={14} /> {t("library.add", "Add a book")}
           </motion.button>
         </div>
       </motion.div>
 
-      <div className="mx-auto mt-5 flex max-w-6xl gap-2 px-6 sm:px-10" role="group" aria-label="Which shelf">
-        {(["mine", "room"] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setPicked(t)} className={cx("rounded-full border px-4 py-1.5 text-sm", tab === t ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
-            {t === "mine" ? "Your shelf" : "The room's shelf"}
+      <div className="mx-auto mt-5 flex max-w-6xl gap-2 px-6 sm:px-10" role="group" aria-label={t("library.which_shelf", "Which shelf")}>
+        {(["mine", "room"] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setPicked(k)} className={cx("rounded-full border px-4 py-1.5 text-sm", tab === k ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
+            {k === "mine" ? t("library.your_shelf", "Your shelf") : t("library.room_shelf", "The room's shelf")}
           </button>
         ))}
       </div>
       {already && (
         <div role="status" className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center gap-3 px-6 text-sm text-ivory-2 sm:px-10">
-          “{already.title}” is already on your shelf.
+          “{already.title}” {t("library.already", "is already on your shelf.")}
           <button type="button" onClick={() => nav(`/read/${already.id}`)} className="underline hover:text-ivory">
-            Open it
+            {t("library.open", "Open it")}
           </button>
         </div>
       )}
@@ -138,7 +143,7 @@ export function Library() {
       {uploading != null && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto mt-6 flex max-w-6xl items-center gap-4 px-10">
           <Ticks value={uploading} count={40} />
-          <span className="readout">{uploading < 1 ? `SENDING · ${Math.round(uploading * 100)}%` : "READING THE BOOK…"}</span>
+          <span className="readout">{uploading < 1 ? `${t("library.sending", "SENDING")} · ${Math.round(uploading * 100)}%` : t("library.reading", "READING THE BOOK…")}</span>
         </motion.div>
       )}
       {err && (
@@ -149,12 +154,12 @@ export function Library() {
 
       {books === null ? (
         <div className="grid h-[50vh] place-items-center">
-          <Ink label="taking the books down…" />
+          <Ink label={t("library.loading", "taking the books down…")} />
         </div>
       ) : shown.length ? (
-        <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? "YOURS" : "THE ROOM'S"} />
+        <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? t("library.yours", "YOURS") : t("library.rooms", "THE ROOM'S")} />
       ) : (
-        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? "Nothing here yet. Drop a book, or open one from the room's shelf." : "The shelf is empty. Drop a book here, or find one below."}</p>
+        <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? t("library.empty_mine", "Nothing here yet. Drop a book, or open one from the room's shelf.") : t("library.empty_room", "The shelf is empty. Drop a book here, or find one below.")}</p>
       )}
 
       {books && <LibraryBrain books={books} />}
@@ -162,8 +167,8 @@ export function Library() {
       {extra.length > 0 && (
         <section className="mt-10">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mx-auto max-w-6xl px-6 sm:px-10">
-            <div className="readout text-maroon-3">Classics · Ready to read</div>
-            <h2 className="mt-2 font-serif text-4xl text-ivory">Waiting for you</h2>
+            <div className="readout text-maroon-3">{t("library.classics", "Classics · Ready to read")}</div>
+            <h2 className="mt-2 font-serif text-4xl text-ivory">{t("library.waiting_title", "Waiting for you")}</h2>
           </motion.div>
           <Rail className="mt-8 gap-6 px-6 pb-6 sm:px-10">
             {extra.map((c, i) => (
@@ -180,7 +185,7 @@ export function Library() {
                 <Cover title={c.title} author={c.author} className="aspect-[2/3] w-full shadow-[0_30px_60px_-25px_rgba(0,0,0,1)]" />
                 <div className="readout mt-3 flex justify-between text-[9.5px]">
                   <span>{(c.classic?.genre ?? "classic").toUpperCase()}</span>
-                  {c.classic?.warm && <span className="text-maroon-3">Brain ready</span>}
+                  {c.classic?.warm && <span className="text-maroon-3">{t("library.brain_ready", "Brain ready")}</span>}
                 </div>
                 {c.classic?.blurb && <p className="mt-1 line-clamp-2 text-xs text-ivory-3 group-hover:text-ivory-2">{c.classic.blurb}</p>}
               </motion.button>
@@ -189,7 +194,7 @@ export function Library() {
         </section>
       )}
 
-      <Panel open={adding} onClose={() => setAdding(false)} kicker="add a book · file, scan or a classic" title="Bring a book in" width="min(480px, 100vw)">
+      <Panel open={adding} onClose={() => setAdding(false)} kicker={t("library.add_kicker", "add a book · file, scan or a classic")} title={t("library.add_title", "Bring a book in")} width="min(480px, 100vw)">
         <AddBookSheet
           onOpen={(bid) => {
             setAdding(false);
@@ -203,7 +208,7 @@ export function Library() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-maroon-3/70 bg-room/80 backdrop-blur">
             <div className="text-center">
               <Upload className="mx-auto text-maroon-3" />
-              <div className="mt-3 font-serif text-3xl text-ivory">Let go to add it to the shelf</div>
+              <div className="mt-3 font-serif text-3xl text-ivory">{t("library.drop", "Let go to add it to the shelf")}</div>
               <div className="readout mt-1">Epub · Pdf · Txt</div>
             </div>
           </motion.div>
@@ -216,7 +221,15 @@ export function Library() {
   );
 }
 
+/** A translated sentence with its {names} filled in, each one bright. */
+function Filled({ text, values }: { text: string; values: Record<string, string> }) {
+  return text.split(/(\{\w+\})/).map((part, i) =>
+    i % 2 ? <span key={i} className="text-ivory">{values[part.slice(1, -1)]}</span> : part,
+  );
+}
+
 function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: string) => void; label: string }) {
+  useT();
   const pos = useMotionValue(0);
   const [focus, setFocus] = useState(0);
   useMotionValueEvent(pos, "change", (v) => setFocus(Math.max(0, Math.min(items.length - 1, Math.round(v)))));
@@ -261,7 +274,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
       </motion.div>
 
       <div className="mx-auto flex max-w-3xl items-start gap-6 px-6">
-        <button onClick={() => go(focus - 1)} disabled={focus === 0} className="mt-2 rounded-full border border-line-2 p-2 text-ivory-3 hover:text-ivory disabled:opacity-20" aria-label="Previous book">
+        <button onClick={() => go(focus - 1)} disabled={focus === 0} className="mt-2 rounded-full border border-line-2 p-2 text-ivory-3 hover:text-ivory disabled:opacity-20" aria-label={t("library.previous", "Previous book")}>
           <ChevronLeft size={16} />
         </button>
         <AnimatePresence mode="wait">
@@ -275,21 +288,18 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
               <CategoryChip genre={item.genre} className="mt-2" />
               {spot ? (
                 <p className="mx-auto mt-4 max-w-lg font-serif text-lg leading-snug text-ivory-2">
-                  {Math.round(progress * 100)}% in.{" "}
+                  {t("library.percent_in", "{n}% in.").replace("{n}", String(Math.round(progress * 100)))}{" "}
                   {room?.scene?.place && (
                     <>
-                      You left it in <span className="text-ivory">{room.scene.place}</span>
-                      {room.present?.length ? (
-                        <>
-                          {" "}with <span className="text-ivory">{room.present.slice(0, 2).join(" and ")}</span>
-                        </>
-                      ) : null}
-                      .
+                      <Filled
+                        text={room.present?.length ? t("library.left_with", "You left it in {place} with {people}.") : t("library.left_in", "You left it in {place}.")}
+                        values={{ place: room.scene.place, people: room.present?.slice(0, 2).join(` ${t("common.and", "and")} `) ?? "" }}
+                      />
                     </>
                   )}
                 </p>
               ) : (
-                <p className="mt-3 font-serif text-lg text-ivory-3 italic">Unopened. {waiting(item.genre?.primary)}</p>
+                <p className="mt-3 font-serif text-lg text-ivory-3 italic">{t("library.unopened", "Unopened.")} {waiting(item.genre?.primary)}</p>
               )}
               {spot && (
                 <div className="mx-auto mt-4 h-px w-64 overflow-hidden bg-white/[0.07]">
@@ -297,7 +307,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
                 </div>
               )}
               <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => onOpen(item.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm text-ivory shadow-[0_10px_40px_-10px_rgba(var(--glow),0.8)] hover:bg-maroon-2">
-                {spot ? "Step back in" : "Open it"} <ArrowRight size={14} />
+                {spot ? t("common.step_back_in", "Step back in") : t("library.open", "Open it")} <ArrowRight size={14} />
               </motion.button>
               {!spot && (
                 <span className="ml-3 inline-block align-top mt-4">
@@ -307,7 +317,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
             </motion.div>
           )}
         </AnimatePresence>
-        <button onClick={() => go(focus + 1)} disabled={focus === items.length - 1} className="mt-2 rounded-full border border-line-2 p-2 text-ivory-3 hover:text-ivory disabled:opacity-20" aria-label="Next book">
+        <button onClick={() => go(focus + 1)} disabled={focus === items.length - 1} className="mt-2 rounded-full border border-line-2 p-2 text-ivory-3 hover:text-ivory disabled:opacity-20" aria-label={t("library.next", "Next book")}>
           <ChevronRight size={16} />
         </button>
       </div>
