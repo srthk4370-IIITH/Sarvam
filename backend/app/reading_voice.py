@@ -95,6 +95,11 @@ def choose_narrator(book_id: str, language: str, voice: str) -> dict:
 
 def narrator_for(book_id: str, language: str, mood: str | None = None, taken: set[str] | tuple = ()) -> str:
     """The reader's pick; else a storytelling voice for the genre and mood that no character is using; else the default."""
+    from app import your_voice
+
+    mine = your_voice.narrator_voice()  # VC1: the requesting reader's own voice, only if they switched it on
+    if mine:
+        return mine
     chosen = rd.load(book_id).get("narrator", {}).get(language)
     if chosen:
         return chosen
@@ -257,17 +262,18 @@ def ask_in(book_id: str, question: str, position: int, help_level: str = "compan
     return out
 
 
-def talk_in(book_id: str, character: str, message: str, position: int, history: list[dict], language: str) -> dict:
+def talk_in(book_id: str, character: str, message: str, position: int, history: list[dict], language: str,
+            speak: bool = True) -> dict:
     from app import companion
     from app.reading_follow import resolve_character, resolve_nicknames
 
     real = resolve_character(book_id, character)
     msg, used = resolve_nicknames(book_id, message, position)
-    out = companion.talk(book_id, real, msg, position, history, language)
+    out = companion.talk(book_id, real, msg, position, history, language, speak=speak)
     reply, fixed = _ensure_language(out.get("reply", ""), language)
     if fixed:
         out["reply"] = reply
-        out["audios"] = _sarvam_error_ok(sarvam.speak, reply, language) or [] if language in models.NARRATOR_VOICES else []
+        out["audios"] = _sarvam_error_ok(sarvam.speak, reply, language) or [] if speak and language in models.NARRATOR_VOICES else []
     out.update(character=real, language=language, translated_after=fixed, nicknames_used=used)
     return out
 

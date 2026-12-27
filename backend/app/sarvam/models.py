@@ -61,3 +61,8 @@ LANGUAGE_NAMES: dict[str, str] = {
 
 TRANSLATE_MAX_CHARS = 2000  # sarvam-translate:v1 input limit
 TTS_MAX_CHARS = 2500  # bulbul text limit per request
+
+MAYURA_MAX_CHARS = 1000  # mayura:v1 input limit
+MAYURA_LANGUAGES = ("en-IN", "bn-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN")
+CLONE_MAX_CHARS = 1000  # POST /voices/clone text limit
+CLONED_VOICE_PREFIX = "svc-"  # ids returned by POST /voices/create

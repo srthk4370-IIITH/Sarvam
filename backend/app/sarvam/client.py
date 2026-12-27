@@ -122,6 +122,8 @@ def translate(text: str, target: str, source: str = "en-IN") -> str:
 def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: float | None = None,
               loudness: float | None = None, temperature: float | None = None) -> str:
     """One Bulbul request (one base64 WAV). Unset delivery params stay out of the cache key and the call."""
+    if speaker.startswith(models.CLONED_VOICE_PREFIX):  # the reader's own voice (VC1): no pitch/loudness controls
+        return clone_speak(text, language, speaker, pace)
     extra = {k: v for k, v in (("pitch", pitch), ("loudness", loudness), ("temperature", temperature)) if v is not None}
     payload = {"text": text, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS, **extra}
 
@@ -440,3 +442,91 @@ def translate_paragraphs(paragraphs: list[str], target: str, source: str) -> lis
     return result
 
 
+
+
+# ---------- Read aloud yourself (RA1): Saaras word timestamps ----------
+
+def transcribe_words(audio: bytes, filename: str, language: str = "unknown") -> dict:
+    """One Saaras v4 request (30 s at most) with per-word times. Verbatim, so numbers stay as spoken. Not cached."""
+    def call() -> dict:
+        resp = _get_client().speech_to_text.transcribe(
+            file=(filename, audio), model=models.STT, mode="verbatim", language_code=language,
+            timestamp_granularity="word",
+        )
+        words = [{"text": w.text, "start": w.start, "end": w.end} for w in (getattr(resp, "words", None) or [])]
+        return {"text": resp.transcript, "words": words}
+
+    return _with_retry(call)
+
+
+# ---------- Register dial (TR1): Mayura tones and roman script ----------
+
+def translate_styled(text: str, target: str, source: str, mode: str, roman: bool = False) -> str:
+    """Mayura translation in a chosen register, optionally in roman script. Cached per chunk."""
+    parts = []
+    for chunk in split_text(text, models.MAYURA_MAX_CHARS - 50):
+        payload = {"input": chunk, "source": source, "target": target, "mode": mode, "roman": roman,
+                   "model": models.TRANSLATE_COLLOQUIAL}
+
+        def call(chunk: str = chunk) -> str:
+            extra: dict[str, Any] = {"output_script": "roman"} if roman else {}
+            return _get_client().text.translate(
+                input=chunk, source_language_code=source, target_language_code=target,
+                model=models.TRANSLATE_COLLOQUIAL, mode=mode, **extra,
+            ).translated_text
+
+        parts.append(_cached("register", payload, call))
+    return " ".join(parts)
+
+
+# ---------- Instant voice cloning, beta (VC1). Callers must have recorded explicit consent. ----------
+
+def create_voice(audio_wav: bytes, name: str, language: str) -> str:
+    """Save a cloned voice from a WAV reference clip; returns its voice_id."""
+    def call() -> str:
+        resp = _get_client().voice_cloning.create_voice(
+            file=("reference.wav", audio_wav, "audio/wav"), name=name, language=language, style="audiobooks",
+        )
+        return resp.data.voice_id
+
+    return _with_retry(call)
+
+
+def delete_voice(voice_id: str) -> None:
+    def call() -> None:
+        try:
+            _get_client().voice_cloning.delete_voice(voice_id)
+        except ApiError as e:
+            if getattr(e, "status_code", None) != 404:  # already gone
+                raise
+
+    _with_retry(call)
+
+
+def clone_speak(text: str, language: str, voice_id: str, pace: float = 1.0) -> str:
+    """One base64 WAV in a cloned voice. Splits at the 1000-character request limit and joins the clips."""
+    import base64
+    import io
+    import wave
+
+    def one(chunk: str) -> str:
+        payload = {"text": chunk, "lang": language, "voice": voice_id, "pace": pace}
+
+        def call() -> str:
+            return _get_client().voice_cloning.convert(
+                text=chunk, voice_id=voice_id, language_code=language, pace=pace, output_audio_codec="wav",
+            ).audio_b64
+
+        return _cached("clone", payload, call)
+
+    clips = [one(c) for c in split_text(text, models.CLONE_MAX_CHARS - 20)]
+    if len(clips) == 1:
+        return clips[0]
+    out = io.BytesIO()
+    with wave.open(out, "wb") as joined:
+        for i, clip in enumerate(clips):
+            with wave.open(io.BytesIO(base64.b64decode(clip))) as w:
+                if i == 0:
+                    joined.setparams(w.getparams())
+                joined.writeframes(w.readframes(w.getnframes()))
+    return base64.b64encode(out.getvalue()).decode("ascii")

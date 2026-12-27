@@ -250,26 +250,35 @@ Keep replies to 2-4 sentences. Reply in the language with code {language}.
 Reply ONLY with JSON: {{"reply": str, "refused_spoiler": bool}}"""
 
 
-def talk(book_id: str, character: str, message: str, position: int, history: list[dict], language: str = "en-IN") -> dict:
+def known_person(book_id: str, character: str, position: int) -> dict | None:
+    """The person by name or alias, if the reader has met them by `position`."""
+    wanted = character.strip().lower()
+    for p in brain_mod.view(book_id, position)["people"]:
+        if wanted in (n.lower() for n in [p["name"], *p.get("aliases", [])]):
+            return p
+    return None
+
+
+def talk(book_id: str, character: str, message: str, position: int, history: list[dict], language: str = "en-IN",
+         speak: bool = True) -> dict:
     book = store.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
-    v = brain_mod.view(book_id, position)
-    known = {}
-    for p in v["people"]:
-        for n in [p["name"], *p.get("aliases", [])]:
-            known[n.lower()] = p
-    if character.lower() not in known:
+    person = known_person(book_id, character, position)
+    if person is None:
         return {"reply": "You haven't met this character yet.", "audios": [], "refused_spoiler": True}
 
-    # Characters remember you (T3): earlier chats with this character are kept per book.
-    character = known[character.lower()]["name"]  # aliases resolve to one person (one memory, one voice)
-    memory = state.load(book_id)["chats"].get(character.lower(), [])[-12:]
-    system = TALK_SYSTEM.format(name=known[character.lower()]["name"], title=book["title"], language=language)
-    system += f"\nWho you are so far: {known[character.lower()]['about']}"
-    if memory:
-        system += ("\nThings this reader asked you in earlier sessions (you remember them; mention one only if it fits): "
-                   + "; ".join(m["content"] for m in memory if m["role"] == "user"))
+    # Characters remember you (T3, CR1): one-line notes of earlier talks, never from further on than this page.
+    from app import talk_memory
+
+    character = person["name"]  # aliases resolve to one person (one memory, one voice)
+    notes = talk_memory.memories(book_id, character, position)[-talk_memory.IN_PROMPT:]
+    system = TALK_SYSTEM.format(name=character, title=book["title"], language=language)
+    system += f"\nWho you are so far: {person['about']}"
+    if notes:
+        system += ("\nYou remember this reader. Earlier, they:\n" + "\n".join(f"- {m['summary']}" for m in notes)
+                   + "\nBring one up naturally when it fits (e.g. 'you asked me about that before'). If they ask what you "
+                   "talked about, answer from this list only.")
     system += reader_model.talk_context(book_id)
     convo = "\n".join(f"{h.get('role')}: {h.get('content')}" for h in history[-8:])
     result = _agent(book, position, system, f"{convo}\nreader: {message}" if convo else message, model=models.LLM) or {}
@@ -280,8 +289,9 @@ def talk(book_id: str, character: str, message: str, position: int, history: lis
     state.update(book_id, lambda s: s["chats"].setdefault(character.lower(), []).extend(
         [{"role": "user", "content": message}, {"role": "assistant", "content": reply}]))
     reader_model.record(book_id, "talk", position, text=message, character=character)
+    talk_memory.remember(book_id, character, position, message)
     try:
-        audios = sarvam.speak(reply, language) if reply else []
+        audios = sarvam.speak(reply, language) if reply and speak else []
     except sarvam.SarvamError:
         audios = []
     return {"reply": reply, "audios": audios, "refused_spoiler": bool(result.get("refused_spoiler"))}

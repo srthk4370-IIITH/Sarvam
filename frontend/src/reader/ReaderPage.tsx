@@ -38,6 +38,7 @@ import { PresenceCard } from "./People";
 import { MarginPins } from "./Pins";
 import { Desk, SelectionBar, useSelection } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
+import { a11y } from "@/features/you/a11y";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
 
@@ -835,6 +836,16 @@ export function ReaderPage() {
     if (el && r && (r.top < 80 || r.bottom > innerHeight - 120)) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [reading]);
 
+  // PE7 listen first: open the book and it starts reading to you (once per visit; page turns follow)
+  const autoListened = useRef(false);
+  useEffect(() => {
+    if (!page || !book || autoListened.current || speaking || !a11y().audio_first) return;
+    autoListened.current = true;
+    const t = setTimeout(() => void listen(), 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, book]);
+
   // SC1 cue: the score follows the passage being read
   useEffect(() => {
     if (!composed || !page) return;
@@ -1042,6 +1053,17 @@ export function ReaderPage() {
       </motion.button>
 
       {!askOpen && !talk && <VoiceAgent className="bottom-24 right-6" />}
+      {/* captions only when you listen in another language: in the book's own language the glowing passage is the caption */}
+      {speaking && book && language.slice(0, 2) !== (book.language ?? "en").slice(0, 2) && clips.current?.[clipIdx] && (
+        <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-40 mx-auto w-fit max-w-[min(760px,92vw)] rounded-xl bg-black/80 px-5 py-3 text-center backdrop-blur">
+          <span className="readout mr-2 text-maroon-3">{clips.current[clipIdx].speaker === "narrator" ? "NARRATOR" : clips.current[clipIdx].speaker.toUpperCase()}</span>
+          <span className="text-[17px] text-white">{clips.current[clipIdx].text.slice(0, 220)}</span>
+        </div>
+      )}
+      {/* PE7 screen readers hear where they are */}
+      <div aria-live="polite" className="sr-only">
+        {page && book ? `${book.title}, chapter ${page.chapter}, page ${page.page + 1} of ${page.pages_in_chapter}.${ann?.scene.place ? ` In ${ann.scene.place}.` : ""}` : ""}
+      </div>
       <CommandLine
         open={cmdOpen}
         setOpen={setCmdOpen}

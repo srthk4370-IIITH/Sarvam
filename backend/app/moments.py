@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import time
+
 from app import brain as brain_mod
 from app import reader_model, search, state, store
 from app.sarvam import client as sarvam
@@ -53,7 +55,7 @@ def suggest_prediction(book_id: str, chapter: int) -> dict:
 
 def create_envelope(book_id: str, question: str, guess: str, confidence: float, position: int) -> dict:
     env = {"id": state.new_id(), "question": question, "guess": guess, "confidence": max(0.0, min(1.0, confidence)),
-           "position": position, "status": "sealed"}
+           "position": position, "status": "sealed", "at": time.time()}
     state.update(book_id, lambda s: s["envelopes"].append(env))
     reader_model.record(book_id, "seal", position, question=question, text=guess)
     return env
@@ -105,7 +107,7 @@ def _open(book: dict, env: dict, resolved_pos: int) -> dict:
 # ---------- Hmm pins ----------
 
 def create_pin(book_id: str, question: str, position: int) -> dict:
-    pin = {"id": state.new_id(), "question": question, "position": position, "answered": False, "answer_position": None}
+    pin = {"id": state.new_id(), "question": question, "position": position, "answered": False, "answer_position": None, "at": time.time()}
     state.update(book_id, lambda s: s["pins"].append(pin))
     reader_model.record(book_id, "pin", position, text=question)
     return pin
