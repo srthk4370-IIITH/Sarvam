@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
+from collections import Counter
 
 from app import brain as brain_mod
 from app import fiction_core as fc
@@ -447,9 +449,132 @@ STOP = set("what when where which that this with from will would could should do
            "been being were your just more than then some very much also because after before mean why how who ever never".split())
 
 
+def _clipped(passages: list[dict], position: int) -> list[dict]:
+    """This page's sentences as far as `position` (spoiler wall)."""
+    out = [{"start": p["start"], "sentences": p["sentences"][: max(position - p["start"] + 1, 0)]} for p in passages]
+    return [p for p in out if p["sentences"]]
+
+
+def _clue_wisp(book: dict, ch_index: int, page: int, position: int, passages: list[dict], names: set[str]) -> dict | None:
+    """Mysteries: a passage repeats the words of a clue the reader pinned earlier (each clue points out one page)."""
+    genre = book.get("genre") or {}
+    if "mystery_thriller" not in (genre.get("subgenre"), genre.get("secondary")) or not passages:
+        return None
+    here = f"{ch_index}:{page}"
+    shown = _load(book["id"]).get("clue_pages", {})
+    texts = {p["start"]: set(search._tokens(" ".join(p["sentences"]))) for p in passages}
+    for clue in reversed(fc.side_load(book["id"]).get("clues", [])):
+        if clue.get("position", 0) >= passages[0]["start"] or shown.get(clue["id"], here) != here:
+            continue
+        words = search._tokens(f"{clue.get('text') or ''} {clue.get('quote') or ''}")
+        terms = {t for t in words if len(t) > 3 and t not in STOP} - names
+        anchor = max(texts, key=lambda s: len(terms & texts[s]))
+        if len(terms & texts[anchor]) >= 2:
+            _save(book["id"], "clue_pages", clue["id"], here)
+            return {"kind": "clue", "text": "This passage brushes against a clue you pinned.", "anchor_passage": anchor,
+                    "action": f"open_clue:{clue['id']}"}
+    return None
+
+
+# Common words that make two sentences look alike without echoing each other.
+PLAIN = STOP | set("""said say says mrs miss sir lady colonel little great good well never ever must might shall being
+    nothing something anything every other another first last long time day know knew think thought make made come came
+    went going see saw seen give gave take took upon without within much many such only even still quite really soon
+    young dear man woman sister brother mother father family room house may can one two own same any all too out her him
+    our your their its myself himself herself cannot indeed however though although till until again away back down over
+    yet now here there very more most some no""".split())
+NOT_STORY = re.compile(r"illustration|copyright|[\[\]]", re.I)  # captions and credits are not lines of the book
+_sentences: dict[tuple, list] = {}  # book text never changes: (position, chapter, sentence, distinctive words)
+
+
+def _distinct(sentence: str, names: set[str]) -> set[str]:
+    return {t for t in search._tokens(sentence) if len(t) > 3 and t not in PLAIN and t not in names}
+
+
+def _sentence_index(book: dict) -> list:
+    key = (book["id"], book.get("total_positions"))
+    if key not in _sentences:
+        _sentences[key] = [(pos, c["index"], s, frozenset(_distinct(s, set())))
+                           for c in book["chapters"][fc.first_story_chapter(book) :] for pos, s in fc.sentences(c) if not NOT_STORY.search(s)]
+    return _sentences[key]
+
+
+def _quote(sentence: str, shared: set[str], limit: int = 12) -> str:
+    """The stretch of at most `limit` words holding the most shared words, exactly as written."""
+    words = list(re.finditer(r"\S+", sentence))
+    hits = [bool(shared & set(search._tokens(w.group()))) for w in words]
+    best = max(range(max(len(words) - limit, 0) + 1), key=lambda i: sum(hits[i : i + limit]))
+    window = words[best : best + limit]
+    cut = sentence[window[0].start() : window[-1].end()]
+    return ("…" if best else "") + cut.strip("\"“”‘’_ ") + ("…" if best + limit < len(words) else "")
+
+
+def _echo_wisp(book: dict, ch_index: int, page: int, position: int, passages: list[dict], names: set[str]) -> dict | None:
+    """A sentence here closely repeats the distinctive words of one from an earlier chapter."""
+    if not passages:
+        return None
+    # only earlier chapters are looked at, including when counting how rare a word is
+    start = book["chapters"][ch_index]["start"]
+    earlier = [(pos, ch, s, t - names) for pos, ch, s, t in _sentence_index(book) if pos < start and pos <= position]
+    df = Counter(w for x in earlier for w in x[3])
+    where: dict[str, list[int]] = {}
+    for i, x in enumerate(earlier):
+        for w in x[3]:
+            if df[w] <= 12:
+                where.setdefault(w, []).append(i)
+    best = None
+    for p in passages:
+        for sentence in p["sentences"]:
+            if NOT_STORY.search(sentence):
+                continue
+            here = _distinct(sentence, names)
+            if len(here) < 3:
+                continue
+            for i in {i for w in here for i in where.get(w, [])}:
+                _, ch, old, words = earlier[i]
+                shared = here & words
+                rare = sum(df[w] <= 12 for w in shared)
+                score = len(shared) / max(min(len(here), len(words)), 1)
+                if len(shared) >= 3 and rare >= 2 and score >= 0.5 and (best is None or (len(shared), score) > best[0]):
+                    best = ((len(shared), score), p["start"], earlier[i], shared)
+    if not best:
+        return None
+    _, anchor, (pos, ch, old, _words), shared = best
+    title = re.sub(r"^chapter\b", "Chapter", book["chapters"][ch]["title"].strip(" .]"), flags=re.I)
+    return {"kind": "echo", "text": f"An echo from {title}: “{_quote(old, shared)}”", "anchor_passage": anchor,
+            "action": f"jump:{pos}"}
+
+
+def _word_wisp(book: dict, ch_index: int, page: int, position: int, passages: list[dict], names: set[str]) -> dict | None:
+    """A word the reader kept turns up again, or an old word the world pass found on this page. Once per word."""
+    if not passages:
+        return None
+    side = fc.side_load(book["id"])  # read only: never starts a world pass (that costs a model call)
+    start, here = passages[0]["start"], f"{ch_index}:{page}"
+    shown = _load(book["id"]).get("word_pages", {})
+    kept = [(i["front"], f"‘{i['front']}’, a word you kept, is here again: {i['back'].rstrip('.')}.")
+            for i in reversed(side.get("memory_items", []))
+            if i.get("kind") == "word" and i.get("source_position", position) < start]
+    old = [(w["word"], f"‘{w['word']}’ meant “{w['meaning'].rstrip('.')}” then.")
+           for w in ((side.get("world") or {}).get(str(ch_index)) or {}).get("old_words", [])
+           if w.get("meaning") and start <= w.get("pos", -1) <= position]
+    for word, text in kept + old:
+        key = word.lower()
+        if shown.get(key, here) != here or key in names:
+            continue
+        rx = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", re.I)
+        anchor = next((p["start"] for p in passages if rx.search(" ".join(p["sentences"]))), None)
+        if anchor is not None:
+            _save(book["id"], "word_pages", key, here)
+            return {"kind": "word", "text": text, "anchor_passage": anchor, "action": f"open_word:{word}"}
+    return None
+
+
 def _wisp(book: dict, ch_index: int, page: int, position: int, passages: list[dict], entities: list[dict],
           spans: dict, mood: str | None) -> dict | None:
-    """At most one thing worth noticing on this page. Never says what happens."""
+    """At most one thing worth noticing on this page. Never says what happens.
+
+    Order: a pinned question, someone's return, a pinned clue, an echo, a word, the mood."""
     try:
         profile = reader_model.profile(book["id"])
     except Exception:
@@ -494,7 +619,17 @@ def _wisp(book: dict, ch_index: int, page: int, position: int, passages: list[di
             gap = ch_index - last[1]
             return {"kind": "return", "text": f"{e['name']} is back, after {gap} chapter{'s' if gap > 1 else ''} away.",
                     "anchor_passage": spans[e["id"]][0]["passage_start"], "action": f"open_presence:{e['id']}"}
-    # 3. the mood turns
+    # 3-5. a pinned clue, an echo of an earlier line, a word (all local; only text up to `position`)
+    read = _clipped(passages, position)
+    for finder in (_clue_wisp, _echo_wisp, _word_wisp):
+        try:
+            found = finder(book, ch_index, page, position, read, names)
+        except Exception:
+            log.warning("%s failed", finder.__name__, exc_info=True)
+            continue
+        if found:
+            return found
+    # 6. the mood turns
     if mood:
         prev = cached_mood(book["id"], ch_index, page - 1) if page else (
             cached_mood(book["id"], ch_index - 1, len(book["chapters"][ch_index - 1]["pages"]) - 1) if ch_index else None)
@@ -505,13 +640,46 @@ def _wisp(book: dict, ch_index: int, page: int, position: int, passages: list[di
 
 # ---------- The endpoint ----------
 
+MEMO_SECONDS, MEMO_SIZE = 300, 256
+_memo: dict[tuple, tuple] = {}  # (book, chapter, page, position) -> (revision, expires, response)
+_page_ends: dict[tuple, int] = {}
+
 def annotations(book_id: str, chapter: int, page: int = 0, position: int | None = None) -> dict:
+    """Memoised until the reader's pins, clues, words or tags change (or the book's Brain grows)."""
+    end = _page_ends.get((book_id, chapter, page))  # book text never changes
+    if end is None:
+        book = store.get_book(book_id) if book_id.isalnum() else None
+        if book is None:
+            raise KeyError(book_id)
+        end = _page_ends[(book_id, chapter, page)] = fc.page_end(book, chapter, page)
+    position = end if position is None else position
+    key = (book_id, chapter, page, position)
+    with fc.lock_for(f"annotations:{book_id}:{chapter}:{page}"):
+        revision = store.revision(book_id)
+        hit = _memo.get(key)
+        if hit and hit[0] == revision and hit[1] > time.monotonic():
+            return hit[2]
+        out = _build(book_id, chapter, page, position)
+        if "error" not in out:
+            while len(_memo) >= MEMO_SIZE:
+                _memo.pop(next(iter(_memo)), None)
+            _memo[key] = (revision, time.monotonic() + MEMO_SECONDS, out)
+        return out
+
+
+def prefetch(book_id: str, chapter: int, page: int, position: int | None = None) -> None:
+    """Warm a page before the reader turns to it (runs in the background; failures only logged)."""
+    try:
+        annotations(book_id, chapter, page, position)
+    except Exception:
+        log.warning("prefetch failed", exc_info=True)
+
+
+def _build(book_id: str, chapter: int, page: int, position: int) -> dict:
     book = store.get_book(book_id) if book_id.isalnum() else None
     if book is None:
         raise KeyError(book_id)
     passages = fc.page_passages(book, chapter, page)  # LookupError for a bad chapter/page
-    if position is None:
-        position = fc.page_end(book, chapter, page)
     genre = (book.get("genre") or {}).get("primary")
     error = None
     try:

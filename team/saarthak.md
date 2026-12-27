@@ -1,9 +1,10 @@
 # Saarthak
 
 ## Working on now
-- Frontend rewrite (Vite + React) on `saarthak/ideas`: porting the remaining features (language/translation, camera snap, genre blocks) into `frontend/src`.
+- Build order to the beta deploy (21:00 27 Dec) on `saarthak/ideas`: R3 dynamic features next, then R6, R6a. Pass 1, R1, R2 done.
 
 ## Done
+- 2026-12-27: Pass 1 (84 features ported + registry), R1 living page, Brain as acts + thread board, R2 page engine (wisps, prefetch, mood narration).
 - 2026-12-27: Rewrote the frontend from scratch (Vite + React): reading room, moments, dossiers, flying envelope, command line, Book Brain with time scrubber.
 - 2026-12-26: Compiled `features.md` (all team + creative-agent features mapped to psychology).
 - 2026-12-26: Wrote `psychology.md` (research on hooks, control, curiosity and memory; design principles for the PRD).

@@ -279,6 +279,11 @@ def _traits(book_id: str, names: list[str], about: dict[str, str]) -> dict[str, 
             raise
         except sarvam.SarvamError:
             got = {}
+        # the model sometimes answers with a list of {name, gender, age} or a bare string; accept the list, ignore the rest
+        if isinstance(got, list):
+            got = {str(x.get("name", "")): x for x in got if isinstance(x, dict)}
+        if not isinstance(got, dict):
+            got = {}
         lower = {k.lower(): v for k, v in got.items() if isinstance(v, dict)}
         for n in new:
             t = lower.get(n.lower()) or {}
@@ -351,17 +356,11 @@ def _speakable(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _tts(text: str, language: str, speaker: str, pace: float) -> str:
-    # Same payload shape as sarvam.speak, so the disk cache is shared.
-    payload = {"text": text, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS}
-
-    def call() -> str:
-        resp = sarvam._get_client().text_to_speech.convert(
-            text=text, language_code=language, speaker=speaker, pace=pace, model=models.TTS,
-        )
-        return resp.audios[0]
-
-    return sarvam._cached("tts", payload, call)
+def _tts(text: str, language: str, speaker: str, pace: float, delivery: dict | None = None) -> str:
+    """One clip. With a delivery (the page's mood: pitch, loudness, temperature) the narrator reads the
+    scene, not just the words (PRD 6.4 narrator expressiveness). Shares sarvam.speak_one's cache."""
+    d = delivery or {}
+    return sarvam.speak_one(text, language, speaker, round(pace * d.get("pace", 1.0), 2), d.get("pitch"), d.get("loudness"), d.get("temperature"))
 
 
 def cast_audio(book_id: str, chapter: int, page: int, language: str | None = None, pace: float = 1.0) -> dict:
@@ -387,13 +386,21 @@ def cast_audio(book_id: str, chapter: int, page: int, language: str | None = Non
         else:
             merged.append({"speaker": s["speaker"], "text": text})
 
+    from app import page_engine
+
+    mood = page_engine.cached_mood(book_id, chapter, page)
+    delivery = page_engine.narration_for(mood) if mood else None
+
     def build(m: dict) -> list[dict]:
         text = sarvam.translate(m["text"], language, source) if language != source else m["text"]
         voice = c["voices"].get(m["speaker"], c["voices"][NARRATOR])
         chunks = sarvam.split_text(text, 1500)
-        return [{"speaker": m["speaker"], "voice": voice, "text": ch_, "audio": _tts(ch_, language, voice, pace)} for ch_ in chunks]
+        # the narrator follows the scene's mood; characters keep their own voice
+        d = delivery if m["speaker"] == NARRATOR else None
+        return [{"speaker": m["speaker"], "voice": voice, "text": ch_, "audio": _tts(ch_, language, voice, pace, d)} for ch_ in chunks]
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(build, merged))
     clips = [clip for group in results for clip in group]
-    return {"chapter": chapter, "page": page, "language": language, "voices": c["voices"], "clips": clips}
+    return {"chapter": chapter, "page": page, "language": language, "voices": c["voices"], "clips": clips,
+            "mood": mood, "delivery": delivery}

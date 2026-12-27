@@ -163,17 +163,30 @@ def summary(b: dict) -> dict:
 
 backend = _select_backend()
 
+# Bumped on writes a page's annotations depend on (pins, clues, words, first impressions, the book's Brain).
+_revisions: dict[str, int] = {}
+
+
+def revision(book_id: str) -> int:
+    return _revisions.get(book_id, 0)
+
+
+def _touch(book_id: str) -> None:
+    _revisions[book_id] = _revisions.get(book_id, 0) + 1
+
 
 def save_book(book: dict) -> str:
     book_id = book.get("id") or uuid.uuid4().hex[:12]
     book["id"] = book_id
     backend.save_book(book)
+    _touch(book_id)
     return book_id
 
 
 def update_key(book_id: str, key: str, value) -> None:
     """Set one top-level key on the stored book without clobbering keys other modules wrote meanwhile."""
     backend.update_key(book_id, key, value)
+    _touch(book_id)
 
 
 def get_book(book_id: str) -> dict | None:
@@ -197,6 +210,8 @@ def read_sidecar(book_id: str, kind: str):
 def write_sidecar(book_id: str, kind: str, data, indent: int | None = None) -> None:
     """Replace the sidecar. Callers hold their own lock around read-modify-write."""
     backend.write_sidecar(book_id, kind, data, indent)
+    if kind in ("state", "fiction", "genre"):
+        _touch(book_id)
 
 
 def delete_sidecars(kind: str) -> None:

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ChevronRight, Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, companionApi, errorText, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
+import { API, api, companionApi, errorText, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
 import { livingApi, readerApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type ReaderProfile } from "@/lib/api-living";
 import { fictionApi, type Relations } from "@/lib/api-fiction";
 import { getImpressions, type Impression } from "@/lib/api-genre";
@@ -62,6 +62,8 @@ export function ReaderPage() {
   const [book, setBook] = useState<BookContents | null>(null);
   const [fatal, setFatal] = useState("");
   const [at, setAt] = useState<{ chapter: number; page: number } | null>(null);
+  const target = useRef<number | null>(null);
+  const hops = useRef(0);
   const [page, setPage] = useState<Page | null>(null);
   const [pageErr, setPageErr] = useState("");
   const [dir, setDir] = useState<1 | -1>(1);
@@ -127,7 +129,10 @@ export function ReaderPage() {
         setBook(b);
         const spot = local.spot(id);
         const go = params.get("at");
-        if (go) setAt(locate(b, Number(go)));
+        if (go) {
+          target.current = Number(go);
+          setAt(locate(b, Number(go)));
+        }
         else if (spot && spot.chapter < b.toc.length) setAt({ chapter: spot.chapter, page: Math.min(spot.page, Math.max(b.toc[spot.chapter].pages - 1, 0)) });
         else setAt({ chapter: b.toc.length > 1 ? 1 : 0, page: 0 });
         const t = params.get("talk");
@@ -144,7 +149,25 @@ export function ReaderPage() {
     setPageErr("");
     api
       .page(id, at.chapter, at.page)
-      .then((p) => !off && setPage(p))
+      .then((p) => {
+        if (off) return;
+        // locate() estimates the page; step until the page really holds the target position
+        const t = target.current;
+        const first = p.passages[0]?.start ?? 0;
+        const lastP = p.passages[p.passages.length - 1];
+        const end = lastP ? lastP.start + lastP.sentences.length - 1 : first; // positions count sentences
+        if (t != null && t > end && p.page + 1 < p.pages_in_chapter && hops.current < 12) {
+          hops.current++;
+          return setAt({ chapter: p.chapter, page: p.page + 1 });
+        }
+        if (t != null && t < first && p.page > 0 && hops.current < 12) {
+          hops.current++;
+          return setAt({ chapter: p.chapter, page: p.page - 1 });
+        }
+        target.current = null;
+        hops.current = 0;
+        setPage(p);
+      })
       .catch((e) => !off && setPageErr(errorText(e)));
     return () => {
       off = true;
@@ -287,6 +310,20 @@ export function ReaderPage() {
 
   const scene = ann?.scene ?? NEUTRAL_SCENE;
 
+  // ---------- R2: warm the next page while this one is read (annotations always; audio only while listening) ----------
+  useEffect(() => {
+    if (!page || !book) return;
+    const last = page.page + 1 >= page.pages_in_chapter;
+    const next = last ? (page.chapter + 1 < book.toc.length ? { chapter: page.chapter + 1, page: 0 } : null) : { chapter: page.chapter, page: page.page + 1 };
+    if (!next) return;
+    const t = setTimeout(() => {
+      fetch(`${API}/books/${id}/page/prefetch?chapter=${next.chapter}&page=${next.page}&position=${position}`, { method: "POST" }).catch(() => {});
+      if (speaking) companionApi.castAudio(id, next.chapter, next.page, language).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, book, speaking]);
+
   // ---------- R1: the margin (wisps, ?? marks, the other voice, folds) ----------
   const fold = useFold(id, page?.chapter ?? 0, page?.page ?? 0);
   const studyBook = ["academic", "ideas", "self_help"].includes(traits?.genre?.primary ?? "");
@@ -309,6 +346,14 @@ export function ReaderPage() {
         const ent = ann?.entities.find((e) => e.id === arg);
         const el = ent && textRef.current?.querySelector<HTMLElement>(`[data-name="${CSS.escape(ent.name)}"]`);
         if (ent && el) setOpenEnt({ entity: ent, el });
+      } else if (verb === "jump") {
+        jumpTo(Number(arg));
+      } else if (verb === "open_word") {
+        const def = byId("old_words");
+        if (def) setTool({ def, selection: { text: arg, position } });
+      } else if (verb === "open_clue") {
+        const def = byId("clue_board");
+        if (def) setTool({ def });
       } else if (verb === "open_pin") {
         const p = pins.find((x) => x.id === arg);
         if (p) {
@@ -344,6 +389,7 @@ export function ReaderPage() {
     (pos: number) => {
       if (!book) return;
       setDir(pos >= position ? 1 : -1);
+      target.current = pos;
       setAt(locate(book, pos));
       setAskOpen(false);
     },

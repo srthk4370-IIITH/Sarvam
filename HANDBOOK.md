@@ -124,3 +124,15 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak's call (28 Dec).
 - **Result:** main pushed (e743d18). PRD roadmap updated to this order.
 - **Next:** questions for pass 1 (porting).
+
+## 2026-12-27 14:50 IST | Saarthak | Pass 1 porting, R1 living page, Brain acts, R2 page engine
+- **Note:** the three entries above dated 2026-12-28 (18:30, 21:00, 13:00) were written on 2026-12-27; the system clock was checked.
+- **Did:**
+  - Pass 1: 84 backend features ported into `frontend/src/features/{study,nonfiction,fiction,reading,you}` by five Sonnet agents, reviewed and wired: one registry (`features/registry.ts`) feeding the desk (genre + sub-genre + traits), the select-a-line "More" bar, command-line search and Brain sections; chapter-end moments inside the page; onboarding, settings, streak, reading tracker, add-book sheet, guess-first fork.
+  - R1: scene light within maroon + white (`ui/Room.tsx`), wisp embers + ?? marks (`reader/Margin.tsx`), other-voice margin, folds, your pins/guesses on name cards.
+  - Brain: full-screen acts with curtain transitions (`brain/BrainPage.tsx`), red-string thread board with grounded sources (`brain/Panels.tsx`, `/brain` `_thread_sources` in `backend/app/main.py`), family clusters + hover bond stories (`brain/Web3D.tsx`), map spread out.
+  - R2: wisp kinds clue/echo/word, response memo + `POST /page/prefetch` (`backend/app/page_engine.py`, `routes_page.py`, `store.revision`); mood delivery for narrator clips (`backend/app/cast.py`); frontend prefetches the next page; jump-to-position now lands on the right page.
+- **Fixed:** restored service worker served the old app's cache (cache renamed); `cast._traits` crashed when the model returned non-dict JSON.
+- **Result:** works. tsc + build pass; checked in Chrome (desk tools, moments, wisp ember incl. echo, Brain acts, hover cards, thread board, map). Spoiler eval 0 leaks / 28 asks (P&P). Most ported tools not yet opened against the live backend.
+- **Dead end:** uvicorn `--reload` on Windows stopped reloading; run without it and restart. A fresh backend process with `.env` MONGODB_URI fails "bad auth": start with `MONGODB_URI=` until the Atlas password is reset.
+- **Next:** R3 dynamic features (RM1-RM5), then R6, R6a, beta deploy by 21:00.
