@@ -38,6 +38,12 @@ def test_current_chapter_counts_up_to_the_line(tmp_path, monkeypatch):
     assert [t["question"] for t in v["threads"]] == ["Why now?"]
     assert brain.view("abc123", 10)["threads"] == []  # further back than the partial read
 
+    # past the chapter's end but not yet built in full: the partial read stays
+    book = store.get_book("abc123")
+    book["brain"]["chapters_done"] = []
+    store.save_book(book)
+    assert "Why now?" in [t["question"] for t in brain.view("abc123", 40)["threads"]]
+
     monkeypatch.setattr(brain, "ensure_ahead", lambda *a, **k: None)
     res = TestClient(app).get("/books/abc123/brain/count?position=20")
     assert res.status_code == 200

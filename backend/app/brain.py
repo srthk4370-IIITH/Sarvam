@@ -295,10 +295,11 @@ def ensure_partial(book_id: str, position: int) -> bool:
 
 
 def _partials(brain: dict, position: int) -> list[dict]:
+    # a partial read stays until the full chapter has been built, so counts never drop at a chapter's end
     """The furthest safe partial read of each chapter the reader hasn't finished."""
     best: dict[int, dict] = {}
     for p in (brain.get("partial") or {}).values():
-        if p["upto"] <= position < p["end"] and p["upto"] >= best.get(p["chapter"], p)["upto"]:
+        if p["upto"] <= position and (position < p["end"] or p["chapter"] not in brain["chapters_done"]) and p["upto"] >= best.get(p["chapter"], p)["upto"]:
             best[p["chapter"]] = p
     return list(best.values())
 

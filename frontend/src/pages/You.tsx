@@ -44,7 +44,7 @@ function ReadingLife() {
           {(
             [
               [Math.round(s.minutes), s.minutes === 1 ? "MINUTE" : "MINUTES"],
-              [days, streak?.opt_in && days === 0 ? "STREAK STARTS TODAY" : "DAY STREAK"],
+              [days, days === 0 ? "STREAK STARTS TODAY" : "DAY STREAK"],
               [s.books_finished, s.books_finished === 1 ? "BOOK FINISHED" : "BOOKS FINISHED"],
             ] as const
           ).map(([n, label]) => (

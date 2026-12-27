@@ -91,7 +91,7 @@ export function StreakChip() {
     const down = (e: Event) => !box.current?.contains(e.target as Node) && close();
     addEventListener("keydown", key);
     addEventListener("pointerdown", down);
-    addEventListener("scroll", down, true);
+    addEventListener("scroll", down, true); // scrolling inside the popover keeps it open
     return () => {
       removeEventListener("keydown", key);
       removeEventListener("pointerdown", down);

@@ -243,7 +243,7 @@ export function Today() {
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
   const progress = read ?? 0;
-  const goal = me?.daily_goal_minutes;
+  const goal = me?.onboarded_by === "voice" || me?.onboarded_by === "typed" ? me.daily_goal_minutes : 0; // the default goal isn't something they told us
   const told = goal ? `${goal} minutes tonight${me?.city ? ` in ${me.city}` : ""}? Here's a short start.` : "";
 
   // hero motion: cursor tilt and scroll-away
