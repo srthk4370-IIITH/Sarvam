@@ -137,8 +137,10 @@ export const LivingText = forwardRef<
     side?: Record<number, string>;
     /** wrap a passage (fold stub, 2.18) */
     wrap?: (start: number, node: ReactNode) => ReactNode;
+    /** the passage being read aloud right now (IM3) */
+    reading?: number | null;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, reading }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -196,6 +198,7 @@ export const LivingText = forwardRef<
               "group/p relative transition-opacity duration-[1400ms]",
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
               isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(212,96,111,0.8)]",
+              reading != null && (reading === p.start ? "text-ivory [text-shadow:0_0_22px_rgba(226,100,120,0.35)] before:absolute before:top-[0.35em] before:bottom-[0.35em] before:-left-4 before:w-[2px] before:rounded before:bg-ivory/80 before:shadow-[0_0_12px_rgba(255,236,236,0.9)]" : "opacity-55"),
               voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >

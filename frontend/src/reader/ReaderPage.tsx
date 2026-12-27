@@ -107,6 +107,9 @@ export function ReaderPage() {
   const voice = useMemo(() => new VoiceQueue(), []);
   const [speaking, setSpeaking] = useState(false);
   const [speaker, setSpeaker] = useState<string | null>(null);
+  const [clipIdx, setClipIdx] = useState(-1);
+  const following = useRef(false);
+  const autoTurn = useRef<(() => void) | null>(null);
   const [preparing, setPreparing] = useState(false);
   const clips = useRef<CastClip[] | null>(null);
   useEffect(() => {
@@ -115,8 +118,15 @@ export function ReaderPage() {
         setSpeaking(on);
         if (!on && saveCliff && posRef.current) saveCliff(id, posRef.current);
       },
-      (i) => setSpeaker(clips.current?.[i]?.speaker ?? null),
+      (i) => {
+        setSpeaker(clips.current?.[i]?.speaker ?? null);
+        setClipIdx(i);
+      },
     );
+    // IM3: listening follows the book: at the end of the page's audio, the page turns and reading goes on
+    voice.onEnd = () => {
+      if (following.current) autoTurn.current?.();
+    };
     return () => voice.stop();
   }, [voice]);
 
@@ -419,7 +429,11 @@ export function ReaderPage() {
   // ---------- listening ----------
   async function listen() {
     if (!page || !book) return;
-    if (speaking) return voice.stop();
+    if (speaking) {
+      following.current = false;
+      return voice.stop();
+    }
+    following.current = true;
     setPreparing(true);
     try {
       try {
@@ -723,6 +737,42 @@ export function ReaderPage() {
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
+  // ---------- IM3: listening follows the book ----------
+  const listenNext = useRef(false);
+  autoTurn.current = () => {
+    if (!page || !book) return;
+    const lastOfBook = page.page + 1 >= page.pages_in_chapter && page.chapter + 1 >= book.toc.length;
+    if (lastOfBook) {
+      following.current = false;
+      return;
+    }
+    listenNext.current = true;
+    turn(1);
+  };
+  useEffect(() => {
+    if (!page || !listenNext.current) return;
+    listenNext.current = false;
+    const t = setTimeout(() => following.current && void listen(), 700); // a breath between pages
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+  // the passage being read right now glows, and the page keeps it in view
+  const reading = useMemo(() => {
+    if (!speaking || !page) return null;
+    const c = clips.current?.[clipIdx];
+    if (!c) return null;
+    const norm = (t: string) => t.replace(/[_“”"'‘’]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    const head = norm(c.text).slice(0, 28);
+    const hit = page.passages.find((p) => norm(p.sentences.join(" ")).includes(head));
+    return hit?.start ?? null;
+  }, [speaking, clipIdx, page]);
+  useEffect(() => {
+    if (reading == null) return;
+    const el = textRef.current?.querySelector(`[data-start="${reading}"]`);
+    const r = el?.getBoundingClientRect();
+    if (el && r && (r.top < 80 || r.bottom > innerHeight - 120)) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [reading]);
+
   // ---------- V1: the voice agent's steps, carried out on this page ----------
   useEffect(() => {
     setAgentContext({ book_id: id, position, chapter: page?.chapter ?? null, page: page?.page ?? null, screen: "reader", language });
@@ -768,7 +818,7 @@ export function ReaderPage() {
         }
         return true;
       }
-      case "pause": voice.stop(); return true;
+      case "pause": following.current = false; voice.stop(); return true;
       case "faster": voice.rate = Math.min(2, voice.rate + 0.15); return true;
       case "slower": voice.rate = Math.max(0.6, voice.rate - 0.15); return true;
       case "open_talk": setTalk({ who: a.character ? String(a.character) : null }); return true;
@@ -869,6 +919,7 @@ export function ReaderPage() {
               calling={impressions.filter((m) => m.revisit && !m.revisited).map((m) => m.character)}
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
               side={sideVoices}
+              reading={reading}
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>

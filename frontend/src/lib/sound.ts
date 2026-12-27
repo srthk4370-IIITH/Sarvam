@@ -255,6 +255,8 @@ export class VoiceQueue {
   onState: (playing: boolean) => void = () => {};
   /** Called with the index of each clip as it starts (for showing the speaker). */
   onClip: (index: number) => void = () => {};
+  /** Called only when the queue plays to its end (not on stop): lets listening turn the page. */
+  onEnd: () => void = () => {};
 
   /** Listen for playback state and clip changes. */
   subscribe(onState: (playing: boolean) => void, onClip?: (index: number) => void) {
@@ -275,6 +277,7 @@ export class VoiceQueue {
       this.current = null;
       this.onState(false);
       music.duck(false);
+      if (this.index >= 0) this.onEnd();
       return;
     }
     this.index += 1;
