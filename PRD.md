@@ -249,11 +249,32 @@ Bottom tabs on phone, side rail on desktop:
   - **Today's sitting line** (6.2).
   - **Knots** = sealed predictions, cracking open on reveal.
   - The Book Brain is glass edge panels with layer toggles (People, Places, Threads, Ideas), not a thread.
-- **Reading page:** night ink always (Saarthak, 27 Dec); day paper stays one tap away and the choice is remembered. ~66ch column, paginated, chrome fades while reading, no ambient motion beside the text, progress to the next breath mark.
-- A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). Mood music is generated in the browser (Web Audio), off by default.
+- **Reading page:** night ink always (Saarthak, 27 Dec); day paper stays one tap away and the choice is remembered. ~66ch column, paginated, chrome fades while reading, progress to the next breath mark. Light behind the page may drift slowly with the scene (6.4); the text itself never moves.
+- A book, not a dashboard: dark "night reading room" by default (near-black, faint star field, warm candle accent), serif reading type, generous margins. Every tool stays hidden until summoned (button, shortcut or a chapter-break moment). The soundscape (6.4) is on by default in every book, generated in the browser, and one tap mutes it for good.
 - Motion with meaning (Framer Motion): wax seals cracking, pins chiming, echo marks glowing, silhouettes lighting up, slow scene-light drift. Respect reduced-motion settings.
 - Every prompt is small, at the margin or a breath mark, and dismissible.
 - Accessibility: large-text mode, full voice navigation, screen-reader labels, colour-blind-safe lenses.
+
+### 6.4 The living page (from 27 Dec; rules and evidence in `ui-psychology.md`)
+**Problem (Saarthak, 27 Dec):** every feature works, but its benefit is not *felt*. The Brain is behind a button, so it is never seen; talk to a character is hidden behind a key; the page looks like any e-reader. Reading must feel anything but mundane.
+
+**Principle: calm technology.** Information lives at the periphery and moves to the centre only when the reader reaches for it or the story earns it (Weiser and Brown). The reader always sees *that* something is there before they see *what*; opening it is their choice. Nothing covers the text uninvited; everything fades if ignored.
+
+| Layer | What the reader feels | How |
+| --- | --- | --- |
+| **Ambient light** | The room changes with the story | A soft lamp behind the page takes its colour and warmth from the scene (candle, dawn, rain-grey, ballroom gold), with surface grain, slow diffusion and vignette. Crossfades over seconds at scene changes; static under reduced motion |
+| **Soundscape** | Being there | On by default in every book: generative music in the browser plus texture layers (rain, fire, wind, crowd, sea, birds, carriage) picked from the scene's place, time and mood. Starts at the first tap (browsers block autoplay); one tap mutes for good |
+| **Living names** | The Brain is present on the page | Names the reader has already met carry a faint dotted underline. Tapping one opens a presence card: who they are *so far*, how they relate to the reader's own pins and guesses, and "Talk to them". Places work the same way |
+| **Presence rail** | Characters are in the room | Characters in the current scene appear as small lit initials in the left margin; the speaker glows while the cast reads. Tap = talk to them. Ask-any-character is always one tap away in fiction |
+| **Wisps** | The book noticing things with you | At most one ember per page drifts into the margin when the engine has something worth noticing (a character returns after a long gap, your pin is close to an answer, a word changed meaning, a clue). Tap: one line, then the full tool if wanted. Ignore: it fades by the page's end. Mutable |
+| **Pondering stops** | Being moved, not quizzed | One emotionally loaded passage per chapter (chosen by the Brain) gets a slow glow; when the reader reaches it, a single open question appears beside it ("Would you have said yes?"). Answer by voice or text, seal it as a guess, or keep reading. Counts as that breath's one prompt (4.2a) |
+| **Brain tab** | The whole book in your head, visible | A full-screen tab: a 3D relationship graph (people as lit nodes, ties as threads that grow as you read), a map of places with your path through them, a timeline of what you have read, and your open threads. Strictly bound to the spoiler wall |
+| **Library brain** | Your reading life connected | Across books: shared themes, echoes and people who resemble each other, as threads between spines |
+| **Narrator** | A storyteller, not a screen reader | Expressive voice, pace and pitch shaped by the scene's mood; dialogue in character voices (full cast) |
+
+**Dynamic by default.** A per-book *reader model* (what the reader asks about, pins, guesses, skips, lingers on, and their stated mood and goal) steers every feature mid-read: which wisp appears, which lens wakes, how deep answers go, which pondering stop is chosen, and what Today composes. Features keep their core idea; the reader model only changes *when* and *how* they show.
+
+**Every kind of book gets its world.** Fiction: scene light, cast, characters to talk to. Biography and history: the era's light and sound, the subject at the reader's own age. Self-help: the reader's own rulebook growing at the margin. Academic and ideas: the argument's shape drawn as you read, thinkers to argue with. Poetry and plays: recital, roles, the line's sound. Children's: read-along glow and storyteller voice.
 
 ---
 
@@ -525,7 +546,21 @@ Rejected: Render free (sleeps ~50 s), Cloud Run (ephemeral disk, background thre
 
 All code is written by Claude sessions; the team directs, tests, gathers content and handles accounts, posts and the demo. Steps run in this order because each depends on the one before. Dates are targets; if a step slips, cut P2 first, then P1, never P0.
 
-### Build sequence
+### Roadmap from 27 Dec evening (strict: follow this unless a teammate says otherwise)
+Claude (main session) builds all UI; backend and feature work goes to cheaper Sonnet agents, reviewed and merged by the main session. Order by day:
+
+| Step | Day | What | Done when |
+| --- | --- | --- | --- |
+| **R1. Living page** | 27-28 Dec | 6.4 ambient light, soundscape on by default, living names + presence cards, presence rail with talk, wisps, pondering stops; reader redesign; Home polish | Reading P&P ch. 1-3 feels like a room: names glow, Elizabeth talks, the sound follows the scene |
+| **R2. Page engine (backend)** | 27-28 Dec | One `page/annotations` call per page: entity spans known to the reader, scene tags (place, time, weather, mood, light, sound), wisp candidate, pondering stop; reader model (events in, profile out); narrator expressiveness | Annotations under 1 s from cache; spoiler eval still 0 leaks |
+| **R3. Dynamic features** | 28 Dec | Every feature reads the reader model and adapts mid-read without changing its core idea | Two readers with different questions get visibly different wisps, stops and Today |
+| **R4. Brain tab + library brain** | 28 Dec | 3D relationship graph, places map, read timeline, threads; cross-book threads on Library | Brain tab opens from the reader; nothing past the reader's position appears |
+| **R5. Genre gaps** | 28 Dec | Research missing dynamic features per genre; add only pieces that fit (Saarthak picks) | Each genre has one "this is alive" moment |
+| **R6. Mongo + Neo4j** | 28 Dec | `store` interface on MongoDB, Brain graph projected to Neo4j; JSON stays as local fallback | App runs on both stores; Neo4j feeds the 3D graph |
+| **R7. Deploy + demo** | 29 Dec | Fly.io Mumbai + Vercel, warm 4 classics ch. 1-3, DEMO.md (fiction + one non-fiction), demo video | Live link works for a stranger |
+| **R8. Submit** | 30 Dec | Fixes only, Sarvam feedback, submission | Submitted |
+
+### Build sequence (26-27 Dec, done)
 | Step | Target | Claude builds | Team does in parallel | Done when |
 | --- | --- | --- | --- | --- |
 | **0. Foundations** | 26 Dec | Monorepo (`frontend/`, `backend/`), FastAPI health route, Sarvam module with model IDs, Next.js + Tailwind + shadcn shell, README, `.env.example` | Create Sarvam key, MongoDB Atlas, Neo4j Aura, Firebase project; public repo settings; first social post | Both apps run locally; one real Sarvam call works |
@@ -603,3 +638,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-27 | Saarthak | Look and feel: "Sutra, the thread" replaces "book as a world" | A globe or constellation copied tryfarsight.space's idea rather than growing from books | Thread metaphor from palm-leaf manuscripts: fore-edge strip, loose threads on spines, marginalia Brain, typesetting ingest, vermilion rubrication |
 | 2026-12-27 | Saarthak | Texture of tryfarsight.space with Sutra only where meaningful; new Today; UI psychology | Saarthak wants Farsight's feel and texture (not its UI); the thread was forced everywhere; the old Today page didn't make sense; UI needed its own evidence base | 6.3 rewritten; Today = "your next sitting" (time-boxed, composed session ending on a knot or cliff); `ui-psychology.md` added (aesthetic-usability, isolation effect, Hick, labor illusion, positive polarity, peak-end, implementation intentions) |
 | 2026-12-27 | Saarthak | Open questions settled: night ink always; wrap-up after 10+ min; farewell card optional; curated sources for S2; magic word with a settings toggle; read-along glow with timing choice; hybrid spines; Brain extras pre-built on import; Mongo + Neo4j before the demo | ~30 open questions waited in team/saarthak.md | Answers recorded here and in team/saarthak.md; team-level items moved to vote.md (non-binding) |
+| 2026-12-27 | Saarthak | Living page (6.4) + strict roadmap R1-R8; soundscape on by default; ambient light behind the page allowed | Features worked but their benefit wasn't felt: Brain unseen, talk hidden, reader page mundane | Calm-technology layers (light, sound, living names, presence rail, wisps, pondering stops, Brain tab), a reader model steering every feature, roadmap followed strictly |
