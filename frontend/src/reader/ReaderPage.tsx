@@ -808,12 +808,15 @@ export function ReaderPage() {
   // PE7 listen first: open the book and it starts reading to you (once per visit; page turns follow)
   const autoListened = useRef(false);
   useEffect(() => {
-    if (!page || !book || autoListened.current || speaking || !a11y().audio_first) return;
-    autoListened.current = true;
-    const t = setTimeout(() => void listen(), 900);
+    if (!page || !book || autoListened.current || speaking || !(a11y().audio_first || (kids && local.get("kids-read-along", true)))) return;
+    // marked only once it fires, so a late re-render can't cancel it for good
+    const t = setTimeout(() => {
+      autoListened.current = true;
+      void listen();
+    }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, book]);
+  }, [page, book, kids]);
 
   // SC1 cue: the score follows the passage being read
   useEffect(() => {
@@ -1087,7 +1090,7 @@ export function ReaderPage() {
         big={kids}
         brain={<BrainCounter bookId={id} position={position} chapter={page?.chapter ?? 0} />}
       />
-      <AaMenu open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && genre === "academic" && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
+      <AaMenu kids={kids} open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && genre === "academic" && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
       <NowPlayingBar />
       <NotedChip />
       {page && (

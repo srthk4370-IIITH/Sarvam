@@ -3,14 +3,14 @@ import { api, companionApi, type BookContents, type Envelope } from "@/lib/api";
 import { named } from "@/features/registry";
 import type { FeatureProps } from "@/features/types";
 import { EndOfBookMoment } from "@/features/you/EndOfBook";
-import { Button, ErrorLine, Ink, Panel } from "@/ui/kit";
+import { ShareMoment } from "@/features/you/ShareMoment";
+import { ErrorLine, Ink, Panel } from "@/ui/kit";
 
 /** Book end: the line for future you, every sealed guess, the last page, then something to share. */
 export function BookEndRitual({ bookId, onClose }: { bookId: string; onClose: () => void }) {
   const [book, setBook] = useState<BookContents | null>(null);
   const [guesses, setGuesses] = useState<Envelope[]>([]);
   const [error, setError] = useState(false);
-  const [shared, setShared] = useState("");
 
   useEffect(() => {
     api
@@ -22,17 +22,6 @@ export function BookEndRitual({ bookId, onClose }: { bookId: string; onClose: ()
       })
       .catch(() => setError(true));
   }, [bookId]);
-
-  const share = async () => {
-    const text = `I finished “${book?.title}” in The Reading Room.`;
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else await navigator.clipboard.writeText(text);
-      setShared(typeof navigator.share === "function" ? "Shared." : "Copied.");
-    } catch {
-      setShared("");
-    }
-  };
 
   const Reveal = named<FeatureProps>("RevealMoment");
   const props: FeatureProps | null = book ? { bookId, book, position: book.total_positions, chapter: book.toc.length - 1, page: 0, language: "en-IN", onJump: () => {}, onClose } : null;
@@ -63,9 +52,8 @@ export function BookEndRitual({ bookId, onClose }: { bookId: string; onClose: ()
             <p className="readout text-maroon-3">FINISHED</p>
             <p className="mt-1 font-serif text-3xl text-ivory">{props.book?.title}</p>
             <div className="mt-4">
-              <Button tone="wax" onClick={share}>Share</Button>
+              <ShareMoment kind="finished" label="Make a share card" take="I finished this book in The Reading Room." bookId={bookId} position={props.position} language={props.language} />
             </div>
-            {shared && <p className="mt-2 text-xs text-ivory-3">{shared}</p>}
           </div>
         </div>
       )}

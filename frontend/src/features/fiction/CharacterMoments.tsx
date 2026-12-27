@@ -3,8 +3,9 @@ import { fictionApi, type Reaction } from "@/lib/api-fiction";
 import { Block, Empty, Kicker, Loaded, PlayButton, spring, useLoad } from "../kit";
 import type { FeatureProps } from "../types";
 import { lastName } from "./shared";
+import { ShareMoment } from "../you/ShareMoment";
 
-function ReactionCard({ r, i }: { r: Reaction; i: number }) {
+function ReactionCard({ r, i, bookId, position, language }: { r: Reaction; i: number; bookId: string; position: number; language: string }) {
   return (
     <motion.article
       initial={{ opacity: 0, y: 14, filter: "blur(10px)" }}
@@ -19,6 +20,7 @@ function ReactionCard({ r, i }: { r: Reaction; i: number }) {
         <span className="readout">{r.character}</span>
         <PlayButton audios={r.audios} label={`hear ${lastName(r.character)}`} />
       </div>
+      {r.correct && <ShareMoment kind="called_it" label="Share: I called it" take={`I called it. My guess: ${r.guess}`} bookId={bookId} position={position} language={language} />}
     </motion.article>
   );
 }
@@ -30,7 +32,7 @@ export function RevealMoment({ bookId, position, language }: FeatureProps) {
   return (
     <div className="space-y-3">
       {data.reactions.map((r, i) => (
-        <ReactionCard key={r.envelope_id} r={r} i={i} />
+        <ReactionCard key={r.envelope_id} r={r} i={i} bookId={bookId} position={position} language={language} />
       ))}
     </div>
   );
@@ -46,7 +48,7 @@ export default function RevealReactions({ bookId, position, language }: FeatureP
           d.reactions.length ? (
             <div className="space-y-3">
               {d.reactions.map((r, i) => (
-                <ReactionCard key={r.envelope_id} r={r} i={i} />
+                <ReactionCard key={r.envelope_id} r={r} i={i} bookId={bookId} position={position} language={language} />
               ))}
             </div>
           ) : (

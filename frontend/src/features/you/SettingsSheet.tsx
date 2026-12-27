@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { syncMomentPrefs } from "@/moments/store";
 import { Link } from "react-router";
 import { errorText } from "@/lib/api";
 import { youApi, type Accessibility, type AgeBand, type HelpLevel } from "@/lib/api-you";
@@ -126,6 +127,7 @@ function ReadingSettings() {
 
 function MomentSettings({ onClose }: { onClose: () => void }) {
   const [m, setM] = usePref<MomentPrefs>("moments-prefs", MOMENTS);
+  useEffect(() => void syncMomentPrefs(), []);
   return (
     <Section title="While you read">
       <Switch checked={m.glimpses} onChange={(glimpses) => setM({ ...m, glimpses })} label="Glimpses" hint="Small notes about the world of the page." />

@@ -1,3 +1,4 @@
+import { youApi } from "@/lib/api-you";
 import { local } from "@/lib/local";
 
 export type MomentRequest = {
@@ -32,6 +33,30 @@ export function writeMomentPrefs(patch: Partial<MomentPrefs>): MomentPrefs {
   local.set("moments-prefs", next);
   dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "moments-prefs" } }));
   return next;
+}
+
+// The choices live on the account too, so they follow the reader to another device.
+let pulling = false;
+const push = () => void youApi.patchProfile({ moments: readMomentPrefs() }).catch(() => {}); // offline: this device still has them
+addEventListener("bb:prefs", (e) => {
+  if (!pulling && (e as CustomEvent<{ key?: string }>).detail?.key === "moments-prefs") push();
+});
+
+/** The account's choices win; a device that chose before the account knew sends them up. */
+export async function syncMomentPrefs() {
+  try {
+    const { moments } = await youApi.profile();
+    if (!moments) {
+      if (local.get("moments-prefs", null)) push();
+      return;
+    }
+    pulling = true;
+    writeMomentPrefs(moments);
+  } catch {
+    // signed out or offline: keep what's here
+  } finally {
+    pulling = false;
+  }
 }
 
 /** What to do when a locally raised moment is opened (functions can't travel inside a MomentRequest). */

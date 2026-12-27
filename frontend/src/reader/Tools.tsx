@@ -82,10 +82,12 @@ export function SelectionBar({
 }) {
   const [pinning, setPinning] = useState(false);
   const [more, setMore] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [q, setQ] = useState("");
   useEffect(() => {
     setPinning(false);
     setMore(false);
+    setChoosing(false);
     setQ("");
   }, [picked]);
   useEffect(() => {
@@ -103,9 +105,9 @@ export function SelectionBar({
     onClose();
   };
   const oneWord = picked.text.split(/\s+/).length <= 3;
-  const items: [string, ((p: Picked) => void) | null][] = [
+  const items: [string, (p: Picked) => void][] = [
     ["Keep", actions.keep],
-    ["Keep this word", oneWord ? actions.keepWord : null],
+    ["Keep this word", actions.keepWord],
     ["Voice note", actions.voiceNote],
     ["Comment", actions.comment],
     ["Ask about this", actions.ask],
@@ -117,6 +119,7 @@ export function SelectionBar({
     ["Share card", actions.share],
     ["Send", actions.send],
   ];
+  const words = [...new Set(picked.text.split(/\s+/).map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).filter(Boolean))];
   const cell = "min-h-11 rounded-xl px-2 py-2 text-[13px] leading-tight text-ivory-2 hover:bg-white/[0.06] hover:text-ivory disabled:opacity-35";
   return (
     <motion.div
@@ -142,6 +145,26 @@ export function SelectionBar({
           <input autoFocus aria-label="Your question" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`hm, why “${short}”?`} className="min-w-0 flex-1 bg-transparent py-2 font-serif text-[15px] text-ivory italic placeholder:text-ivory-3 focus:outline-none" />
           <button className="rounded-full bg-maroon px-3 py-1 text-xs text-ivory">pin</button>
         </form>
+      ) : choosing ? (
+        <div className="px-2">
+          <p className="pb-1 text-xs text-ivory-3">Which word?</p>
+          <div className="flex flex-wrap gap-1">
+            {words.map((w) => (
+              <button
+                key={w}
+                type="button"
+                role="menuitem"
+                className={cell}
+                onClick={() => {
+                  actions.keepWord({ ...picked, text: w });
+                  done();
+                }}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4">
           {items.map(([label, run]) => (
@@ -149,11 +172,11 @@ export function SelectionBar({
               key={label}
               type="button"
               role="menuitem"
-              disabled={!run}
-              title={run ? undefined : "Select one word to keep it"}
               className={cell}
               onClick={() => {
-                run?.(picked);
+                // a longer selection: ask which word
+                if (run === actions.keepWord && !oneWord) return setChoosing(true);
+                run(picked);
                 done();
               }}
             >
