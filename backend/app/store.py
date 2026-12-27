@@ -141,6 +141,9 @@ class JsonBackend:
         self._shared(kind, code).parent.mkdir(parents=True, exist_ok=True)
         _atomic_write(self._shared(kind, code), data)
 
+    def shared_codes(self, kind: str) -> list[str]:
+        return sorted(p.stem for p in (DATA_DIR.parent / "shared" / kind).glob("*.json"))
+
     # book catalogue (FY3): metadata only, never text. Not reader data, so wiping readers leaves it.
     def read_catalogue(self) -> list[dict]:
         return (_read(DATA_DIR.parent / "catalogue" / "books.json") or {}).get("books", [])
@@ -286,6 +289,11 @@ def read_shared(kind: str, code: str) -> dict | None:
 
 def write_shared(kind: str, code: str, data: dict) -> None:
     backend.write_shared(kind, code, data)
+
+
+def shared_codes(kind: str) -> list[str]:
+    """Codes of every shared document of this kind."""
+    return backend.shared_codes(kind)
 
 
 def read_catalogue() -> list[dict]:

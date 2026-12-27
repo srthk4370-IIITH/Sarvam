@@ -6,13 +6,14 @@ Sarvam errors map to 402 (credits) and 502 (Sarvam trouble) through main.py's ha
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from app import you, you_progress, you_push, you_social, you_world
+from app import adopt, you, you_progress, you_push, you_social, you_world
 
 router = APIRouter()
 User = Depends(you.user_id)
@@ -24,6 +25,21 @@ User = Depends(you.user_id)
 def me(request: Request) -> dict:
     ident = you.identify(request)
     return {**ident, "signed_in": ident["auth"] == "firebase", "firebase_enabled": you.firebase_enabled()}
+
+
+class AdoptGuestBody(BaseModel):
+    guest_id: str = Field(max_length=64)
+
+
+@router.post("/you/adopt-guest")
+def adopt_guest(body: AdoptGuestBody, request: Request) -> dict:
+    """Right after sign-in: move what this person did as a guest onto their account."""
+    ident = you.identify(request)
+    if ident["auth"] != "firebase" or not ident["user_id"].startswith("fb_"):
+        raise HTTPException(403, "Sign in first.")
+    if not re.fullmatch(r"guest-[a-f0-9]{8,32}", body.guest_id):
+        raise HTTPException(400, "That isn't a guest id.")
+    return adopt.adopt(body.guest_id, ident["user_id"])
 
 
 # ---------------------------------------------------------------- PE2-PE4, PE7 profile

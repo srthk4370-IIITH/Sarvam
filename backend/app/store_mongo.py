@@ -160,6 +160,9 @@ class MongoBackend:
     def write_shared(self, kind: str, code: str, data: dict) -> None:
         self._put("shared", f"{kind}:{code}", {"kind": kind, "data": _plain(data)})
 
+    def shared_codes(self, kind: str) -> list[str]:
+        return sorted(d["_id"].partition(":")[2] for d in self.db.shared.find({"kind": kind}, {"_id": 1}))
+
     # ---------- book catalogue (FY3), in parts of 500 to stay under the document size limit ----------
 
     def read_catalogue(self) -> list[dict]:

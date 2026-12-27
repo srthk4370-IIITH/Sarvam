@@ -98,13 +98,21 @@ def firebase_enabled() -> bool:
 def _verify_firebase(token: str) -> dict:
     global _firebase_ready
     import firebase_admin
-    from firebase_admin import auth
+    from firebase_admin import auth, credentials
+    from google.auth.credentials import AnonymousCredentials
+
+    class NoCredential(credentials.Base):
+        """Checking ID tokens uses only Google's public certificates. Without this, firebase-admin looks for
+        application default credentials and rejects every token on a machine that has none."""
+
+        def get_credential(self):
+            return AnonymousCredentials()
 
     with _firebase_lock:
         if not _firebase_ready:
             if not firebase_admin._apps:
                 # Verifying ID tokens needs only the project id (Google's public certs are fetched).
-                firebase_admin.initialize_app(options={"projectId": os.environ["FIREBASE_PROJECT_ID"]})
+                firebase_admin.initialize_app(NoCredential(), {"projectId": os.environ["FIREBASE_PROJECT_ID"]})
             _firebase_ready = True
     return auth.verify_id_token(token)
 

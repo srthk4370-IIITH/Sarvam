@@ -102,7 +102,7 @@ def cap_quotes(text: str | None) -> str | None:
 
 # ---------- rate limits and age gates ----------
 
-LIMITS = {"post": 10, "comment": 60, "message": 120, "request": 30, "report": 30, "invite": 30, "translate": 60, "review": 20}
+LIMITS = {"post": 10, "comment": 60, "message": 120, "request": 30, "report": 30, "invite": 30, "translate": 60, "review": 20, "adopt": 10}
 _hits: dict[tuple[str, str], list[float]] = {}
 _hits_lock = threading.Lock()
 

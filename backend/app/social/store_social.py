@@ -149,6 +149,15 @@ def get_audio(audio_id: str) -> tuple[bytes, str] | None:
     return (path.read_bytes(), meta["mime"]) if meta and path.exists() else None
 
 
+def move_audio(owner: str, to: str) -> None:
+    db = _db()
+    if db is not None:
+        db.social_audio.update_many({"owner": owner}, {"$set": {"owner": to}})
+        return
+    for m in find("audio_meta", {"owner": owner}):
+        put("audio_meta", {**m, "owner": to})
+
+
 def delete_audio_of(owner: str) -> None:
     db = _db()
     if db is not None:

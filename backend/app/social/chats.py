@@ -75,9 +75,13 @@ def add(chat: dict, author: str, kind: str, **fields) -> dict:
     return message
 
 
+def dm_id(a: str, b: str) -> str:
+    return "dm" + hashlib.sha256("|".join(sorted((a, b))).encode()).hexdigest()[:30]
+
+
 def dm_between(a: str, b: str) -> dict:
     """Finds or creates. Callers check friendship."""
-    chat_id = "dm" + hashlib.sha256("|".join(sorted((a, b))).encode()).hexdigest()[:30]
+    chat_id = dm_id(a, b)
     with db.lock():
         chat = db.get("chats", chat_id)
         if not chat:

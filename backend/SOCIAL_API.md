@@ -159,3 +159,19 @@ Posts are ranked by score, replies and latest activity, weighted to the books re
 ## Read Jam (design only, build later)
 
 See `backend/app/social/READ_JAM.md`, written by the social agent: architecture for live co-reading over the same WebSocket.
+
+## Sign-in: keeping what a guest did
+
+`POST /you/adopt-guest` body `{guest_id}`. Call it once, right after Google sign-in, with `Authorization: Bearer <Firebase ID token>` and the guest id the browser was using. Returns `{moved: {<what>: <count>}}`; `{moved: {}}` when there is nothing left to move, so it is safe to call again after a failure.
+
+| Status | When |
+| --- | --- |
+| 400 | `guest_id` is not `guest-` followed by 8-32 lowercase hex characters |
+| 401 | Bad or expired token |
+| 403 | Not signed in with Firebase |
+| 429 | More than 10 calls an hour |
+
+- **Reader data** (notes, pins, progress, settings, words, streak): moved. Where both have something, the account's value stays, lists are joined, reading positions and time take the larger. Under-18 accounts receive no behavioural data.
+- **Social:** posts, comments, votes, lines, messages, chats, clubs, blocks, favourites, reviews, cards, duels, voice notes and recordings move. The account's review of a book and its copy of a favourite win over the guest's.
+- **Handle, friends, invite links:** move only if the account has no handle. Otherwise the guest's are dropped.
+- The server needs only `FIREBASE_PROJECT_ID`; no service account.
