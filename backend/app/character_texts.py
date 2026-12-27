@@ -80,7 +80,11 @@ def write_one(uid: str) -> dict | None:
     position = chapter["end"] - 1
     text_of = " ".join(s for p in chapter["passages"] for s in p["sentences"])
     people = brain.view(book_id, position)["people"]
-    counts = {p["name"]: sum(text_of.count(n) for n in [p["name"], *p.get("aliases", [])]) for p in people}
+    counts = {}
+    for p in people:
+        other = p.get("aliases") or []
+        other = other.split(",") if isinstance(other, str) else other
+        counts[p["name"]] = sum(text_of.count(n.strip()) for n in [p["name"], *other] if n.strip())
     person = max(people, key=lambda p: counts[p["name"]], default=None)
     if not person or not counts[person["name"]]:
         return None

@@ -116,14 +116,18 @@ export function ParagraphBubble({ count, onOpen }: { count: number; onOpen: () =
       }}
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={count ? `${count} ${count === 1 ? "reader" : "readers"} stopped here` : "Comment on this paragraph"}
-      title={count ? `${count} ${count === 1 ? "reader" : "readers"} stopped here` : undefined}
       style={{ textIndent: 0 }}
       className={cx(
-        "absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
+        "group/b absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
         count ? "border-line-2 text-ivory-2 hover:border-maroon-3 hover:text-maroon-3" : "border-transparent text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100",
       )}
     >
       {count || <MessageSquare size={11} />}
+      {count > 0 && (
+        <span aria-hidden className="pointer-events-none absolute right-0 bottom-full mb-1 hidden rounded-md border border-line-2 bg-room px-2 py-1 whitespace-nowrap text-ivory-2 group-hover/b:block group-focus-visible/b:block">
+          {count} {count === 1 ? "reader" : "readers"} stopped here
+        </span>
+      )}
     </motion.button>
   );
 }

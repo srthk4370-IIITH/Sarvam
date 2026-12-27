@@ -168,3 +168,16 @@ def test_import_drops_front_matter_and_keeps_verse():
     book = catalogue.ingest.ingest("poems.txt", raw.encode())
     said = [s for p in book["chapters"][0]["passages"] for s in p["sentences"]]
     assert said == ["The mind that rests is still,\nand the leaf falls down.\n", "All is quiet."]
+
+
+def test_smart_upload_lands_on_this_readers_shelf_and_listening_does_not(local_store):
+    from app import reading_ingest, user_state
+
+    text = ("CHAPTER I\n\nThe lamp was lit early that evening, and the house was quiet.\n\n" * 3).encode()
+    with user_state.as_user("reader-a"):
+        first = reading_ingest.smart_upload("lamp.txt", text, "en-IN")
+    with user_state.as_user("reader-b"):
+        again = reading_ingest.smart_upload("lamp.txt", text, "en-IN")
+    assert again["duplicate"] and again["book"]["id"] == first["book"]["id"]
+    for uid in ("reader-a", "reader-b"):
+        assert [b["id"] for b in catalogue.shelf_books(uid, "mine")] == [first["book"]["id"]]

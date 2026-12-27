@@ -39,7 +39,7 @@ export function HearIt({ bookId, gid, compact }: { bookId?: string; gid?: number
     mine.voice.begin();
     mine.voice.onEnd = () => run.current === mine && stop();
     try {
-      const id = bookId ?? (await catalogueApi.add(Number(gid))).id;
+      const id = bookId ?? (await catalogueApi.add(Number(gid), false)).id;
       const book = await api.book(id);
       // front matter carries the book's own name: start at the first chapter after it
       const first = book.toc.find((c) => !sameTitle(c.title, book.title)) ?? book.toc[0];

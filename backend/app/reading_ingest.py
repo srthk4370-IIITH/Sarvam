@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
+from app import user_state
 from app import ingest as ingest_mod
 from app import reading as rd
 from app import store
@@ -190,7 +191,7 @@ def start_digitise(files: list[tuple[str, bytes]], title: str | None, language: 
                 (d / f"page-{idx}.png").write_bytes(png)
                 pages.append({"index": idx, "source": name, "status": "queued", "chars": 0,
                               "issues": report["issues"], "check_ok": report["ok"]})
-    job = {"id": job_id, "status": "reading", "title": title, "language": language, "total": len(pages),
+    job = {"id": job_id, "uid": user_state.current(), "status": "reading", "title": title, "language": language, "total": len(pages),
            "done": 0, "pages": pages, "book_id": None, "error": None, "started": time.time()}
     with _jobs_lock:
         _jobs[job_id] = job
@@ -255,6 +256,7 @@ def _assemble(job_id: str) -> None:
         b["id"] = job["book_id"]  # a retake rebuilds the same book (positions change, so the Brain restarts)
     book_id = store.save_book(b)
     job["book_id"] = book_id
+    _on_my_shelf(book_id, job.get("uid"))  # a background thread: the request's reader is kept on the job
     _save_cover_from_png((d / f"page-{job['pages'][0]['index']}.png").read_bytes(), book_id)
     _index(book_id, None, b)
     rd.update(book_id, lambda s: s.__setitem__("page_report", {
@@ -539,19 +541,28 @@ def check_duplicate(sha256: str | None = None, book: dict | None = None) -> dict
     return None
 
 
+def _on_my_shelf(book_id: str, uid: str | None = None) -> None:
+    from app import catalogue, user_state  # catalogue imports ingest modules
+
+    catalogue.remember_added(uid or user_state.current(), book_id)
+
+
 def smart_upload(filename: str, data: bytes, language: str) -> dict:
     """Upload with shelf check (1.9), cover (1.7) and language map (1.6). Returns {duplicate, book, ...}."""
     sha = hashlib.sha256(data).hexdigest()
     dup = check_duplicate(sha256=sha)
     if dup:
+        _on_my_shelf(dup["book"]["id"])
         return {"duplicate": True, **dup, "message": "Already on your shelf. Opening it."}
     b = ingest_mod.ingest(filename, data, language)
     b["language"] = language
     dup = check_duplicate(book=b)
     if dup:
         rd.library_update(lambda s: s["hashes"].__setitem__(sha, dup["book"]["id"]))
+        _on_my_shelf(dup["book"]["id"])
         return {"duplicate": True, **dup, "message": "This book is already on your shelf (another edition of the same text). Opening it."}
     book_id = store.save_book(b)
+    _on_my_shelf(book_id)
     _index(book_id, sha, b)
     _cover_from_file(filename, data, book_id)
     langs = detect_languages(book_id)

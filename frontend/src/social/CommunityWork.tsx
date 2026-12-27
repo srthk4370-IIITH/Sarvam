@@ -202,9 +202,25 @@ function Composer({ workId, yours, book }: { workId: string; yours: number; book
   const [chapter, setChapter] = useState(yours);
   const [busy, setBusy] = useState(false);
   useEffect(() => setChapter(yours), [yours]);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [busy]);
   return (
+    <>
+    {/* the post shows at once; if it is refused the form comes back as it was */}
+    {busy && (
+      <article aria-live="polite" className="rounded-2xl border border-line bg-room-2/60 p-4 opacity-70">
+        <span className="readout text-[9px]">{slow ? "STILL THINKING..." : "POSTING · CHECKING FOR SPOILERS"}</span>
+        <h3 className="mt-2 font-serif text-xl text-ivory">{title}</h3>
+        <p className="mt-1 font-serif text-[16px] whitespace-pre-line text-ivory-2">{body}</p>
+      </article>
+    )}
     <form
-      className="space-y-4"
+      className={cx("space-y-4", busy && "hidden")}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -227,8 +243,9 @@ function Composer({ workId, yours, book }: { workId: string; yours: number; book
       <ChapterPicker value={chapter} onChange={setChapter} max={yours} book={book} />
       <p className="text-xs text-ivory-3">Readers who haven't reached that chapter see a sealed envelope.</p>
       <Button tone="wax" type="submit" disabled={!title.trim() || !body.trim() || busy}>
-        {busy ? "Checking and posting…" : "Post"}
+        Post
       </Button>
     </form>
+    </>
   );
 }

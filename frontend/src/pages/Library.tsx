@@ -4,8 +4,9 @@ import { BooksForYou } from "@/catalogue/BooksForYou";
 import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { errorText, uploadWithProgress, type BookSummary } from "@/lib/api";
+import { errorText, type BookSummary } from "@/lib/api";
 import { youApi, type ClassicBook } from "@/lib/api-you";
+import { uploadToShelf } from "@/lib/api-catalogue";
 import { local } from "@/lib/local";
 import { useShell } from "@/shell/Shell";
 import { Cover } from "@/ui/Cover";
@@ -60,7 +61,7 @@ export function Library() {
     setAlready(null);
     setUploading(0);
     try {
-      const b: BookSummary & { already?: boolean } = await uploadWithProgress(f, "en-IN", setUploading);
+      const b = await uploadToShelf(f, "en-IN", setUploading);
       refresh();
       if (b.already) setAlready(b);
       else nav(`/read/${b.id}`);

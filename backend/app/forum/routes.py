@@ -322,12 +322,12 @@ def paragraph_counts(book_id: str, chapter: int = Query(ge=0), page: int | None 
         passages = ch["passages"] if page is None else [ch["passages"][i] for i in ch["pages"][page]]
         starts = {p["start"] for p in passages}
         view = forum.View(uid)
-        counts: dict[str, int] = {}
+        who: dict[str, set] = {}  # "N readers stopped here" counts people, not comments
         for c in view.visible(list(forum.read(work_id)["comments"].values())):
             if c.get("book_id") == book_id and c.get("passage_start") in starts \
                     and not view.sealer.sealed(work_id, c["chapter"], c["author_id"]):
-                counts[str(c["passage_start"])] = counts.get(str(c["passage_start"]), 0) + 1
-        return {"counts": counts}
+                who.setdefault(str(c["passage_start"]), set()).add(c["author_id"])
+        return {"counts": {k: len(v) for k, v in who.items()}}
 
     return _run(go)
 

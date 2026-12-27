@@ -109,7 +109,9 @@ function Invite() {
   const make = () =>
     act(async () => {
       const full = await link();
-      await navigator.clipboard?.writeText(full).then(() => note("Invite link copied.")).catch(() => {});
+      // the phone's share sheet where there is one, the clipboard otherwise (closing the sheet is not an error)
+      if (navigator.share) await navigator.share({ title: "The Reading Room", text: "Read a book with me", url: full }).catch(() => {});
+      else await navigator.clipboard?.writeText(full).then(() => note("Invite link copied.")).catch(() => {});
     });
   // phones that can open the address book: pick people there, and send them the link; nothing is uploaded
   const contacts = (navigator as Navigator & { contacts?: { select: (fields: string[], options: { multiple: boolean }) => Promise<{ tel?: string[] }[]> } }).contacts;

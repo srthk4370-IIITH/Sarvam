@@ -385,7 +385,6 @@ function ReviewCard({ r, workId, onEdit, onChanged }: { r: Review; workId: strin
           <div className="flex items-center gap-2">
             <Byline user={r.user} />
             {r.mine && <span className="readout text-[8.5px] text-maroon-3">YOURS</span>}
-            {r.user.sample && <span className="readout rounded-full border border-line-2 px-1.5 text-[8.5px]">SAMPLE READER</span>}
             {r.read_all && <span className="readout rounded-full border border-maroon-3/40 px-1.5 text-[8.5px] text-maroon-3">READ IT ALL</span>}
           </div>
           <div className="mt-0.5 flex items-center gap-2">
