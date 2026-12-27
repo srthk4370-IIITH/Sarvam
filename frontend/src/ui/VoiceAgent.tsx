@@ -61,7 +61,16 @@ function remember(user: string, assistant: string) {
 }
 
 async function post<T>(path: string, init: RequestInit): Promise<T> {
-  const r = await fetch(`${API}${path}`, init);
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 45000);
+  let r: Response;
+  try {
+    r = await fetch(`${API}${path}`, { ...init, signal: ctl.signal });
+  } catch {
+    throw new Error("That took too long. Try asking again, or more simply.");
+  } finally {
+    clearTimeout(t);
+  }
   if (r.status === 402) throw new Error("Sarvam credits have run out.");
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? "The voice agent didn't answer.");
   return r.json();
@@ -267,6 +276,16 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
     [sendAudio, stopSpeaking],
   );
   const stop = useCallback(() => rec.current?.state === "recording" && rec.current.stop(), []);
+
+  // typed commands reach the same agent (command line "Ask Saathi…", accessibility, tests)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<string>).detail;
+      if (t?.trim()) void sendText(t.trim());
+    };
+    addEventListener("bb:agent-text", on);
+    return () => removeEventListener("bb:agent-text", on);
+  }, [sendText]);
 
   // hold Space anywhere (not while typing)
   useEffect(() => {
