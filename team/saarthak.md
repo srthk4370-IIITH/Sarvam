@@ -381,6 +381,9 @@ Risk to watch: keeping Mongo and Neo4j in sync. Write the Brain to Mongo first, 
 - Winning the judges: one unforgettable two-minute demo, an India angle (scan an Indian-language book, discuss an English classic in your own language), Sarvam models chained in one flow, a visible "remember" half, and polish (fast first audio, visible loading and error states, cached demo book).
 
 ## To discuss
+- [ ] Create MongoDB Atlas M0 (Mumbai) + Neo4j AuraDB Free; paste MONGODB_URI, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD into backend/.env; Claude runs the migration (for: Saarthak)
+- [ ] Sound on by default vs research (background sound slightly hurts silent reading): kept on per your call, soft and one-tap mute. Revisit after demo feedback? (for: Saarthak)
+- [ ] Voices: audition the new expressive Bulbul narrators (aditi_en_stories etc.) — not listened to yet (for: Saarthak)
 
 ### Open questions from the full feature build (2026-12-27; my recommendation in brackets)
 **Spoilers and honesty**
