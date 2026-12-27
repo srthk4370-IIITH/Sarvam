@@ -1,5 +1,6 @@
 
 import type { Mood } from "./api";
+import { local } from "./local";
 
 /**
  * All browser-side sound: generative mood music (Web Audio, no files), small UI cues
@@ -252,6 +253,9 @@ export class VoiceQueue {
   private current: HTMLAudioElement | null = null;
   private index = -1;
   rate = 1;
+  /** bumped on every new play()/begin(), so a listener can tell whose audio this is */
+  session = 0;
+  private extra = new Set<(playing: boolean, index: number) => void>();
   onState: (playing: boolean) => void = () => {};
   /** Called with the index of each clip as it starts (for showing the speaker). */
   onClip: (index: number) => void = () => {};
@@ -267,8 +271,29 @@ export class VoiceQueue {
   private open = false;
   paused = false;
 
+  /** A second listener beside subscribe(); returns the unsubscribe. */
+  listen(fn: (playing: boolean, index: number) => void) {
+    this.extra.add(fn);
+    return () => void this.extra.delete(fn);
+  }
+  private emit(on: boolean) {
+    this.onState(on);
+    this.extra.forEach((f) => f(on, this.index));
+  }
+  private speed() {
+    return this.rate * local.get<number>("narration-speed", 1);
+  }
+  /** Apply a changed speed or rate to the clip playing now. */
+  refreshSpeed() {
+    if (this.current) this.current.playbackRate = this.speed();
+  }
+  setVolume(v: number) {
+    if (this.current) this.current.volume = Math.max(0, Math.min(1, v));
+  }
+
   play(audios: string[]) {
     this.stop();
+    this.session += 1;
     this.queue = [...audios];
     this.index = -1;
     this.next();
@@ -277,9 +302,10 @@ export class VoiceQueue {
   /** Streaming: start an empty queue that clips are appended to as the server makes them. */
   begin() {
     this.stop();
+    this.session += 1;
     this.open = true;
     this.index = -1;
-    this.onState(true);
+    this.emit(true);
   }
   append(audios: string[]) {
     this.queue.push(...audios);
@@ -296,7 +322,7 @@ export class VoiceQueue {
     if (!this.current && !this.open) return;
     this.paused = true;
     this.current?.pause();
-    this.onState(false);
+    this.emit(false);
     music.duck(false);
   }
   resume() {
@@ -304,7 +330,7 @@ export class VoiceQueue {
     this.paused = false;
     if (this.current) {
       music.duck(true);
-      this.onState(true);
+      this.emit(true);
       void this.current.play().catch(() => {});
     } else this.next();
   }
@@ -318,21 +344,22 @@ export class VoiceQueue {
         return;
       }
       this.current = null;
-      this.onState(false);
+      this.emit(false);
       music.duck(false);
       if (this.index >= 0) this.onEnd();
       return;
     }
     this.index += 1;
     this.onClip(this.index);
+    this.extra.forEach((f) => f(true, this.index));
     const a = new Audio(`data:audio/wav;base64,${b64}`);
-    a.playbackRate = this.rate;
+    a.playbackRate = this.speed();
     this.current = a;
     a.onended = () => this.next();
     music.duck(true);
-    this.onState(true);
+    this.emit(true);
     a.play().catch(() => {
-      this.onState(false);
+      this.emit(false);
       music.duck(false);
     });
   }
@@ -346,7 +373,7 @@ export class VoiceQueue {
       this.current.pause();
       this.current = null;
     }
-    this.onState(false);
+    this.emit(false);
     music.duck(false);
   }
 }
