@@ -37,7 +37,7 @@ def test_learn_edit_delete(monkeypatch, uid):
 
 @pytest.mark.parametrize("value", [
     "has diabetes", "therapy on Fridays", "Hindu", "goes to temple", "Brahmin", "votes BJP", "earns 12 lakh",
-    "has a home loan", "with my wife", "recently divorced", "शादी के बाद",
+    "has a home loan", "with my wife", "visits temples", "follows elections", "has asthma", "wedding planning", "recently divorced", "शादी के बाद",
 ])
 def test_sensitive_is_never_stored(monkeypatch, uid, value):
     _says(monkeypatch, ("interests", value))
@@ -90,3 +90,12 @@ def test_routes(uid):
     assert c.get("/memory").json()["facts"] == []
     assert c.delete("/memory/nope").status_code == 404
     assert c.put("/memory/religion", json={"value": "x"}).status_code == 404
+
+
+def test_talk_language_forgotten_or_changed(uid):
+    memory.put(uid, "talk_language", "ta-IN")
+    you.update_user(uid, lambda d: d["profile"].update(talk_language="en-IN"))  # changed back in Settings
+    assert memory.chosen_language(uid) == "en-IN"
+    fact = memory.put(uid, "talk_language", "hi-IN")
+    assert memory.delete(uid, fact["id"])
+    assert memory.chosen_language(uid) is None

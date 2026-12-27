@@ -51,7 +51,8 @@ _SENSITIVE = re.compile(
     r"politic\w*|election|vot(?:e|ed|er|ing)|bjp|congress|aap|modi|communis\w*|socialis\w*|liberal|conservative|"
     r"money|salar\w*|income|debt|loan|rent|earn\w*|rich|poor|rupees?|lakhs?|crores?|paise|paisa|"
     r"wife|husband|girlfriend|boyfriend|partner|divorc\w*|marri\w*|marry|dating|affair|crush|ex|breakup|"
-    r"mother|father|mom|mum|dad|parents?|daughter|son|sister|brother|family|relationship\w*)\b|"
+    r"mother|father|mom|mum|dad|parents?|daughter|son|sister|brother|family|relationship\w*|"
+    r"asthma|bipolar|insulin|gay|lesbian|wedding|fianc\w*)s?\b|"
     r"₹|बीमार|धर्म|जाति|चुनाव|पैसा|पैसे|कर्ज|शादी|पत्नी|पति",
     re.IGNORECASE)
 _SELF = re.compile(r"\b(i|i'm|im|i've|my|me|we|main|mein|mera|meri|mere|mujhe|naan|nenu)\b|मैं|मेरा|मेरी|मेरे|मुझे",
@@ -176,6 +177,8 @@ def delete(uid: str, fact_id: str) -> bool:
         data["memory"] = [f for f in data.get("memory", []) if f.get("key") != key]
         if key in MIRRORED:
             _mirror(data, key, None)
+        elif key == "talk_language":  # forgetting it must also stop using it
+            data["profile"][key] = "en-IN"
 
     you.update_user(uid, apply)
     return found
@@ -229,6 +232,6 @@ def chosen_language(uid: str) -> str | None:
     data = you.load_user(uid)
     said = next((f["value"] for f in data.get("memory", []) if f.get("key") == "talk_language"), None)
     profile = data["profile"].get("talk_language")
-    if profile and profile != "en-IN":
-        return profile
-    return said
+    if said:  # storing it also set the profile, so a different profile value is a later change in Settings
+        return profile or said
+    return profile if profile != "en-IN" else None

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from dotenv import load_dotenv
+import httpx
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
@@ -79,7 +80,8 @@ def _get_client() -> SarvamAI:
     if _client is None:
         key = os.getenv("SARVAM_API_KEY")
         if not key:
-            raise SarvamError("SARVAM_API_KEY is not set on the server.")
+            log.error("SARVAM_API_KEY is not set on the server.")
+            raise SarvamError(FRIENDLY)
         _client = SarvamAI(api_subscription_key=key)
     return _client
 
@@ -109,7 +111,10 @@ def _with_retry(call: Callable[[], Any], attempts: int = 4) -> Any:
                 continue
             log.warning("Sarvam API error %s: %s", status, getattr(e, "body", e))
             raise SarvamError(FRIENDLY, status) from e
-    raise SarvamError("Sarvam API kept failing after retries.")
+        except httpx.HTTPError as e:  # timeouts and dropped connections
+            log.warning("Sarvam connection failed: %r", e)
+            raise SarvamError(FRIENDLY) from e
+    raise SarvamError(FRIENDLY)
 
 
 def split_text(text: str, limit: int) -> list[str]:
@@ -238,7 +243,8 @@ def chat_json(system: str, user: str, max_tokens: int = 12000, cache: bool = Tru
                 return call()
             except json.JSONDecodeError:
                 continue
-        raise SarvamError("sarvam-105b returned malformed JSON twice.")
+        log.warning("sarvam-105b returned malformed JSON twice")
+        raise SarvamError(FRIENDLY)
 
     return _cached("chat", payload, call_with_repair) if cache else _with_retry(call_with_repair)
 
@@ -334,7 +340,8 @@ def parse_document(data: bytes, filename: str, language: str = "en-IN", timeout_
             if status in ("completed", "partially_completed", "succeeded"):
                 break
             if status in ("failed", "rejected", "error"):
-                raise SarvamError(f"Sarvam Vision could not read this file ({status}): {st.error}")
+                log.warning("Sarvam Vision job %s: %s", status, st.error)
+                raise SarvamError("Couldn't read this file. Try a clearer copy.")
             if time.time() - start > timeout_s:
                 raise SarvamError("Sarvam Vision is taking too long. Try fewer pages.")
             time.sleep(3)
@@ -368,7 +375,8 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
 
     key = os.getenv("SARVAM_API_KEY")
     if not key:
-        raise SarvamError("SARVAM_API_KEY is not set on the server.")
+        log.error("SARVAM_API_KEY is not set on the server.")
+        raise SarvamError(FRIENDLY)
     body = json.dumps({"model": models.EMBEDDINGS, "input": texts}).encode("utf-8")
     req = urllib.request.Request(EMBED_URL, data=body, method="POST",
                                  headers={"api-subscription-key": key, "Content-Type": "application/json"})
@@ -387,7 +395,7 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
                 continue
             log.warning("Sarvam embeddings error %s: %r", e.code, e.read()[:300])
             raise SarvamError(FRIENDLY, e.code) from e
-    raise SarvamError("Sarvam embeddings kept failing after retries.")
+    raise SarvamError(FRIENDLY)
 
 
 def embed(texts: list[str], query: bool = False, batch: int = 32) -> list[list[float]]:
