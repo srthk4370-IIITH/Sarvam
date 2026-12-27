@@ -8,6 +8,8 @@ import { local } from "@/lib/local";
 import { useShell } from "@/shell/Shell";
 import { Cover } from "@/ui/Cover";
 import { Scramble, Ticks } from "@/ui/fx";
+import { AddBookSheet } from "@/features/reading";
+import { Panel } from "@/ui/kit";
 import { ErrorLine, Ink, cx, softSpring, spring } from "@/ui/kit";
 
 type Item = { id: string; title: string; author: string | null; total: number; classic?: ClassicBook };
@@ -27,6 +29,7 @@ export function Library() {
   const [uploading, setUploading] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [dropping, setDropping] = useState(false);
+  const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -79,7 +82,7 @@ export function Library() {
         </div>
         <div className="flex items-center gap-3">
           <input ref={file} type="file" accept=".epub,.pdf,.txt" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-          <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => file.current?.click()} disabled={uploading != null} className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-room-2/70 px-4 py-2 text-sm text-ivory-2 hover:text-ivory disabled:opacity-60">
+          <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} onClick={() => setAdding(true)} disabled={uploading != null} className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-room-2/70 px-4 py-2 text-sm text-ivory-2 hover:text-ivory disabled:opacity-60">
             <Upload size={14} /> Add a book
           </motion.button>
         </div>
@@ -137,6 +140,15 @@ export function Library() {
         </section>
       )}
 
+      <Panel open={adding} onClose={() => setAdding(false)} kicker="add a book · file, scan or a classic" title="Bring a book in" width="min(480px, 100vw)">
+        <AddBookSheet
+          onOpen={(bid) => {
+            setAdding(false);
+            refresh();
+            nav(`/read/${bid}`);
+          }}
+        />
+      </Panel>
       <AnimatePresence>
         {dropping && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-maroon-3/70 bg-room/80 backdrop-blur">

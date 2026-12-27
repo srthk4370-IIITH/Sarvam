@@ -16,7 +16,7 @@ class Guard extends Component<{ children: ReactNode }, { err: string }> {
 export function Mount({ def, props }: { def: FeatureDef; props: FeatureProps }) {
   const C = def.component;
   return (
-    <Guard key={def.id}>
+    <Guard key={`${def.id}:${props.selection?.position ?? ""}:${props.selection?.text.length ?? ""}`}>
       <Suspense fallback={<Ink />}>
         <C {...props} />
       </Suspense>

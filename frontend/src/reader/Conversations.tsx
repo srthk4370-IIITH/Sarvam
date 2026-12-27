@@ -7,6 +7,7 @@ import type { VoiceQueue } from "@/lib/sound";
 import { ErrorLine, Ink, Panel, bouncy, cx, softSpring, spring } from "@/ui/kit";
 import { Mic } from "./Mic";
 import { Cameo, initial, shortName } from "./People";
+import { GuessFirstFork } from "@/features/reading";
 import { PinHead } from "./Pins";
 
 /** The newest words arrive one by one, out of a soft blur. */
@@ -54,6 +55,8 @@ export function AskPanel({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [level, setLevel] = useState<HelpLevel>("companion");
+  // D3: on a why-question, offer "let me guess first" before the answer
+  const [fork, setFork] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,9 +69,14 @@ export function AskPanel({
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length, busy]);
 
-  async function ask(q: string) {
+  async function ask(q: string, skipFork = false) {
     const question = q.trim();
     if (!question || busy) return;
+    if (!skipFork && /^\s*why\b/i.test(question)) {
+      setText("");
+      setFork(question);
+      return;
+    }
     setText("");
     setTurns((t) => [...t, { q: question }]);
     setBusy(true);
@@ -150,6 +158,21 @@ export function AskPanel({
             )}
           </motion.div>
         ))}
+        {fork && (
+          <GuessFirstFork
+            key={fork}
+            bookId={bookId}
+            position={position}
+            question={fork}
+            language={language}
+            onJustTell={() => {
+              const q = fork;
+              setFork(null);
+              void ask(q, true);
+            }}
+            onDone={() => setFork(null)}
+          />
+        )}
         {busy && <Ink label="reading back through your pages…" />}
         <div ref={end} />
       </div>

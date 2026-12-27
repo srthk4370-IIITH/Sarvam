@@ -5,6 +5,9 @@ import { errorText } from "@/lib/api";
 import { youApi, type Stats } from "@/lib/api-you";
 import { Count, Scramble } from "@/ui/fx";
 import { ErrorLine, Ink, softSpring, spring } from "@/ui/kit";
+import { forSurface } from "@/features/registry";
+import { Mount } from "@/features/Host";
+import { lastSpot } from "@/lib/local";
 
 /** You (PRD 6.3): your reading, as instrument readouts. Nothing to manage, just what's true. */
 export function You() {
@@ -102,6 +105,15 @@ export function You() {
           {stats.minor_mode && <p className="readout mt-8">YOUNG READER MODE · NOTHING ABOUT YOUR READING IS TRACKED BEYOND THIS DEVICE</p>}
         </>
       )}
+      {forSurface("you", ["any"])
+        .filter((d) => !["onboarding", "today", "streak", "add_book", "page_report", "export_book"].includes(d.id))
+        .map((d, i) => (
+          <motion.section key={d.id} initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ ...spring, delay: i * 0.03 }} className="mt-16">
+            <div className="readout text-maroon-3">{d.prd} · {d.blurb.toUpperCase()}</div>
+            <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{d.title}</h2>
+            <Mount def={d} props={{ bookId: lastSpot()?.bookId ?? "", book: null, position: lastSpot()?.spot.position ?? 0, chapter: lastSpot()?.spot.chapter ?? 0, page: lastSpot()?.spot.page ?? 0, language: "en-IN", onJump: (p) => { const b = lastSpot()?.bookId; if (b) nav(`/read/${b}?at=${p}`); }, onClose: () => {} }} />
+          </motion.section>
+        ))}
     </div>
   );
 }

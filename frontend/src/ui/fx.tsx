@@ -24,7 +24,12 @@ export function Scramble({ text, className, duration = 700, delay = 0 }: { text:
       if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // always land on the real text, even if a frame is skipped or the tab sleeps
+    const done = setTimeout(() => setOut(text), delay + duration + 60);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(done);
+    };
   }, [text, duration, delay, reduce]);
   return <span className={className} aria-label={text}>{out}</span>;
 }

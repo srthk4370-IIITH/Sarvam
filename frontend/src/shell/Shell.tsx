@@ -1,5 +1,9 @@
 import { motion } from "motion/react";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Settings2, Sun } from "lucide-react";
+import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
+import { youApi } from "@/lib/api-you";
+import { AnimatePresence } from "motion/react";
+import { Panel } from "@/ui/kit";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { api, type BookSummary } from "@/lib/api";
@@ -48,6 +52,13 @@ export function Shell() {
       });
   }, []);
   useEffect(refresh, [refresh]);
+  // first launch: voice onboarding (PE1); the service worker powers nudges and the commute pack
+  const [onboard, setOnboard] = useState(false);
+  const [settings, setSettings] = useState(false);
+  useEffect(() => {
+    youApi.profile().then((p) => setOnboard(!p.onboarded)).catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
 
   return (
     <Ctx.Provider value={{ books, online, refresh }}>
@@ -76,6 +87,7 @@ export function Shell() {
           </nav>
 
           <div className="flex items-center gap-4">
+            <StreakChip />
             <span className="hidden items-center gap-2 text-xs text-ivory-3 sm:flex">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
               {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : "waking"}
@@ -83,11 +95,26 @@ export function Shell() {
             <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={mode === "dark" ? "Light mode" : "Dark mode"} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               {mode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </motion.button>
+            <button onClick={() => setSettings(true)} aria-label="Settings" className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
+              <Settings2 size={16} />
+            </button>
           </div>
         </header>
         <main className="relative flex-1">
           <Outlet />
         </main>
+        <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
+          <SettingsSheet onClose={() => setSettings(false)} />
+        </Panel>
+        <AnimatePresence>
+          {onboard && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[rgba(6,3,4,0.94)] p-6 backdrop-blur-xl">
+              <div className="w-full max-w-xl">
+                <Onboarding onDone={() => setOnboard(false)} />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </Ctx.Provider>
   );

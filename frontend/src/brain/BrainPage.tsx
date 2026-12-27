@@ -55,7 +55,15 @@ export function BrainPage() {
     worldApi.traits(id, local.spot(id)?.chapter ?? 0).then(setTraits).catch(() => {});
   }, [id, position]);
   // genre sections: the tools that are reflective rather than in-the-moment (clues, codex, timeline, argument map...)
-  const extra = forSurface("brain", [traits?.genre?.primary, traits?.genre?.secondary]);
+  const g = traits?.genre;
+  const extra = forSurface("brain", [g?.primary, g?.secondary]).filter((d) => {
+    const kw = d.keywords ?? [];
+    if ((traits?.active ?? []).some((x) => x.feature === d.id)) return true;
+    if (kw.includes("mystery")) return g?.subgenre === "mystery_thriller";
+    if (kw.includes("fantasy")) return g?.subgenre === "fantasy_scifi";
+    if (kw.includes("classic")) return !!g?.classic;
+    return true;
+  });
   const allSecs: Sec[] = [
     ...SECTIONS.slice(0, 3),
     ...extra.map((d, i) => ({ id: d.id, n: String(4 + i).padStart(2, "0"), title: d.title, kicker: d.blurb.toUpperCase() })),

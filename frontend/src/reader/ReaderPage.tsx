@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ChevronRight, Moon, Sun } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, companionApi, errorText, type BookContents, type CastClip, type Envelope, type Page, type Pin } from "@/lib/api";
 import { livingApi, readerApi, track, NEUTRAL_SCENE, type Annotations, type Entity, type ReaderProfile } from "@/lib/api-living";
@@ -16,7 +16,8 @@ import { VoiceQueue, moment as playMoment } from "@/lib/sound";
 import { locate, threadsFrom, type LooseThread } from "@/lib/threads";
 import { useMode } from "@/shell/Shell";
 import { Room } from "@/ui/Room";
-import { ErrorLine, Ink, cx, softSpring } from "@/ui/kit";
+import { ErrorLine, Ink, Panel, cx, softSpring } from "@/ui/kit";
+import { useReadingTracker } from "@/features/you";
 import { Count, Reticle, Scramble, Ticks } from "@/ui/fx";
 import { ArrivingEnvelope } from "./Arrivals";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
@@ -32,7 +33,20 @@ import { useAtmosphere } from "./useAtmosphere";
 
 const { Headphones, MessagesSquare, Mail, Brain, Music2 } = CmdIcons;
 
-const SettingsSheet = named<{ bookId?: string; onClose: () => void }>("SettingsSheet");
+const saveCliff = named<never>("saveCliff") as unknown as ((bookId: string, position: number) => void) | null;
+const SettingsSheet = named<{ bookId?: string; onClose: () => void; children?: ReactNode }>("SettingsSheet");
+const Narrator = byId("narrator_audition")?.component ?? null;
+type MP = import("@/features/types").FeatureProps;
+const Moments = {
+  opening: named<MP>("OpeningMoment"),
+  previously: named<MP & { awayMs: number }>("PreviouslyMoment"),
+  echo: named<MP>("EchoMoment"),
+  reveal: named<MP>("RevealMoment"),
+  decision: named<MP>("DecisionMoment"),
+  cliff: named<MP>("CliffMoment"),
+  wrapup: named<MP>("WrapUpMoment"),
+  ending: named<MP>("EndOfBookMoment"),
+};
 
 export function ReaderPage() {
   const { id = "" } = useParams();
@@ -66,6 +80,11 @@ export function ReaderPage() {
   const [traits, setTraits] = useState<ChapterTraits | null>(null);
   const [tool, setTool] = useState<{ def: FeatureDef; selection?: { text: string; position: number } } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [arrival] = useState(() => {
+    const spot = local.spot(id);
+    return { first: !spot, awayMs: spot ? Date.now() - spot.at : 0, at: Date.now() };
+  });
+  const [arrivalShown, setArrivalShown] = useState(true);
 
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -82,7 +101,13 @@ export function ReaderPage() {
   const [preparing, setPreparing] = useState(false);
   const clips = useRef<CastClip[] | null>(null);
   useEffect(() => {
-    voice.subscribe(setSpeaking, (i) => setSpeaker(clips.current?.[i]?.speaker ?? null));
+    voice.subscribe(
+      (on) => {
+        setSpeaking(on);
+        if (!on && saveCliff && posRef.current) saveCliff(id, posRef.current);
+      },
+      (i) => setSpeaker(clips.current?.[i]?.speaker ?? null),
+    );
     return () => voice.stop();
   }, [voice]);
 
@@ -122,8 +147,17 @@ export function ReaderPage() {
     };
   }, [id, at, voice]);
 
+  const posRef = useRef(0);
   const position = page ? page.passages[page.passages.length - 1].start + page.passages[page.passages.length - 1].sentences.length - 1 : 0;
 
+  useEffect(() => {
+    posRef.current = position;
+  }, [position]);
+  // minutes, pages, streak and goal (G3, G7): what the reading counts for
+  useReadingTracker(page ? id : null, position, (r) => {
+    if (r.events.includes("goal_met")) moments.push({ id: `goal:${new Date().toDateString()}`, kicker: "TODAY'S GOAL · MET", line: `${r.today.minutes} minutes today. That counts.`, sound: "answer", ms: 5000 });
+    if (r.events.includes("freeze_earned")) moments.push({ id: `freeze:${Date.now()}`, kicker: "STREAK FREEZE · EARNED", line: "Reading earned you a day off when life gets in the way.", ms: 5000 });
+  });
   useEffect(() => {
     if (page) local.setSpot(id, { chapter: page.chapter, page: page.page, position, at: Date.now() });
   }, [id, page, position]);
@@ -223,13 +257,29 @@ export function ReaderPage() {
 
   // which tools this book (and this chapter, and this reader) calls for
   const genres = useMemo(() => [traits?.genre?.primary, traits?.genre?.secondary], [traits]);
+  // sub-genre gate: mystery tools only for mysteries, codex for fantasy, classics tools for classics, epics tools only when the book calls for them
+  const fits = useCallback(
+    (def: FeatureDef) => {
+      const g = traits?.genre;
+      const kw = def.keywords ?? [];
+      if ((traits?.active ?? []).some((a) => a.feature === def.id)) return true;
+      if (kw.includes("mystery")) return g?.subgenre === "mystery_thriller";
+      if (kw.includes("fantasy")) return g?.subgenre === "fantasy_scifi";
+      if (kw.includes("romance")) return g?.subgenre === "romance_drama";
+      if (kw.includes("classic")) return !!g?.classic;
+      if (kw.includes("epic") || kw.includes("myth")) return false;
+      return true;
+    },
+    [traits],
+  );
   const deskTools = useMemo(() => {
     const active = new Map((traits?.active ?? []).map((a) => [a.feature, a.why]));
-    return forSurface("desk", genres)
+    return [...forSurface("desk", genres), ...forSurface("line", genres).filter((d) => d.id === "research_behind")]
+      .filter(fits)
       .map((def) => ({ def, why: active.get(def.id), active: active.has(def.id) }))
       .sort((a, b) => Number(b.active) - Number(a.active));
-  }, [traits, genres]);
-  const lineTools = useMemo(() => forSurface("line", genres), [genres]);
+  }, [traits, genres, fits]);
+  const lineTools = useMemo(() => forSurface("line", genres).filter(fits), [genres, fits]);
 
   const scene = ann?.scene ?? NEUTRAL_SCENE;
   const atmosphere = useAtmosphere(ann ? scene : null, speaking);
@@ -550,6 +600,7 @@ export function ReaderPage() {
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
+  const momentProps: MP = { bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, onClose: () => {} };
   const chapterProgress = page ? (page.page + 1) / Math.max(page.pages_in_chapter, 1) : 0;
   const lastPage = page && page.page + 1 === page.pages_in_chapter;
 
@@ -599,6 +650,15 @@ export function ReaderPage() {
                 {page.chapter_title.replace(/\.$/, "")}
               </motion.h1>
             )}
+            {arrivalShown && (arrival.first ? Moments.opening : arrival.awayMs > 6 * 3600e3 ? Moments.previously : null) && (
+              <InPage onClose={() => setArrivalShown(false)}>
+                {arrival.first && Moments.opening ? (
+                  <Moments.opening {...momentProps} onClose={() => setArrivalShown(false)} />
+                ) : Moments.previously ? (
+                  <Moments.previously {...momentProps} awayMs={arrival.awayMs} onClose={() => setArrivalShown(false)} />
+                ) : null}
+              </InPage>
+            )}
             <LivingText
               ref={textRef}
               page={page}
@@ -610,6 +670,7 @@ export function ReaderPage() {
               onName={(entity, el) => setOpenEnt((c) => (c?.entity.id === entity.id ? null : { entity, el }))}
               lang={language}
             />
+            {lastPage && <ChapterEnd book={book} page={page} genre={traits?.genre?.primary ?? null} sittingMs={Date.now() - arrival.at} props={momentProps} />}
             {lastPage && (
               <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} onClick={() => turn(1)} className="group mx-auto mt-14 flex items-center gap-3 text-ivory-3 hover:text-ivory">
                 <span className="h-px w-10 bg-gradient-to-r from-transparent to-maroon-3 transition-all group-hover:w-16" />
@@ -697,11 +758,13 @@ export function ReaderPage() {
         onClose={() => setTool(null)}
         props={{ bookId: id, book, position, chapter: page?.chapter ?? 0, page: page?.page ?? 0, language, onJump: jumpTo, selection: tool?.selection }}
       />
-      {settingsOpen && SettingsSheet && (
-        <div className="fixed inset-0 z-[70]">
-          <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)} />
-        </div>
-      )}
+      <Panel open={settingsOpen} onClose={() => setSettingsOpen(false)} kicker="settings · this book and you" title="Make it yours" width="min(480px, 100vw)">
+        {SettingsSheet && (
+          <SettingsSheet bookId={id} onClose={() => setSettingsOpen(false)}>
+            {Narrator && <Narrator {...momentProps} onClose={() => setSettingsOpen(false)} />}
+          </SettingsSheet>
+        )}
+      </Panel>
 
       <PresenceCard
         entity={openEnt?.entity ?? null}
@@ -762,4 +825,56 @@ export function ReaderPage() {
 function same(a: string, b: string) {
   const n = (x: string) => x.toLowerCase().replace(/[^a-z ]/g, "").trim();
   return n(a) === n(b) || n(a).endsWith(n(b)) || n(b).endsWith(n(a));
+}
+
+/** A moment that lives inside the page (PRD 7.13 IM1): a quiet card between the lines, never over them. */
+function InPage({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  return (
+    <motion.aside initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={softSpring} className="relative my-8 rounded-2xl border border-line-2 bg-white/[0.025] p-5 font-sans [[data-mode=light]_&]:bg-black/[0.03]">
+      {onClose && (
+        <button onClick={onClose} className="readout absolute top-3 right-4 hover:text-ivory">
+          LATER
+        </button>
+      )}
+      {children}
+    </motion.aside>
+  );
+}
+
+/**
+ * The end of a chapter is the breath (PRD F5): at most one moment, chosen in order: the end of the book,
+ * a reveal you had pegged, an echo, a decision (life stories), then a cliff choice or a wrap-up after a
+ * long sitting. Each component decides on its own whether it has something; empty ones render nothing.
+ */
+function ChapterEnd({ book, page, genre, sittingMs, props }: { book: BookContents | null; page: Page; genre: string | null; sittingMs: number; props: import("@/features/types").FeatureProps }) {
+  const lastChapter = book ? page.chapter >= book.toc.length - 1 : false;
+  const pick = lastChapter && Moments.ending ? Moments.ending : genre === "life_history" && Moments.decision ? Moments.decision : Moments.echo ?? Moments.reveal;
+  const second = sittingMs > 10 * 60e3 ? Moments.wrapup : Moments.cliff;
+  if (!pick && !second) return null;
+  return (
+    <div className="space-y-4">
+      {pick && (
+        <InPage>
+          {(() => {
+            const P = pick;
+            return <P {...props} />;
+          })()}
+        </InPage>
+      )}
+      {!lastChapter && Moments.reveal && pick !== Moments.reveal && (
+        (() => {
+          const R = Moments.reveal!;
+          return <R {...props} />;
+        })()
+      )}
+      {second && (
+        <InPage>
+          {(() => {
+            const S = second as React.ComponentType<import("@/features/types").FeatureProps & { sittingMinutes?: number }>;
+            return <S {...props} sittingMinutes={Math.round(sittingMs / 60e3)} />;
+          })()}
+        </InPage>
+      )}
+    </div>
+  );
 }

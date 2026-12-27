@@ -223,7 +223,7 @@ export function Desk({
   const count = openPins.length + sealed.length + tools.filter((t) => t.active).length;
   const bookThreads = threads.filter((t) => t.kind === "question" && !t.closed).slice(0, 6);
   return (
-    <div className="fixed top-0 right-0 bottom-0 z-30 hidden md:block" onMouseLeave={() => setOpen(false)}>
+    <div className="fixed top-0 right-0 bottom-0 z-40 hidden md:block" onMouseLeave={() => setOpen(false)}>
       {/* the tab */}
       <motion.button
         onMouseEnter={() => setOpen(true)}

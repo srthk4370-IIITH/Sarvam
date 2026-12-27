@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { api, companionApi, type BookContents, type Envelope, type Pin } from "@/lib/api";
 import { readerApi, type ReaderProfile } from "@/lib/api-living";
 import { Cover } from "@/ui/Cover";
+import { TodayEpisode, TodayQueue } from "@/features/you";
 import { youApi, type Stats } from "@/lib/api-you";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
@@ -30,6 +31,9 @@ export function Today() {
   const [book, setBook] = useState<BookContents | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [mins, setMins] = useState(15);
+  // both cost Sarvam credits (audio), so they're made on request, not on every visit
+  const [episode, setEpisode] = useState(false);
+  const [queue, setQueue] = useState(false);
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [envs, setEnvs] = useState<Envelope[]>([]);
@@ -182,6 +186,16 @@ export function Today() {
           </div>
         </div>
       )}
+      <motion.section initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={softSpring} className="mt-14 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
+          <div className="readout mb-3">TODAY'S EPISODE</div>
+          {episode ? <TodayEpisode /> : <button onClick={() => setEpisode(true)} className="font-serif text-xl text-ivory-2 hover:text-ivory">Make today's episode <span className="text-maroon-3">→</span><span className="readout mt-1 block">YESTERDAY'S CLIFF · ONE RECALL · ONE REVEAL · 2 MIN</span></button>}
+        </div>
+        <div className="rounded-2xl border border-line bg-room-2/70 p-6 backdrop-blur-xl">
+          <div className="readout mb-3">WORTH REMEMBERING TODAY</div>
+          {queue ? <TodayQueue /> : <button onClick={() => setQueue(true)} className="font-serif text-xl text-ivory-2 hover:text-ivory">Gather what's due <span className="text-maroon-3">→</span><span className="readout mt-1 block">SPACED RECALL FROM ALL YOUR BOOKS</span></button>}
+        </div>
+      </motion.section>
     </div>
   );
 }
