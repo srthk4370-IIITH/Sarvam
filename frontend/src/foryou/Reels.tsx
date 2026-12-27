@@ -1,28 +1,30 @@
-import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, ChevronDown, MessageCircle, MessagesSquare, Phone, User, Volume2, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { ChevronDown, Volume2, VolumeX, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router";
-import { forYouApi, loadError, nameOf, type Reel } from "@/lib/api-foryou";
+import { forYouApi, loadError, type Reel } from "@/lib/api-foryou";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
-import { playClip, stopClip } from "./audio";
-import { FavouriteButton } from "./FavouriteButton";
-import { Sealed } from "./Sealed";
+import { playClip, stopClip, toggleClip } from "./audio";
+import { ReelCard, cardTone } from "./ReelCards";
 
-const LABEL: Record<Reel["kind"], string> = { line: "A LINE", quote: "A QUOTE", character_post: "FROM THE BOOK'S PEOPLE", theory: "A THEORY", friend_line: "A FRIEND KEPT THIS" };
+const SOUND = "bb:reels-sound";
+const DOTS = 9;
 
-/** Full-screen, one card at a time: swipe, scroll or arrow keys. */
+/** Full-screen, one card at a time: swipe, scroll or arrow keys; space plays and pauses. */
 export function Reels({ onClose }: { onClose: () => void }) {
   const [reels, setReels] = useState<Reel[]>([]);
   const [next, setNext] = useState<number | string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [active, setActive] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => localStorage.getItem(SOUND) !== "on"); // quiet until asked
+  const still = !!useReducedMotion();
   const [playing, setPlaying] = useState(false);
   const [audioNote, setAudioNote] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const fetching = useRef(false);
+  const activeRef = useRef(0);
+  activeRef.current = active;
 
   const load = useCallback((cursor: number | string | null) => {
     if (fetching.current) return;
@@ -64,7 +66,7 @@ export function Reels({ onClose }: { onClose: () => void }) {
     setPlaying(true);
     playClip(clip, () => setPlaying(false)).catch((e) => {
       setPlaying(false);
-      setAudioNote(e instanceof DOMException ? "Tap the speaker to hear it." : loadError(e, "Couldn't play this one."));
+      setAudioNote(e instanceof DOMException ? "Tap “hear it” to play." : loadError(e, "Couldn't play this one."));
     });
   }, [clip]);
   useEffect(() => {
@@ -74,18 +76,33 @@ export function Reels({ onClose }: { onClose: () => void }) {
     return stopClip;
   }, [reel?.id, muted, play]);
 
-  const go = useCallback((d: number) => {
-    const el = scroller.current;
-    el?.scrollBy({ top: d * el.clientHeight, behavior: "smooth" });
-  }, []);
+  const toggle = useCallback(() => {
+    if (!clip) return;
+    if (toggleClip()) setPlaying((p) => !p);
+    else play();
+  }, [clip, play]);
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+
+  const go = useCallback(
+    (d: number) => {
+      const el = scroller.current;
+      el?.scrollTo({ top: (activeRef.current + d) * el.clientHeight, behavior: still ? "auto" : "smooth" });
+    },
+    [still],
+  );
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     scroller.current?.focus();
     const key = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return; // a question is being asked on top
+      const on = e.target as HTMLElement;
+      if (on.matches("input, textarea, select")) return void (e.key === "Escape" && on.blur());
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowDown" || e.key === "PageDown") (e.preventDefault(), go(1));
       else if (e.key === "ArrowUp" || e.key === "PageUp") (e.preventDefault(), go(-1));
+      else if (e.key === " " && !on.matches("button, a")) (e.preventDefault(), toggleRef.current());
     };
     addEventListener("keydown", key);
     return () => {
@@ -94,15 +111,24 @@ export function Reels({ onClose }: { onClose: () => void }) {
     };
   }, [go, onClose]);
 
+  const sound = () => {
+    localStorage.setItem(SOUND, muted ? "on" : "off");
+    if (!muted) setPlaying(false);
+    setMuted(!muted);
+  };
+  const patch = useCallback((id: string, p: Partial<Reel>) => setReels((old) => old.map((r) => (r.id === id ? { ...r, ...p } : r))), []);
+  const first = Math.max(0, Math.min(active - (DOTS >> 1), reels.length - DOTS));
+
   return createPortal(
+    <MotionConfig reducedMotion="user">
     <motion.div role="dialog" aria-label="Reels" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[35] bg-room">
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4">
         <span className="readout">
           REELS{reels.length ? ` · ${String(active + 1).padStart(2, "0")}/${String(reels.length).padStart(2, "0")}` : ""}
         </span>
         <span className="flex gap-1">
-          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Sound on" : "Sound off"} className="rounded-full p-2 text-ivory-3 hover:bg-white/5 hover:text-ivory">
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          <button onClick={sound} aria-pressed={!muted} aria-label={muted ? "Turn sound on" : "Turn sound off"} className={cx("readout inline-flex items-center gap-2 rounded-full border px-3 py-1.5", muted ? "border-line-2 text-ivory-3 hover:text-ivory" : "border-maroon-3/60 text-maroon-3")}>
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? "SOUND OFF" : "SOUND ON"}
           </button>
           <button onClick={onClose} aria-label="Close reels" className="rounded-full p-2 text-ivory-3 hover:bg-white/5 hover:text-ivory">
             <X size={18} />
@@ -113,42 +139,22 @@ export function Reels({ onClose }: { onClose: () => void }) {
         {reels.map((r, i) => (
           <section key={r.id} data-i={i} className="flex h-full snap-start snap-always items-center justify-center px-5 py-16">
             <motion.article
-              animate={{ opacity: i === active ? 1 : 0.25, scale: i === active ? 1 : 0.94 }}
+              initial={{ opacity: 0, y: 40 }}
+              animate={i === active ? { opacity: 1, y: 0, scale: 1, rotateX: 0 } : { opacity: 0.2, y: 0, scale: 0.9, rotateX: i < active ? -7 : 7 }}
               transition={spring}
-              className="relative flex h-full w-full max-w-md flex-col overflow-hidden rounded-3xl border border-line-2 bg-[radial-gradient(120%_80%_at_15%_0%,rgba(110,18,34,0.55),rgba(14,5,8,0.95)_62%)] p-7"
+              style={{ transformPerspective: 1200 }}
+              aria-current={i === active}
+              inert={i !== active}
+              className={cx("relative h-full w-full max-w-md overflow-hidden rounded-3xl border p-6 sm:p-7", cardTone(r))}
             >
-              <div className="readout flex justify-between gap-3 text-[9px]">
-                <span className="text-maroon-3">{LABEL[r.kind] ?? "FOR YOU"}</span>
-                <span className="truncate uppercase">
-                  {r.work?.title} · CH {r.chapter}
-                </span>
-              </div>
-              {r.sealed ? (
-                <div className="flex flex-1 items-center">
-                  <Sealed chapter={r.chapter} about={r.work?.title} />
-                </div>
-              ) : (
-                <>
-                  <div className="scroll-thin my-6 flex min-h-0 flex-1 overflow-y-auto">
-                    <p className={cx("my-auto font-serif leading-snug text-ivory", (r.text?.length ?? 0) > 220 ? "text-2xl" : "text-[2.1rem]", (r.kind === "line" || r.kind === "quote" || r.kind === "friend_line") && "italic")}>
-                      {r.kind === "line" || r.kind === "quote" || r.kind === "friend_line" ? `“${r.text?.replace(/_/g, "")}”` : r.text}
-                    </p>
-                  </div>
-                  <div className="font-serif text-lg text-ivory-2">— {r.by?.character ?? (r.by ? nameOf(r.by) : (r.work?.author ?? r.work?.title))}</div>
-                  {i === active && clip && (
-                    <button onClick={() => (playing ? (stopClip(), setPlaying(false)) : play())} className="readout mt-3 inline-flex items-center gap-2 self-start text-maroon-3">
-                      <span className="inline-flex h-3 items-end gap-[2px]" aria-hidden>
-                        {[0, 1, 2, 3].map((b) => (
-                          <motion.span key={b} className="w-[2px] rounded-full bg-maroon-3" animate={{ height: playing ? [3, 12, 5, 9, 3] : 3 }} transition={playing ? { duration: 0.9, repeat: Infinity, delay: b * 0.12 } : {}} />
-                        ))}
-                      </span>
-                      {playing ? "SPEAKING · TAP TO STOP" : "HEAR IT"}
-                    </button>
-                  )}
-                  {i === active && audioNote && <p className="mt-2 text-xs text-ivory-3">{audioNote}</p>}
-                  <Actions r={r} />
-                </>
-              )}
+              <ReelCard
+                r={r}
+                active={i === active}
+                playing={i === active && playing}
+                onPlay={i === active && clip ? toggle : undefined}
+                audioNote={i === active ? audioNote : ""}
+                onPatch={(p) => patch(r.id, p)}
+              />
             </motion.article>
           </section>
         ))}
@@ -165,6 +171,13 @@ export function Reels({ onClose }: { onClose: () => void }) {
           </section>
         )}
       </div>
+      {reels.length > 1 && (
+        <div aria-hidden className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 flex-col items-center gap-1.5">
+          {reels.slice(first, first + DOTS).map((r, i) => (
+            <motion.span key={r.id} layout={!still} className={cx("w-1.5 rounded-full", first + i === active ? "h-5 bg-maroon-3" : r.sealed ? "h-1.5 bg-maroon" : "h-1.5 bg-white/20")} />
+          ))}
+        </div>
+      )}
       <AnimatePresence>
         {active === 0 && reels.length > 1 && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, y: [0, 5, 0] }} exit={{ opacity: 0 }} transition={{ y: { duration: 1.6, repeat: Infinity } }} className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center text-ivory-3">
@@ -172,31 +185,8 @@ export function Reels({ onClose }: { onClose: () => void }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>,
+    </motion.div>
+    </MotionConfig>,
     document.body,
-  );
-}
-
-function Act({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
-  return (
-    <Link to={to} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
-      {icon} {label}
-    </Link>
-  );
-}
-
-function Actions({ r }: { r: Reel }) {
-  const who = r.by?.character;
-  const isLine = r.kind === "line" || r.kind === "quote" || r.kind === "friend_line";
-  const ref = r.post_id ?? r.line_id ?? (isLine && r.book_id && r.position != null ? `${r.book_id}:${r.position}` : r.id);
-  return (
-    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3">
-      <FavouriteButton kind={isLine ? "line" : "post"} refId={ref} bookId={r.book_id ?? undefined} workId={r.work?.work_id} chapter={r.chapter} text={r.text} title={r.work?.title} size={22} />
-      {who && r.book_id && <Act to={`/read/${r.book_id}?talk=${encodeURIComponent(who)}`} icon={<MessageCircle size={13} />} label="REPLY" />}
-      {who && r.book_id && <Act to={`/read/${r.book_id}?call=${encodeURIComponent(who)}`} icon={<Phone size={13} />} label="CALL" />}
-      {!who && r.by?.handle && <Act to={`/u/${r.by.handle}`} icon={<User size={13} />} label="THEIR PAGE" />}
-      {r.post_id && <Act to={`/post/${r.post_id}`} icon={<MessagesSquare size={13} />} label="DISCUSS" />}
-      {r.book_id && <Act to={`/read/${r.book_id}${r.position != null ? `?at=${r.position}` : ""}`} icon={<BookOpen size={13} />} label="OPEN IN BOOK" />}
-    </div>
   );
 }

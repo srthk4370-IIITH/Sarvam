@@ -39,7 +39,7 @@ export type AnyFeedItem = FeedItem | NewFeedItem;
 
 export type Reel = {
   id: string;
-  kind: "line" | "character_post" | "theory" | "quote" | "friend_line";
+  kind: "line" | "character_post" | "theory" | "discussion" | "quote" | "friend_line";
   work?: Work;
   chapter: number;
   text?: string;
@@ -51,8 +51,20 @@ export type Reel = {
   position?: number | null;
   post_id?: string;
   line_id?: string;
+  note?: string | null;
   sealed?: boolean;
+  /** community posts (theory, discussion) */
+  title?: string;
+  flair?: string;
+  score?: number;
+  my_vote?: -1 | 0 | 1;
+  comments?: number;
+  replies?: ReelReply[];
+  sealed_replies?: number;
+  poll?: { up: number; down: number };
+  your_chapter?: number | null;
 };
+export type ReelReply = { id: string; by: UserCard; text: string; score?: number };
 
 export type FavKind = "line" | "page" | "post" | "comment" | "message";
 export type Favourite = {

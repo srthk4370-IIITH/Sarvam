@@ -10,7 +10,7 @@ import logging
 import re
 import time
 
-from app import cast, feed, reader_model, search, state, store, you
+from app import cast, feed, feed_reels, reader_model, search, state, store, you
 from app.forum import store as forum
 from app.sarvam import client as sarvam
 from app.sarvam import models
@@ -173,6 +173,8 @@ def _quotable(passage: dict, i: int, s: str) -> bool:
     previous = passage["sentences"][i - 1].strip() if i else ""
     if feed.ABBREVIATION.search(s) or feed.ABBREVIATION.search(previous):
         return False
+    if "|" in s or "   " in s:  # a table row or a contents entry, not a sentence
+        return False
     return 60 <= len(s) and len(s.split()) <= forum.QUOTE_WORDS and s[-1] in ".!?”\"'।" and s[0] not in "[(_" \
         and s.count("“") == s.count("”")
 
@@ -226,18 +228,17 @@ def reels(uid: str, cursor: int = 0, language: str | None = None) -> dict:
                 posts.append({"id": f"character_post:{book_id}:{key}", "kind": "character_post",
                               "work": forum.work_card(w), "chapter": p["chapter"], "text": p["text"],
                               "by": {"character": p["character"]}, "book_id": book_id, "position": p["position"]})
-    theories = sorted((x for x in _forum_posts(view) if x[0]["flair"] == "theory"),
-                      key=lambda x: -forum.score(x[0]))[:10]
-    theory_reels = [{"id": f"theory:{p['id']}", "kind": "theory", "work": forum.work_card(w), "chapter": p["chapter"],
-                     "text": f"{p['title']}\n\n{p['body'][:400]}".strip(), "by": view.card(p["author_id"]),
-                     "post_id": p["id"]} for p, _, w in theories]
     shared = []
     for item in _friend_line_items(uid, view):
         shared.append({"id": f"friend_line:{item['line_id']}", "kind": "friend_line", "work": item["work"],
                         "chapter": item["chapter"], "by": item["user"], "line_id": item["line_id"],
                         **{k: item[k] for k in ("text", "note", "audio_url", "sealed", "sealed_reason") if item.get(k) is not None}})
-    sources = [own, posts, theory_reels, shared]
-    mixed = [s[i] for i in range(max(map(len, sources), default=0)) for s in sources if i < len(s)]
+    try:
+        talk, teasers = feed_reels.community(uid, view, spoilers.work_for_book)
+    except Exception:  # a broken forum must not take the lines with it
+        log.exception("community reels failed")
+        talk, teasers = [], []
+    mixed = feed_reels.mix({"own": own, "talk": talk, "people": posts, "friends": shared, "teaser": teasers}, REELS_PAGE)
     return {"reels": mixed[cursor:cursor + REELS_PAGE],
             "next": cursor + REELS_PAGE if len(mixed) > cursor + REELS_PAGE else None}
 

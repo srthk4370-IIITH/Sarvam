@@ -1,0 +1,92 @@
+{
+ "Pride and Prejudice|1|theory": {
+  "flair": "theory",
+  "title": "Is Mr. Bennet genuinely fond of his daughter Lizzy?",
+  "body": "I think Mr. Bennet is actually more fond of Lizzy than he lets on, since he tells his wife that Lizzy has \"something more of quickness than her sisters\" and defends her preference even when she calls him out for it.",
+  "replies": [
+   "I disagree, because he immediately follows up by saying she is not half as handsome as Jane or good-humoured as Lydia, which sounds more like teasing than real affection.",
+   "He also says they are all silly and ignorant like other girls, so his praise for Lizzy seems pretty weak overall."
+  ]
+ },
+ "Pride and Prejudice|1|question": {
+  "flair": "question",
+  "title": "Is Mr. Bennet actually as sarcastic as he seems here?",
+  "body": "I keep going back and forth on whether Mr. Bennet is just being funny or if he’s genuinely cruel to Mrs. Bennet. When he calls her nerves his \"old friends\" and says he has heard her mention them these twenty years, it feels like he’s trying to hurt her rather than tease. What do you all think: does he mean it as a joke or is he being mean?",
+  "replies": [
+   "I think he’s mostly teasing because he also says he has a high respect for her nerves, which sounds like classic sarcasm.",
+   "I actually think he’s being cruel; calling her nerves his \"old friends\" is way too harsh and shows he doesn’t care about her feelings at all."
+  ]
+ },
+ "Pride and Prejudice|34|theory": {
+  "flair": "theory",
+  "title": "Did Darcy actually love Elizabeth when he proposed?",
+  "body": "I think he was mostly driven by pride and frustration, not real affection, since he openly admitted his love was a struggle against his sense of her inferiority and family obstacles.",
+  "replies": [
+   "I disagree, he clearly says his feelings will not be repressed and he had long felt this way, so it sounds like genuine love to me.",
+   "Either way, his pride made the whole proposal toxic and ruined any chance of it being sincere."
+  ]
+ },
+ "Alice's Adventures in Wonderland|1|theory": {
+  "flair": "theory",
+  "title": "Does Alice really care who the marmalade jar might hit?",
+  "body": "I think Alice is just being overly cautious and silly here, not truly caring about anyone below her. She admits she doesn't like to drop the jar for fear of killing somebody underneath, but then she just stuffs it into a cupboard without any real concern for the people who might be there. It reads more like she's performing caution for herself than actually trying to protect anyone.",
+  "replies": [
+   "I actually think she is being genuinely considerate since she specifically notes she doesn't want to kill somebody underneath, which shows real empathy.",
+   "She probably just wants to keep her hands free while falling and uses the excuse about killing someone as a lazy justification."
+  ]
+ },
+ "Alice's Adventures in Wonderland|1|question": {
+  "flair": "question",
+  "title": "Why does Alice keep talking to herself instead of trying to climb out of the well?",
+  "body": "She spends the whole fall babbling about latitude, longitude, and whether cats eat bats, but never once tries to grab onto the sides or find a rope. It seems like she just accepts the endless drop without any real effort to escape.",
+  "replies": [
+   "I think she is too sleepy and stupid from the hot day to do anything useful, and the fall is too slow to panic.",
+   "Actually she does try to stop herself at first, and she manages to put the jar into a cupboard, so she is making small efforts even if they do not work."
+  ]
+ },
+ "Macbeth|1|theory": {
+  "flair": "theory",
+  "title": "Do the witches already know how the battle will end?",
+  "body": "I think they do. They plan to meet \"When the battle’s lost and won\", as if the result is already settled for them and all that's left is to wait for it.",
+  "replies": [
+   "I disagree, saying a battle will be lost and won is true of any battle, so it tells us nothing about what they know.",
+   "Maybe, but they are sure enough of the timing to say it will be done before the set of sun."
+  ]
+ },
+ "Macbeth|1|question": {
+  "flair": "question",
+  "title": "Why do the witches specifically choose the heath for their meeting?",
+  "body": "The witches say they will meet \"Upon the heath\" to talk with Macbeth, but I'm wondering if the heath is just a random location or if there's something about that place that makes it special for their dark plans. Does anyone else think the setting matters more than just being a spooky backdrop?",
+  "replies": [
+   "I think the heath is just a barren, empty space that fits their chaotic energy, not some deeply symbolic place.",
+   "Actually, I feel like the heath being open and exposed could make it easier for Macbeth to stumble upon them by accident, which adds to the manipulation."
+  ]
+ },
+ "Macbeth|3|theory": {
+  "flair": "theory",
+  "title": "Did the witches intend to tempt Macbeth into murder?",
+  "body": "I think the witches absolutely meant to set Macbeth on a path to kill the king. They already know he will be king, so they are clearly planting the seed of regicide by giving him the title of Thane of Cawdor right before the prophecy. Their chant about draining the sailor dry shows they enjoy ruining lives, which makes their later prophecy feel like a deliberate trap rather than a neutral prediction.",
+  "replies": [
+   "I disagree because the text shows Macbeth himself jumps to murder without any direct command from the witches. They only hail him and vanish, leaving his own ambition to do the rest.",
+   "The sailor curse is about getting back at his wife over some chestnuts, not about Macbeth, so it feels like the witches are just chaotic rather than specifically targeting him."
+  ]
+ },
+ "Pride and Prejudice|3|question": {
+  "flair": "question",
+  "title": "Is Mr. Darcy actually rich enough to matter?",
+  "body": "The text says he has ten thousand a year and that’s it. I don’t see why that should make him stand out so much when there are clearly other wealthy gentlemen around. Does the text support treating that as a big deal?",
+  "replies": [
+   "I think ten thousand a year was a huge sum back then, so the report would naturally turn heads.",
+   "But the chapter never says anyone else’s income, so we can’t assume it’s unusual without more context."
+  ]
+ },
+ "Alice's Adventures in Wonderland|7|question": {
+  "flair": "question",
+  "title": "Why can't the Dormouse stay awake at the tea table?",
+  "body": "The Dormouse is asleep at the start and then the Hatter pours hot tea on its nose to wake it up, but it just keeps dropping off again. It feels like the whole party is treating it like an object rather than a person.",
+  "replies": [
+   "I think the Dormouse is actually awake the whole time and just pretending to sleep so it doesn't have to participate.",
+   "No, the text says the Dormouse shook its head impatiently and spoke without opening its eyes, which means it was genuinely half-asleep, not faking it."
+  ]
+ }
+}

@@ -124,10 +124,22 @@ The existing `GET /feed` gains these item kinds, all sealed per viewer, plus a r
 
 | Method | Path | Query | Returns |
 | --- | --- | --- | --- |
-| GET | `/feed/reels` | `?cursor=&language=` | `{reels: [{id, kind: "line"\|"character_post"\|"theory"\|"quote"\|"friend_line", work, chapter, text, by?: UserCard\|{character}, audio_url?, book_id?, position?, post_id?, line_id?, note?, sealed?}], next}` |
+| GET | `/feed/reels` | `?cursor=&language=` | `{reels: [Reel], next}`, see "Reels" below |
 | GET | `/feed/reels/audio/{book_id}/{position}` | `?language=` | WAV of one line or quote reel in its cast voice, made on first request; 404 if the viewer hasn't read that far. Needs the identity header, so fetch it and play the blob (`/social/audio/…` links play directly) |
 
 Reels are vertical cards. Line and quote reels may carry cast audio, generated lazily and cached.
+
+### Reels
+
+`Reel = {id, kind, work, chapter, sealed?, text?, by?, book_id?, position?, audio_url?}` with `kind` one of:
+
+- `line`, `quote`: a line the viewer has read (`by.character` on `line`), with `audio_url`
+- `character_post`: `by: {character}`
+- `friend_line`: `line_id`, `note?`
+- `theory`, `discussion`: a community post from a book on the viewer's shelf: `{post_id, title, text (body, ≤400 chars), flair, by: UserCard, score, my_vote, comments, replies: [{id, by: UserCard, text, score}] (top 2 top-level replies the viewer may read), sealed_replies, your_chapter, poll?: {up, down}}`. `poll` is present on theory posts that ask a question; vote with `POST /forum/vote` on the post
+- a sealed teaser is `{kind: "discussion", sealed: true, post_id, work, chapter, by, comments, your_chapter}` and nothing else; `POST /social/unseal {kind: "post", id: post_id}` opens it. At most 2 per feed
+
+Posts are ranked by score, replies and latest activity, weighted to the books read most. The mix never puts more than two of one kind in a row while another kind is left (sealed counts as a kind).
 
 ## Read Jam (design only, build later)
 
