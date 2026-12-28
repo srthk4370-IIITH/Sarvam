@@ -8,7 +8,7 @@ import time
 from fastapi import HTTPException
 
 from app import store
-from app.social import books, chats, friends, moderation, presence, profiles, spoilers, store_social as db, voice, ws
+from app.social import books, chats, friends, mailbox, moderation, presence, profiles, spoilers, store_social as db, voice, ws
 
 
 def share(uid: str, book_id: str, position: int, text: str, note: str | None, to: list[str] | str,
@@ -62,6 +62,10 @@ def share(uid: str, book_id: str, position: int, text: str, note: str | None, to
                             line={**payload, "line_id": line["id"]}, audio_id=line["audio_id"],
                             transcript=line["transcript"])
         sent.append(chats.sealed_for(uid, [message])[0])
+        if line["audio_id"]:
+            mailbox.post(uid, [other], "line", line["id"], audio_url=f"/social/audio/{line['audio_id']}",
+                         work_id=work["work_id"], chapter=at_chapter, book_id=book_id, position=position,
+                         title=work["title"], chat_id=chat["id"])
     return {"line_id": line["id"], "messages": sent}
 
 

@@ -5,6 +5,7 @@ import { reconnect } from "@/lib/api-social";
 import { carryDemoPlaces, demoSession, endDemo, firebaseOn, watchAccount, type Account } from "@/social/auth";
 import { LockSheet } from "./demo";
 import { ErrorLine, Ink } from "@/ui/kit";
+import { VoiceArrivals } from "@/social/VoiceArrivals";
 import { FirstRun, loadFirstRun, type FirstRunState } from "./FirstRun";
 import { SignIn } from "./SignIn";
 import { VerifyHost } from "./VerifyHost";
@@ -70,7 +71,10 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
           <LockSheet />
         </>
       ) : (
-        <VerifyHost />
+        <>
+          <VerifyHost />
+          <VoiceArrivals />
+        </>
       )}
     </>
   );

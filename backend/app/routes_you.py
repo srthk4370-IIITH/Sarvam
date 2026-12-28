@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
+from app.social import voice
 from app import caching, you, you_progress, you_push, you_social, you_world
 
 router = APIRouter()
@@ -337,12 +338,10 @@ def view_duel(code: str, position: int, uid: str = User) -> dict:
 
 @router.post("/you/notes", dependencies=Verified)
 async def create_note(book_id: str = Form(...), position: int = Form(...), audio: UploadFile = File(...),
-                      circle: str | None = Form(None), language: str = Form("unknown"), uid: str = User) -> dict:
-    data = await audio.read()
-    if len(data) > 5 * 1024 * 1024:
-        raise HTTPException(413, "Keep voice notes under a minute.")
-    return await run_in_threadpool(you_social.create_note, uid, book_id, position, data, audio.filename or "note.webm",
-                                   circle.upper() if circle else None, language)
+                      circle: str | None = Form(None), uid: str = User) -> dict:
+    data, mime, filename = await voice.read(audio)
+    return await run_in_threadpool(you_social.create_note, uid, book_id, position, data, mime, filename,
+                                   circle.upper() if circle else None)
 
 
 @router.get("/you/circles/{circle}/notes")
@@ -351,8 +350,9 @@ def list_notes(circle: str, position: int, language: str = "en-IN", uid: str = U
 
 
 @router.get("/you/circles/{circle}/notes/{note_id}/audio")
-def note_audio(circle: str, note_id: str, position: int, uid: str = User) -> FileResponse:
-    return FileResponse(you_social.note_audio(uid, circle.upper(), note_id, position))
+def note_audio(circle: str, note_id: str, position: int, uid: str = User) -> Response:
+    data, mime = you_social.note_audio(uid, circle.upper(), note_id, position)
+    return Response(data, media_type=mime)
 
 
 @router.get("/you/circles/{circle}/notes/{note_id}/voice")

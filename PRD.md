@@ -455,7 +455,7 @@ Tiers set **build order** (all tiers are in scope, 2026-12-27): **P0** engine + 
 | --- | --- | --- | --- | --- | --- |
 | SH1 | Take card | P1 | R | Capped quote + 10 s cast clip + your take | Identity; feeds social posts |
 | SH2 | Guess duel | P2 | L | Sealed predictions between friends; open at the resolving page (free classics) | Relatedness |
-| SH3 | Page-locked voice notes | P2 | R | A friend's note opens when you reach the page, translated (free classics) | Curiosity, relatedness |
+| SH3 | Page-locked voice notes | P2 | R | A friend's note goes to your friends as it is saved and announces itself anywhere in the app; it plays once you reach the page, translated (free classics) | Curiosity, relatedness |
 | SH4 | Recommend with a sealed hook | P2 | R | Recommendation carries a sealed question | Curiosity |
 
 ### 7.11 Personalisation
@@ -773,3 +773,4 @@ Demo books (public domain): an Indian classic (Premchand or Tagore), Gandhi's *T
 | 2026-12-28 | Saarthak | Send: friends' chats, a public line link, or the book's community. Community: Rooms and Chats, posts with a picture, voice, line or book, reactions, reading together. Reels find the next book. Public text is screened by AI; private chats are not | Social was scattered, new chats and people were hard to find, and "post publicly" reached only friends | FIRST_RUN_PLAN Rounds 26 to 28, `backend/SOCIAL_API.md` |
 | 2026-12-28 | Saarthak | A line sent to you opens on its page, is announced there, and hinted before ("X left you a line in chapter N"). Reels also count classics saved without the public mark, and go round them again once all are on your shelf | A friend could not see a sent line; reels showed nothing but a sealed card | Sealing follows the page being read; reels never run out of shared books |
 | 2026-12-28 | Saarthak | Discovery nudges, and quiet help on the first page: dotted hard words, "Listen from here", one margin note after 15 s, optional 30-second tour; guessing games only from a chapter's end or a later chapter. The one note is an exception to calm start | Readers and judges didn't find the features; paragraph comments were invisible on touch | One static registry and popup (`frontend/src/moments/nudges.ts`), stops once used or refused; no model calls |
+| 2026-12-29 | Saarthak (Claude) | SH3 notes, and voice notes in chat and on sent lines, arrive by themselves | A note reached nobody without a second share tap, and was easy to miss | Friends get it on save; a non-blocking popup, one tap to play, silent about content while ahead |

@@ -359,3 +359,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** features were not noticed; a sent line could not be found; Reels did not show.
 - **Result:** 276 tests and build pass. Live: health ok, signed-in Today page loads with no console errors. NOT checked in a browser: popups, word meanings, listening, sent lines, reels. Own voice notes still not fixed (cause not found).
 - **Next:** hand-check on live; get details of the voice note bug; DEMO.md.
+
+## 2026-12-29 IST | Saarthak | Friend presence and voice notes (branch saarthak/fix-together)
+- **Did:** SH3 notes go to friends on save; new `social/mailbox.py` + `social/VoiceArrivals.tsx` popup; SH3 recordings sent as WAV and transcribed in 30 s pieces, audio kept in the database; "X here too" label and toast; stale media token dropped on a 4401 close.
+- **Why:** live report from two accounts (PRD SH3).
+- **Result:** works locally: two Chrome contexts (desktop and Pixel 7), fake mic; pytest, tsc, build pass. Presence itself already worked locally and the live /ws upgrades. Untested: a real iPhone, live.
+- **Next:** merge and deploy (backend and site together).

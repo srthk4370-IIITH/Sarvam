@@ -5,7 +5,8 @@ import { fileUrl, playClips, youApi, type Circle, type VoiceNote } from "@/lib/a
 import type { FeatureProps } from "../types";
 import { Card, Empty, ErrorLine, Ink, Kicker, useLoad } from "../kit";
 import { Recorder } from "./common";
-import { FromFriends, SendToFriends } from "./friends";
+import { FromFriends } from "./friends";
+import { toWavPieces } from "../reading/wav";
 
 const key = (bookId: string) => `bb:circle:${bookId}`;
 function saved(bookId: string) {
@@ -56,8 +57,9 @@ function Note({ n, circle, position, language, i }: { n: VoiceNote; circle: stri
   return (
     <Card i={i}>
       <Kicker>{`${n.name} · p.${n.page + 1}`}</Kicker>
-      <p className="mt-1 font-serif text-[16px] text-ivory">{n.translated ?? n.text}</p>
-      {n.translated && <p className="mt-1 font-serif text-sm text-ivory-3">{n.text}</p>}
+      {/* their own words first; a translation is marked as one */}
+      <p className="mt-1 font-serif text-[16px] text-ivory">{n.text}</p>
+      {n.translated && <p className="mt-1 font-serif text-sm text-ivory-3">Translated: {n.translated}</p>}
       <div className="mt-2 flex gap-4">
         <button onClick={() => void play("own")} className="readout inline-flex items-center gap-1 hover:text-ivory">{playing === "own" ? <Pause size={11} /> : <Play size={11} />} THEIR VOICE</button>
         {n.translated && <button onClick={() => void play("tr")} className="readout inline-flex items-center gap-1 hover:text-ivory">{playing === "tr" ? <Pause size={11} /> : <Languages size={11} />} IN YOURS</button>}
@@ -72,6 +74,7 @@ export default function VoiceNotes({ bookId, position, language }: FeatureProps)
   const [circle, setCircle] = useState(() => saved(bookId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState<string[] | null>(null);
   const state = useLoad<Circle | null>(() => (circle ? youApi.notes(circle, position, language) : Promise.resolve(null)), [circle, position, language]);
   useEffect(() => () => stopCurrent(), []);
   function remember(c: string) {
@@ -84,7 +87,10 @@ export default function VoiceNotes({ bookId, position, language }: FeatureProps)
     setBusy(true);
     setError("");
     try {
-      const r = await youApi.createNote(bookId, position, b, circle || undefined);
+      // WAV whatever the phone recorded (webm, mp4): it can be cut into pieces and heard everywhere
+      const [wav] = await toWavPieces(b, 90);
+      const r = await youApi.createNote(bookId, position, wav, circle || undefined);
+      setSent(r.sent);
       if (r.circle === circle) state.reload();
       else remember(r.circle);
     } catch (e) {
@@ -101,7 +107,7 @@ export default function VoiceNotes({ bookId, position, language }: FeatureProps)
         <Recorder label="Record a note" busy={busy} onError={setError} onBlob={(b) => void record(b)} />
         {busy ? <Ink label="leaving it in the margin…" /> : <span className="text-sm text-ivory-3">Tap, speak, tap again.</span>}
       </div>
-      {circle && <SendToFriends kind="circle" code={circle} label="Who hears them" />}
+      {sent && <p className="text-sm text-ivory-2">{sent.length ? `Sent to ${sent.map((h) => `@${h}`).join(", ")}. They're told at once.` : "Saved. Add a friend in Community and your next note reaches them."}</p>}
       {circle && state.loading && !data && <Ink />}
       {circle && state.error && <ErrorLine onRetry={state.reload}>{state.error}</ErrorLine>}
       {data?.unlocked.map((n, i) => <Note key={n.id} n={n} i={i} circle={data.circle} position={position} language={language} />)}

@@ -3,7 +3,7 @@
  * Identity comes from api-you (the Firebase token; the socket uses a media token).
  */
 import { API, ApiError } from "@/lib/api";
-import { call, freshMediaToken, send } from "@/lib/api-you";
+import { call, clearMediaToken, freshMediaToken, send } from "@/lib/api-you";
 
 /** A conversation with a book's character, listed beside friends' chats. */
 export type CharacterChat = { book_id: string; title: string; character: string; position: number; at: number; texted_at?: number | null; language: string; messages: { role: "user" | "assistant"; content: string }[] };
@@ -225,6 +225,8 @@ export const social = {
   unlink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}`, { method: "DELETE" }),
   reportLink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}/report`, post()),
   reactMessage: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/messages/${e(id)}/reaction`, post({ reaction })),
+  voice: (bookId?: string, position?: number) => req<{ items: VoiceWaiting[] }>(`/social/voice${q({ book_id: bookId, position })}`),
+  voiceHeard: (id: string) => req<{ ok: boolean }>(`/social/voice/${e(id)}/heard`, post({})),
   reactLine: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/lines/${e(id)}/reaction`, post({ reaction })),
   wave: (handle: string, book_id: string) => req<{ ok: boolean }>("/social/wave", post({ handle, book_id })),
   setAvatar: (file: Blob) => {
@@ -273,6 +275,8 @@ export const forum = {
 
 // ---------------------------------------------------------------- live
 
+export type VoiceWaiting = { id: string; kind: "note" | "line" | "chat"; from: string; ready: boolean; title: string | null; chapter: number | null; book_id: string | null; chat_id: string | null; audio_url?: string };
+
 export type ServerEvent =
   | { type: "message"; chat_id: string; message: Message }
   | { type: "typing"; chat_id: string; user: UserCard | string }
@@ -281,6 +285,7 @@ export type ServerEvent =
   | { type: "reaction"; chat_id: string; message_id: string; reactions: Reaction[] }
   | { type: "line_reaction"; line_id: string; reactions: Reaction[] }
   | { type: "together"; book_id: string; friends: UserCard[] }
+  | { type: "voice" }
   | { type: "open" };
 
 const listeners = new Set<(ev: ServerEvent) => void>();
@@ -310,8 +315,9 @@ async function connect() {
       emit(JSON.parse(m.data));
     } catch {}
   };
-  sock.onclose = () => {
+  sock.onclose = (e) => {
     if (ws !== sock) return;
+    if (e.code === 4401) clearMediaToken(); // refused: the token is stale (server restarted or re-keyed)
     ws = null;
     clearInterval(ping);
     // back off: 1s, 2s, 4s ... 30s

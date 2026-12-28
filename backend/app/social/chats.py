@@ -273,6 +273,11 @@ def send(uid: str, chat_id: str, text: str | None, work_id: str | None, chapter:
     message = add(chat, uid, "voice" if audio else "text", **fields)
     if verdict:
         moderation.after(verdict, "message", message["id"])
+    if audio and not public:
+        from app.social import mailbox
+
+        mailbox.post(uid, chat["members"], "chat", message["id"], audio_url=f"/social/audio/{fields['audio_id']}",
+                     work_id=work_id, chapter=fields["chapter"], chat_id=chat_id)
     return sealed_for(uid, [message])[0]
 
 

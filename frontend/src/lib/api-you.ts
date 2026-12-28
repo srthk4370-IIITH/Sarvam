@@ -428,9 +428,9 @@ export const youApi = {
     const f = new FormData();
     f.append("book_id", bookId);
     f.append("position", String(position));
-    f.append("audio", audio, "note.webm");
+    f.append("audio", audio, "note.wav");
     if (circle) f.append("circle", circle);
-    return call<{ circle: string; note: VoiceNote }>("/you/notes", { method: "POST", body: f });
+    return call<{ circle: string; sent: string[]; note: VoiceNote }>("/you/notes", { method: "POST", body: f });
   },
   notes: (circle: string, position: number, language: string) =>
     call<Circle>(`/you/circles/${circle}/notes?position=${position}&language=${language}`),

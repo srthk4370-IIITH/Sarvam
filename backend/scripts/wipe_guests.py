@@ -22,7 +22,8 @@ PREFIX = "guest-"
 # collection -> the fields that name a reader
 FIELDS = {"profiles": ("id",), "messages": ("author_id",), "chats": ("members", "invited"), "lines": ("author_id",),
           "favourites": ("owner",), "friends": ("users",), "blocks": ("by", "target"), "invites": ("uid",),
-          "unseals": ("by",), "guest_keys": ("id",), "audio_meta": ("owner",)}
+          "unseals": ("by",), "guest_keys": ("id",), "audio_meta": ("owner",),
+          "voicemail": ("to", "from")}
 
 
 def _named(doc: dict, fields: tuple[str, ...]) -> set[str]:

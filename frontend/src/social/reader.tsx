@@ -1,7 +1,7 @@
 /** Friends and forums inside the book: send a line, friends' embers in the margin, paragraph comments. */
 import { AnimatePresence, motion } from "motion/react";
 import { Copy, Link2, MessageSquare, Send, Share2, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { demoSession } from "./auth";
 import { forum, social, sendReading, subscribe, NEEDS_HANDLE, type Comment, type LineAhead, type LineLink, type MarginLine, type UserCard } from "@/lib/api-social";
@@ -208,16 +208,32 @@ export function ReadingNow({ bookId }: { bookId: string }) {
     });
     sendReading(bookId);
     const beat = setInterval(() => sendReading(bookId), 30000);
+    const back = () => !document.hidden && sendReading(bookId); // a phone waking up says so at once
+    document.addEventListener("visibilitychange", back);
     return () => {
+      document.removeEventListener("visibilitychange", back);
       clearInterval(beat);
       sendReading(null);
       off();
     };
   }, [bookId, say]);
+  // said once when a friend turns up: a 24px face alone goes unnoticed
+  const told = useRef(new Set<string>());
+  useEffect(() => {
+    for (const u of friends)
+      if (!told.current.has(u.user_id)) {
+        told.current.add(u.user_id);
+        say(`${u.display_name || `@${u.handle}`} is reading this too.`);
+      }
+  }, [friends, say]);
   if (!friends.length) return null;
   const name = (u: UserCard) => u.display_name || `@${u.handle}`;
   return (
-    <div className="flex -space-x-1.5">
+    <div className="flex items-center -space-x-1.5">
+      <span className="mr-3 max-w-32 truncate text-xs text-ivory-2">
+        {name(friends[0]).split(" ")[0]}
+        {friends.length > 1 ? ` +${friends.length - 1}` : ""} here too
+      </span>
       {friends.slice(0, 3).map((u) => (
         <button key={u.user_id} type="button" onClick={() => setOpen(u)} aria-label={`${name(u)} is reading too`} className="rounded-full ring-2 ring-room">
           <Avatar user={u} size={24} link={false} />

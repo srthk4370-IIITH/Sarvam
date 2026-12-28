@@ -487,22 +487,16 @@ def view_duel(uid: str, code: str, position: int) -> dict:
 
 # ---------------------------------------------------------------- SH3 page-locked voice notes
 
-def _audio_ext(filename: str) -> str:
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "webm"
-    return ext if ext in ("webm", "wav", "mp3", "ogg", "m4a", "mp4", "aac") else "webm"
+def create_note(uid: str, book_id: str, position: int, audio: bytes, mime: str, filename: str,
+                circle: str | None) -> dict:
+    """The note is kept and handed to friends at once: it reaches them without anyone sharing a code."""
+    from app.social import friends, mailbox, profiles, store_social, voice
 
-
-def create_note(uid: str, book_id: str, position: int, audio: bytes, filename: str, circle: str | None,
-                language: str = "unknown") -> dict:
     prof = _require_sharing(uid)
     book = _book(book_id)
     _require_public(book)
-    if len(audio) > 5 * 1024 * 1024:
-        raise HTTPException(413, "Keep voice notes under a minute.")
-    stt = sarvam.transcribe(audio, filename, language)
-    text = (stt.get("text") or "").strip()
-    if not text:
-        raise HTTPException(422, "Couldn't hear anything in that note. Try again a little closer to the mic.")
+    stt = voice.transcribe(audio, mime, filename, required=True)  # WAV is cut into the 30 s Saaras takes
+    text = stt["text"]
     lang = stt.get("language") or "en-IN"
     if lang not in models.LANGUAGE_NAMES and lang not in you.UI_LANGUAGES:
         lang = "en-IN"
@@ -513,18 +507,31 @@ def create_note(uid: str, book_id: str, position: int, audio: bytes, filename: s
         you.save_shared("circles", circle, {"code": circle, "book_id": book_id, "title": book["title"],
                                             "created_by": uid, "created_at": time.time(), "notes": []})
     note_id = you.new_code(10)
-    ext = _audio_ext(filename)
-    (you.SHARED_DIR / "circles").joinpath(f"{circle}-{note_id}.{ext}").write_bytes(audio)
     loc = search.locate(book, position)
+    # with the database, not on the server's disk, which a redeploy may replace
     note = {"id": note_id, "user_id": uid, "name": _name(prof), "position": position, "chapter": loc["chapter"],
-            "page": loc["page"], "text": text[:2000], "language": lang, "audio": f"{circle}-{note_id}.{ext}", "at": time.time()}
+            "page": loc["page"], "text": text[:2000], "language": lang,
+            "audio_id": store_social.put_audio(audio, mime, uid), "at": time.time()}
 
     def apply(c: dict) -> None:
         if c["book_id"] != book_id:
             raise HTTPException(400, "That circle is reading a different book.")
         c["notes"].append(note)
     you.update_shared("circles", circle, apply)
-    return {"circle": circle, "note": {k: v for k, v in note.items() if k not in ("user_id", "audio")}}
+
+    # your own circle goes to your friends; in a friend's circle, to the friends already in it
+    c = you.load_shared("circles", circle)
+    theirs = friends.friend_ids(uid)
+    if c.get("created_by") != uid:
+        inside = {c.get("created_by"), *(c.get("members") or []), *[n["user_id"] for n in c["notes"]]}
+        theirs = [f for f in theirs if f in inside]
+    handles = [h for h in (card.get("handle") for card in profiles.cards(theirs, uid).values()) if h]
+    sent = share_with(uid, "circle", circle, handles) if handles else []
+    mailbox.post(uid, theirs, "note", note_id, book_id=book_id, position=position, chapter=loc["chapter"],
+                 title=book["title"],
+                 audio_url=f"/you/circles/{circle}/notes/{note_id}/audio?position={position}")
+    return {"circle": circle, "sent": sent,
+            "note": {k: v for k, v in note.items() if k not in ("user_id", "audio_id")}}
 
 
 def _need_member(uid: str, c: dict, code: str) -> None:
@@ -571,9 +578,20 @@ def _note(circle: str, note_id: str, uid: str, position: int) -> dict:
     raise HTTPException(404, "Note not found.")
 
 
-def note_audio(uid: str, circle: str, note_id: str, position: int) -> Path:
+def note_audio(uid: str, circle: str, note_id: str, position: int) -> tuple[bytes, str]:
+    from app.social import store_social
+
     n = _note(circle, note_id, uid, position)
-    return you.SHARED_DIR / "circles" / n["audio"]
+    if n.get("audio_id"):
+        hit = store_social.get_audio(n["audio_id"])
+    else:  # older notes are files on disk
+        path = you.SHARED_DIR / "circles" / n["audio"]
+        ext = path.suffix[1:]
+        kind = {"wav": "audio/wav", "ogg": "audio/ogg", "mp3": "audio/mpeg", "m4a": "audio/mp4", "mp4": "audio/mp4"}
+        hit = (path.read_bytes(), kind.get(ext, "audio/webm")) if path.exists() else None
+    if not hit:
+        raise HTTPException(404, "That recording is no longer there.")
+    return hit
 
 
 def note_voice(uid: str, circle: str, note_id: str, position: int, language: str) -> dict:
