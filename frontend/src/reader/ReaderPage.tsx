@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { ArrowLeft, ChevronRight, Headphones as HeadphonesIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, Headphones as HeadphonesIcon, Sparkles, ListOrdered } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { API, api, companionApi, errorText, streamCast, type BookContents, type Envelope, type Page, type Pin } from "@/lib/api";
@@ -43,6 +43,7 @@ import { saveCoverState } from "@/ui/Cover";
 import { fetchScore, score, type Score } from "@/lib/score";
 import { VoiceAgent, setAgentContext, takePendingStep, type AgentStep } from "@/ui/VoiceAgent";
 import { CmdIcons, CommandLine, type Command } from "./CommandLine";
+import { GuideSheet, NextOnPath } from "@/guide/Guide";
 import { Dossiers, type PersonMeta } from "./Dossiers";
 import { MomentCaption, useMoments } from "./Moments";
 import { AskPanel, TalkStage } from "./Conversations";
@@ -52,7 +53,6 @@ import { PresenceCard } from "./People";
 import { MarginPins } from "./Pins";
 import { DEMO_TOOLS, LOCKS, lock } from "@/auth/demo";
 import { demoSession } from "@/social/auth";
-import { Contents } from "./Contents";
 import { Desk, SelectionBar, useSelection, type Picked } from "./Tools";
 import { useAtmosphere } from "./useAtmosphere";
 import { CallScreen } from "./Call";
@@ -98,6 +98,7 @@ export function ReaderPage() {
 
   const [book, setBook] = useState<BookContents | null>(null);
   const [fatal, setFatal] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
   const [at, setAt] = useState<{ chapter: number; page: number } | null>(null);
   const target = useRef<number | null>(null);
   const hops = useRef(0);
@@ -547,7 +548,6 @@ export function ReaderPage() {
   // ---------- friends and readers (PRD 7.14) ----------
   const pageSocial = usePageSocial(id, page?.chapter, page?.page);
   const [sending, setSending] = useState<LineToSend | null>(null);
-  const [contentsOpen, setContentsOpen] = useState(false);
   const [paraAt, setParaAt] = useState<number | null>(null);
   const linesAt = useMemo(() => {
     const out: Record<number, typeof pageSocial.lines> = {};
@@ -827,6 +827,7 @@ export function ReaderPage() {
   // MomentsLayer (below) owns new people, new tools, scene changes, guesses and chapter news
 
   const commands: Command[] = [
+    { id: "guide", label: "What to read", also: "contents chapters guide path skim", hint: "chapters and why", icon: <ListOrdered size={16} />, run: () => setGuideOpen(true) },
     { id: "listen", label: speaking ? "Stop listening" : "Listen to this page", hint: "voices of the cast", icon: <Headphones size={16} />, keys: "L", run: () => void listen() },
     { id: "talk", label: "Talk to someone you've met", hint: `${people.length} ${people.length === 1 ? "person" : "people"}`, icon: <MessagesSquare size={16} />, keys: "T", run: () => setTalk({ who: null }) },
     { id: "seal", label: "Make a prediction", also: "seal a guess", hint: "opens when the story gets there", icon: <Mail size={16} />, keys: "E", run: () => setSealOpen(true) },
@@ -1007,12 +1008,12 @@ export function ReaderPage() {
   const canBack = !!page && (page.page > 0 || page.chapter > 0);
   const canNext = !!page && !!book && (!lastPage || page.chapter + 1 < book.toc.length);
   const quick = [
+    { label: "Contents and what to read", run: () => setGuideOpen(true) },
     { label: "Talk to someone", run: () => setTalk({ who: null }) },
     { label: "Make a prediction", run: () => setSealOpen(true) },
     ...(demo
       ? [{ label: "Read in my language", run: () => void openTool("translation") }]
       : [{ label: "Story map", run: () => nav(`/read/${id}/brain`) }]),
-    { label: "Contents", run: () => setContentsOpen(true) },
     { label: atmosphere.on ? "Room sound off" : "Room sound on", run: atmosphere.toggle },
     { label: "Settings", run: () => setSettingsOpen(true) },
     // phones keep the page clear: hands-free mode starts from here (its button shows while it is on)
@@ -1155,6 +1156,7 @@ export function ReaderPage() {
               />
             )}
             {!demo && bookEnd && !bookEndDone && <BookEndRitual bookId={id} onClose={() => setBookEndDone(true)} />}
+            {lastPage && <NextOnPath key={`path:${page.chapter}`} bookId={id} chapter={page.chapter} onJump={jumpTo} />}
             <StillThinking pending={preparing} />
             {!demo && OfflineTonightChip && lastPage && <OfflineTonightChip {...momentProps} />}
             {canNext && !(lastPage && !bookEnd) && (
@@ -1215,6 +1217,7 @@ export function ReaderPage() {
       <div aria-live="polite" className="sr-only">
         {page && book ? `${book.title}, chapter ${page.chapter}, page ${page.page + 1} of ${page.pages_in_chapter}.${ann?.scene.place ? ` In ${ann.scene.place}.` : ""}` : ""}
       </div>
+      <GuideSheet bookId={id} position={position} open={guideOpen} language={language} onClose={() => setGuideOpen(false)} onJump={jumpTo} />
       <CommandLine
         open={cmdOpen}
         setOpen={setCmdOpen}
@@ -1227,7 +1230,6 @@ export function ReaderPage() {
 
       <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
       <SelectionBar locked={demo} picked={picked} onClose={clearPick} actions={lineActions} lineTools={lineTools} onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })} />
-      <Contents open={contentsOpen} bookId={id} position={position} chapter={page?.chapter ?? 0} onJump={jumpTo} onClose={() => setContentsOpen(false)} />
       <SendLineSheet bookId={id} line={sending} onClose={() => setSending(null)} onSent={pageSocial.reload} />
       <ParagraphPanel bookId={id} start={paraAt} onClose={() => setParaAt(null)} onPosted={pageSocial.reload} />
       <FeatureSheet

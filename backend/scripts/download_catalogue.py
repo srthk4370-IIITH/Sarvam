@@ -2,14 +2,14 @@
 
 Sources: Project Gutenberg's catalogue CSV (every book) and Gutendex (popularity order, summaries, covers).
 Keeps the most popular English books plus every Indian-language book, sorts them into the app's categories
-(library subjects first, sarvam-105b only for what they can't place) and saves them through app.store.
+(by library subjects; sarvam-105b for the rest only when asked) and saves them through app.store.
 
 Raw downloads are kept in data/catalogue_raw/ (gitignored); re-running resumes where it stopped.
 
 Usage (from backend/):
-    uv run python scripts/download_catalogue.py                 # about 2500 English books
+    uv run python scripts/download_catalogue.py                 # 20000 English books, no credits spent
     uv run python scripts/download_catalogue.py --english 500   # a smaller catalogue
-    uv run python scripts/download_catalogue.py --no-sarvam     # spend no credits
+    uv run python scripts/download_catalogue.py --sarvam        # also let the model place the unsorted ones
 """
 
 from __future__ import annotations
@@ -117,9 +117,10 @@ def clean(text: str) -> str:
 
 
 def from_gutendex(g: dict) -> dict | None:
-    if g.get("copyright") or g.get("media_type") != "Text" or not g.get("title"):
+    readable = any(k.startswith("text/plain") for k in g.get("formats") or {})
+    if g.get("copyright") or g.get("media_type") != "Text" or not g.get("title") or not readable:
         return None
-    summary = clean(" ".join(g.get("summaries") or [])[:1500])
+    summary = clean(" ".join(g.get("summaries") or [])[:600])
     summary = clean(summary.replace("(This is an automatically generated summary.)", ""))
     shelves = g.get("bookshelves") or []
     return {
@@ -128,7 +129,7 @@ def from_gutendex(g: dict) -> dict | None:
         "author": " & ".join(catalogue.person(a["name"]) for a in (g.get("authors") or [])[:2]) or None,
         "description": summary,
         "description_source": "gutenberg" if summary else None,
-        "subjects": [clean(s) for s in [*(g.get("subjects") or []), *shelves]][:16],
+        "subjects": [clean(s) for s in [*(g.get("subjects") or []), *shelves]][:12],
         "language": (g.get("languages") or ["en"])[0],
         "cover": (g.get("formats") or {}).get("image/jpeg"),
         "downloads": int(g.get("download_count") or 0),
@@ -145,7 +146,7 @@ def from_csv(r: dict) -> dict:
         "author": " & ".join(catalogue.person(a) for a in people[:2]) or None,
         "description": "",
         "description_source": None,
-        "subjects": [*split(r.get("Subjects")), *split(r.get("Bookshelves"))][:16],
+        "subjects": [*split(r.get("Subjects")), *split(r.get("Bookshelves"))][:12],
         "language": split(r.get("Language"))[0] if split(r.get("Language")) else "en",
         "cover": f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.cover.medium.jpg",
         "downloads": 0,
@@ -185,9 +186,10 @@ def merge(rows: list[dict], popular: list[dict], english: int) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--english", type=int, default=2500, help="how many popular English books to keep")
+    ap.add_argument("--english", type=int, default=20000, help="how many popular English books to keep")
     ap.add_argument("--workers", type=int, default=3, help="Gutendex pages fetched at once")
-    ap.add_argument("--no-sarvam", action="store_true", help="classify by library subjects only")
+    ap.add_argument("--sarvam", action="store_true", help="let sarvam-105b place what the subjects cannot (spends credits)")
+    ap.add_argument("--no-sarvam", action="store_true", help="the default: classify by library subjects only")
     a = ap.parse_args()
     RAW.mkdir(parents=True, exist_ok=True)
 
@@ -204,8 +206,8 @@ def main() -> None:
         b["category_source"] = "catalogue" if b["category"] else None
         if not b["category"]:
             unplaced.append(b)
-    print(f"{len(books)} books; {len(unplaced)} need sarvam-105b", flush=True)
-    if unplaced and not a.no_sarvam:
+    print(f"{len(books)} books; {len(unplaced)} not placed by subjects", flush=True)
+    if unplaced and a.sarvam and not a.no_sarvam:
         try:
             print(f"  sarvam-105b placed {catalogue.classify_with_model(unplaced)}", flush=True)
         except sarvam.CreditsExhausted:

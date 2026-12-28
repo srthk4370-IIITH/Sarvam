@@ -22,6 +22,7 @@ import { useShell } from "@/shell/Shell";
 import { Count, Scramble } from "@/ui/fx";
 import { Button, cx, softSpring, spring } from "@/ui/kit";
 import { t, useT } from "@/i18n";
+import { FindByNeed } from "@/guide/Guide";
 
 type LastRoom = { scene?: { place?: string; time?: string; mood?: string }; present?: string[]; chapter?: string };
 
@@ -402,6 +403,7 @@ export function Today() {
       </section>
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24 sm:px-10">
+        <FindByNeed className="mb-10" />
         <KeptLine />
         {last && <Carrying bookId={last.bookId} position={last.spot.position} />}
         <Feed />

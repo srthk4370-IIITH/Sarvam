@@ -1,5 +1,6 @@
 /** A book's own page (PRD 7.15, FY4): the real cover, what the catalogue says of it, and spoiler-free reviews. */
 import { Loading } from "@/ui/Slow";
+import { GuidePanel } from "@/guide/Guide";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Pencil, Plus, ShieldCheck, Star, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -160,6 +161,12 @@ function Loaded({ book, reload }: { book: BookPageData; reload: () => void }) {
           )}
         </motion.div>
       </section>
+
+      {book.book_id && (
+        <section aria-label="What to read" className="mt-12 max-w-2xl">
+          <GuidePanel bookId={book.book_id} onOpen={(start) => nav(`/read/${book.book_id}?at=${start}`)} />
+        </section>
+      )}
 
       <section aria-labelledby="reviews" className="mt-20">
         <div className="flex flex-wrap items-end justify-between gap-4">

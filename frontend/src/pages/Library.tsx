@@ -2,6 +2,7 @@ import { Loading } from "@/ui/Slow";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { CategoryChip, type Genre } from "@/ui/Category";
 import { BooksForYou, FindABook } from "@/catalogue/BooksForYou";
+import { FindByNeed } from "@/guide/Guide";
 import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -136,6 +137,7 @@ export function Library() {
         ))}
       </div>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <FindByNeed className="mt-6" />
         <FindABook shelf={all} />
       </div>
       {already && (

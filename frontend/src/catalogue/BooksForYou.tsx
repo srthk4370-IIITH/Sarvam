@@ -1,10 +1,10 @@
 import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, Plus, Search, UserPlus, X } from "lucide-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorText } from "@/lib/api";
-import { CATEGORY_LABELS, catalogueApi, type CatalogueBook, type Category, type SuggestedReader } from "@/lib/api-catalogue";
+import { CATEGORY_LABELS, LANGUAGE_LABELS, catalogueApi, type CatalogueBook, type Category, type SuggestedReader } from "@/lib/api-catalogue";
 import { social } from "@/lib/api-social";
 import { Cameo } from "@/reader/People";
 import { LitCover } from "@/ui/LitCover";
@@ -34,12 +34,12 @@ async function addBook(gid: number) {
   }
 }
 
-function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
+function BookCard({ b, why = true, className = "w-44 shrink-0 snap-start" }: { b: CatalogueBook; why?: boolean; className?: string }) {
   const nav = useNavigate();
   const st = useAdding(b.gutenberg_id);
   const id = st?.id ?? b.book_id;
   return (
-    <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} whileHover={{ y: -6 }} className="flex w-44 shrink-0 snap-start flex-col">
+    <motion.article layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={spring} whileHover={{ y: -6 }} className={cx("flex min-w-0 flex-col", className)}>
       {/* the cover is an object in the room; the photo and the full description live on the book's page */}
       <button type="button" onClick={() => nav(`/book/${b.gutenberg_id}`)} aria-label={`About ${b.title}`} className="block h-64 w-full">
         <LitCover title={b.title} author={b.author} category={b.category} className="h-full w-full" />
@@ -73,17 +73,21 @@ const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean })
   </Rail>
 );
 
-/** Search at the top of the Library: the reader's own shelf first, then the whole catalogue. */
-export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string; author: string | null }[] }) {
+type Results = { books: CatalogueBook[]; total: number; next: string | null };
+
+/** One search over the whole catalogue: the box, its filters, and results that load more on scroll.
+ * Used at the top of the Library (with the reader's own shelf first) and inside "Worth reading". */
+function CatalogueSearch({ label, shelf = [], children }: { label: string; shelf?: { id: string; title: string; author: string | null }[]; children?: ReactNode }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | null>(null);
+  const [lang, setLang] = useState("");
   // the answer, tagged with the search it belongs to: an older one is simply not shown
-  const [got, setGot] = useState<{ key: string; res?: { books: CatalogueBook[]; total: number }; err?: string } | null>(null);
+  const [got, setGot] = useState<{ key: string; res?: Results; err?: string } | null>(null);
   const [tries, setTries] = useState(0);
-  const active = q.trim().length >= 2 || cat !== null;
+  const active = q.trim().length >= 2 || cat !== null || lang !== "";
   const needle = q.trim().toLowerCase();
   const mine = needle.length >= 2 ? shelf.filter((b) => `${b.title} ${b.author ?? ""}`.toLowerCase().includes(needle)).slice(0, 6) : [];
-  const key = JSON.stringify([q.trim(), cat, tries]);
+  const key = JSON.stringify([q.trim(), cat, lang, tries]);
   const now = active && got?.key === key ? got : null;
   const res = now?.res;
   const err = now?.err;
@@ -91,24 +95,44 @@ export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string;
   useEffect(() => {
     if (!active) return;
     let stale = false;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       catalogueApi
-        .search(q.trim(), cat)
-        .then((r) => !stale && setGot({ key, res: r }))
+        .search(q.trim(), cat, lang)
+        .then((r) => !stale && setGot({ key, res: { books: r.books, total: r.total, next: r.next_cursor } }))
         .catch((e) => !stale && setGot({ key, err: errorText(e, "The search didn't go through.") }));
     }, 300);
     return () => {
       stale = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [key, active]);
+  // the end of the list coming into view fetches the next 24
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !res?.next) return;
+    let asked = false;
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || asked) return;
+        asked = true;
+        catalogueApi
+          .search(q.trim(), cat, lang, res.next!)
+          .then((r) => setGot((g) => (g?.key === key && g.res ? { key, res: { books: [...g.res.books, ...r.books], total: r.total, next: r.next_cursor } } : g)))
+          .catch(() => (asked = false));
+      },
+      { rootMargin: "400px" },
+    );
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [res, key]);
   return (
     <div className="mt-6">
       <div className="flex items-center gap-2 rounded-full border border-line-2 bg-room-2/60 px-4 py-2 focus-within:border-maroon-3">
         <Search size={15} className="text-ivory-3" />
-        <input value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="Find a book by title, author or subject" aria-label="Find a book" className="min-w-0 flex-1 bg-transparent text-sm text-ivory placeholder:text-ivory-3 focus:outline-none" />
-        {(q || cat) && (
-          <button onClick={() => { setQ(""); setCat(null); }} aria-label="Clear search" className="text-ivory-3 hover:text-ivory">
+        <input value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="Find a book by title, author or subject" aria-label={label} className="min-w-0 flex-1 bg-transparent text-sm text-ivory placeholder:text-ivory-3 focus:outline-none" />
+        {(q || cat || lang) && (
+          <button onClick={() => { setQ(""); setCat(null); setLang(""); }} aria-label="Clear search" className="text-ivory-3 hover:text-ivory">
             <X size={15} />
           </button>
         )}
@@ -119,6 +143,12 @@ export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string;
             {CATEGORY_LABELS[c]}
           </button>
         ))}
+        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language" className={cx("rounded-full border bg-room-2 px-3 py-1 text-xs", lang ? "border-maroon text-ivory" : "border-line text-ivory-3")}>
+          <option value="">Any language</option>
+          {Object.entries(LANGUAGE_LABELS).map(([code, name]) => (
+            <option key={code} value={code}>{name}</option>
+          ))}
+        </select>
       </div>
       {mine.length > 0 && (
         <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ivory-3">
@@ -137,7 +167,12 @@ export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string;
           {res.books.length ? (
             <>
               <p className="readout mb-3 text-[9px]">{res.total} FOUND</p>
-              <Shelf books={res.books} />
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-[repeat(auto-fill,11rem)]">
+                {res.books.map((b) => (
+                  <BookCard key={b.gutenberg_id} b={b} why={false} className="w-full" />
+                ))}
+              </div>
+              {res.next && <div ref={end} className="mt-6"><Ink /></div>}
             </>
           ) : (
             <div className="space-y-3">
@@ -160,8 +195,14 @@ export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string;
           )}
         </div>
       )}
+      {!active && children}
     </div>
   );
+}
+
+/** Search at the top of the Library: the reader's own shelf first, then the whole catalogue. */
+export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string; author: string | null }[] }) {
+  return <CatalogueSearch label="Find a book" shelf={shelf} />;
 }
 
 function ReadersLikeYou() {
@@ -283,7 +324,8 @@ export function BooksForYou() {
   return (
     <section aria-labelledby="books-for-you" className="mt-24">
       <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE GET TO KNOW YOU"}</p>
-      <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Your next book</h2>
+      <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Worth reading</h2>
+      <CatalogueSearch label="Search worth reading">
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
       {!data && !err && <div className="mt-8"><Loading /></div>}
       {data && data.books.length === 0 && <p className="mt-6 font-serif text-lg text-ivory-3 italic">The catalogue isn't downloaded yet.</p>}
@@ -296,6 +338,7 @@ export function BooksForYou() {
           </div>
         </div>
       ))}
+      </CatalogueSearch>
       <ReadersLikeYou />
     </section>
   );
