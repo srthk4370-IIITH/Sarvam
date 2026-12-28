@@ -600,6 +600,9 @@
   "today.not_yet": [
    "Not yet"
   ],
+  "today.open_first_page": [
+   "Open the first page"
+  ],
   "today.pages": [
    "pages"
   ],
@@ -617,6 +620,9 @@
   ],
   "today.stop_in": [
    "you'll stop in chapter {n}"
+  ],
+  "today.turn_or_open": [
+   "Turn it over, or tap to open it"
   ],
   "today.words": [
    "WORDS TO REVIEW"

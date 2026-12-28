@@ -144,6 +144,7 @@ def stats(uid: str) -> dict:
             "progress": round((b["max_position"] + 1) / max(1, book["total_positions"]), 4) if read else 0.0,
             "minutes": None if minor else round(b.get("seconds", 0) / 60, 1),
             "finished": b.get("finished_at") is not None, "last_at": b.get("last_at"),
+            "position": b.get("position", 0),  # where they stopped, so another device can resume there
         })
     books_out.sort(key=lambda x: -(x["last_at"] or 0))
     # Last 14 days, oldest first, for a small bar chart.

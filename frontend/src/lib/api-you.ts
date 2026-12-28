@@ -207,6 +207,8 @@ export type BookStat = {
   minutes: number | null;
   finished: boolean;
   last_at: number | null;
+  /** where they stopped (server copy, for a device with no local spot) */
+  position?: number;
 };
 
 export type Stats = {

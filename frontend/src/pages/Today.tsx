@@ -14,6 +14,7 @@ import { Book3D } from "@/ui/Book3D";
 import { Feed } from "./Feed";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
+import { locate } from "@/lib/threads";
 import { useShell } from "@/shell/Shell";
 import { Count, Scramble } from "@/ui/fx";
 import { Button, cx, softSpring, spring } from "@/ui/kit";
@@ -148,23 +149,20 @@ function FloatingBook({ book, progress, scroll, onOpen }: { book: BookContents; 
   );
 }
 
-/** Covers drift slowly around an empty room until a book is picked. */
-function DriftingShelf({ books }: { books: { id: string; title: string; author: string | null }[] }) {
+/** Before the first book: one volume to turn over and open, the same gesture a returning reader uses to resume. */
+function StarterBook({ book, scroll, onOpen }: { book: { id: string; title: string; author: string | null }; scroll: MotionValue<number>; onOpen: () => void }) {
+  const still = useReducedMotionConfig();
+  const [width] = useState(() => (innerWidth < 640 ? 192 : 240));
+  const sy = useTransform(scroll, [0, 1], [0, 160]);
+  const sOpacity = useTransform(scroll, [0, 0.9], [1, 0.2]);
   return (
-    <div aria-hidden className="pointer-events-none relative mx-auto h-72 w-full max-w-md">
-      {books.slice(0, 5).map((b, i) => (
-        <motion.div
-          key={b.id}
-          className="absolute top-1/2 left-1/2 w-28"
-          initial={{ opacity: 0, x: "-50%", y: "-50%", rotate: 0 }}
-          animate={{ opacity: 1 - i * 0.12, x: [`${-50 + (i - 2) * 70}%`, `${-50 + (i - 2) * 78}%`, `${-50 + (i - 2) * 70}%`], y: ["-50%", `${-54 - i * 3}%`, "-50%"], rotate: (i - 2) * 9 }}
-          transition={{ opacity: { delay: 0.3 + i * 0.12 }, x: { duration: 7 + i, repeat: Infinity, ease: "easeInOut" }, y: { duration: 5 + i, repeat: Infinity, ease: "easeInOut" }, rotate: softSpring }}
-          style={{ zIndex: 5 - Math.abs(i - 2) }}
-        >
-          <Cover bookId={b.id} title={b.title} author={b.author} small className="aspect-[2/3] w-full shadow-[0_30px_50px_-20px_rgba(0,0,0,1)]" />
-        </motion.div>
-      ))}
-    </div>
+    <motion.div style={{ y: sy, opacity: sOpacity, width }} className="relative mx-auto">
+      <motion.div aria-hidden className="pointer-events-none absolute -inset-16 rounded-full bg-maroon/25 blur-3xl" animate={{ opacity: [0.4, 0.75, 0.4] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />
+      <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: still ? 0 : [0, -8, 0], opacity: 1 }} transition={{ y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.2 }, opacity: { duration: 1 } }} className="relative">
+        <Book3D title={book.title} author={book.author} bookId={book.id} width={width} onOpen={onOpen} label={t("today.open_first_page", "Open the first page")} />
+      </motion.div>
+      <p className="mt-6 text-center font-serif text-sm text-ivory-3 italic">{t("today.turn_or_open", "Turn it over, or tap to open it")}</p>
+    </motion.div>
   );
 }
 
@@ -251,7 +249,9 @@ export function Today() {
   useT(); // re-render when the screen language changes
   const nav = useNavigate();
   const { books, online } = useShell();
-  const [last] = useState(() => lastSpot());
+  const [last, setLast] = useState(() => lastSpot());
+  // true when the spot came from the server (a new device): the reader has no local copy, so we pass ?at=
+  const [fromServer, setFromServer] = useState(false);
   const [book, setBook] = useState<BookContents | null>(null);
   const [mins, setMins] = useState(15);
   const room = last ? local.get<LastRoom | null>(`lastRoom:${last.bookId}`, null) : null;
@@ -265,10 +265,29 @@ export function Today() {
   // how far they have really read (opening a book isn't reading it)
   const [read, setRead] = useState<number | null>(null);
   useEffect(() => {
-    youApi.stats().then((s) => setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0)).catch(() => {});
+    youApi
+      .stats()
+      .then((s) => {
+        setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0);
+        // signed in on a new device: nothing local yet, so pick up the latest book from the account
+        const recent = !last && s.books.find((b) => (b.position ?? 0) > 0 && !b.finished);
+        if (recent)
+          api
+            .book(recent.book_id)
+            .then((b) => {
+              setFromServer(true);
+              setLast({ bookId: b.id, spot: { ...locate(b, recent.position!), position: recent.position!, at: (recent.last_at ?? 0) * 1000 } });
+            })
+            .catch(() => {});
+      })
+      .catch(() => {});
     const reminder = local.get<{ on: boolean; time: string } | null>("reminder", null);
     if (reminder?.on) call("/today/push/time", send("POST", { time: reminder.time })).catch(() => {});
   }, [last]);
+
+  const resume = last ? `/read/${last.bookId}${fromServer ? `?at=${last.spot.position}` : ""}` : "/library";
+  // a new reader gets the first demo book to turn over and open, not a flat shelf
+  const starter = !last && books?.length ? (books.find((b) => /pride and prejudice/i.test(b.title)) ?? books[0]) : null;
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
   const progress = read ?? 0;
@@ -289,7 +308,7 @@ export function Today() {
         ref={hero}
         className="relative mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-6xl flex-col justify-center px-6 pt-8 pb-16 sm:px-10"
       >
-        <div className={cx("grid items-center gap-12", last && "lg:grid-cols-[1.25fr_1fr]")}>
+        <div className={cx("grid items-center gap-12", (last || starter) && "lg:grid-cols-[1.25fr_1fr]")}>
           <motion.div style={{ y: textY, opacity: textOpacity }}>
             <div className="readout flex items-center gap-2">
               <motion.span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-maroon-3" : "bg-ivory-3/40")} animate={online ? { scale: [1, 1.8, 1], opacity: [1, 0.4, 1] } : {}} transition={{ duration: 2.4, repeat: Infinity }} />
@@ -324,7 +343,7 @@ export function Today() {
                   <Count value={Math.round(progress * 100)} className="text-ivory" />% {t("today.read", "READ")}{book?.author ? ` · ${book.author.toUpperCase()}` : ""}
                 </motion.div>
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.7 }} className="mt-10">
-                  <Magnetic onClick={() => nav(`/read/${last.bookId}`)} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-maroon px-8 py-4 text-base text-ivory shadow-[0_0_50px_-8px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
+                  <Magnetic onClick={() => nav(resume)} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-maroon px-8 py-4 text-base text-ivory shadow-[0_0_50px_-8px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
                     <motion.span aria-hidden className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 2.5, ease: "easeInOut" }} />
                     <span className="relative">{t("common.step_back_in", "Step back in")}</span> <ArrowRight size={16} className="relative transition-transform group-hover:translate-x-1" />
                   </Magnetic>
@@ -351,7 +370,7 @@ export function Today() {
             )}
           </motion.div>
 
-          {last ? book ? <FloatingBook book={book} progress={progress} scroll={scrollYProgress} onOpen={() => nav(`/read/${last.bookId}`)} /> : <Skel lines={6} className="mx-auto w-52" /> : books && books.length > 0 && <DriftingShelf books={books} />}
+          {last ? book ? <FloatingBook book={book} progress={progress} scroll={scrollYProgress} onOpen={() => nav(resume)} /> : <Skel lines={6} className="mx-auto w-52" /> : starter && <StarterBook book={starter} scroll={scrollYProgress} onOpen={() => nav(`/read/${starter.id}`)} />}
         </div>
 
         {/* scroll cue */}
