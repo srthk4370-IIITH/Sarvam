@@ -376,3 +376,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request
 - **Result:** works. `tsc -b` and `pnpm build` pass; Playwright, desktop and 390x844, guest and a dev user (auth gate patched locally, social and moments replies mocked), fired each popup with no two on screen together. Not tried on a real phone or the live site.
 - **Next:** merge and deploy when asked
+
+## 2026-12-29 01:15 IST | Saarthak | Friend voice notes, together presence, phone UI, popup queue: deployed
+- **Did:** Merged `saarthak/fix-together`, `saarthak/phone` and `saarthak/queue` into main 4e9c7f8; deployed server and site. No settings changes. Data backed up first (`backend/data/backup-20261229-011253`).
+- **Why:** friend not shown on the same page, voice notes not reaching friends, few popups on phone.
+- **Result:** 280 tests and build pass; popups and two-account voice flow tried in Playwright on laptop and phone sizes (social replies partly mocked). Live: health ok, site answers. NOT tried on a real phone or with two live accounts.
+- **Next:** Saarthak hand-checks; wrong transcription was never reproduced.
