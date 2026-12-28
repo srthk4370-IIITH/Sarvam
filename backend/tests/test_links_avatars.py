@@ -125,7 +125,7 @@ def test_line_post_needs_own_words_and_stops_at_five(client):
     for _ in range(5):
         r = client.post("/forum/posts", json={**body, "body": "I love this"}, headers=h)
         assert r.status_code == 200, r.text
-    assert LINE in r.json()["body"] and r.json()["body"].endswith("I love this")
+    assert r.json()["line"]["text"] == LINE and r.json()["body"] == "I love this"
     assert client.post("/forum/posts", json={**body, "body": "again"}, headers=h).status_code == 429
 
 

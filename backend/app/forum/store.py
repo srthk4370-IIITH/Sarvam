@@ -26,7 +26,8 @@ from app.social import friends, moderation, profiles, spoilers
 from app.social import store_social as db
 
 KIND = "forum"  # the old shared documents
-FLAIRS = ("theory", "question", "discussion", "fan_take", "meme", "review")
+FLAIRS = ("discussion", "theory", "question", "review")  # the labels
+OLD_FLAIRS = ("fan_take", "meme")  # stored posts keep them; they read as "discussion"
 QUOTE_WORDS = 25
 SYSTEM_ID = "system"
 SYSTEM_CARD = {"user_id": SYSTEM_ID, "handle": None, "display_name": "Farsight", "avatar_url": None}
@@ -270,11 +271,16 @@ def add_post(post: dict) -> dict:
 def add_comment(comment: dict) -> dict:
     ensure_moved(code_of(comment["work_id"]))
     comment = {"score": 0, "up": 0, "down": 0, "root_id": comment["id"], **comment}
-    if comment["post_id"] and not db.change("forum_posts", comment["post_id"], inc={"comments": 1},
-                                            set={"listed": True, "last_at": comment["at"]}):
+    if comment["post_id"] and not (db.get("forum_posts", comment["post_id"]) if comment.get("checking") else
+                                   _count_reply(comment)):
         raise LookupError("That post is gone.")
     db.put("forum_comments", comment)
     return comment
+
+
+def _count_reply(comment: dict) -> dict | None:
+    return db.change("forum_posts", comment["post_id"], inc={"comments": 1},
+                     set={"listed": True, "last_at": comment["at"]})
 
 
 def vote(uid: str, kind: str, item_id: str, value: int) -> dict:
@@ -300,14 +306,26 @@ def _move_score(coll: str, item_id: str, was: int, value: int) -> dict | None:
     return item
 
 
+def drop_media(item: dict) -> None:
+    """The recording and picture of a post or comment that is going."""
+    from app.social import images
+
+    if item.get("audio_url"):
+        delete_audio(item["audio_url"])
+        db.delete("post_audio", item["audio_url"].rsplit("/", 1)[-1])
+    if item.get("picture"):
+        images.forget(item["picture"]["id"])
+
+
 def delete_post(post: dict) -> None:
-    under = [c["id"] for c in db.find("forum_comments", {"post_id": post["id"]}, fields=[])]
+    replies = db.find("forum_comments", {"post_id": post["id"]})
+    under = [c["id"] for c in replies]
+    for item in (post, *replies):
+        drop_media(item)
     db.delete_where("forum_votes", {"target": {"$in": [post["id"], *under]}})
     db.delete_where("forum_comments", {"post_id": post["id"]})
     db.delete("forum_posts", post["id"])
     _scrub(post["id"][:16], lambda item: item["id"] == post["id"])
-    if post.get("audio_url"):
-        delete_audio(post["audio_url"])
 
 
 def hide(item_id: str) -> None:
@@ -316,11 +334,29 @@ def hide(item_id: str) -> None:
         _need_code(item_id)
     except LookupError:
         return
-    if db.change("forum_posts", item_id, set={"hidden": True}):
+    if db.change("forum_posts", item_id, set={"hidden": True, "checking": False}):
         return
+    if db.change("forum_comments", item_id, set={"checking": False}, where={"checking": True}):
+        return  # never counted, never shown
     comment = db.change("forum_comments", item_id, set={"hidden": True}, where={"hidden": {"$ne": True}})
     if comment and comment["post_id"]:
         db.change("forum_posts", comment["post_id"], inc={"comments": -1})
+
+
+def refuse(item_id: str) -> None:
+    """A second look said no: the author is told, nobody else ever sees it."""
+    for coll in ("forum_posts", "forum_comments"):
+        db.change(coll, item_id, set={"refused": True, "checking": False}, where={"checking": True})
+
+
+def release(item_id: str, chapter: int) -> None:
+    """A checked picture: show what was waiting. Nothing a report has hidden since comes back."""
+    shown = {"hidden": False, "checking": False, "chapter": chapter}
+    if db.change("forum_posts", item_id, set=shown, where={"checking": True}):
+        return
+    comment = db.change("forum_comments", item_id, set=shown, where={"checking": True})
+    if comment and comment["post_id"]:
+        _count_reply(comment)
 
 
 def chapter_thread(work_id: str, n: int) -> dict:
@@ -391,12 +427,31 @@ class View:
                "author": self.card(item["author_id"]), "at": item["at"], "chapter": item["chapter"],
                "score": item.get("score", 0), "my_vote": self._votes.get(item["id"], 0)}
         out.update({k: item[k] for k in keys if item.get(k) is not None})
+        out.update(self._attached(item))
         out = self.sealer.seal(out)
         out.pop("author_id")
         return out
 
+    def _attached(self, item: dict) -> dict:
+        from app.social import gifs, images
+
+        out = {}
+        if isinstance(item.get("line"), dict):  # old line posts hold True here, the quote being in the body
+            out["line"] = {**item["line"], "work_id": item["work_id"]}
+        if item.get("book"):
+            out["book"] = item["book"]
+        if item.get("gif"):
+            out["gif"] = gifs.shape(item["gif"])
+        if item.get("picture"):
+            p = item["picture"]
+            out["picture"] = {"url": images.PREFIX + p["id"], "w": p["w"], "h": p["h"], "alt": p.get("alt") or ""}
+        return out
+
     def post(self, post: dict) -> dict:
-        out = self._shape(post, "post", ("title", "body", "flair", "chapter_raised_from", "audio_url", "transcript"))
+        out = self._shape(post, "post", ("title", "body", "flair", "chapter_raised_from", "audio_url", "transcript",
+                                         "untitled", "checking", "refused"))
+        if out.get("flair") in OLD_FLAIRS:
+            out["flair"] = "discussion"
         n = post.get("comments", 0)
         if n and self.hidden and db.count("forum_comments",
                                           {"post_id": post["id"], "author_id": {"$in": sorted(self.hidden)}}):
@@ -405,7 +460,8 @@ class View:
         return out
 
     def comment(self, c: dict) -> dict:
-        out = self._shape(c, "comment", ("body", "chapter_raised_from", "book_id", "passage_start"))
+        out = self._shape(c, "comment", ("body", "chapter_raised_from", "book_id", "passage_start", "audio_url",
+                                         "transcript", "checking", "refused"))
         return {**out, "post_id": c["post_id"], "parent_id": c["parent_id"], "children": []}
 
     def tree(self, comments: list[dict]) -> list[dict]:
@@ -486,6 +542,13 @@ def cap_quotes(text: str, book_ids: list[str]) -> str:
     return text
 
 
+def holds_book_text(text: str, book_ids: list[str]) -> bool:
+    """More than 25 words in a row, word for word from one of these books."""
+    words = re.findall(r"\w+", text.lower())
+    runs = [" " + " ".join(words[i:i + QUOTE_WORDS + 1]) + " " for i in range(len(words) - QUOTE_WORDS)]
+    return any(run in _words_of(book_id) for book_id in book_ids for run in runs)
+
+
 # ---------- audio and erasing ----------
 
 def delete_audio(url: str) -> None:
@@ -523,7 +586,10 @@ def erase(uid: str) -> None:
         delete_post(post)
     mine = db.find("forum_comments", {"author_id": uid})
     db.delete_where("forum_votes", {"target": {"$in": [c["id"] for c in mine]}})
+    for c in mine:
+        drop_media(c)
     db.delete_where("forum_comments", {"author_id": uid})
+    db.delete_where("picture_uploads", {"uid": uid})
     for post_id in {c["post_id"] for c in mine if c["post_id"]}:
         _reroot(post_id)
     for v in db.find("forum_votes", {"uid": uid}):

@@ -9,12 +9,12 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
+from app import catalogue, you
 from app import store as books
-from app import you
 from app.forum import chapter_check
 from app.forum import store as forum
 from app.routes_reading import _run
-from app.social import moderation, profiles, spoilers, store_social, voice
+from app.social import gifs, images, links, moderation, profiles, spoilers, store_social, voice
 
 router = APIRouter(prefix="/forum")
 Verified = [Depends(you.require_verified)]  # anything other readers will see
@@ -22,20 +22,28 @@ Verified = [Depends(you.require_verified)]  # anything other readers will see
 PAGE = 20
 
 
-class PostIn(BaseModel):
-    work_id: str = ""
-    # a post that quotes a line: the server checks the quote and writes the body around it
+class Attached(BaseModel):
+    """What a post or a reply may carry, at most one of each (the picture and voice note are files)."""
+    # a line of the book: the server checks it is there
     line: str = Field(default="", max_length=2000)
     line_book_id: str = Field(default="", max_length=64)
     line_position: int = Field(default=0, ge=0)
+    book_gid: int | None = Field(default=None, ge=1)
+    book_id: str = Field(default="", max_length=64)
+    gif_id: str = Field(default="", max_length=64)
+    alt: str = Field(default="", max_length=images.ALT_CHARS)
+
+
+class PostIn(Attached):
+    work_id: str = ""
     title: str = Field(default="", max_length=160)
     body: str = Field(default="", max_length=5000)
     flair: str = "discussion"
     chapter: int = Field(ge=0)
 
 
-class CommentIn(BaseModel):
-    body: str = Field(min_length=1, max_length=2000)
+class CommentIn(Attached):
+    body: str = Field(default="", max_length=2000)
     parent_id: str | None = None
     chapter: int = Field(default=0, ge=0)
 
@@ -58,8 +66,72 @@ def _screen(work_id: str, text: str, floor: int) -> tuple[int, int | None, dict]
     verdict = moderation.require_ok(text)
     last = forum.work(work_id)["chapters"] - 1
     floor = max(0, min(floor, last))
-    found = floor if floor >= last else chapter_check.furthest_chapter(work_id, text)
+    found = floor if floor >= last or not text else chapter_check.furthest_chapter(work_id, text)
     return (found, floor, verdict) if found > floor else (floor, None, verdict)
+
+
+def _book_card(data: Attached) -> dict | None:
+    """A catalogue book, or a shelf book anyone may open. A private upload is never attached."""
+    gid, book_id = data.book_gid, data.book_id
+    if not (gid or book_id):
+        return None
+    if book_id:
+        book = books.get_book(book_id) if book_id.isalnum() else None
+        if not book or not links.public_classic(book):
+            raise HTTPException(403, "Only books anyone can open can be attached.")
+        gid = book.get("gutenberg_id")
+    row = catalogue.by_id(gid) if gid else None
+    if not (row or book_id):
+        raise HTTPException(404, "That book isn't in the catalogue.")
+    source = book if book_id else row
+    return {"gutenberg_id": gid, "book_id": book_id or None, "title": source.get("title") or "",
+            "author": source.get("author") or ""}
+
+
+def _attach(uid: str, data: Attached, work_id: str, words: str, audio, photo: bytes | None,
+            item_id: str) -> tuple[dict, dict]:
+    """Check everything attached and read what has to be read, before anything is kept.
+    -> (fields for the item, what `_keep` needs)"""
+    w = forum.work(work_id)
+    fields: dict = {}
+    if data.gif_id:
+        fields["gif"] = gifs.pick(data.gif_id)
+    if card := _book_card(data):
+        fields["book"] = card
+    picture, seen = None, ""
+    if photo is not None:
+        moderation.require_sharing(uid)
+        images.room_today(uid)
+        picture = images.prepare(photo)
+    transcript = None
+    if audio:
+        transcript = forum.cap_quotes(voice.transcribe(*audio, required=True)["text"][:5000], w["book_ids"])
+    if picture:
+        seen = images.read(picture[0], w["book_ids"])
+        if seen is None:
+            fields.update(hidden=True, checking=True)
+    alt = forum.cap_quotes(data.alt.strip(), w["book_ids"]) if picture else ""
+    return fields, {"picture": picture, "alt": alt, "audio": audio, "transcript": transcript,
+                    "item": item_id, "uid": uid,
+                    "screen": [x for x in (transcript, alt, seen) if x]}
+
+
+def _keep(item: dict, kept: dict) -> None:
+    """Store the files, now that the words have passed."""
+    uid = kept["uid"]
+    if audio := kept["audio"]:
+        audio_id = store_social.put_audio(audio[0], audio[1], uid)
+        store_social.put("post_audio", {"id": audio_id, "post_id": item["id"]})  # who may play it
+        item["audio_url"] = f"/social/audio/{audio_id}"
+        item["transcript"] = kept["transcript"]
+    if kept["picture"]:
+        item["picture"] = images.save(uid, kept["picture"], item["id"], kept["alt"])
+
+
+def _after(verdict: dict, kind: str, item: dict) -> None:
+    moderation.after(verdict, kind, item["id"])
+    if item.get("checking"):
+        moderation.queue_picture(item["id"])
 
 
 # ---------- communities ----------
@@ -143,7 +215,7 @@ def posts(work_id: str, sort: str = Query("hot", pattern="^(hot|new|top)$"), fla
         where = {"work_id": work_id, "listed": True, "author_id": {"$nin": sorted(view.hidden)},
                  **forum.visible_to(uid)}
         if flair:
-            where["flair"] = flair
+            where["flair"] = {"$in": [flair, *forum.OLD_FLAIRS]} if flair == "discussion" else flair
         if chapter is not None:
             where["chapter"] = chapter
         rows, after = store_social.page("forum_posts", where, ORDER[sort], cursor, PAGE)
@@ -164,66 +236,72 @@ def thread(work_id: str, n: int, uid: str = Depends(you.user_id)) -> dict:
 
 # ---------- posts ----------
 
-def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -> dict:
-    if data.flair not in forum.FLAIRS:
+def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None, photo: bytes | None) -> dict:
+    flair = "discussion" if data.flair in forum.OLD_FLAIRS else data.flair
+    if flair not in forum.FLAIRS:
         raise HTTPException(400, f"flair must be one of {', '.join(forum.FLAIRS)}.")
-    quoted = ""
+    body, line, floor = data.body.strip(), None, data.chapter
     if data.line:
-        from app.social import links
-
-        data.work_id, quoted = links.line_post(uid, data.line_book_id, data.line_position, data.line,
-                                               data.body or ("(voice)" if audio else ""))
+        data.work_id, line = links.line_post(uid, data.line_book_id, data.line_position, data.line,
+                                             body or ("(voice)" if audio else ""))
+        floor = max(floor, line["chapter"])
     w = forum.work(data.work_id)
     _may_publish(uid, "post")
-    body, transcript = data.body.strip(), None
-    if audio:
-        heard = voice.transcribe(*audio, required=True)["text"][:5000]
-        transcript = forum.cap_quotes(heard, w["book_ids"])
-        body = body or transcript
-    if data.line:  # the quote first, then their own words
-        body = f"{quoted.split(chr(10))[0]}\n\n{body}" if body else quoted
-    title = data.title.strip() or (" ".join(body.split()[:10]) if audio or data.line else "")
-    if not title:
-        raise HTTPException(400, "A post needs a title.")
-    body = forum.cap_quotes(body, w["book_ids"])
-    title = forum.cap_quotes(title, w["book_ids"])
-    chapter, raised, verdict = _screen(data.work_id, "\n".join(dict.fromkeys(x for x in (title, body, transcript) if x)),
-                                       data.chapter)
-    post = {"id": forum.new_id(data.work_id), "work_id": data.work_id, "author_id": uid, "at": time.time(),
-            "title": title, "body": body, "flair": data.flair, "chapter": chapter}
+    post_id = forum.new_id(data.work_id)
+    fields, kept = _attach(uid, data, data.work_id, body, audio, photo, post_id)
+    body = forum.cap_quotes(body or kept["transcript"] or "", w["book_ids"])
+    title = forum.cap_quotes(data.title.strip(), w["book_ids"])
+    if not (title or body or line or fields.get("gif") or fields.get("book") or kept["picture"]):
+        raise HTTPException(400, "Write something first.")
+    if not title:  # lists need a name for it: the first words, or what it carries
+        words = body or (line or {}).get("text") or ""
+        title = " ".join(words.split()[:10]) or (fields.get("book") or {}).get("title") \
+            or ("A picture" if kept["picture"] else "A GIF")
+        fields["untitled"] = True
+    screened = [data.title.strip() and title, body, (line or {}).get("text") if body else None, *kept["screen"]]
+    chapter, raised, verdict = _screen(data.work_id, "\n".join(dict.fromkeys(x for x in screened if x)), floor)
+    post = {"id": post_id, "work_id": data.work_id, "author_id": uid, "at": time.time(),
+            "title": title, "body": body, "flair": flair, "chapter": chapter, **fields}
     if raised is not None:
         post["chapter_raised_from"] = raised
-    if data.line:
-        post["line"] = True  # counted against the daily limit
-    if audio:
-        audio_id = store_social.put_audio(audio[0], audio[1], uid)
-        store_social.put("post_audio", {"id": audio_id, "post_id": post["id"]})  # who may play it
-        post["audio_url"] = f"/social/audio/{audio_id}"
-        post["transcript"] = transcript
+    if line:
+        post["line"] = line
+    _keep(post, kept)
 
     post = forum.add_post(post)
     forum.join(data.work_id, uid)
-    moderation.after(verdict, "post", post["id"])
+    _after(verdict, "post", post)
     return forum.View(uid).post(post)
 
 
-@router.post("/posts", dependencies=Verified)
-async def create_post(request: Request, uid: str = Depends(you.user_id)) -> dict:
-    audio = None
+async def _read(request: Request, model: type[Attached]) -> tuple[Attached, tuple | None, bytes | None]:
+    """JSON, or a multipart form with an optional `audio` and `picture`."""
+    audio = photo = None
     try:
         if request.headers.get("content-type", "").startswith("multipart/"):
             form = await request.form()
             upload = form.get("audio")
             if isinstance(upload, UploadFile):
                 audio = await voice.read(upload)
-            data = PostIn.model_validate({k: v for k, v in form.items() if k != "audio"})
+            pictures = [p for p in form.getlist("picture") if isinstance(p, UploadFile)]
+            if len(pictures) > 1:
+                raise HTTPException(400, "One picture at a time.")
+            if pictures:
+                photo = await pictures[0].read(images.MAX_BYTES + 1)
+            data = model.model_validate({k: v for k, v in form.items() if isinstance(v, str) and v != ""})
         else:
-            data = PostIn.model_validate(await request.json())
+            data = model.model_validate(await request.json())
     except ValidationError as e:
         raise HTTPException(422, e.errors(include_url=False, include_context=False))
     except ValueError:
         raise HTTPException(400, "Send JSON or a multipart form.")
-    return await run_in_threadpool(_run, _create_post, uid, data, audio)
+    return data, audio, photo
+
+
+@router.post("/posts", dependencies=Verified)
+async def create_post(request: Request, uid: str = Depends(you.user_id)) -> dict:
+    data, audio, photo = await _read(request, PostIn)
+    return await run_in_threadpool(_run, _create_post, uid, data, audio, photo)
 
 
 @router.get("/posts/{post_id}")
@@ -260,7 +338,7 @@ def delete_post(post_id: str, uid: str = Depends(you.user_id)) -> dict:
 # ---------- comments ----------
 
 def _create_comment(uid: str, work_id: str, data: CommentIn, floor: int, post_id: str | None,
-                    where: dict | None = None) -> dict:
+                    where: dict | None = None, audio=None, photo: bytes | None = None) -> dict:
     w = forum.work(work_id)
     forum.ensure_moved(forum.code_of(work_id))
     parent = None
@@ -270,30 +348,48 @@ def _create_comment(uid: str, work_id: str, data: CommentIn, floor: int, post_id
         if not same:
             raise HTTPException(404, "That comment is gone.")
         floor = max(floor, parent["chapter"])  # a reply under a spoiler is about the spoiler
+    body, line = data.body.strip(), None
+    if data.line:
+        line_work, line = links.line_post(uid, data.line_book_id, data.line_position, data.line,
+                                          body or ("(voice)" if audio else ""))
+        if line_work != work_id:
+            raise HTTPException(400, "That line is from another book.")
+        floor = max(floor, line["chapter"])
     _may_publish(uid, "comment")
-    body = forum.cap_quotes(data.body.strip(), w["book_ids"])
-    if not body:
+    comment_id = forum.new_id(work_id)
+    fields, kept = _attach(uid, data, work_id, body, audio, photo, comment_id)
+    body = forum.cap_quotes(body or kept["transcript"] or "", w["book_ids"])
+    if not (body or line or fields.get("gif") or fields.get("book") or kept["picture"]):
         raise HTTPException(400, "Write something first.")
-    chapter, raised, verdict = _screen(work_id, body, max(data.chapter, floor))
-    comment = {"id": forum.new_id(work_id), "work_id": work_id, "post_id": post_id, "parent_id": data.parent_id,
-               "author_id": uid, "at": time.time(), "body": body, "chapter": chapter, **(where or {})}
+    screened = [body, (line or {}).get("text") if body else None, *kept["screen"]]
+    chapter, raised, verdict = _screen(work_id, "\n".join(dict.fromkeys(x for x in screened if x)),
+                                       max(data.chapter, floor))
+    comment = {"id": comment_id, "work_id": work_id, "post_id": post_id, "parent_id": data.parent_id,
+               "author_id": uid, "at": time.time(), "body": body, "chapter": chapter, **fields, **(where or {})}
     if parent:
         comment["root_id"] = parent["root_id"]
     if raised is not None:
         comment["chapter_raised_from"] = raised
+    if line:
+        comment["line"] = line
+    _keep(comment, kept)
 
     comment = forum.add_comment(comment)
-    moderation.after(verdict, "comment", comment["id"])
+    _after(verdict, "comment", comment)
     return forum.View(uid).comment(comment)
 
 
 @router.post("/posts/{post_id}/comments", dependencies=Verified)
-def create_comment(post_id: str, data: CommentIn, uid: str = Depends(you.user_id)) -> dict:
+async def create_comment(post_id: str, request: Request, uid: str = Depends(you.user_id)) -> dict:
+    data, audio, photo = await _read(request, CommentIn)
+
     def go() -> dict:
         post = forum.get_post(post_id)
-        return _create_comment(uid, post["work_id"], data, post["chapter"], post_id)
+        if not forum.View(uid).ok(post):
+            raise HTTPException(404, "That post is gone.")
+        return _create_comment(uid, post["work_id"], data, post["chapter"], post_id, audio=audio, photo=photo)
 
-    return _run(go)
+    return await run_in_threadpool(_run, go)
 
 
 @router.post("/vote", dependencies=Verified)
@@ -361,7 +457,8 @@ def paragraph_comment(book_id: str, passage_start: int, data: CommentIn, uid: st
         work_id = _work_of(book_id)["work_id"]
         _passage(book_id, passage_start)
         floor = spoilers.chapter_of(book_id, passage_start)
-        return _create_comment(uid, work_id, data, floor, None,
+        words = CommentIn(body=data.body, parent_id=data.parent_id, chapter=data.chapter)  # words only here
+        return _create_comment(uid, work_id, words, floor, None,
                                {"book_id": book_id, "passage_start": passage_start})
 
     return _run(go)

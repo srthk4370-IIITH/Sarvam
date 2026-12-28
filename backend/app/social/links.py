@@ -19,7 +19,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from app import access, reading, store, you, you_social
-from app.social import books, moderation, profiles, store_social as db, voice
+from app.social import books, moderation, profiles, spoilers, store_social as db, voice
 
 router = APIRouter()
 User = Depends(you.user_id)
@@ -222,19 +222,22 @@ def public_line(code: str, response: Response) -> dict:
 
 # ---------- a line posted to the book's community ----------
 
-def line_post(uid: str, book_id: str, position: int, line: str, words: str) -> tuple[str, str]:
-    """(work_id, body) for a post that quotes a line. Your own words are required when the book is an
+def line_post(uid: str, book_id: str, position: int, line: str, words: str) -> tuple[str, dict]:
+    """(work_id, the line) for a post or reply that quotes one. Your own words are required when the book is an
     upload, and a reader posts at most five lines a book a day."""
     from app.forum import store as forum
 
-    _, quote, classic = checked_quote(book_id, position, line)
+    book, quote, classic = checked_quote(book_id, position, line)
     words = words.strip()
     if not words and not classic:
         raise HTTPException(400, "Add a few words of your own.")
     work_id = books.need_book(book_id)["work_id"]
     day = time.time() - 86400
     forum.ensure_moved(forum.code_of(work_id))
-    mine = [p for p in db.find("forum_posts", {"work_id": work_id, "author_id": uid, "line": True}) if p["at"] > day]
+    where = {"work_id": work_id, "author_id": uid, "line": {"$exists": True}}
+    mine = [p for coll in ("forum_posts", "forum_comments") for p in db.find(coll, where) if p["at"] > day]
     if len(mine) >= LINE_POSTS_A_DAY:
         raise HTTPException(429, "That's five lines from this book today. Try again tomorrow.")
-    return work_id, f"“{quote}”" + (f"\n\n{words}" if words else "")
+    return work_id, {"text": quote, "book_id": book_id, "position": position, "classic": classic,
+                     "chapter": spoilers.chapter_of(book_id, position), "title": book.get("title") or "",
+                     "author": book.get("author") or ""}

@@ -46,7 +46,7 @@ def _reply(view: forum.View, comments: list[dict]) -> tuple[list[dict], int]:
         shaped = view.comment(c)
         if shaped["sealed"]:
             sealed += 1
-        elif len(shown) < REPLIES:
+        elif len(shown) < REPLIES and shaped["body"]:
             shown.append({"id": c["id"], "by": shaped["author"], "text": shaped["body"][:REPLY_CHARS],
                           "score": shaped["score"]})
     return shown, sealed
@@ -55,6 +55,8 @@ def _reply(view: forum.View, comments: list[dict]) -> tuple[list[dict], int]:
 def _open_reel(view: forum.View, post: dict, comments: list[dict], w: dict) -> dict:
     shaped = view.post(post)
     title, body = shaped.get("title") or "", shaped.get("body") or ""
+    if quoted := (shaped.get("line") or {}).get("text"):
+        body = f"“{quoted}”\n\n{body}".strip()
     replies, sealed_replies = _reply(view, comments)
     theory = post["flair"] == "theory"
     reel = {"id": f"post:{post['id']}", "kind": "theory" if theory else "discussion", "work": forum.work_card(w),

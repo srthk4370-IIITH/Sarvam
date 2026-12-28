@@ -50,6 +50,7 @@ SOCIAL = {
     "forum_members": [_k("work_id"), _k("uid")],
     "readers": [_k("uid")],
     "moderation_queue": [_k("status", "at")],
+    "picture_uploads": [_k("uid", "at")],
 }
 
 

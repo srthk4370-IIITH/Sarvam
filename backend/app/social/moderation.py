@@ -184,6 +184,9 @@ def after(verdict: dict, kind: str, item_id: str) -> None:
 def run_queue(limit: int = 50) -> int:
     """Judge what is waiting and hide what fails. -> how many are still waiting."""
     for row in db.find("moderation_queue", {"status": "pending"}, limit=limit):
+        if row["kind"] == "picture":
+            _second_look_picture(row)
+            continue
         try:
             ok = judge(row["text"])
         except Exception as e:
@@ -195,6 +198,28 @@ def run_queue(limit: int = 50) -> int:
             hide(row["kind"], row["item"])
             db.change("moderation_queue", row["id"], set={"status": "hidden"})
     return db.count("moderation_queue", {"status": "pending"})
+
+
+def _second_look_picture(row: dict) -> None:
+    from app.social import images
+
+    try:
+        done = images.second_look(row)
+    except Exception as e:
+        log.warning("Second look at a picture failed: %r", e)
+        done = False
+    if done:
+        db.delete("moderation_queue", row["id"])
+    elif row.get("tries", 0) >= 30:  # it stays with its author
+        db.change("moderation_queue", row["id"], set={"status": "gave_up"})
+    else:
+        db.change("moderation_queue", row["id"], inc={"tries": 1})
+
+
+def queue_picture(item_id: str) -> None:
+    db.put("moderation_queue", {"id": f"picture:{item_id}", "kind": "picture", "item": item_id, "text": "",
+                                "at": time.time(), "status": "pending"})
+    kick()
 
 
 def kick() -> None:

@@ -105,7 +105,11 @@ def is_sealed(uid: str, work_id: str, chapter: int | None, author_id: str | None
     return have is None or have < chapter
 
 
-def seal(item: dict, uid: str, body_keys: tuple[str, ...] = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note")) -> dict:
+# what a sealed item loses
+BODY_KEYS = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note", "picture", "gif", "book", "alt")
+
+
+def seal(item: dict, uid: str, body_keys: tuple[str, ...] = BODY_KEYS) -> dict:
     """Return the item as this viewer may see it: sealed items keep id/kind/author/chapter/work but lose their body."""
     if not is_sealed(uid, item.get("work_id", ""), item.get("chapter"), item.get("author_id") or (item.get("from") or {}).get("user_id")):
         return {**item, "sealed": False}
@@ -146,7 +150,7 @@ class Sealer:
         have = self.chapter(work_id)
         return have is None or have < chapter
 
-    def seal(self, item: dict, body_keys: tuple[str, ...] = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note")) -> dict:
+    def seal(self, item: dict, body_keys: tuple[str, ...] = BODY_KEYS) -> dict:
         author = item.get("author_id") or (item.get("from") or {}).get("user_id")
         if not self.sealed(item.get("work_id", ""), item.get("chapter"), author):
             return {**item, "sealed": False}
@@ -156,7 +160,7 @@ class Sealer:
         return out
 
 
-def seal_all(items: list[dict], uid: str, body_keys: tuple[str, ...] = ("text", "body", "title", "line", "audio_url", "transcript", "translated", "note")) -> list[dict]:
+def seal_all(items: list[dict], uid: str, body_keys: tuple[str, ...] = BODY_KEYS) -> list[dict]:
     """`seal` for a list, reading the viewer's settings and progress only once."""
     if not items:
         return []
