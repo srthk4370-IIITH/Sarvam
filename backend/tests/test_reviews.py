@@ -125,7 +125,7 @@ def test_helpful_delete_and_erase(api):
 
 
 def test_book_page_for_shelf_only_and_non_latin_titles(api):
-    store.save_book({"id": "abc", "title": "गोदान", "author": "प्रेमचंद", "total_positions": 1,
+    store.save_book({"id": "abc", "title": "गोदान", "author": "प्रेमचंद", "owner": "reader-aaaa", "total_positions": 1,
                      "chapters": [{"index": 0, "title": "1", "start": 0, "end": 1, "passages": [], "pages": []}]})
     page = api.get("/book-page/shelf/abc", headers=api.ann).json()
     assert page["gutenberg_id"] is None and page["book_id"] == "abc" and page["description"] == ""

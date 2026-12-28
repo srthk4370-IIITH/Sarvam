@@ -13,7 +13,7 @@ def _book():
         start = n * 40
         chapters.append({"index": n, "title": f"Chapter {n + 1}", "start": start, "end": start + 40, "pages": [[0]],
                          "passages": [{"start": start, "sentences": [f"Sentence {start + i}." for i in range(40)]}]})
-    return {"id": "abc123", "title": "T", "author": "A", "total_positions": 80, "chapters": chapters,
+    return {"id": "abc123", "title": "T", "author": "A", "public": True, "total_positions": 80, "chapters": chapters,
             "brain": {"chapters_done": [0], "places": {}, "events": [{"summary": "later", "pos": 39, "chapter": 0}],
                       "threads": [{"question": "Finished?", "pos": 40, "chapter": 0, "resolved_pos": None}],
                       "people": {n: {"name": n, "aliases": [], "first_pos": p, "first_chapter": 0, "notes": []}

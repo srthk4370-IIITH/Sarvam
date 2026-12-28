@@ -52,7 +52,8 @@ def test_subscribe_refuses_a_private_address(web):
 
 
 def test_private_upload_is_the_owners_only(web):
-    mine, legacy, public = _book(owner="fb_alice"), _book(), _book(owner="fb_alice", public=True)
+    mine, public = _book(owner="fb_alice"), _book(owner="fb_alice", public=True)
+    legacy = _book(title="Meditations", author="Marcus Aurelius")
     assert web.get(f"/books/{mine}", headers=ALICE).status_code == 200
     for path in (f"/books/{mine}", f"/books/{mine}/chapters/0/pages/0", f"/books/{mine}/brain?position=0",
                  f"/then-vs-city?book_id={mine}&chapter=0&position=0"):
@@ -67,7 +68,7 @@ def test_private_upload_is_the_owners_only(web):
 
 
 def test_only_the_owner_changes_a_book(web):
-    mine, legacy = _book(owner="fb_alice"), _book()
+    mine, legacy = _book(owner="fb_alice"), _book(title="Meditations", author="Marcus Aurelius")
     body = {"title": "New", "author": None}
     assert web.post(f"/books/{mine}/meta", headers=BOB, json=body).status_code == 404
     assert web.post(f"/books/{legacy}/meta", headers=BOB, json=body).status_code == 403
@@ -126,18 +127,22 @@ def test_then_and_your_city_is_grounded_and_uses_the_remembered_city(monkeypatch
     assert not glimpses._sentence(glimpses.CITY_CUSTOM, [(0, "The sun rose over the hill.")])
 
 
-def test_an_old_upload_with_no_owner_stays_private(web, monkeypatch):
-    """Uploads from before ownership existed carry no owner: they must not be open to everyone."""
+def test_an_old_upload_with_no_owner_stays_private(web):
+    """Uploads from before ownership existed carry no owner: deny by default, open only known classics."""
     from app import reading as rd
 
-    seed, hashed, mapped = _book(), _book(file_hash="abc"), _book()
-    rd.library_update(lambda s: s["hashes"].__setitem__("sha-of-file", mapped))
-    monkeypatch.setattr(access, "_uploads", (0.0, frozenset()))
-    assert web.get(f"/books/{seed}", headers=BOB).status_code == 200  # a seed classic stays open
-    for book in (hashed, mapped):
-        assert web.get(f"/books/{book}", headers=BOB).status_code == 404
-    store.update_key(mapped, "readers", ["fb_bob"])  # what re-adding the same file does
-    assert web.get(f"/books/{mapped}", headers=BOB).status_code == 200
+    seed = _book(title="Pride and Prejudice", author="Jane Austen")
+    hashed = _book(title="Pride and Prejudice", author="Jane Austen", file_hash="abc")
+    scan = _book(title="Pride and Prejudice", author="Jane Austen", format="photos")
+    notes, wrong_author = _book(title="My diary"), _book(title="Pride and Prejudice", author="Someone Else")
+    assert web.get(f"/books/{seed}", headers=BOB).status_code == 200
+    for book in (hashed, scan, notes, wrong_author):
+        assert web.get(f"/books/{book}", headers=BOB).status_code == 404, book
+    # uploading a copy of the seed maps its hash to the seed: that must not lock others out
+    rd.library_update(lambda s: s["hashes"].__setitem__("sha-of-a-copy", seed))
+    assert web.get(f"/books/{seed}", headers=BOB).status_code == 200
+    store.update_key(notes, "readers", ["fb_bob"])  # what re-adding the same file does
+    assert web.get(f"/books/{notes}", headers=BOB).status_code == 200
 
 
 def test_a_voice_circle_needs_to_reach_you(tmp_path, monkeypatch):
@@ -160,3 +165,41 @@ def test_a_voice_circle_needs_to_reach_you(tmp_path, monkeypatch):
         you_social.note_audio("fb_mallory", "ABC123", "n1", 10)
     circle["members"] = ["fb_bob"]  # shared with a friend
     you_social._need_member("fb_bob", circle, "ABC123")
+
+
+def test_sarvam_spend_is_capped_per_reader(monkeypatch):
+    from app import user_state
+    from app.sarvam import budget, client
+
+    budget.reset()
+    monkeypatch.setattr(budget, "READER_HOURLY", 3.0)
+    calls = []
+    token = user_state.uid_var.set("fb_spender")
+    try:
+        for _ in range(3):
+            client._with_retry(lambda: calls.append(1), kind="chat")
+        with pytest.raises(client.OverBudget):
+            client._with_retry(lambda: calls.append(1), kind="chat")
+        assert len(calls) == 3  # the fourth call never reached Sarvam
+        user_state.uid_var.set("fb_other")
+        client._with_retry(lambda: calls.append(1), kind="chat")  # someone else is unaffected
+    finally:
+        user_state.uid_var.reset(token)
+        budget.reset()
+
+
+def test_cached_results_cost_nothing(tmp_path, monkeypatch):
+    from app import user_state
+    from app.sarvam import budget, client
+
+    budget.reset()
+    monkeypatch.setattr(client, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(budget, "READER_HOURLY", 1.0)
+    token = user_state.uid_var.set("fb_reader")
+    try:
+        assert client._cached("chat", {"q": 1}, lambda: {"a": 1}) == {"a": 1}
+        for _ in range(5):  # the demo page asked again and again: served from cache, never charged
+            assert client._cached("chat", {"q": 1}, lambda: {"a": 2}) == {"a": 1}
+    finally:
+        user_state.uid_var.reset(token)
+        budget.reset()

@@ -231,6 +231,11 @@ async def _credits(_: Request, exc: Exception):
     return JSONResponse(status_code=402, content={"detail": "Sarvam credits have run out."})
 
 
+@app.exception_handler(sarvam.OverBudget)
+async def _over_budget(_: Request, exc: Exception):
+    return JSONResponse(status_code=429, content={"detail": str(exc)})
+
+
 @app.exception_handler(sarvam.SarvamError)
 async def _sarvam_error(_: Request, exc: Exception):
     logging.error("Sarvam call failed: %s", exc)

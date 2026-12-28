@@ -18,53 +18,44 @@ from app import store, user_state
 NOT_FOUND = "Book not found."  # someone else's upload looks exactly like a missing book
 
 
-_uploads: tuple[float, frozenset[str]] = (0.0, frozenset())
-
-
-def _uploaded_ids() -> frozenset[str]:
-    """Books that came in through an upload (the shelf-check hash map), re-read at most every 30 s."""
-    global _uploads
-    import time
-
-    if time.monotonic() - _uploads[0] > 30:
-        from app import reading as rd
-
-        _uploads = (time.monotonic(), frozenset(rd.library_load().get("hashes", {}).values()))
-    return _uploads[1]
-
-
 def _known_classic(book: dict) -> bool:
-    """A public-domain title we list ourselves: no one's private copy, even if it came in by upload."""
+    """A public-domain book we list ourselves (title and author both match the catalogue).
+
+    Only ever asked about books with no owner: those are seed classics or uploads from before
+    ownership existed. Every upload since carries an owner, so a title can't be used to open one.
+    """
     from app import catalogue
 
-    key = catalogue.title_key(book.get("title") or "")
-    if not key:
+    if book.get("file_hash") or book.get("format") == "photos":  # came from someone's file or camera
         return False
-    if key in catalogue.KNOWN_AUTHORS:
+    title = book.get("title") or ""
+    known = catalogue.KNOWN_AUTHORS.get(catalogue.title_key(title))
+    if known and not book.get("author"):  # seed classics saved before authors were stored
+        return True
+    key = catalogue.work_key(title, book.get("author"))
+    if not key.split("|")[0] or not key.split("|")[1]:
+        return False
+    if known and catalogue.work_key(title, known) == key:
         return True
     try:
-        return any(catalogue.title_key(r.get("title") or "") == key for r in catalogue.entries())
+        return any(catalogue.work_key(r.get("title") or "", r.get("author")) == key for r in catalogue.entries())
     except Exception:  # the catalogue store being down must not open private books
         return False
-
-
-def _was_uploaded(book: dict) -> bool:
-    return (bool(book.get("file_hash")) or book.get("id") in _uploaded_ids()) and not _known_classic(book)
 
 
 def can_read(book: dict, uid: str | None = None) -> bool:
     """`book` is a stored book. Outside a signed-in request (scripts, jobs) everything is open.
 
-    A book with no owner is a seed classic, readable by all, unless it came in through an upload
-    before ownership existed: then it is private. Its uploader gets it back by adding the same file
-    again (the shelf check shares the stored copy with them).
+    Deny by default: a book with no owner is open only when it is marked public or is positively a
+    seed classic. Anything else ownerless is an old upload and stays private; its uploader gets it
+    back by adding the same file again (the shelf check shares the stored copy with them).
     """
     uid = uid or user_state.uid_var.get()
     if uid is None or bool(book.get("public")) or uid in (book.get("readers") or ()):
         return True
     if book.get("owner"):
         return book["owner"] == uid
-    return not _was_uploaded(book)
+    return _known_classic(book)
 
 
 def share(book_id: str) -> None:

@@ -22,7 +22,7 @@ import httpx
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
-from . import models
+from . import budget, models
 
 load_dotenv()
 
@@ -72,6 +72,30 @@ class CreditsExhausted(SarvamError):
     pass
 
 
+class OverBudget(SarvamError):
+    """This reader (or the whole server today) has used its share of Sarvam calls. Shown as a 429."""
+
+
+def _charge(kind: str | None) -> None:
+    if kind is None:
+        return
+    from app import user_state
+
+    try:
+        budget.charge(kind, user_state.uid_var.get())
+    except budget.OverBudget as e:
+        log.warning("Sarvam budget reached (%s) for %s", e.who, kind)
+        raise OverBudget("You've used a lot of the book's voice and AI today. Give it an hour and try again."
+                         if e.who == "reader" else "The reading room has used today's AI budget. Back tomorrow.",
+                         429) from None
+
+
+import threading as _threading
+
+_inflight: dict[str, _threading.Lock] = {}
+_inflight_guard = _threading.Lock()
+
+
 _client: SarvamAI | None = None
 
 
@@ -91,12 +115,22 @@ def _cached(kind: str, payload: dict[str, Any], call: Callable[[], Any]) -> Any:
     path = CACHE_DIR / f"{kind}-{key}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
-    result = _with_retry(call)
-    path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    # Two readers asking for the same thing at once (the demo page's narration, say) wait for one call.
+    with _inflight_guard:
+        gate = _inflight.setdefault(key, _threading.Lock())
+    with gate:
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+        result = _with_retry(call, kind=kind)
+        path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    with _inflight_guard:
+        _inflight.pop(key, None)
     return result
 
 
-def _with_retry(call: Callable[[], Any], attempts: int = 4) -> Any:
+def _with_retry(call: Callable[[], Any], attempts: int = 4, kind: str | None = "chat") -> Any:
+    """`kind` is what the call is charged as (see budget.COST); None when an outer layer already charged it."""
+    _charge(kind)
     delay = 1.0
     for attempt in range(attempts):
         try:
@@ -332,7 +366,7 @@ def transcribe(audio: bytes, filename: str, language: str = "unknown") -> dict:
         )
         return {"text": resp.transcript, "language": getattr(resp, "language_code", None) or language}
 
-    return _with_retry(call)
+    return _with_retry(call, kind="stt")
 
 
 def parse_document(data: bytes, filename: str, language: str = "en-IN", timeout_s: int = 240) -> str:
@@ -394,6 +428,7 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
     if not key:
         log.error("SARVAM_API_KEY is not set on the server.")
         raise SarvamError(FRIENDLY)
+    _charge("embed")
     body = json.dumps({"model": models.EMBEDDINGS, "input": texts}).encode("utf-8")
     req = urllib.request.Request(EMBED_URL, data=body, method="POST",
                                  headers={"api-subscription-key": key, "Content-Type": "application/json"})
@@ -475,7 +510,7 @@ def _translate_block(text: str, target: str, source: str) -> str:
         )
         return resp.translated_text
 
-    return _cached("translate", payload, lambda: _with_retry(call))
+    return _cached("translate", payload, lambda: _with_retry(call, kind=None))
 
 
 def _batches(paragraphs: list[str], limit: int = TRANSLATE_BATCH_CHARS) -> list[list[str]]:
@@ -524,7 +559,7 @@ def transcribe_words(audio: bytes, filename: str, language: str = "unknown") -> 
         words = [{"text": w.text, "start": w.start, "end": w.end} for w in (getattr(resp, "words", None) or [])]
         return {"text": resp.transcript, "words": words}
 
-    return _with_retry(call)
+    return _with_retry(call, kind="stt")
 
 
 # ---------- Register dial (TR1): Mayura tones and roman script ----------
@@ -557,7 +592,7 @@ def create_voice(audio_wav: bytes, name: str, language: str) -> str:
         )
         return resp.data.voice_id
 
-    return _with_retry(call)
+    return _with_retry(call, kind="voice")
 
 
 def delete_voice(voice_id: str) -> None:
@@ -568,7 +603,7 @@ def delete_voice(voice_id: str) -> None:
             if getattr(e, "status_code", None) != 404:  # already gone
                 raise
 
-    _with_retry(call)
+    _with_retry(call, kind=None)
 
 
 def clone_speak(text: str, language: str, voice_id: str, pace: float = 1.0) -> str:
