@@ -198,3 +198,73 @@ Palette: "Keep my colour pallete and my Farsight feel". Maroon-black room, maroo
 2. Names on screen: "Hands busy" is "Hands-free"; "heartbeat" is "Today's reading"; "Seal a guess" is "Make a prediction"; "Book Brain" / "Brain" is "Story map". Code, routes and API paths keep their names; voice commands still understand the old words.
 3. Reader's left panel: no "P-01", "CH 1+" or slanted line; names, glow and layout stay.
 4. Phone bottom tabs: icons (house Today, books Library, people Community, person You) instead of dots; the ribbon still marks the current tab.
+
+## Round 25: Sid's hackathon cut on `sid/ui` (2026-12-28, decided by Saarthak)
+
+Not built yet. `sid/ui` hides 24 tools (its docs say 25) through `HIDDEN` in `frontend/src/features/registry.ts`.
+
+**Bring back:** Sound taps; The way I heard it (epics and myths only); Thinkers' table; Exam mode (textbooks only); Read it like… (keeps Mayura in use); Library story map.
+
+**Keep cut:** Then and now; Then and your city; Author's world; The world then; Where it happened; Letters across time; Who is telling this; Shaky map; Argument map; The other voice; Many readings; Code-switch dial; Languages on this page; Read it aloud yourself; Fold and filter.
+
+**Keep cut, with a fix:** The line that hit you. The line menu's Keep must also feed Morning line, which today reads only this tool's list.
+
+**Agreed after discussion**
+- Your contents: no separate tool. One optional line at chapter end, "What would you call this chapter?"; the names become the reader's contents page.
+- Your voice: not in the demo. In Settings for signed-in readers, only if a live test sounds good.
+
+**Sid's other changes**
+- Keep: 3D book on Today for new readers; resume on any device; Ask (sources first, answers reused, Hindi question gets a Hindi answer); privacy fixes; spend caps at his numbers.
+- Keep and correct: HACKATHON.md, RUN_AND_USE.md, README judges section (tool lists, the count of cut tools).
+- No-account demo: stays, on the sign-in screen for everyone. The visitor chooses from a few books of different kinds (Sid's version opens only Pride and Prejudice). All reading tools work within the spend cap; no posting, uploads or social. The PRD says no guests, so the PRD changes with it. Books: Pride and Prejudice, Franklin's Autobiography, Gitanjali.
+- Tools sheet: 5 picks for the chapter, each with its reason, then "More for this book" (Sid's version shows 3).
+
+**Latency:** improve all of it: Library and Today, opening and turning pages, Ask and characters, Listen. Exact numbers matter less than feel: fetch ahead, cache, and make it feel instant.
+
+## Round 26: Saarthak's new asks (2026-12-28, details below are proposals until he agrees)
+
+**Asked for by Saarthak**
+1. Tag a line (word limit), attach a voice note and a message, send it to anyone. They see only that, without signing in, with ways to read more.
+2. A guide to what to read and why, from parts not yet read: all non-fiction; in fiction too, but guarded, with a spoiler warning first.
+3. No-account use: discuss properly.
+4. Social: go through the whole section and its UI. New chat is missing, finding people by handle is poor, profile pictures.
+
+**Found in the code (`sid/ui`)**
+- Share cards need sign-in to open. "Send" reaches friends only; it already carries a note or a voice note. Quotes are capped at 25 words.
+- Chats has a Club button and no New chat. People search exists only in the Friends tab, reads every profile, does not put an exact handle first, and gives no hint when a reader can't be found.
+- The profile picture is a box for pasting a link; the Google photo is not used.
+- REMOVE (friend) sits beside the message button and acts at once, with no confirmation.
+- The demo allows 6 starts an hour per address, so a college or office network runs out quickly.
+
+**Proposed**
+- Line link: 25 words from uploads, 60 from classics; voice up to 60 s; message up to 300 characters. Public page with cover, line, sender's first name, message and voice; "Read from here", "Send one back", sign in. Later chapters open behind a spoiler warning, also in the chat-app preview. Hard-to-guess address, deletable, reportable, not in search engines. "Share card" and "Send" become one "Send this line".
+- "Worth reading": per chapter, what it gives you, why it suits your goal, minutes, and read, skim or skip, with a line from the book as proof. On the book page and contents list, not in Tools. Fiction: mood and pace first; plot only one chapter at a time after a warning. It never opens the wall for Ask, characters or notifications.
+- No account: 3 covers, then straight into the book; ask for sign-in only when something needs saving; keep the place on sign-in; raise the starts per address.
+- Social: New button (message, club, invite), one people search with exact handle first, picture upload with crop, Remove behind a confirmation, calmer chat list and friend rows.
+
+## Round 27: send, Worth reading, no account, social design (2026-12-28; waiting for Saarthak's go)
+
+**Decided by Saarthak**
+- One Send. Pick friends' names: it goes into their chat, with the line attached and replies quoting it, as on Instagram. Pick nobody: it becomes the public line link from Round 26. My calls on the link stand.
+- Build the complete Worth reading workflow.
+- No account is a reduced version: no changing narrator, no talking to characters, no Story map (Brain) built, nothing that needs storing. This replaces "all reading tools" in Round 25.
+- Lines can be tagged to a book's community, with copyright care. Communities get images and GIFs and become more cohesive.
+- Social needs a high-level design covering reader flow, caching, fetching ahead and pagination.
+
+**Proposed, waiting for the go**
+- Worth reading: one saved entry per chapter (what it gives, topics, needs which chapters, minutes, one checked line); a path for a chosen goal; "Next on your path" in the reader with a one-line bridge over skipped chapters. Fiction: mood, pace and minutes; plot one chapter at a time after a warning, never remembered as consent, never moves the reader's position.
+- No account: the server keeps nothing about the visitor; their place lives in the browser and moves to the account on sign-in. Ask stays, 10 questions. Saved features show a lock and one line on what they do.
+- Communities: one post type that can hold a line, words, a voice note, and up to 4 images or one GIF. Lines: 25 words from uploads, 60 from classics, 5 line posts per book per day, own words required for uploads. Page photos are read by Sarvam Vision and refused when they show too much book text.
+- Storage: posts, comments and votes become separate records with indexes, instead of one record per book. Lists use a "after this item" cursor, 20 at a time.
+- GIFs: GIPHY, called by our server. Needs a key from Saarthak.
+
+## Round 28: go given, with changes (2026-12-28, decided by Saarthak)
+
+- Go on everything in Rounds 25 to 27, except what this round changes.
+- The reading guide is not called "Worth reading". It opens with a question box, placeholder like "Here for something specific? Ask what to read". The reader says what they need in their own words and a path is made. It can be opened from anywhere: book page, any page of a book, Library, Today.
+- "Worth reading" is the name of the book suggestions in the Library. The catalogue there gets bigger and has its own search bar.
+- AI moderation in all social features, modelled on `chat/moderation.py` in his Krikbuzz project (word lists compared by sound, then AI judges), with Sarvam in place of OpenAI as the judge.
+- Indexes in every database.
+- All the "feels instant" work.
+- Communities get images and attachments. The GIPHY key comes later.
+- Social, For you, Friends and Reels: being discussed with him now.
