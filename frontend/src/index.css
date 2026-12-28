@@ -1,46 +1,42 @@
 @import "tailwindcss";
 
 /*
- * The reading room (PRD 6.3), "Living Book" pass (Sid, 27 Dec).
- *
- * Three ways to read, like every reader people actually keep: Night (fountain-pen ink blue,
- * not black), Paper and Sepia. The token NAMES are Saarthak's and unchanged, so every component
- * recolours itself: "ivory" is now simply "the text colour of this mode", "maroon" is the one
- * accent (brass, like a marigold or a lamp), "wax" stays red for sealed envelopes.
- * Literata (designed for long reading on screens) for the book and headings; Manrope for the UI.
- * --glow / --glow-deep replace the old hard-coded maroon rgba() glows (r, g, b).
+ * The reading room (PRD 6.3): Saarthak's palette. Dark first: maroon-black room, warm white
+ * light, maroon for what is yours (pins, seals, ribbon). Light: a deep maroon room around white
+ * pages. Sepia (Sid): a warm paper mode for long sittings, same maroon accent.
+ * --glow / --glow-deep: the accent as rgb, for glows; --wash: the hover tint of the mode.
+ * --who-*: one colour per character (their name, margin label and voice while read aloud).
  */
 
 :root {
-  --room: #121a2e;            /* night: deep ink blue */
-  --room-2: #18213a;
-  --room-3: #1f2946;
-  --leaf: #182037;            /* the page at night: a shade lighter than the room */
-  --line: rgba(236, 229, 213, 0.08);
-  --line-2: rgba(236, 229, 213, 0.16);
+  --room: #060405;
+  --room-2: #0d0a0b;
+  --room-3: #151112;
+  --leaf: #0f0c0d;            /* the page in the dark */
+  --line: rgba(255, 240, 232, 0.07);
+  --line-2: rgba(255, 240, 232, 0.14);
 
-  --ivory: #ece5d5;           /* text: moonlit paper */
-  --ivory-2: #b7b1a3;
-  --ivory-3: #858374;
+  --ivory: #f2ebe3;           /* text on dark */
+  --ivory-2: #bfb2aa;
+  --ivory-3: #85756f;
 
-  --maroon: #a8701c;          /* the one accent: brass */
-  --maroon-2: #c98d2e;
-  --maroon-3: #e2b25e;        /* readable brass on this room */
-  --wax: #9b2d2d;             /* sealing wax stays red */
+  --maroon: #8a1c2e;          /* the one accent: yours, now */
+  --maroon-2: #b02a40;
+  --maroon-3: #e26478;        /* readable maroon on dark */
+  --wax: #8e1f2f;
 
-  --glow: 226, 178, 94;       /* the accent as rgb, for glows and washes */
-  --glow-deep: 168, 112, 28;
-  --light: 255, 244, 222;     /* the lamp's warm white, as rgb */
-  --wash: 255, 255, 255;      /* hover/fill tint for this mode, as rgb */
+  --glow: 226, 100, 120;
+  --glow-deep: 138, 28, 46;
+  --light: 255, 247, 240;     /* the lamp's white, as rgb */
+  --wash: 255, 255, 255;
 
-  --paper: #fbf9f3;
-  --ink: var(--ivory);        /* text inside the page = text of the mode */
+  --paper: #f7f2ea;           /* light mode page */
+  --ink: var(--ivory);
   --ink-2: var(--ivory-2);
 
-  /* character colours: one per person, used for their name, their margin label and their voice */
   --who-0: #8fa8ef;
   --who-1: #5cc0b2;
-  --who-2: #ec8aa6;
+  --who-2: #e6a0c0;
   --who-3: #b9c46a;
   --who-4: #c39af0;
   --who-5: #eba65d;
@@ -50,28 +46,47 @@
 }
 
 [data-mode="light"] {
-  --room: #e9e5da;
-  --room-2: #f2efe7;
-  --room-3: #e0dbcd;
+  --room: #3a1016;
+  --room-2: #4a141c;
+  --room-3: #571923;
   --leaf: var(--paper);
-  --line: rgba(30, 37, 64, 0.1);
-  --line-2: rgba(30, 37, 64, 0.2);
-  --ivory: #1e2540;           /* ink-blue text on paper */
-  --ivory-2: #4a5068;
-  --ivory-3: #767a8a;
-  --maroon: #8f5b0c;
-  --maroon-2: #a86d14;
-  --maroon-3: #8a560a;
-  --glow: 168, 109, 20;
-  --glow-deep: 143, 91, 12;
-  --light: 255, 250, 240;
-  --wash: 30, 37, 64;
+  --line: rgba(255, 240, 232, 0.12);
+  --line-2: rgba(255, 240, 232, 0.22);
+  --ivory-3: #b3a29b;         /* 4.9:1 or better on the maroon room */
+  --maroon-3: #f08e9e;        /* 5.2:1 or better */
+  --glow: 240, 142, 158;
+}
+
+/* light mode: the page is white paper, so text tokens on it turn to ink */
+[data-mode="light"] .bg-leaf {
+  --ivory: #2b1d1c;
+  --ivory-2: #5a4743;
+  --ivory-3: #665350;
+  --maroon-3: var(--maroon);
+  --line: rgba(43, 29, 28, 0.14);
+  --line-2: rgba(43, 29, 28, 0.26);
+  --wash: 43, 29, 28;
+  --glow: 138, 28, 46;
   --who-0: #3d5bbf;
   --who-1: #17806f;
   --who-2: #b8456a;
   --who-3: #6c7a1c;
   --who-4: #7d4fb5;
   --who-5: #b0641a;
+  color: var(--ivory);
+}
+/* dark surfaces sitting on the paper keep the light-on-dark tokens */
+@layer base {
+  [data-mode="light"] .bg-leaf :is(.bg-maroon, .bg-maroon-2, .bg-wax, .bg-room, .bg-room-2, .bg-room-3, [class*="bg-room-2/"], [class*="bg-room-3/"], [class*="bg-[rgba("], [class*="bg-[radial-gradient"]) {
+    --ivory: #f2ebe3;
+    --ivory-2: #bfb2aa;
+    --ivory-3: #b3a29b;
+    --maroon-3: #f08e9e;
+    --line: rgba(255, 240, 232, 0.12);
+    --line-2: rgba(255, 240, 232, 0.22);
+    --wash: 255, 255, 255;
+    color: var(--ivory);
+  }
 }
 
 [data-mode="sepia"] {
@@ -84,11 +99,11 @@
   --ivory: #3a2d1e;
   --ivory-2: #5f4e39;
   --ivory-3: #8a765c;
-  --maroon: #8c4f13;
-  --maroon-2: #a45f1a;
-  --maroon-3: #864a10;
-  --glow: 164, 95, 26;
-  --glow-deep: 140, 79, 19;
+  --maroon: #8a1c2e;
+  --maroon-2: #a02538;
+  --maroon-3: #8a1c2e;
+  --glow: 138, 28, 46;
+  --glow-deep: 110, 20, 36;
   --light: 255, 246, 226;
   --wash: 58, 45, 30;
   --who-0: #3b55a8;
@@ -122,7 +137,7 @@
   --color-who-3: var(--who-3);
   --color-who-4: var(--who-4);
   --color-who-5: var(--who-5);
-  --font-serif: "Literata Variable", "EB Garamond", Georgia, serif;
+  --font-serif: "EB Garamond", Georgia, serif;
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -149,7 +164,6 @@ html {
   color-scheme: dark;
   transition: background-color 0.6s var(--ease-soft);
 }
-[data-mode="light"],
 [data-mode="sepia"] {
   color-scheme: light;
 }
@@ -311,9 +325,7 @@ input[type="range"] {
   from { background-position: 120% 0; }
   to { background-position: -120% 0; }
 }
-[data-mode="light"] .chrome,
 [data-mode="sepia"] .chrome { background: none; color: var(--ink); filter: none; }
-[data-mode="light"] .chrome-sweep::after,
 [data-mode="sepia"] .chrome-sweep::after { display: none; }
 
 /* scene light (Room): candle flicker and a far storm flash, maroon + white only */
@@ -337,7 +349,6 @@ input[type="range"] {
 }
 
 /* sky, stars and grain belong to the night only (Living Book pass) */
-[data-mode="light"] .night-only,
 [data-mode="sepia"] .night-only {
   display: none;
 }
