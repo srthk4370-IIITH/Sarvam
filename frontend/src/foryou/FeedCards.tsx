@@ -61,7 +61,8 @@ export function SocialCard({ it }: { it: NewFeedItem }) {
             <MessageSquare size={11} /> {p.flair?.replace("_", " ") ?? "discussion"} · ch {p.chapter}
           </div>
           <Link to={`/post/${p.id}`} className="group mt-2 block">
-            <p className="font-serif text-[21px] leading-snug text-ivory group-hover:text-maroon-3">{p.title}</p>
+            {(!p.untitled || (!p.body && !p.line)) && <p className="font-serif text-[21px] leading-snug text-ivory group-hover:text-maroon-3">{p.title}</p>}
+            {p.line && <p className="mt-1.5 line-clamp-3 font-serif text-[17px] text-ivory italic">“{p.line.text}”</p>}
             {p.body && <p className="mt-1.5 line-clamp-3 font-serif text-[16px] leading-relaxed text-ivory-2">{p.body}</p>}
           </Link>
           <div className="mt-3 flex items-center justify-between border-t border-line pt-2">

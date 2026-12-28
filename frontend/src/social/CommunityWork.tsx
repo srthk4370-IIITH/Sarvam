@@ -3,42 +3,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Lock, PenLine } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { api, type BookContents } from "@/lib/api";
 import { forum, type Flair, type Post, type Sort } from "@/lib/api-social";
-import { Button, Panel, cx, spring, useNote } from "@/ui/kit";
-import { NotSent, Oops, PageHead, inputCls, socialError, useAct, useBooks, useFetch, useNearEnd, useSend, workIdFor } from "./common";
+import { Cover } from "@/ui/Cover";
+import { Button, Panel, cx } from "@/ui/kit";
+import { NotSent, Oops, socialError, useAct, useBooks, useFetch, useNearEnd, useSend, workIdFor } from "./common";
+import { Composer, useWorkToc } from "./Composer";
 import { FLAIRS, PostCard } from "./posts";
 import { SpoilerButton } from "./Spoilers";
-
-/** The chapter list of your own copy of this work, if you have one. */
-export function useWorkToc(workId: string | undefined) {
-  const books = useBooks();
-  const mine = books.find((b) => workIdFor(b) === workId);
-  const [book, setBook] = useState<BookContents | null>(null);
-  useEffect(() => {
-    setBook(null);
-    if (mine) api.book(mine.id).then(setBook).catch(() => {});
-  }, [mine?.id]);
-  return book;
-}
-
-export function ChapterPicker({ value, onChange, max, book }: { value: number; onChange: (n: number) => void; max: number; book: BookContents | null }) {
-  const n = Math.max(max, value, (book?.toc.length ?? 1) - 1);
-  return (
-    <label className="block">
-      <span className="kicker mb-1 block">Talks about up to</span>
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={cx(inputCls, "bg-room-3")}>
-        <option value={0}>Nothing from the story</option>
-        {Array.from({ length: n }, (_, i) => i + 1).map((c) => (
-          <option key={c} value={c}>
-            Chapter {c}
-            {book?.toc[c]?.title ? ` · ${book.toc[c].title}` : ""}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 export default function CommunityWorkPage() {
   const { workId = "" } = useParams();
@@ -46,6 +17,8 @@ export default function CommunityWorkPage() {
   const act = useAct();
   const community = useFetch(() => forum.work(workId), [workId]);
   const book = useWorkToc(workId);
+  const mine = useBooks().find((b) => workIdFor(b) === workId);
+  const [allChapters, setAllChapters] = useState(false);
   const [sort, setSort] = useState<Sort>("hot");
   const [flair, setFlair] = useState<Flair | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -98,6 +71,8 @@ export default function CommunityWorkPage() {
   const flat = (t?: string | null) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   const strip = [...threads.values()].filter((t) => t.chapter > 0 || (flat(t.title) !== "" && !flat(c?.work.title).startsWith(flat(t.title)))).sort((a, b) => a.chapter - b.chapter);
 
+  const here = strip.find((t) => t.chapter === yours);
+  const others = strip.filter((t) => t !== here);
   const openThread = (n: number) =>
     act(async () => {
       const r = await forum.chapterThread(workId, n);
@@ -113,71 +88,95 @@ export default function CommunityWorkPage() {
       {!c && !community.error && <Loading />}
       {c && (
         <>
-          <PageHead
-            readout={[c.members > 0 && `${c.members} ${c.members === 1 ? "READER" : "READERS"}`, c.posts > 0 && `${c.posts} ${c.posts === 1 ? "POST" : "POSTS"}`, yours ? `YOU ARE AT CH ${yours}` : yours == null ? "NOT STARTED" : "JUST STARTED"].filter(Boolean).join(" · ")}
-            title={c.work.title}
-            aside={
-              <div className="flex items-center gap-2">
-                <SpoilerButton work={{ work_id: c.work.work_id, title: c.work.title }} />
-                {join.state === "failed" ? (
-                  <NotSent onRetry={join.retry} />
-                ) : (
-                  <Button tone={joined ? "ghost" : "wax"} disabled={joined} onClick={() => join.run(() => forum.join(workId))}>
-                    {joined ? "Joined" : "Join"}
-                  </Button>
-                )}
-                <Button tone="wax" onClick={() => setWriting(true)}>
-                  <PenLine size={14} /> Write
+          <header className="mb-6 flex flex-wrap items-center gap-4">
+            <Cover title={c.work.title} author={c.work.author} bookId={mine?.id} small className="h-24 w-16 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h1 className="font-serif text-3xl leading-tight text-ivory sm:text-4xl" style={{ overflowWrap: "anywhere" }}>
+                {c.work.title}
+              </h1>
+              {c.members > 0 && (
+                <p className="mt-1 text-sm text-ivory-3">
+                  {c.members} {c.members === 1 ? "reader" : "readers"}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <SpoilerButton work={{ work_id: c.work.work_id, title: c.work.title }} />
+              {join.state === "failed" ? (
+                <NotSent onRetry={join.retry} />
+              ) : (
+                <Button tone="ghost" disabled={joined} onClick={() => join.run(() => forum.join(workId))}>
+                  {joined ? "Joined" : "Join"}
                 </Button>
-              </div>
-            }
-          />
-          {strip.length > 0 && (
-            <section className="mb-6">
-              <div className="kicker mb-2">Rooms by chapter</div>
-              <div className="scroll-thin flex gap-2 overflow-x-auto pb-2">
-                {strip.map((t) => {
-                  const ahead = t.chapter > (yours ?? 0);
-                  return (
-                    <motion.button
-                      key={t.chapter}
-                      whileHover={{ y: -2 }}
-                      onClick={() => void openThread(t.chapter)}
-                      className={cx("w-28 shrink-0 rounded-xl border px-3 py-2 text-left", t.chapter === yours ? "border-maroon-3/50 bg-maroon/15" : "border-line bg-room-2/60", ahead && "opacity-60")}
-                    >
-                      <span className="readout flex items-center gap-1 text-[9.5px]">
-                        {ahead && <Lock size={9} />} CH {t.chapter}
-                      </span>
-                      <span className="mt-1 block truncate font-serif text-[14px] text-ivory-2">{ahead ? "ahead of you" : t.title || "Thread"}</span>
-                      <span className="readout text-[9px]">{t.comments > 0 ? `${t.comments} ${t.comments === 1 ? "REPLY" : "REPLIES"}` : "BE THE FIRST"}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </section>
+              )}
+              <Button tone="wax" onClick={() => setWriting(true)}>
+                <PenLine size={14} /> Write
+              </Button>
+            </div>
+          </header>
+          {here && (
+            <motion.button whileHover={{ y: -2 }} onClick={() => void openThread(here.chapter)} className="mb-3 flex w-full items-center justify-between gap-4 rounded-2xl bg-maroon/15 px-5 py-4 text-left">
+              <span className="min-w-0">
+                <span className="block text-[12px] text-maroon-3">Your chapter</span>
+                <span className="block truncate font-serif text-xl text-ivory">{here.title || `Chapter ${here.chapter}`}</span>
+              </span>
+              <span className="shrink-0 text-sm text-ivory-2">
+                {here.comments > 0 ? `${here.comments} ${here.comments === 1 ? "reply" : "replies"}` : "Open"}
+              </span>
+            </motion.button>
+          )}
+          {others.length > 0 && (
+            <div className="mb-6">
+              <button type="button" aria-expanded={allChapters} onClick={() => setAllChapters((v) => !v)} className="text-sm text-ivory-3 hover:text-ivory">
+                All chapters
+              </button>
+              {allChapters && (
+                <ul className="scroll-thin mt-2 max-h-72 divide-y divide-line overflow-y-auto">
+                  {others.map((t) => {
+                    const ahead = t.chapter > (yours ?? 0);
+                    return (
+                      <li key={t.chapter}>
+                        <button type="button" onClick={() => void openThread(t.chapter)} className={cx("flex w-full items-center gap-3 py-2.5 text-left hover:text-ivory", ahead ? "text-ivory-3" : "text-ivory-2")}>
+                          <span className="w-8 shrink-0 text-right text-[12px]">{t.chapter}</span>
+                          <span className="min-w-0 flex-1 truncate font-serif text-[16px]">{ahead ? `Chapter ${t.chapter}` : t.title || `Chapter ${t.chapter}`}</span>
+                          {ahead && <Lock size={12} aria-label="Ahead of you" />}
+                          {t.comments > 0 && <span className="text-[12px]">{t.comments}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           )}
         </>
       )}
       {/* a room that isn't there has no filters and no posts to show */}
       {!(community.error && !c) && <>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-full border border-line p-1">
-          {(["hot", "new", "top"] as const).map((s) => (
-            <button key={s} onClick={() => setSort(s)} aria-pressed={sort === s} className={cx("relative rounded-full px-3 py-1 text-xs capitalize", sort === s ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
-              {sort === s && <motion.span layoutId="sort-pill" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
-              <span className="relative">{s}</span>
-            </button>
-          ))}
-        </div>
+      <div className="scroll-thin mb-5 flex items-center gap-4 overflow-x-auto text-sm">
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort posts" className="rounded-lg bg-room-3 px-2 py-1 text-ivory">
+          <option value="hot">Hot</option>
+          <option value="new">New</option>
+          <option value="top">Top</option>
+        </select>
         {FLAIRS.map((f) => (
-          <button key={f.id} onClick={() => setFlair(flair === f.id ? null : f.id)} aria-pressed={flair === f.id} className={cx("rounded-full border px-3 py-1 text-xs", flair === f.id ? "border-maroon-3/60 bg-maroon/15 text-ivory" : "border-line text-ivory-3 hover:text-ivory-2")}>
+          <button key={f.id} onClick={() => setFlair(flair === f.id ? null : f.id)} aria-pressed={flair === f.id} className={cx("shrink-0 border-b py-1", flair === f.id ? "border-maroon-3 text-ivory" : "border-transparent text-ivory-3 hover:text-ivory-2")}>
             {f.label}
           </button>
         ))}
       </div>
       <Oops error={error} onRetry={() => setRev((r) => r + 1)} />
       {!posts && !error && <Loading />}
-      {posts && !posts.length && <p className="font-serif text-xl text-ivory-3 italic">No posts yet. Be the first at chapter 1.</p>}
+      {posts && !posts.length && (
+        <div className="flex flex-col items-center gap-4 py-10 text-center">
+          <p className="font-serif text-xl text-ivory-3">{flair ? "Nothing with this label yet." : "No posts yet."}</p>
+          {!flair && (
+            <Button tone="wax" onClick={() => setWriting(true)}>
+              Start it off
+            </Button>
+          )}
+        </div>
+      )}
       <div className="space-y-4">
         <AnimatePresence initial={false}>
           {posts?.map((p) => (
@@ -192,66 +191,15 @@ export default function CommunityWorkPage() {
       )}
       </>}
       <Panel open={writing} onClose={() => setWriting(false)} kicker={c?.work.title} title="Write to the room" width="min(520px, 100vw)">
-        <Composer workId={workId} yours={yours ?? 0} book={book} />
+        <Composer
+          workId={workId}
+          yours={yours ?? 0}
+          onDone={(p) => {
+            setWriting(false);
+            nav(`/post/${p.id}`);
+          }}
+        />
       </Panel>
     </div>
-  );
-}
-
-function Composer({ workId, yours, book }: { workId: string; yours: number; book: BookContents | null }) {
-  const nav = useNavigate();
-  const note = useNote();
-  const act = useAct();
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [flair, setFlair] = useState<Flair>("discussion");
-  const [chapter, setChapter] = useState(yours);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setChapter(yours), [yours]);
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    setSlow(false);
-    if (!busy) return;
-    const t = setTimeout(() => setSlow(true), 8000);
-    return () => clearTimeout(t);
-  }, [busy]);
-  return (
-    <>
-    {/* the post shows at once; if it is refused the form comes back as it was */}
-    {busy && (
-      <article aria-live="polite" className="rounded-2xl border border-line bg-room-2/60 p-4 opacity-70">
-        <span className="readout text-[9px]">{slow ? "STILL THINKING..." : "POSTING · CHECKING FOR SPOILERS"}</span>
-        <h3 className="mt-2 font-serif text-xl text-ivory">{title}</h3>
-        <p className="mt-1 font-serif text-[16px] whitespace-pre-line text-ivory-2">{body}</p>
-      </article>
-    )}
-    <form
-      className={cx("space-y-4", busy && "hidden")}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        const p = await act(() => forum.create({ work_id: workId, title: title.trim(), body: body.trim(), flair, chapter }));
-        setBusy(false);
-        if (!p) return;
-        if (p.chapter_raised_from != null) note(`The AI moved this to chapter ${p.chapter}, so no one is spoiled.`, "wax");
-        nav(`/post/${p.id}`);
-      }}
-    >
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" maxLength={200} className={inputCls} />
-      <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What do you want to say? Quotes from the book are kept to 25 words." aria-label="Body" rows={8} className={cx(inputCls, "resize-none")} />
-      <div className="flex flex-wrap gap-1.5">
-        {FLAIRS.map((f) => (
-          <button type="button" key={f.id} onClick={() => setFlair(f.id)} aria-pressed={flair === f.id} className={cx("rounded-full border px-3 py-1 text-xs", flair === f.id ? "border-maroon-3/60 bg-maroon text-ivory" : "border-line text-ivory-3")}>
-            {f.label}
-          </button>
-        ))}
-      </div>
-      <ChapterPicker value={chapter} onChange={setChapter} max={yours} book={book} />
-      <p className="text-xs text-ivory-3">Readers who haven't reached that chapter see a sealed envelope.</p>
-      <Button tone="wax" type="submit" disabled={!title.trim() || !body.trim() || busy}>
-        Post
-      </Button>
-    </form>
-    </>
   );
 }

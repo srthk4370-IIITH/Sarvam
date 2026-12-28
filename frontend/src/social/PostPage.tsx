@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { forum, type Comment, type Post } from "@/lib/api-social";
 import { FavouriteButton } from "@/foryou/FavouriteButton";
-import { Button, cx, spring, useNote } from "@/ui/kit";
-import { Avatar, Oops, SafetyMenu, Sealed, ago, chapterLabel, inputCls, useAct, useFetch } from "./common";
-import { useWorkToc } from "./CommunityWork";
-import { PostCard, Votes } from "./posts";
+import { cx, spring } from "@/ui/kit";
+import { Avatar, Oops, SafetyMenu, Sealed, ago, chapterLabel, useFetch } from "./common";
+import { Composer } from "./Composer";
+import { Attached, Held, PostCard, Votes } from "./posts";
 
 export default function PostPage() {
   const { id = "" } = useParams();
@@ -29,6 +29,12 @@ export default function PostPage() {
     data.setData({ ...data.data, comments: tree });
   };
   const shown = opened ?? post;
+  const waiting = !!shown?.checking || !!data.data?.comments.some((c) => c.checking);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => data.reload(), 20000);
+    return () => clearInterval(t);
+  }, [waiting, data.reload]);
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-6 pb-32 sm:px-8">
@@ -37,10 +43,10 @@ export default function PostPage() {
       </Link>
       <Oops error={data.error} onRetry={data.reload} />
       {!data.data && !data.error && <Loading />}
-      {shown && <PostCard key={shown.id + String(shown.sealed)} post={shown} full onUnsealed={setOpened} />}
+      {shown && <PostCard key={shown.id + String(shown.sealed) + String(shown.checking)} post={shown} full onUnsealed={setOpened} />}
       {shown && !shown.sealed && (
         <section className="mt-6">
-          <Reply postId={shown.id} workId={shown.work_id} yours={yours} onDone={added} />
+          <Composer postId={shown.id} workId={shown.work_id} yours={yours} onDone={added} />
           <div className="mt-6 space-y-4">
             {data.data!.comments.map((c) => (
               <CommentNode key={c.id} c={c} workId={shown.work_id} postId={shown.id} yours={yours} onAdded={added} depth={0} />
@@ -55,49 +61,6 @@ export default function PostPage() {
 
 function insert(list: Comment[], c: Comment): Comment[] {
   return list.map((x) => (x.id === c.parent_id ? { ...x, children: [...(x.children ?? []), c] } : x.children ? { ...x, children: insert(x.children, c) } : x));
-}
-
-function Reply({ postId, workId, parentId, yours, onDone, autoFocus }: { postId: string; workId: string; parentId?: string; yours: number; onDone: (c: Comment) => void; autoFocus?: boolean }) {
-  const [body, setBody] = useState("");
-  const [chapter, setChapter] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const act = useAct();
-  const note = useNote();
-  const book = useWorkToc(workId);
-  const ch = chapter ?? yours;
-  const max = Math.max(yours, ch, (book?.toc.length ?? 1) - 1);
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        const c = await act(() => forum.comment(postId, { body: body.trim(), parent_id: parentId, chapter: ch }));
-        setBusy(false);
-        if (!c) return;
-        if (c.chapter > ch) note(`The AI moved this to chapter ${c.chapter}, so no one is spoiled.`, "wax");
-        setBody("");
-        onDone({ ...c, parent_id: c.parent_id ?? parentId });
-      }}
-    >
-      <textarea autoFocus={autoFocus} rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder={parentId ? "Reply…" : "Add to the thread…"} aria-label="Your reply" className={cx(inputCls, "resize-none")} />
-      <div className="flex items-center justify-between gap-3">
-        <label className="readout flex items-center gap-2 text-[9.5px]">
-          TALKS ABOUT UP TO
-          <select value={ch} onChange={(e) => setChapter(Number(e.target.value))} className="rounded bg-room-3 px-1.5 py-1 text-ivory">
-            {Array.from({ length: max + 1 }, (_, i) => (
-              <option key={i} value={i}>
-                {i ? `CH ${i}` : "NOTHING"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button tone="wax" type="submit" disabled={!body.trim() || busy}>
-          {busy ? "Checking…" : "Reply"}
-        </Button>
-      </div>
-    </form>
-  );
 }
 
 function CommentNode({ c, postId, workId, yours, onAdded, depth }: { c: Comment; postId: string; workId: string; yours: number; onAdded: (c: Comment) => void; depth: number }) {
@@ -119,7 +82,7 @@ function CommentNode({ c, postId, workId, yours, onAdded, depth }: { c: Comment;
         {replying && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <div className="pt-2">
-              <Reply
+              <Composer
                 autoFocus
                 postId={postId}
                 workId={workId}
@@ -165,7 +128,9 @@ export function CommentLine({ c, workId, onOpen, onReply, onBlocked }: { c: Comm
         <Sealed<Comment> compact kind="comment" id={c.id} chapter={c.chapter} from={c.author} onOpen={onOpen} />
       ) : (
         <>
-          <p className="font-serif text-[16px] leading-relaxed whitespace-pre-wrap text-ivory">{c.body}</p>
+          <Held item={c} />
+          {c.body && <p className="font-serif text-[16px] leading-relaxed whitespace-pre-wrap text-ivory">{c.body}</p>}
+          <Attached item={c} />
           <div className="mt-1.5 flex items-center gap-3">
             <Votes kind="comment" id={c.id} score={c.score} mine={c.my_vote} />
             {onReply && (
