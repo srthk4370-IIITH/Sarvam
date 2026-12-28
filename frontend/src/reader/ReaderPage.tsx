@@ -28,6 +28,12 @@ import { seedWho } from "@/ui/who";
 import { Room } from "@/ui/Room";
 import { StillThinking } from "@/ui/Slow";
 import { BookEndRitual, ChapterEndFlow, MomentsLayer } from "@/moments";
+import { Nudges } from "@/moments/NudgePopup";
+import { settle, type Nudge } from "@/moments/nudges";
+import { LoadingTip } from "@/moments/Tip";
+import { Spotlight, tourDone, type TourStep } from "@/tour/Tour";
+import { useT } from "@/i18n";
+import { hardWords } from "./hardWords";
 import { BrainCounter } from "@/brain/BrainCounter";
 import { BrainReveal } from "@/brain/BrainReveal";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
@@ -82,6 +88,13 @@ const Moments = {
 
 const ExamToggle = named("ExamToggle");
 const OfflineTonightChip = named("OfflineTonightChip");
+const HELPER_TOUR: TourStep[] = [
+  { target: () => document.querySelector(".book button[data-name]"), kicker: "1 · NAMES", title: "Who is this again?", body: "Tap an underlined name. You only hear what you have already read." },
+  { target: () => document.querySelector(".book button[data-word]"), kicker: "2 · WORDS", title: "A hard word?", body: "Tap a dotted word for its meaning here, in your language too." },
+  { target: () => document.querySelector("[data-listen-here]"), kicker: "3 · LISTEN", title: "Rather hear it?", body: "A different voice for each character." },
+  { target: () => Array.from(document.querySelectorAll("[data-bottom-bar] button")).find((b) => b.textContent?.includes("Ask")) ?? null, kicker: "4 · ASK", title: "Wondering something?", body: "Ask the book. It never tells you what is ahead." },
+];
+const ASKS_INPUT = new Set(["forecasts", "hot_seat", "suspects", "clue_board", "world_rules", "decision_points", "interview_at_age", "debate_author", "steelman", "teach_kid", "guess_next_step", "heard_it", "storyteller", "try_it", "my_rulebook"]);
 const PEOPLE_GENRES = ["fiction", "children", "poetry_plays"];
 
 // without an account, these open the lock sheet in place of what they'd do
@@ -140,6 +153,7 @@ export function ReaderPage() {
   const [tool, setToolRaw] = useState<OpenTool>(null);
   const setTool = useCallback((v: OpenTool) => {
     if (v && demoSession() && !DEMO_TOOLS.has(v.def.id)) return lock({ title: v.def.title, line: v.def.blurb });
+    if (v) settle(v.def.id);
     setToolRaw(v);
   }, []);
   const [settingsOpen, setSettingsRaw] = useState(false);
@@ -803,6 +817,52 @@ export function ReaderPage() {
     };
   }, []);
 
+  // ---------- discovery nudges ----------
+  const t = useT();
+  const [touring, setTouring] = useState(false);
+  const hard = useMemo(() => (page && (book?.language ?? "en").startsWith("en") ? hardWords(page.passages.map((p) => p.sentences.join(" ")).join(" ")) : undefined), [page, book]);
+  // using a feature any way at all is knowing it
+  useEffect(() => {
+    const used: [unknown, string][] = [[askOpen, "ask"], [talk || calling, "talk"], [sealOpen, "guess"], [paraAt != null, "comment"], [sending, "send"], [toolsOpen, "tools"], [aaOpen, "aa"], [guideOpen, "guide"], [speaking, "listen"], [picked, "hold"], [openEnt, "names"]];
+    for (const [on, fid] of used) if (on) settle(fid);
+    if (openEnt || speaking || askOpen) settle("first_help");
+  }, [askOpen, talk, calling, sealOpen, paraAt, sending, toolsOpen, aaOpen, guideOpen, speaking, picked, openEnt]);
+  const toolNudges = useMemo<Nudge[]>(
+    () =>
+      registry.FEATURES.filter((d) => ["desk", "line", "command"].includes(d.surface) && d.genres.some((g) => g === "any" || genres.includes(g)) && fits(d) && (!demo || DEMO_TOOLS.has(d.id)) && !["voice_notes", "keep_word"].includes(d.id)).map((d) => ({
+        id: d.id,
+        on: "reader",
+        from: traits?.active?.some((a) => a.feature === d.id) ? 2 : 4,
+        title: d.title,
+        text: d.blurb,
+        cta: "Open",
+        tags: ASKS_INPUT.has(d.id) ? ["Your turn", "What do you think?"] : undefined,
+      })),
+    [genres, fits, demo, traits],
+  );
+  const onPage = [...new Set((ann?.entities ?? []).filter((e) => e.kind !== "place" && e.spans.some((s) => page?.passages.some((p) => p.start === s.passage_start))).map((e) => e.name))];
+  const actNudge = (n: Nudge) => {
+    const first = textRef.current && [...textRef.current.querySelectorAll<HTMLElement>("p[data-start]")].find((p) => p.getBoundingClientRect().bottom > 80);
+    // selecting a line brings up "This line"
+    const select = () => first && getSelection()?.selectAllChildren(first);
+    if (n.id === "ask") setAskOpen(true);
+    else if (n.id === "comment") first && setParaAt(Number(first.dataset.start));
+    else if (n.id === "listen") void listen();
+    else if (n.id === "hold" || n.id === "send") select();
+    else if (n.id === "guess") setSealOpen(true);
+    else if (n.id === "relationship") {
+      const [a, b] = onPage;
+      if (demo || !openTool("forecasts")) askAbout(`How do ${a} and ${b} stand with each other so far?`);
+    } else if (n.id === "tools") setToolsOpen(true);
+    else if (n.id === "talk") setTalk({ who: null });
+    else if (n.id === "voice_notes") select();
+    else if (n.id === "guide") setGuideOpen(true);
+    else if (n.id === "story_map") nav(`/read/${id}/brain`);
+    else if (n.id === "aa") setAaOpen(true);
+    else if (n.id === "names" || n.id === "first_help") first?.parentElement?.querySelector<HTMLElement>("button[data-name], button[data-word]")?.click();
+    else openTool(n.id);
+  };
+
   // keys
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -1068,7 +1128,8 @@ export function ReaderPage() {
         {pageErr ? (
           <ErrorLine onRetry={() => at && setAt({ ...at })}>{pageErr}</ErrorLine>
         ) : !page ? (
-          <div role="status" aria-label="Opening the book" className="animate-pulse space-y-4 rounded-[22px] bg-leaf px-7 py-16 sm:px-14">
+          <div role="status" aria-label="Opening the book" className="space-y-4 rounded-[22px] bg-leaf px-7 py-16 sm:px-14">
+            <LoadingTip className="pb-6" />
             {[92, 100, 96, 88, 100, 94, 60].map((w, i) => (
               <div key={i} className="h-4 rounded bg-ivory-3/20" style={{ width: `${w}%` }} />
             ))}
@@ -1118,6 +1179,16 @@ export function ReaderPage() {
                 <Moments.previously {...momentProps} awayMs={arrival.awayMs} onClose={() => setArrivalShown(false)} />
               </InPage>
             )}
+            <div className="mb-3 flex flex-wrap items-center gap-x-5 font-sans text-[13px] not-italic">
+              <button type="button" data-listen-here onClick={() => void listen()} className="flex min-h-9 items-center gap-1.5 text-maroon-3 hover:text-ivory">
+                <Headphones size={14} /> {speaking ? t("help.pause", "Pause") : t("help.listen", "Listen from here")}
+              </button>
+              {!turned && !tourDone("helpers") && (
+                <button type="button" onClick={() => setTouring(true)} className="min-h-9 text-ivory-3 underline underline-offset-4 hover:text-ivory">
+                  {t("help.tour", "Show me in 30 seconds")}
+                </button>
+              )}
+            </div>
             <LivingText
               ref={textRef}
               page={page}
@@ -1125,6 +1196,12 @@ export function ReaderPage() {
               ponder={null}
               dimAfter={false}
               verse={genre === "poetry_plays"}
+              hard={hard}
+              onWord={(word, at) => {
+                settle("hard_word");
+                settle("first_help");
+                openTool("old_words", { text: word, position: Math.min(at, position) });
+              }}
               style={bookStyle(readingPrefs, kids)}
               speaking={speaking ? speaker : null}
               voicing={speaking && reading != null ? { starts: [reading], who: speaker } : null}
@@ -1139,7 +1216,7 @@ export function ReaderPage() {
                   {turned && wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignore", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
                   {linesAt[start] && <FriendEmbers key={`${page.chapter}:${page.page}:f`} lines={linesAt[start]} />}
-                  <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => setParaAt(start)} />
+                  <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => (demo ? lock(LOCKS.comment) : setParaAt(start))} />
                 </>
               )}
               lang={language}
@@ -1207,6 +1284,12 @@ export function ReaderPage() {
           onOpenTool={(tid, selection) => void openTool(tid, selection)}
           onJump={jumpTo}
         />
+        </ErrorBoundary>
+      )}
+      {touring && <Spotlight id="helpers" steps={HELPER_TOUR} delay={0} onDone={() => (settle("first_help"), setTouring(false))} />}
+      {page && (
+        <ErrorBoundary fallback={null}>
+          <Nudges where="reader" page={pageIndex - (arrival.first ? 0 : 1)} later={page.chapter > 0 || page.page + 1 === page.pages_in_chapter} extra={toolNudges} names={onPage.length > 1 && hasPeople ? [onPage[0], onPage[1]] : undefined} onAct={actNudge} />
         </ErrorBoundary>
       )}
       <ErrorBoundary fallback={null}>

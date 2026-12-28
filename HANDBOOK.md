@@ -347,3 +347,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Next:** Saarthak decides on main and the deploy, then `deploy.md`.
 - **Later the same night:** the sign-in page opens on three 3D books; pictures and avatars pass a small open model on our own server (`social/decent.py`, limit 0.85, only tried on ordinary pictures); Your voice is in Settings; live backup and indexes done.
 - **Deployed 28 December, 23:00 IST:** main 06edbb7, server and site live, community data moved. The no-account journey passes 6 of 6 on the live site (desktop and phone). Still open: MEDIA_TOKEN_SECRET (Saarthak sets it), GIPHY key, the 20,000-book catalogue (downloading; Gutendex is slow).
+
+## 2026-12-28 | Saarthak | Discovery nudges and quiet first-page help (branch saarthak/nudges)
+- **Did:** nudge registry and popup (`frontend/src/moments/nudges.ts`, `NudgePopup.tsx`), loading tips, always-visible paragraph comment marks, hard words, "Listen from here", optional helper tour. Fixed: the no-account demo refused Old words and Historical background (the allowlist missed `/fiction/` in the path, `backend/app/reader_model.py`).
+- **Why:** PRD change log 2026-12-28; Saarthak: features are not felt
+- **Result:** partly checked. tsc, build and 270 backend tests pass; Chrome at phone and desktop width on a local backend with no Sarvam key, so name links, word meanings and signed-in nudges are unchecked.
+- **Next:** check with a key and a signed-in account; merge needs a yes; then add the helpers to DEMO.md

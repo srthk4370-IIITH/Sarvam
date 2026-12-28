@@ -34,12 +34,6 @@ export type MomentsLayerProps = {
 const PER_PAGE = { rarely: 1, sometimes: 1, often: 3 };
 const SHOW_MS = 14000;
 
-const TIPS: { id: string; text: string; when: (p: MomentsLayerProps) => boolean }[] = [
-  { id: "names", text: "Tap an underlined name to see who they are so far.", when: (p) => p.pageIndex === 1 },
-  { id: "hold", text: "Hold a line to ask about it, keep it or send it.", when: (p) => p.pageIndex === 2 },
-  { id: "desk", text: "Every tool for this book is under Tools, in the bar below.", when: (p) => p.pageIndex === 3 },
-];
-
 function useWide() {
   const [wide, setWide] = useState(() => innerWidth >= 1024);
   useEffect(() => {
@@ -224,7 +218,6 @@ export function MomentsLayer(props: MomentsLayerProps) {
     drop(m, "offer_open");
   };
 
-  const tip = !current && !wonder && TIPS.find((t) => t.when(props) && !local.get<string[]>("tips-seen", []).includes(t.id));
   // asked before anything offers itself, so the choice never swaps in under a tap on the question pill
   const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && !!current && current.type !== "interrupt";
 
@@ -248,6 +241,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
           ) : current?.type === "envelope" ? (
             <motion.button
               key={current.id}
+              data-moment
               onClick={() => openIt(current)}
               initial={{ opacity: 0, x: 40 }}
               animate={{ opacity: 1, x: 0, y: [0, -4, 0] }}
@@ -264,8 +258,6 @@ export function MomentsLayer(props: MomentsLayerProps) {
                 {current.action?.label ?? "Show me"}
               </button>
             </Note>
-          ) : tip ? (
-            <Note key={tip.id} title={tip.text} why="Tip" onClose={() => { local.set("tips-seen", [...local.get<string[]>("tips-seen", []), tip.id]); setPrefs(readMomentPrefs()); }} />
           ) : null}
         </AnimatePresence>
       </div>
@@ -292,6 +284,7 @@ function Note({ title, why, onClose, children }: { title: string; why: string; o
   return (
     <motion.aside
       role="status"
+      data-moment
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 16 }}

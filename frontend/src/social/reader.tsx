@@ -230,7 +230,9 @@ export function ParagraphBubble({ count, onOpen }: { count: number; onOpen: () =
       style={{ textIndent: 0 }}
       className={cx(
         "group/b absolute -right-6 bottom-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-mono text-[10px] leading-none not-italic sm:-right-11",
-        count ? "border-line-2 text-ivory-2 hover:border-maroon-3 hover:text-maroon-3" : "border-transparent text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100",
+        // always there, so touch screens find it; the ::after widens the thumb target
+        "after:absolute after:-inset-2",
+        count ? "border-maroon-3/60 bg-maroon/30 text-ivory hover:border-maroon-3" : "border-transparent text-maroon-3 opacity-55 group-hover/p:opacity-90 hover:!opacity-100 focus:opacity-100",
       )}
     >
       {count || <MessageSquare size={11} />}

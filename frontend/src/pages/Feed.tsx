@@ -9,6 +9,7 @@ import { ago, type AnyFeedItem, type NewFeedItem } from "@/lib/api-foryou";
 import { FavouriteButton } from "@/foryou/FavouriteButton";
 import { SocialCard } from "@/foryou/FeedCards";
 import { Reels } from "@/foryou/Reels";
+import { settle } from "@/moments/nudges";
 import { Sealed } from "@/foryou/Sealed";
 import { t, useT } from "@/i18n";
 import { local } from "@/lib/local";
@@ -59,6 +60,11 @@ export function Feed() {
   const [tab, setTab] = useState<"all" | "friends">("all");
   const [reels, setReels] = useState(false);
   useEffect(() => {
+    const on = () => setReels(true);
+    addEventListener("bb:reels", on);
+    return () => removeEventListener("bb:reels", on);
+  }, []);
+  useEffect(() => {
     setErr("");
     const at = positions();
     return swr(
@@ -79,7 +85,7 @@ export function Feed() {
           <Scramble text={t("feed.kicker", "FOR YOU · ONLY AS FAR AS YOU'VE READ")} />
         </div>
         {!demoSession() && (
-          <Button onClick={() => setReels(true)}>
+          <Button onClick={() => (settle("reels"), setReels(true))}>
             <Play size={13} /> {t("feed.tab.reels", "Reels")}
           </Button>
         )}
