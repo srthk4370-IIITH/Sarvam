@@ -40,17 +40,16 @@ def _book(book_id: str) -> dict:
     return b
 
 
-# ---------------------------------------------------------------- PE1 voice onboarding
+# ---------------------------------------------------------------- PE1 voice onboarding (never asks a goal or a reading time)
 
 ONBOARDING_QUESTIONS = [
     {"id": "languages", "text": "Hi! Which language do you like to read in, and which language do you like to talk in?"},
-    {"id": "goal", "text": "How many minutes a day would you like to read? Even ten is great."},
     {"id": "you", "text": "Last one, and you can skip it: which city are you in, what do you do, and what do you love? I'll use it for examples."},
 ]
 
 
 def onboarding_prompts(language: str, voice: bool) -> dict:
-    """The three questions in the chosen language, optionally spoken (cached Bulbul audio)."""
+    """The questions in the chosen language, optionally spoken (cached Bulbul audio)."""
     if language not in you.UI_LANGUAGES:
         raise HTTPException(400, f"Unsupported language {language}.")
     out = []
@@ -84,8 +83,7 @@ def parse_onboarding(text: str, heard_language: str | None = None, step: str | N
         f"{_language_list()}. Reply JSON: {{\"reading_language\": code|null, \"talk_language\": code|null, "
         "\"daily_goal_minutes\": int|null, \"city\": str|null, \"job\": str|null, \"interests\": [str], "
         "\"name\": str|null, \"age_band\": \"under13\"|\"13to17\"|\"18plus\"|null, \"skip\": bool (they want to skip), "
-        "\"reading_time\": str|null (preferred time of day in their words, e.g. 'before bed'), "
-        f"\"confirmation\": str (one warm sentence repeating back what you understood, including any time of day, "
+        f"\"confirmation\": str (one warm sentence repeating back what you understood, "
         f"written {reply_in})}}",
         f"Question context: {step or 'any'}\nThey said: {text}",
         cache=False,
@@ -97,14 +95,6 @@ def parse_onboarding(text: str, heard_language: str | None = None, step: str | N
             settings[key] = data[key]
     if isinstance(data.get("daily_goal_minutes"), (int, float)) and data["daily_goal_minutes"]:
         settings["daily_goal_minutes"] = max(5, min(180, int(data["daily_goal_minutes"])))
-    if isinstance(data.get("reading_time"), str) and data["reading_time"].strip():
-        settings["reading_time"] = data["reading_time"].strip()[:60]
-        uid = user_state.uid_var.get()
-        if uid and not uid.startswith("anon-"):
-            try:
-                memory.put(uid, "reading_time", settings["reading_time"], "asked")
-            except Exception:  # sensitive or unchecked: simply not kept
-                log.info("reading time not remembered", exc_info=True)
     for key in ("city", "job", "name"):
         if isinstance(data.get(key), str) and data[key].strip():
             settings[key] = data[key].strip()[:60]

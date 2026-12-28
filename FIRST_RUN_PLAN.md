@@ -124,6 +124,10 @@ Rule: **no feature gets killed for lack of creativity.** Every feature stays; it
 - **Handles:** "give handles and ask for them first thing after sign in"
 - Meaning: the first screen after sign-in asks for a public handle, with 3 suggested handles from the reader's name (tap one or type your own; checked for availability live), before language and pick a book. Every account (Google, email, demo) has a handle, so Community, reviews, friends and clubs never hit a "pick a handle" dead end.
 
+### Round 22: no chores (supersedes "Goal after day 2" and "Reading time after first sitting" in Round 15)
+- **Saarthak:** "Todya's daily goal shouldn't come do not make it a chore ... and reading time questions shouldn't be there at all"
+- Meaning: never ask for a daily goal or a reading time. The goal keeps its default and can be changed in settings; nudge time is inferred from when the reader actually reads.
+
 ### Round 20: verify, sign-in page, cleanup, extras
 - **Verify:** "Read freely, verify to post (Recommended)"
 - **Sign-in page:** "Living cover + 3 promises (Recommended)"

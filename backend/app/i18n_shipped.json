@@ -273,12 +273,6 @@
   "today.stop_in": [
    "you'll stop in chapter {n}"
   ],
-  "today.told": [
-   "{n} minutes tonight? Here's a short start."
-  ],
-  "today.told_city": [
-   "{n} minutes tonight in {city}? Here's a short start."
-  ],
   "today.words": [
    "WORDS TO REVIEW"
   ],

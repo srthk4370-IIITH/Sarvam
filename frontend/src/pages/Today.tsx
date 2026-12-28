@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, u
 import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { call, send, youApi, type Profile } from "@/lib/api-you";
+import { call, send, youApi } from "@/lib/api-you";
 import { fictionApi, type MemoryItem } from "@/lib/api-fiction";
 import { studyApi, type MorningLine } from "@/lib/api-study";
 import { named } from "@/features/registry";
@@ -242,11 +242,9 @@ export function Today() {
     }
   }, [last]);
 
-  // what they told us, and how far they have really read (opening a book isn't reading it)
-  const [me, setMe] = useState<Profile | null>(null);
+  // how far they have really read (opening a book isn't reading it)
   const [read, setRead] = useState<number | null>(null);
   useEffect(() => {
-    youApi.profile().then(setMe).catch(() => {});
     youApi.stats().then((s) => setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0)).catch(() => {});
     const reminder = local.get<{ on: boolean; time: string } | null>("reminder", null);
     if (reminder?.on) call("/today/push/time", send("POST", { time: reminder.time })).catch(() => {});
@@ -254,12 +252,6 @@ export function Today() {
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);
   const progress = read ?? 0;
-  const goal = me?.onboarded_by === "voice" || me?.onboarded_by === "typed" ? me.daily_goal_minutes : 0; // the default goal isn't something they told us
-  const told = goal
-    ? (me?.city ? t("today.told_city", "{n} minutes tonight in {city}? Here's a short start.") : t("today.told", "{n} minutes tonight? Here's a short start."))
-        .replace("{n}", String(goal))
-        .replace("{city}", me?.city ?? "")
-    : "";
   const lang = document.documentElement.lang;
   const locale = !lang || lang === "en" ? "en-IN" : `${lang}-IN`;
 
@@ -300,7 +292,7 @@ export function Today() {
                 <Words
                   delay={0.7}
                   className="mt-10 max-w-xl font-serif text-2xl leading-snug text-ivory-2 sm:text-3xl"
-                  parts={[told ? `${told} ` : "", t("today.remember", "The room will remember where you stopped, who was there, and what you were wondering.")]}
+                  parts={[t("today.remember", "The room will remember where you stopped, who was there, and what you were wondering.")]}
                 />
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.6 }} className="mt-10 flex items-center gap-4">
                   <Magnetic onClick={() => nav("/library")} className="group inline-flex items-center gap-2 rounded-full bg-maroon px-7 py-3.5 text-base text-ivory shadow-[0_0_40px_-8px_rgba(226,100,120,0.7)] hover:bg-maroon-2">
@@ -319,7 +311,6 @@ export function Today() {
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="readout mt-4">
                   <Count value={Math.round(progress * 100)} className="text-ivory" />% {t("today.read", "READ")}{book?.author ? ` · ${book.author.toUpperCase()}` : ""}
                 </motion.div>
-                {told && <p className="mt-2 font-serif text-lg text-ivory-2">{told}</p>}
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 1.7 }} className="mt-10">
                   <Magnetic onClick={() => nav(`/read/${last.bookId}`)} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-maroon px-8 py-4 text-base text-ivory shadow-[0_0_50px_-8px_rgba(226,100,120,0.8)] hover:bg-maroon-2">
                     <motion.span aria-hidden className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 2.5, ease: "easeInOut" }} />

@@ -252,3 +252,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Pre-merge review.
 - **Result:** `tsc -b` and 114 backend tests pass. Code review only: nothing tried signed in.
 - **Next:** Saarthak tries http://localhost:3000. Open, low: any signed-in user can write shared i18n strings; push endpoint accepts any URL (SSRF); books by id readable and editable by any signed-in user; digitise job and export have no owner check; goal ask on Today never seen; chapter-end envelope can drop the reading-time ask; arrow keys turn pages behind the Brain popup.
+
+## 2026-12-28 08:27 IST | Saarthak | Cover crash, security hardening, no chores, custom finder
+- **Did:** Fixed Cover crash (signed hash shift), added error boundaries (9668791). Removed daily-goal and reading-time questions and the Today goal headline; popups block page turns. Security: push host allowlist, private uploads with owners, job owners, UI-string cache takes only shipped strings (311f2dc). "Then and your city" now finds any custom. After changing UI copy run `uv run python -m app.i18n_shipped`.
+- **Why:** Saarthak's testing; review findings.
+- **Result:** `tsc -b`, `pnpm build`, 137 backend tests pass. Not tried in a signed-in browser or against real Sarvam for the city finder.
+- **Next:** Books uploaded before today have no owner, so stay readable by all. Editing meta/genre of catalogue and old books now returns 403. Saarthak tests, then wipe guests, migrate authors, merge and deploy.
