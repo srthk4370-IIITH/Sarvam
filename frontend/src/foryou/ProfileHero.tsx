@@ -74,7 +74,7 @@ export function ProfileHero() {
                 <Users size={14} className="text-ivory-3" />
                 <Count value={me.friends_count ?? 0} className="font-mono text-lg text-ivory" /> {me.friends_count === 1 ? "friend" : "friends"}
               </span>
-              <Link to={`/u/${u.handle}`} className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-4 py-1.5 text-sm text-ivory-2 hover:border-ivory-3 hover:text-ivory">
+              <Link to={`/u/${u.handle}`} state={{ edit: true }} className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-4 py-1.5 text-sm text-ivory-2 hover:border-ivory-3 hover:text-ivory">
                 <PenLine size={13} /> Edit profile <ArrowRight size={13} />
               </Link>
             </div>

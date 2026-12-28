@@ -169,7 +169,7 @@ function Handle({ account, busy, onPick }: { account: NonNullable<Account>; busy
         }}
       >
         <input value={typed} onChange={(e) => setTyped(clean(e.target.value).slice(0, 20))} placeholder="or type your own" aria-label="Handle" className={inputCls} />
-        <Button tone="wax" type="submit" disabled={!valid || !free || busy}>Take it</Button>
+        <Button tone="wax" type="submit" disabled={!valid || !free || busy} className="shrink-0 whitespace-nowrap">Take it</Button>
       </form>
       <div className="readout h-4" aria-live="polite">
         {!typed ? "" : !valid ? "3 TO 20 LETTERS, NUMBERS OR _" : free === null ? "CHECKING…" : free ? `@${typed} IS FREE` : `@${typed} IS TAKEN`}

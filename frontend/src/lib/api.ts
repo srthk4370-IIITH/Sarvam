@@ -70,7 +70,8 @@ export type Language = { code: string; name: string };
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
-    super(friendly(status) || message);
+    // no message from the server ("Request failed (422).") means nothing a reader can use
+    super(friendly(status) || (/ failed \(\d+\)\.$/.test(message) ? "That didn't work. Check what you typed and try again." : message));
     this.status = status;
   }
 }

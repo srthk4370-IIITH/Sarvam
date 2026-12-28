@@ -199,9 +199,23 @@ const LAYOUTS = [
   { title: [13, 30], author: 87, motif: [100, 192, 0.95], rule: 136, panel: false },
 ] as const;
 
+// A binding never changes once a reader has seen it, even if the book's category is only worked out later.
+let looks: Record<string, string> | null = null;
+function firstSeen(key: string, category: string) {
+  looks ??= local.get<Record<string, string>>("cover:looks", {});
+  if (looks[key] === undefined) {
+    looks[key] = category;
+    local.set("cover:looks", looks);
+  }
+  return looks[key];
+}
+
+/** A long name is cut off on a cover: the surname alone fits. */
+const coverAuthor = (a: string) => (a.length > 18 ? (a.includes(",") ? a.split(",")[0] : a.split(/\s+/).pop()!) : a);
+
 function generated(title: string, author: string | null | undefined, category: string | null | undefined): Art {
   const h = hash(`${title.toLowerCase()}|${(author ?? "").toLowerCase().trim()}`);
-  const cat = category ?? cats()[keyOf(title)] ?? "";
+  const cat = firstSeen(keyOf(title), category ?? cats()[keyOf(title)] ?? "");
   const names = BY_CATEGORY[cat] ?? (Object.keys(CLOTHS) as Cloth[]);
   const [light, dark] = CLOTHS[names[h % names.length]];
   const motifs = MOTIFS[cat] ?? ALL_MOTIFS;
@@ -260,7 +274,7 @@ function generated(title: string, author: string | null | undefined, category: s
           </div>
           {author && (
             <div className="absolute inset-x-[13%] truncate font-serif leading-none tracking-[0.14em] uppercase" style={{ top: `${layout.author}%`, fontSize: "5cqw" }}>
-              {author}
+              {coverAuthor(author)}
             </div>
           )}
         </div>

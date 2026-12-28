@@ -114,6 +114,21 @@
   --who-5: #a45a17;
 }
 
+/* sepia: maroon fills and the dark painted panels keep light text (dark ink on dark red can't be read) */
+@layer base {
+  [data-mode="sepia"] :is(.bg-maroon, .bg-maroon-2, .bg-wax, [class~="bg-maroon/80"], [class~="bg-maroon/90"], [class*="bg-[radial-gradient(1"], [class*="bg-[linear-gradient(160deg,rgba("]),
+  [data-mode="sepia"] button:has(> span.absolute[class*="bg-maroon"]) {
+    --ivory: #f7f0e4;
+    --ivory-2: #e6d8c8;
+    --ivory-3: #cdbba8;
+    --maroon-3: #ffc4cd;
+    --line: rgba(255, 240, 232, 0.12);
+    --line-2: rgba(255, 240, 232, 0.22);
+    --wash: 255, 255, 255;
+    color: var(--ivory);
+  }
+}
+
 @theme inline {
   --color-room: var(--room);
   --color-room-2: var(--room-2);

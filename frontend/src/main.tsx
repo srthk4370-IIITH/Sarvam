@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { createRoot } from "react-dom/client";
-import { RouterProvider, createBrowserRouter } from "react-router";
+import { Link, RouterProvider, createBrowserRouter } from "react-router";
 import "@fontsource/eb-garamond/400.css";
 import "@fontsource/eb-garamond/400-italic.css";
 import "@fontsource/eb-garamond/500.css";
@@ -35,6 +35,13 @@ const MemoryPage = lazy(() => import("@/memory/MemoryPage"));
 const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
 import { NoteProvider } from "@/ui/kit";
 
+const NotFound = () => (
+  <div className="mx-auto max-w-md space-y-4 p-8 text-center">
+    <p className="font-serif text-2xl text-ivory">There is no page at this address.</p>
+    <Link to="/" className="text-sm text-maroon-3 underline">Back to Today</Link>
+  </div>
+);
+
 const router = createBrowserRouter([
   {
     element: <Shell />,
@@ -59,6 +66,7 @@ const router = createBrowserRouter([
       { path: "/chats/:id", element: wait(<Chats />) },
       { path: "/u/:handle", element: wait(<Profile />) },
       { path: "/join/:code", element: wait(<Join />) },
+      { path: "*", element: <NotFound /> },
         ],
       },
     ],

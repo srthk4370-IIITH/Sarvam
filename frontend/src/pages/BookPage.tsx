@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Pencil, Plus, ShieldCheck, Star, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { errorText } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { bookApi, type BookPageData, type Review, type ReviewList, type ReviewSort } from "@/lib/api-book";
 import { CATEGORY_LABELS, catalogueApi } from "@/lib/api-catalogue";
 import { useShell } from "@/shell/Shell";
@@ -21,14 +21,20 @@ export function BookPage() {
   const { gid, bookId } = useParams();
   const [book, setBook] = useState<BookPageData | null>(null);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let off = false;
     setError("");
+    setMissing(false);
     bookApi
       .page(gid, bookId)
       .then((b) => !off && setBook(b))
-      .catch((e) => !off && setError(errorText(e, "This book's page didn't load.")));
+      .catch((e) => {
+        if (off) return;
+        if (e instanceof ApiError && (e.status === 404 || e.status === 422)) setMissing(true);
+        else setError(errorText(e, "This book's page didn't load."));
+      });
     return () => {
       off = true;
     };
@@ -40,11 +46,12 @@ export function BookPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 pt-4 pb-32 sm:px-8">
-      <Link to="/" className="readout mb-4 inline-flex items-center gap-1.5 hover:text-ivory">
+      <Link to="/library" className="readout mb-4 inline-flex items-center gap-1.5 hover:text-ivory">
         <ArrowLeft size={12} /> BACK TO LIBRARY
       </Link>
       {error && <ErrorLine onRetry={() => setTries((n) => n + 1)}>{error}</ErrorLine>}
-      {!book && !error && (
+      {missing && <p className="font-serif text-xl text-ivory-3 italic">There is no book at this address.</p>}
+      {!book && !error && !missing && (
         <div className="grid min-h-[50vh] place-items-center">
           <Loading className="w-full max-w-md" />
         </div>

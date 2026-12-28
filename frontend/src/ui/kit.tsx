@@ -160,7 +160,7 @@ export function NoteProvider({ children }: { children: ReactNode }) {
   return (
     <NoteCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-5 z-[70] flex flex-col items-center gap-2" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 top-20 z-[70] flex flex-col items-center gap-2" aria-live="polite">
         <AnimatePresence>
           {notes.map((x) => (
             <motion.div

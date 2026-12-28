@@ -32,21 +32,31 @@ const ease = [0.22, 1, 0.36, 1] as const;
 function Letters({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
   const still = useReducedMotion();
   // splitting Indic scripts letter by letter breaks their shaping: those fall in word by word
-  const pieces = /[\u0900-\u0DFF\u0600-\u06FF]/.test(text) ? text.split(/(\s+)/) : text.split("");
+  const indic = /[\u0900-\u0DFF\u0600-\u06FF]/.test(text);
+  let n = 0;
   return (
     <span className={className} aria-label={text}>
-      {pieces.map((c, i) => (
-        <motion.span
-          key={i}
-          aria-hidden
-          className="inline-block whitespace-pre"
-          initial={still ? false : { opacity: 0, y: "0.4em", filter: "blur(12px)", rotateX: -70 }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)", rotateX: 0 }}
-          transition={{ duration: 0.9, ease, delay: delay + i * 0.035 }}
-        >
-          {c}
-        </motion.span>
-      ))}
+      {/* a word never breaks, so the full stop can't drop to a line of its own */}
+      {text.split(/(\s+)/).map((word, w) =>
+        /^\s*$/.test(word) ? (
+          word
+        ) : (
+          <span key={w} className="inline-block whitespace-nowrap">
+            {(indic ? [word] : [...word]).map((c, i) => (
+              <motion.span
+                key={i}
+                aria-hidden
+                className={cx("inline-block whitespace-pre", indic && "py-[0.2em]")}
+                initial={still ? false : { opacity: 0, y: "0.4em", filter: "blur(12px)", rotateX: -70 }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)", rotateX: 0 }}
+                transition={{ duration: 0.9, ease, delay: delay + n++ * 0.035 }}
+              >
+                {c}
+              </motion.span>
+            ))}
+          </span>
+        ),
+      )}
     </span>
   );
 }
@@ -220,7 +230,16 @@ function leftOff(title: string, place?: string, people?: string) {
     : people ? t("today.left_people", "You left {title}, with {people}.")
     : t("today.left", "You left {title}.");
   const values: Record<string, string> = { title, place: place ?? "", people: people ?? "" };
-  return text.split(/(\{\w+\})/).map((part, i) => (i % 2 ? { em: values[part.slice(1, -1)] } : part));
+  const parts = text.split(/(\{\w+\})/).map((part, i) => (i % 2 ? values[part.slice(1, -1)] : part));
+  // punctuation stays with the name before it, so a full stop never starts a line
+  for (let i = 1; i < parts.length; i += 2) {
+    const mark = parts[i + 1]?.match(/^[^\s\w{]+/)?.[0];
+    if (mark) {
+      parts[i] += mark;
+      parts[i + 1] = parts[i + 1].slice(mark.length);
+    }
+  }
+  return parts.map((part, i) => (i % 2 ? { em: part } : part));
 }
 
 /**
@@ -323,7 +342,7 @@ export function Today() {
                   <AnimatePresence mode="wait">
                     {plan && (
                       <motion.span key={mins} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="font-serif text-[17px] text-ivory-3 italic">
-                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> {t("today.pages", "pages")}</span> · {plan.endsAtChapterEnd ? t("today.finish_chapter", "just enough to finish the chapter") : t("today.stop_in", "you'll stop in chapter {n}").replace("{n}", String(plan.stop.chapter))}
+                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> {t("today.pages", "pages")}</span> · {plan.endsAtChapterEnd ? (plan.stop.chapter === last.spot.chapter ? t("today.finish_chapter", "just enough to finish the chapter") : t("today.finish_next", "just enough to finish chapter {n}").replace("{n}", String(plan.stop.chapter))) : t("today.stop_in", "you'll stop in chapter {n}").replace("{n}", String(plan.stop.chapter))}
                       </motion.span>
                     )}
                   </AnimatePresence>
@@ -337,7 +356,7 @@ export function Today() {
 
         {/* scroll cue */}
         <motion.div aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }} style={{ opacity: textOpacity }} className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-          <span className="readout text-[9px]">{t("today.meanwhile", "MEANWHILE")}</span>
+          <span className="readout text-[11px] text-ivory-2">{t("today.meanwhile", "MEANWHILE")}</span>
           <motion.span className="h-8 w-px bg-gradient-to-b from-maroon-3 to-transparent" animate={{ scaleY: [0.3, 1, 0.3], originY: 0 }} transition={{ duration: 2, repeat: Infinity }} />
         </motion.div>
       </section>

@@ -52,8 +52,6 @@ function CoverArt({ title, author, className, small = false, bookId, category }:
           {!small && (
             <div className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-3 py-1 text-center font-mono text-[8.5px] tracking-[0.16em] text-[#e6c77c] uppercase">
               ch {live.chapter}
-              {live.place ? ` · ${live.place}` : ""}
-              {live.time && live.time !== "unknown" ? ` · ${live.time}` : ""}
             </div>
           )}
         </>

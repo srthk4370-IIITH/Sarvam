@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, MailOpen, Mail, MessageCircle, Phone, Pin, Play, Quote, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { errorText, todayApi } from "@/lib/api";
 import { feedApi, type FeedItem } from "@/lib/api-feed";
 import { ago, type AnyFeedItem, type NewFeedItem } from "@/lib/api-foryou";
@@ -84,11 +84,14 @@ export function Feed() {
         ))}
       </div>
       {err && <div className="mt-6"><ErrorLine onRetry={() => setTries((n) => n + 1)}>{err}</ErrorLine></div>}
-      {!items && !err && <Skel lines={5} className="mx-auto mt-8 max-w-xl" />}
+      {!items && !err && <Skel lines={5} className="mt-8 max-w-xl" />}
       {shown && shown.length === 0 && (
         <p className="mt-8 font-serif text-xl text-ivory-3 italic">{tab === "friends" ? "Add a friend and what they read and keep arrives here." : "Read a few pages and your books start talking back here."}</p>
       )}
-      <div key={tab} className="mx-auto mt-10 max-w-xl space-y-8">
+      {tab === "friends" && shown && shown.length === 0 && (
+        <Link to="/chats?tab=friends" className="mt-4 inline-block rounded-full bg-maroon px-5 py-2 text-sm text-ivory hover:bg-maroon-2">Invite a friend</Link>
+      )}
+      <div key={tab} className="mt-10 max-w-xl space-y-8">
         {shown?.map((it, i) => {
           const title = it.book_title ?? ("work" in it ? it.work?.title : undefined) ?? "";
           const who = it.kind === "character_post" ? it.character : isSocial(it) ? null : title;
@@ -117,7 +120,7 @@ export function Feed() {
                 </header>
               )}
               <div className={cx("px-5 pb-5", who ? "pt-3" : "pt-5")}>
-                {!who && <div className="readout mb-3 flex justify-between text-[9px]"><span className="truncate">{title.toUpperCase()}</span><span>{TIMED.includes(it.kind) ? ago(it.at) : ""}</span></div>}
+                {!who && it.kind !== "discover_book" && <div className="readout mb-3 flex justify-between text-[9px]"><span className="truncate">{title.toUpperCase()}</span><span>{TIMED.includes(it.kind) ? ago(it.at) : ""}</span></div>}
                 {isSocial(it) ? (
                   <SocialCard it={it} />
                 ) : (it as { sealed?: boolean }).sealed ? (

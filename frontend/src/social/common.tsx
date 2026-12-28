@@ -101,6 +101,8 @@ export function useAct() {
 }
 
 let meCache: Me | null = null;
+// a saved handle or profile makes the copy stale, even with no screen listening: never flash "pick a handle" again
+if (typeof addEventListener === "function") addEventListener("bb:me", () => (meCache = null));
 export function useMe() {
   const [me, setMe] = useState<Me | null>(meCache);
   const [error, setError] = useState("");
@@ -151,7 +153,7 @@ export function useUnread() {
 export function Avatar({ user, size = 36, link = true }: { user: UserCard; size?: number; link?: boolean }) {
   const inner = (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full font-serif text-ivory"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full font-serif text-[#f2ebe3]"
       style={{ width: size, height: size, fontSize: size * 0.44, background: "radial-gradient(circle at 35% 28%, rgba(212,96,111,0.55), rgba(124,29,42,0.55) 45%, rgba(20,8,10,0.95) 78%)", boxShadow: "0 0 0 1px rgba(255,240,232,0.12)" }}
     >
       {user.avatar_url ? <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (user.display_name || user.handle || "?")[0].toUpperCase()}
@@ -212,9 +214,9 @@ export function PersonRow({ user, children, sub }: { user: UserCard; children?: 
 export function PageHead({ readout, title, aside }: { readout: string; title: string; aside?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <div className="readout text-maroon-3">{readout}</div>
-        <h1 className="chrome chrome-sweep mt-2 font-serif text-4xl leading-tight sm:text-5xl" data-text={title}>
+        <h1 className="chrome chrome-sweep mt-2 font-serif text-4xl leading-tight sm:text-5xl" data-text={title} style={{ overflowWrap: "anywhere" }}>
           {title}
         </h1>
       </div>

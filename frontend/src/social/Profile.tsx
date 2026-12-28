@@ -1,7 +1,7 @@
 import { Loading } from "@/ui/Slow";
 import { MessageCircle, Pencil, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { social, type Me, type MePatch, type ProfileView, type PublicLine } from "@/lib/api-social";
 import { Button, Ink, Panel, cx, useNote } from "@/ui/kit";
 import { firebaseOn, signOutNow } from "./auth";
@@ -17,7 +17,8 @@ export default function ProfilePage() {
   const mine = handle === "me" || (!!me?.user && me.user.handle === handle);
   const target = handle === "me" ? (me?.user?.handle ?? "") : handle;
   const view = useFetch(() => (target ? social.user(target) : Promise.resolve(null)), [target]);
-  const [editing, setEditing] = useState(false);
+  // "Edit profile" on You lands here with the form already open
+  const [editing, setEditing] = useState(!!useLocation().state?.edit);
   const nav = useNavigate();
 
   if (handle === "me" && !me)
@@ -211,7 +212,8 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
       ).map(([label, value, set]) => (
         <label key={label} className="block">
           <span className="kicker mb-1 block">{label}</span>
-          <input value={value} onChange={(e) => set(e.target.value)} className={inputCls} />
+          <input value={value} onChange={(e) => set(e.target.value)} maxLength={label === "Name" ? 40 : undefined} className={inputCls} />
+          {label === "Handle" && <span className="mt-1 block text-xs text-ivory-3">3 to 20 letters, numbers or _. Your profile link changes with it.</span>}
         </label>
       ))}
       <label className="block">

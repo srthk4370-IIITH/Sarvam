@@ -66,7 +66,7 @@ function BookCard({ b, why = true }: { b: CatalogueBook; why?: boolean }) {
 }
 
 const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean }) => (
-  <Rail className="-mx-1 snap-x gap-5 px-1 pt-1 pb-4">
+  <Rail className="-mx-1 snap-x gap-5 px-1 pt-1 pb-4 sm:mx-11">
     {books.map((b) => (
       <BookCard key={b.gutenberg_id} b={b} why={why} />
     ))}
@@ -77,36 +77,36 @@ const Shelf = ({ books, why = true }: { books: CatalogueBook[]; why?: boolean })
 export function FindABook({ shelf = [] }: { shelf?: { id: string; title: string; author: string | null }[] }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | null>(null);
-  const [res, setRes] = useState<{ books: CatalogueBook[]; total: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  // the answer, tagged with the search it belongs to: an older one is simply not shown
+  const [got, setGot] = useState<{ key: string; res?: { books: CatalogueBook[]; total: number }; err?: string } | null>(null);
   const [tries, setTries] = useState(0);
   const active = q.trim().length >= 2 || cat !== null;
   const needle = q.trim().toLowerCase();
   const mine = needle.length >= 2 ? shelf.filter((b) => `${b.title} ${b.author ?? ""}`.toLowerCase().includes(needle)).slice(0, 6) : [];
+  const key = JSON.stringify([q.trim(), cat, tries]);
+  const now = active && got?.key === key ? got : null;
+  const res = now?.res;
+  const err = now?.err;
+  const busy = active && !now;
   useEffect(() => {
-    setErr("");
-    setRes(null);
-    if (!active) return setBusy(false);
+    if (!active) return;
     let stale = false;
-    setBusy(true);
     const t = setTimeout(() => {
       catalogueApi
         .search(q.trim(), cat)
-        .then((r) => !stale && setRes(r))
-        .catch((e) => !stale && setErr(errorText(e, "The search didn't go through.")))
-        .finally(() => !stale && setBusy(false));
+        .then((r) => !stale && setGot({ key, res: r }))
+        .catch((e) => !stale && setGot({ key, err: errorText(e, "The search didn't go through.") }));
     }, 300);
     return () => {
       stale = true;
       clearTimeout(t);
     };
-  }, [q, cat, active, tries]);
+  }, [key, active]);
   return (
     <div className="mt-6">
       <div className="flex items-center gap-2 rounded-full border border-line-2 bg-room-2/60 px-4 py-2 focus-within:border-maroon-3">
         <Search size={15} className="text-ivory-3" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a book by title, author or subject" aria-label="Find a book" className="min-w-0 flex-1 bg-transparent text-sm text-ivory placeholder:text-ivory-3 focus:outline-none" />
+        <input value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="Find a book by title, author or subject" aria-label="Find a book" className="min-w-0 flex-1 bg-transparent text-sm text-ivory placeholder:text-ivory-3 focus:outline-none" />
         {(q || cat) && (
           <button onClick={() => { setQ(""); setCat(null); }} aria-label="Clear search" className="text-ivory-3 hover:text-ivory">
             <X size={15} />
@@ -282,7 +282,7 @@ export function BooksForYou() {
   }
   return (
     <section aria-labelledby="books-for-you" className="mt-24">
-      <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE LEARN YOU"}</p>
+      <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE GET TO KNOW YOU"}</p>
       <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Your next book</h2>
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
       {!data && !err && <div className="mt-8"><Loading /></div>}

@@ -38,12 +38,9 @@ export default function ChatsPage() {
   return (
     <div className="mx-auto flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-5rem)] max-w-6xl gap-4 px-3 pb-4 sm:px-8">
       <aside className={cx("flex w-full flex-col md:w-80 md:shrink-0", id && "hidden md:flex")}>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 [&>nav]:mb-0">
           <CommunityTabs at={tab} />
           <span className="flex items-center gap-2">
-            <Link to="/u/me" className="readout hover:text-ivory">
-              YOU
-            </Link>
             <Button onClick={() => setClub(true)}>
               <Plus size={13} /> Club
             </Button>
@@ -177,7 +174,7 @@ function CharacterTalk({ chat, onSaid }: { chat: CharacterChat; onSaid: () => vo
       </header>
       <div className="scroll-thin flex-1 space-y-2 overflow-y-auto p-4">
         {messages.map((m, i) => (
-          <p key={i} className={cx("max-w-[80%] rounded-2xl px-3.5 py-2 font-serif text-[17px]", m.role === "user" ? "ml-auto bg-maroon/40 text-ivory" : "border border-line text-ivory-2")}>
+          <p key={i} className={cx("max-w-[80%] rounded-2xl px-3.5 py-2 font-serif text-[17px] [overflow-wrap:anywhere]", m.role === "user" ? "ml-auto bg-maroon/40 text-ivory" : "border border-line text-ivory-2")}>
             {m.content}
           </p>
         ))}

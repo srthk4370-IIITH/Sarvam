@@ -116,7 +116,7 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
         {other && <Avatar user={other} size={30} />}
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-xl text-ivory">{info?.title || (other ? other.display_name || `@${other.handle}` : "Chat")}</div>
-          {isClub && info?.work && <div className="readout truncate text-[9.5px]">{info.work.title.toUpperCase()} · {info.members.length} READERS</div>}
+          {isClub && info?.work && <div className="readout truncate text-[9.5px]">{info.work.title.toUpperCase()} · {info.members.length} {info.members.length === 1 ? "READER" : "READERS"}</div>}
         </div>
         {other && <SafetyMenu kind="user" id={other.user_id} user={other} />}
       </header>
@@ -165,7 +165,7 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
             Join this club
           </Button>
         </div>
-      ) : (
+      ) : error && !list ? null : (
         <form onSubmit={(e) => void send(e)} className="flex items-center gap-2 border-t border-line p-3">
           <input
             value={text}
@@ -206,7 +206,7 @@ function Bubble({ m, mine, club, books, onOpen }: { m: Message; mine: boolean; c
   return (
     <motion.div initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring} className={cx("group flex items-end gap-2", mine && "flex-row-reverse")}>
       {!mine && club && <Avatar user={m.from} size={26} />}
-      <div className={cx("max-w-[80%] space-y-1", mine && "items-end text-right")}>
+      <div className={cx("max-w-[80%] min-w-0 space-y-1 [overflow-wrap:anywhere]", mine && "items-end text-right")}>
         {!mine && club && <div className="readout text-[9px]">@{m.from.handle}</div>}
         {m.sealed ? (
           <Sealed<Message> compact kind="message" id={m.id} chapter={m.chapter ?? m.line?.chapter} from={m.from} onOpen={onOpen} />

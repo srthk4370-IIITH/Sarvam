@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Settings } from "lucide-react";
 import Constellation from "@/features/you/Constellation";
 import { Skel } from "@/brain/Skel";
 import { Count } from "@/ui/fx";
@@ -33,9 +32,6 @@ function ReadingLife() {
         <h1 className="font-serif text-4xl text-ivory">Your reading life</h1>
         <span className="flex items-center gap-4">
           <Link to="/you/memory" className="text-sm text-ivory-2 underline hover:text-ivory">What the room remembers</Link>
-          <button aria-label="Settings" onClick={() => dispatchEvent(new CustomEvent("bb:open-settings"))} className="rounded-full border border-line-2 p-2 text-ivory-2 hover:text-ivory">
-            <Settings size={16} />
-          </button>
         </span>
       </div>
       {/* the hero: your sky of books, people and ideas */}

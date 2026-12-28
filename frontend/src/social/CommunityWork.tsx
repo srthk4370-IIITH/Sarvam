@@ -156,6 +156,8 @@ export default function CommunityWorkPage() {
           )}
         </>
       )}
+      {/* a room that isn't there has no filters and no posts to show */}
+      {!(community.error && !c) && <>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-full border border-line p-1">
           {(["hot", "new", "top"] as const).map((s) => (
@@ -186,6 +188,7 @@ export default function CommunityWorkPage() {
           <Button onClick={() => void more()}>More</Button>
         </div>
       )}
+      </>}
       <Panel open={writing} onClose={() => setWriting(false)} kicker={c?.work.title} title="Write to the room" width="min(520px, 100vw)">
         <Composer workId={workId} yours={yours ?? 0} book={book} />
       </Panel>

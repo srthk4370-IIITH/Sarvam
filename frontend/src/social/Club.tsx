@@ -14,7 +14,8 @@ export function ClubHeader({ chat, myId, onChange }: { chat: Chat; myId?: string
   const [handle, setHandle] = useState("");
   const act = useAct();
   const note = useNote();
-  const max = Math.max(1, club.pace?.chapter ?? 0, ...club.members_progress.map((p) => p.chapter ?? 0));
+  const length = useBooks().find((b) => chat.work && workIdFor(b) === chat.work.work_id)?.chapters;
+  const max = Math.max(1, length ?? 0, club.pace?.chapter ?? 0, ...club.members_progress.map((p) => p.chapter ?? 0));
   const at = (c: number) => `${Math.min(100, (c / max) * 100)}%`;
   const prompt = typeof club.prompt === "string" ? club.prompt : club.prompt?.text;
   return (
@@ -56,15 +57,16 @@ export function ClubHeader({ chat, myId, onChange }: { chat: Chat; myId?: string
       <Dialog open={open === "pace"} onClose={() => setOpen(null)} title="Set the pace">
         <label className="block">
           <span className="kicker mb-1 block">Read up to chapter</span>
-          <input type="number" min={1} value={chapter} onChange={(e) => setChapter(Number(e.target.value))} className={inputCls} />
+          <input type="number" min={1} max={length} value={chapter} onChange={(e) => setChapter(Number(e.target.value))} className={inputCls} />
         </label>
         <label className="block">
           <span className="kicker mb-1 block">By</span>
           <input type="date" value={by} onChange={(e) => setBy(e.target.value)} className={inputCls} />
         </label>
+        {!!length && chapter > length && <p className="text-xs text-maroon-3">This book has {length} chapters.</p>}
         <Button
           tone="wax"
-          disabled={chapter < 1 || !by}
+          disabled={chapter < 1 || (!!length && chapter > length) || !by}
           onClick={() =>
             act(async () => {
               const c = await social.patchClub(chat.id, { pace: { chapter, by } });
@@ -108,6 +110,7 @@ export function NewClub({ onDone }: { onDone: (c: Chat) => void }) {
   const [busy, setBusy] = useState(false);
   const act = useAct();
   const book = books.find((b) => b.id === bookId) ?? books[0];
+  const tooFar = !!book && (chapter < 1 || chapter > book.chapters);
   return (
     <form
       className="space-y-4"
@@ -135,13 +138,14 @@ export function NewClub({ onDone }: { onDone: (c: Chat) => void }) {
       <div className="grid grid-cols-2 gap-3">
         <label>
           <span className="kicker mb-1 block">Chapter</span>
-          <input type="number" min={1} value={chapter} onChange={(e) => setChapter(Number(e.target.value))} className={inputCls} />
+          <input type="number" min={1} max={book?.chapters} value={chapter} onChange={(e) => setChapter(Number(e.target.value))} className={inputCls} />
         </label>
         <label>
           <span className="kicker mb-1 block">By (optional)</span>
           <input type="date" value={by} onChange={(e) => setBy(e.target.value)} className={inputCls} />
         </label>
       </div>
+      <p className={cx("text-xs", tooFar ? "text-maroon-3" : "text-ivory-3")}>{tooFar ? `This book has ${book.chapters} chapters.` : "A pace is set only when there is a date too."}</p>
       <Oops error={friends.error} onRetry={friends.reload} />
       <div className="flex flex-wrap gap-1.5">
         {friends.data?.friends.map((f) => {
@@ -153,7 +157,7 @@ export function NewClub({ onDone }: { onDone: (c: Chat) => void }) {
           );
         })}
       </div>
-      <Button tone="wax" type="submit" disabled={!book || !name.trim() || busy}>
+      <Button tone="wax" type="submit" disabled={!book || !name.trim() || (!!by && tooFar) || busy}>
         Start the club
       </Button>
     </form>

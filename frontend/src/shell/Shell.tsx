@@ -11,7 +11,7 @@ import { AnimatePresence } from "motion/react";
 import { Panel } from "@/ui/kit";
 import { VoiceAgent } from "@/ui/VoiceAgent";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { API, api, type BookSummary } from "@/lib/api";
 import { local } from "@/lib/local";
 import { Room } from "@/ui/Room";
@@ -100,7 +100,7 @@ function InstallCard() {
   if (!show) return null;
   const done = () => setShow(false);
   return (
-    <div role="note" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[92vw] flex-wrap items-center gap-3 rounded-2xl border border-line-2 bg-room-2/95 px-4 py-2.5 text-sm text-ivory-2">
+    <div role="note" className="fixed inset-x-0 bottom-16 z-40 md:bottom-3 mx-auto flex w-fit max-w-[92vw] flex-wrap items-center gap-3 rounded-2xl border border-line-2 bg-room-2/95 px-4 py-2.5 text-sm text-ivory-2">
       <span>Keep your place one tap away.</span>
       <button onClick={() => { done(); void installPrompt?.prompt(); }} className="rounded-full bg-maroon px-3 py-1 text-ivory">Install the app</button>
       <button onClick={done} className="text-ivory-3 underline">Not now</button>
@@ -192,6 +192,10 @@ export function Shell() {
   const [onboard, setOnboard] = useState(false);
   const [settings, setSettings] = useState(false);
   const calm = !local.get("turned-once", false);
+  // the drawer belongs to the screen it was opened on: going back closes it
+  useEffect(() => setSettings(false), [pathname]);
+  // the same count the Library shows for "Your shelf"
+  const own = books?.filter((b) => (b as BookSummary & { mine?: boolean }).mine || local.spot(b.id)).length ?? 0;
   // the voice agent can open settings from any screen
   useEffect(() => {
     const on = (e: Event) => {
@@ -220,6 +224,7 @@ export function Shell() {
 
   return (
     <Ctx.Provider value={{ books, online, refresh }}>
+      <ScrollRestoration />
       <Room />
       <div className="relative flex min-h-dvh flex-col">
         <header ref={header} className={cx("sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 border-b px-3 py-4 transition-colors sm:px-10 lg:flex-nowrap", scrolled ? "border-line bg-room/85 backdrop-blur-xl" : "border-transparent")}>
@@ -229,7 +234,7 @@ export function Shell() {
               animate={{ scale: [1, 1.18, 1] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
             />
-            <span className="hidden font-serif text-xl tracking-tight whitespace-nowrap text-ivory italic sm:inline">the reading room</span>
+            <span className="font-serif text-base tracking-tight whitespace-nowrap text-ivory italic sm:text-xl"><span className="hidden sm:inline">the </span>reading room</span>
           </NavLink>
 
           <nav aria-label="Main" className="relative order-last mx-auto hidden items-center md:flex gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
@@ -255,7 +260,7 @@ export function Shell() {
             </span>
             <Link to="/library" className="hidden min-w-[8.5rem] items-center gap-2 text-xs text-ivory-3 hover:text-ivory xl:flex">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
-              {online === false ? "can't reach the companion" : books ? `${books.length} on the shelf` : slow ? "Still thinking..." : "waking"}
+              {online === false ? "can't reach the companion" : books ? (own ? `${own} on your shelf` : `${books.length} in the room`) : slow ? "Still thinking..." : "waking"}
             </Link>
             <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <ModeIcon mode={mode} />

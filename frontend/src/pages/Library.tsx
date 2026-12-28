@@ -91,6 +91,7 @@ export function Library() {
   const shown: Item[] = (tab === "mine" ? own : all)
     .map((b) => ({ id: b.id, title: b.title, author: b.author, total: b.total_positions, genre: b.genre }))
     .sort((a, b) => (tab === "mine" ? (local.spot(b.id)?.at ?? 0) - (local.spot(a.id)?.at ?? 0) : bestRank(a.title) - bestRank(b.title)));
+  const heading = tab === "mine" ? t("library.title", "Your library") : t("nav.library", "Library");
   const extra: Item[] = classics.filter((c) => !all.some((b) => b.id === c.book_id)).map((c) => ({ id: c.book_id, title: c.title, author: c.author, total: c.total_positions, classic: c }));
 
   return (
@@ -113,8 +114,8 @@ export function Library() {
           <div className="readout">
             <Scramble text={`${tab === "mine" ? t("library.your_shelf", "Your shelf") : t("library.room_shelf", "The room's shelf")} · ${shown.length} ${shown.length === 1 ? t("library.book", "book") : t("library.books", "books")}`.toUpperCase()} />
           </div>
-          <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-none tracking-tight" data-text={t("library.title", "Your library")}>
-            {t("library.title", "Your library")}
+          <h1 className="chrome chrome-sweep mt-3 font-serif text-6xl leading-none tracking-tight" data-text={heading}>
+            {heading}
           </h1>
         </div>
         <div className="flex items-center gap-3">
