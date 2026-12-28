@@ -14,7 +14,7 @@ from app import access, cast, feed, feed_reels, reader_model, search, store, you
 from app.forum import store as forum
 from app.sarvam import client as sarvam
 from app.sarvam import models
-from app.social import friends, lines, profiles, spoilers, store_social as db
+from app.social import friends, lines, links, profiles, spoilers, store_social as db
 
 log = logging.getLogger(__name__)
 
@@ -199,18 +199,19 @@ def _quotable(passage: dict, i: int, s: str) -> bool:
 # others made of them, and a few cards from the rooms of books they do read.
 
 def _unopened(uid: str) -> dict[str, dict]:
-    """{work_id: {book_id, work}} of public books this reader has neither opened nor added."""
+    """{work_id: {book_id, work}} of shared books this reader has neither opened nor added. A reader who
+    has been through them all gets every shared book again: reels are never left with nothing to show."""
     record = you.load_user(uid)
     have = {w["work_id"] for bid in [*(record.get("books") or {}), *(record.get("added") or [])]
             if (w := spoilers.work_for_book(bid))}
-    out: dict[str, dict] = {}
+    shared: dict[str, dict] = {}
     for b in store.list_summaries():
-        if not (b.get("public") or access._demo_can_read(b)) or not access.can_read(b, uid):
+        if not links.public_classic(b) or not access.can_read(b, uid):
             continue
-        w = spoilers.work_for_book(b["id"])
-        if w and w["work_id"] not in have:
-            out.setdefault(w["work_id"], {"book_id": b["id"], "work": w})
-    return out
+        if w := spoilers.work_for_book(b["id"]):
+            shared.setdefault(w["work_id"], {"book_id": b["id"], "work": w})
+    new = {k: v for k, v in shared.items() if k not in have}
+    return new if any(openings(v["book_id"]) for v in new.values()) else shared
 
 
 _openings: dict[str, list[tuple[int, int, str]]] = {}  # book_id -> (position, chapter, line)
@@ -352,7 +353,7 @@ def reel_audio(uid: str, book_id: str, position: int, language: str | None = Non
     book = store.get_book(book_id)
     if book is None or not access.can_read(book, uid):
         raise KeyError(book_id)
-    opening = not you.is_demo(uid) and (book.get("public") or access._demo_can_read(book)) \
+    opening = not you.is_demo(uid) and links.public_classic(book) \
         and position in {p for p, _, _ in openings(book_id)}
     rec = you.load_user(uid)["books"].get(book_id) or {}
     if not opening and (position > max(int(rec.get("max_position") or 0), int(rec.get("position") or 0)) or not rec):

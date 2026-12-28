@@ -345,7 +345,8 @@ async def send_line(request: Request) -> dict:
 
 @router.get("/social/lines")
 def page_lines(book_id: str, chapter: int, page: int, uid: str = User) -> dict:
-    return {"lines": lines.for_page(uid, book_id, chapter, page)}
+    found = lines.for_page(uid, book_id, chapter, page)  # first: it checks the page exists
+    return {"lines": found, "ahead": lines.ahead(uid, book_id, chapter, page)}
 
 
 # ---------- clubs ----------

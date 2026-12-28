@@ -102,7 +102,7 @@ def public_line(line: dict) -> dict:
 
 
 def _flat(s: str) -> str:
-    return re.sub(r"[^\w]+", " ", s or "").strip().lower()
+    return re.sub(r"[^\w]+", " ", (s or "").replace("_", "")).strip().lower()
 
 
 def for_page(uid: str, book_id: str, chapter: int, page: int) -> list[dict]:
@@ -127,17 +127,41 @@ def for_page(uid: str, book_id: str, chapter: int, page: int) -> list[dict]:
     cards: dict = {}
     found = [line for line in db.find("lines", {"work_id": work["work_id"]}, limit=500, desc=True)
              if here(line) and visible_to(uid, line)]
-    rows = spoilers.seal_all([out_line(line, cards) for line in found], uid)
+    # A line on the page being read has been reached, even before the new place is saved. One whose note
+    # or voice gives away a later chapter stays sealed.
+    out = [out_line(line, cards) for line in found]
+    rows = [{**o, "sealed": False} if o["chapter"] <= chapter else s for o, s in zip(out, spoilers.seal_all(out, uid))]
     from app.social import reactions
 
     for line, row in zip(found, rows):
         if row["sealed"]:
             continue
+        if _for_me(uid, line):
+            row["for_you"] = True
         if shown := reactions.shaped(uid, line, reactions.line_audience(uid, line), {}):
             row["reactions"] = shown
         if _reached(uid, line):
             row["reached"] = True
     return [public_line(line) for line in rows]
+
+
+def _for_me(uid: str, line: dict) -> bool:
+    return line["author_id"] != uid and uid in line["to"] and visible_to(uid, line)
+
+
+def ahead(uid: str, book_id: str, chapter: int, page: int) -> list[dict]:
+    """Lines sent to me that wait further on in this book: who and which chapter, never the words."""
+    book = store.get_book(book_id)
+    ch = book["chapters"][chapter]
+    last = ch["passages"][ch["pages"][page][-1]] if ch["pages"][page] else None
+    end = last["start"] + len(last["sentences"]) if last else 0
+    found = db.find("lines", {"work_id": books.need_book(book_id)["work_id"]}, limit=500, desc=True)
+
+    def later(line: dict) -> bool:
+        return line["position"] >= end if line["book_id"] == book_id else line["chapter"] > chapter
+
+    waiting = sorted((x for x in found if later(x) and _for_me(uid, x)), key=lambda x: (x["chapter"], x["position"]))
+    return [{"id": x["id"], "from": profiles.card(x["author_id"]), "chapter": x["chapter"]} for x in waiting[:3]]
 
 
 def _reached(uid: str, line: dict) -> bool:

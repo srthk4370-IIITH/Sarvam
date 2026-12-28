@@ -68,7 +68,8 @@ export type Club = {
 };
 export type Chat = { id: string; kind: "dm" | "club"; title: string; members: UserCard[]; work?: Work | null; last?: Message | null; unread?: number; club?: Club };
 
-export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number; reactions?: Reaction[]; reached?: boolean };
+export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number; reactions?: Reaction[]; reached?: boolean; for_you?: boolean };
+export type LineAhead = { id: string; from: UserCard; chapter: number };
 
 export type Flair = "theory" | "question" | "discussion" | "fan_take" | "meme" | "review";
 /** What a post or a reply may carry, one of each. */
@@ -232,7 +233,7 @@ export const social = {
     return req<{ avatar_url: string }>("/social/me/avatar", { method: "POST", body: f });
   },
   removeAvatar: () => req<{ ok: boolean }>("/social/me/avatar", { method: "DELETE" }),
-  lines: (bookId: string, chapter: number, page: number) => req<{ lines: MarginLine[] }>(`/social/lines${q({ book_id: bookId, chapter, page })}`),
+  lines: (bookId: string, chapter: number, page: number) => req<{ lines: MarginLine[]; ahead?: LineAhead[] }>(`/social/lines${q({ book_id: bookId, chapter, page })}`),
   createClub: (body: { work_id: string; name: string; pace?: { chapter: number; by: string }; invite?: string[] }) => req<Chat>("/social/clubs", post(body)),
   club: (id: string) => req<Chat>(`/social/clubs/${e(id)}`),
   clubInvite: (id: string, handle: string) => req<{ ok: boolean }>(`/social/clubs/${e(id)}/invite`, post({ handle })),

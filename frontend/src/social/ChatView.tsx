@@ -203,7 +203,7 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
           <div key={p.key} className="mt-2 flex flex-col items-end gap-1">
             <div className="max-w-[80%] rounded-2xl border border-maroon-3/30 bg-maroon/25 px-3.5 py-2 [overflow-wrap:anywhere]">
               {p.replyTo && <Quoted m={p.replyTo} />}
-              <p className={cx("font-serif text-[16px] leading-snug whitespace-pre-wrap text-ivory", !p.failed && "opacity-60")}>{p.text ?? "Voice note"}</p>
+              {p.voice ? <OwnVoice blob={p.voice} sending={!p.failed} /> : <p className={cx("font-serif text-[16px] leading-snug whitespace-pre-wrap text-ivory", !p.failed && "opacity-60")}>{p.text}</p>}
             </div>
             {p.failed && <NotSent onRetry={() => deliver(p)} />}
           </div>
@@ -274,6 +274,22 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
   );
 }
 
+/** A voice note of mine that the server doesn't have yet: playable from the recording itself. */
+function OwnVoice({ blob, sending }: { blob: Blob; sending: boolean }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return (
+    <div className="space-y-1">
+      <audio controls src={url || undefined} className="h-9 max-w-full" aria-label="Your voice note" />
+      {sending && <p className="readout text-[9px]">SENDING…</p>}
+    </div>
+  );
+}
+
 function Quoted({ m }: { m: Message }) {
   return (
     <button type="button" onClick={() => document.getElementById(`m-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="mb-1 block w-full border-l-2 border-maroon-3/50 pl-2 text-left">
@@ -306,7 +322,7 @@ function Bubble({ m, mine, club, books, first, last, onReply, onOpen }: { m: Mes
         {m.reply_to && <Quoted m={m.reply_to} />}
         <div {...hold}>
         {m.sealed ? (
-          <Sealed<Message> compact kind="message" id={m.id} chapter={m.chapter ?? m.line?.chapter} from={m.from} onOpen={onOpen} />
+          <Sealed<Message> compact what={m.kind === "line" ? "A line for you" : undefined} kind="message" id={m.id} chapter={m.chapter ?? m.line?.chapter} from={m.from} onOpen={onOpen} />
         ) : m.kind === "line" && m.line ? (
           <div className="space-y-1.5">
             <QuoteCard line={m.line} books={books} />

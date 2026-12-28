@@ -4,7 +4,7 @@ import { Copy, Link2, MessageSquare, Send, Share2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { demoSession } from "./auth";
-import { forum, social, sendReading, subscribe, NEEDS_HANDLE, type Comment, type LineLink, type MarginLine, type UserCard } from "@/lib/api-social";
+import { forum, social, sendReading, subscribe, NEEDS_HANDLE, type Comment, type LineAhead, type LineLink, type MarginLine, type UserCard } from "@/lib/api-social";
 import { Button, Ink, Panel, bouncy, cx, spring, useNote } from "@/ui/kit";
 import { Avatar, Dialog, HoldToRecord, Oops, ReactButton, ReactionPills, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch, useMe, useReact } from "./common";
 import { HandleForm } from "./HandleHost";
@@ -16,6 +16,7 @@ export type Spot = { book_id: string; chapter: number; page: number };
 export function usePageSocial(bookId: string, chapter: number | undefined, page: number | undefined) {
   const [lines, setLines] = useState<MarginLine[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [ahead, setAhead] = useState<LineAhead[]>([]);
   const [rev, setRev] = useState(0);
   const reload = useCallback(() => setRev((r) => r + 1), []);
   useEffect(() => {
@@ -25,19 +26,21 @@ export function usePageSocial(bookId: string, chapter: number | undefined, page:
   useEffect(() => {
     if (demoSession()) return; // no socket without an account
     return subscribe((ev) => {
-      if (ev.type === "line_reaction") setLines((l) => l.map((x) => (x.id === ev.line_id ? { ...x, reactions: ev.reactions } : x)));
+      if (ev.type === "message" && ev.message.kind === "line") reload(); // a friend's line lands while reading
+      else if (ev.type === "line_reaction") setLines((l) => l.map((x) => (x.id === ev.line_id ? { ...x, reactions: ev.reactions } : x)));
     });
   }, []);
   useEffect(() => {
     setLines([]);
     setCounts({});
+    setAhead([]);
   }, [bookId, chapter, page]);
   useEffect(() => {
     if (chapter === undefined || page === undefined) return;
     let off = false;
     social
       .lines(bookId, chapter, page)
-      .then((r) => !off && setLines(r.lines))
+      .then((r) => !off && (setLines(r.lines), setAhead(r.ahead ?? [])))
       .catch(() => {});
     forum
       .paragraphCounts(bookId, chapter, page)
@@ -47,10 +50,40 @@ export function usePageSocial(bookId: string, chapter: number | undefined, page:
       off = true;
     };
   }, [bookId, chapter, page, rev]);
-  return { lines, counts, reload };
+  return { lines, ahead, counts, reload };
 }
 
 const heard = new Set<string>(); // voice notes already announced this visit
+const told = new Set<string>(); // lines and hints already mentioned this visit
+
+/** A friend's line is waiting further on: who and which chapter, never the words. Goes by itself. */
+export function LinesAhead({ lines }: { lines: LineAhead[] }) {
+  const [shown, setShown] = useState<LineAhead | null>(null);
+  useEffect(() => {
+    const next = lines.find((l) => !told.has(`ahead-${l.id}`));
+    if (!next) return;
+    told.add(`ahead-${next.id}`);
+    setShown(next);
+  }, [lines]);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(null), 7000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  return createPortal(
+    <AnimatePresence>
+      {shown && (
+        <motion.button type="button" role="status" initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={spring} onClick={() => setShown(null)} className="fixed inset-x-4 top-16 z-40 mx-auto flex w-fit max-w-sm items-center gap-2.5 rounded-full border border-maroon-3/40 bg-room-2 py-1.5 pr-4 pl-1.5 text-left">
+          <Avatar user={shown.from} size={24} link={false} />
+          <span className="text-[13px] text-ivory-2">
+            {shown.from.display_name || `@${shown.from.handle}`} left you a line further on, in chapter {shown.chapter}
+          </span>
+        </motion.button>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
 
 /** Friends who marked a line in this passage: small embers in the left margin. */
 export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
@@ -71,8 +104,10 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
   // same page: the first time you reach a line a friend sent you (the server says so once)
   const [reached, setReached] = useState<MarginLine | null>(null);
   useEffect(() => {
-    const l = lines.find((x) => x.reached && !x.sealed);
-    if (l) setReached(l);
+    const l = lines.find((x) => x.for_you && !x.sealed && !told.has(x.id));
+    if (!l) return;
+    told.add(l.id);
+    setReached(l);
   }, [lines]);
   useEffect(() => {
     if (!reached) return;
@@ -94,7 +129,7 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
           transition={{ ...spring, delay: 0.6 + i * 0.12 }}
           onClick={() => setOpen(l.id)}
           aria-label={l.sealed ? `A sealed line from @${l.from.handle}` : `A line from @${l.from.handle}`}
-          className="relative grid place-items-center rounded-full shadow-[0_0_14px_2px_rgba(226,100,120,0.55)]"
+          className={cx("relative grid place-items-center rounded-full shadow-[0_0_14px_2px_rgba(226,100,120,0.55)]", l.for_you && "ring-2 ring-maroon-3")}
         >
           <Avatar user={l.from} size={20} link={false} />
           {l.sealed && <span aria-hidden className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full" style={{ background: "radial-gradient(circle at 35% 30%, #c4485a, #8e1f2f 60%, #4f0d17)" }} />}
@@ -132,7 +167,7 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
             >
               <Avatar user={reached.from} size={32} link={false} />
               <span className="min-w-0">
-                <span className="block truncate font-serif text-[17px] text-ivory">{reached.from.display_name || `@${reached.from.handle}`} marked this for you</span>
+                <span className="block truncate font-serif text-[17px] text-ivory">{reached.from.display_name || `@${reached.from.handle}`} sent you this line</span>
                 {(reached.note || reached.audio_url) && <span className="block truncate text-[13px] text-ivory-3">{reached.note || "Voice note"}</span>}
               </span>
             </motion.button>

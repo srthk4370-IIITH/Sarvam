@@ -421,7 +421,7 @@ export function SafetyMenu({ kind, id, user, onBlocked, onRemove, inline }: { ki
 }
 
 /** A wax-sealed envelope: something from further ahead than you've read. */
-export function Sealed<T>({ kind, id, chapter, from, onOpen, compact }: { kind: SealKind; id: string; chapter: number | null | undefined; from?: UserCard; onOpen: (full: T) => void; compact?: boolean }) {
+export function Sealed<T>({ kind, id, chapter, from, onOpen, compact, what }: { what?: string; kind: SealKind; id: string; chapter: number | null | undefined; from?: UserCard; onOpen: (full: T) => void; compact?: boolean }) {
   const [ask, setAsk] = useState(false);
   const act = useAct();
   return (
@@ -437,7 +437,7 @@ export function Sealed<T>({ kind, id, chapter, from, onOpen, compact }: { kind: 
           <Lock size={13} />
         </motion.span>
         <div className="min-w-0 flex-1">
-          <p className="font-serif text-[15px] leading-snug text-ivory">From chapter {chapter ?? "?"} · opens when you get there</p>
+          <p className="font-serif text-[15px] leading-snug text-ivory">{what ? `${what} · chapter` : "From chapter"} {chapter ?? "?"} · opens when you get there</p>
           <span className="readout text-[9.5px]">{from?.handle ? `SEALED BY @${from.handle.toUpperCase()}` : "SEALED"}</span>
         </div>
         <button type="button" onClick={() => setAsk(true)} className="readout shrink-0 text-maroon-3 hover:underline">

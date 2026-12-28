@@ -59,7 +59,7 @@ If a shape has to change, change it **here first**, in the same commit.
 | GET | `/social/audio/{id}` | | WAV bytes |
 | POST | `/social/messages/{id}/translate` | `{language}` | `{language, text, audio_url}` (Sarvam translate + Bulbul, cached) |
 | POST | `/social/lines` | `{book_id, position, text, note?, to: [handle] \| "public", chapter?}`, or multipart with `audio` for a voice note on the line | `{line_id, messages: [Message]}` (sent as a line message to each friend's DM, or posted publicly to the work) |
-| GET | `/social/lines` | `?book_id=&chapter=&page=` | `{lines: [{id, from: UserCard, position, text, note?, audio_url?, chapter, sealed}]}` (friends' lines on this page, for the margin) |
+| GET | `/social/lines` | `?book_id=&chapter=&page=` | `{lines: [{id, from: UserCard, position, text, note?, audio_url?, chapter, sealed}]}` (friends' lines on this page, for the margin). Lines sent to you carry `for_you`; `ahead: [{id, from, chapter}]` names those waiting further on, no words |
 | POST | `/social/clubs` | `{work_id, name, pace?: {chapter, by: "YYYY-MM-DD"}, invite?: [handle]}` | `Chat` with `club: {pace, members_progress: [{user, chapter}], prompt?}` |
 | GET | `/social/clubs/{id}` | | the same, plus the club's weekly AI discussion prompt, written only from chapters every member has passed |
 | POST | `/social/clubs/{id}/invite` | `{handle}` | `{ok}` |

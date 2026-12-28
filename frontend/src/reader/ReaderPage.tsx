@@ -59,7 +59,7 @@ import { CallScreen } from "./Call";
 import { CategoryChip } from "@/ui/Category";
 import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
-import { FriendEmbers, ParagraphBubble, ParagraphPanel, ReadingNow, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
+import { FriendEmbers, LinesAhead, ParagraphBubble, ParagraphPanel, ReadingNow, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
 import { SpoilerSettings } from "@/social/Spoilers";
 import { workIdFor } from "@/social/common";
 
@@ -1231,6 +1231,7 @@ export function ReaderPage() {
 
       <MomentCaption moment={moments.current} onDismiss={moments.dismiss} />
       <SelectionBar locked={demo} picked={picked} onClose={clearPick} actions={lineActions} lineTools={lineTools} onLineTool={(def, pk) => setTool({ def, selection: { text: pk.text, position: pk.position } })} />
+      <LinesAhead lines={pageSocial.ahead} />
       <SendLineSheet bookId={id} line={sending} onClose={() => setSending(null)} onSent={pageSocial.reload} />
       <ParagraphPanel bookId={id} start={paraAt} onClose={() => setParaAt(null)} onPosted={pageSocial.reload} />
       <FeatureSheet

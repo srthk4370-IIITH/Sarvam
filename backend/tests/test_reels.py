@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app import feed_social, store, you
+from app import access, feed_social, store, you
 from app.forum import store as forum
 from app.social import friends, spoilers, store_social
 
@@ -134,3 +134,16 @@ def test_opening_lines_may_be_heard_and_nothing_further(world, monkeypatch):
         feed_social.reel_audio("viewer", "new1", 50)
     with pytest.raises(KeyError):
         feed_social.reel_audio("viewer", "mine1", 0)
+
+
+def test_a_reader_who_has_had_every_shared_book_still_gets_reels(world):
+    for n in range(1, 4):
+        you.update_user("viewer", lambda u: u["books"].__setitem__(f"new{n}", {"position": 0, "max_position": 0}))
+    openings = [r for r in one_round("viewer") if r["kind"] == "opening"]
+    assert {r["book_id"] for r in openings} == {"new1", "new2", "new3"}
+
+
+def test_a_classic_saved_without_the_public_mark_is_in_reels(world, monkeypatch):
+    store.save_book(_book("seed1", "Meditations"))
+    monkeypatch.setattr(access, "_known_classic", lambda b: b.get("title") == "Meditations")
+    assert "seed1" in {r.get("book_id") for r in one_round("viewer")}
