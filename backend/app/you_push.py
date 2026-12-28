@@ -13,7 +13,9 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
+import requests
 from fastapi import HTTPException
 
 from app import search, store
@@ -21,6 +23,30 @@ from app import you
 from app.ingest import split_sentences
 
 log = logging.getLogger(__name__)
+
+
+PUSH_HOSTS = ("fcm.googleapis.com",)
+PUSH_SUFFIXES = (".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com")
+
+
+def allowed_endpoint(url: str) -> bool:
+    """Only https addresses of the browsers' own push services: the server posts to this URL (SSRF)."""
+    if not isinstance(url, str) or len(url) > 1000 or "\\" in url or any(c <= " " for c in url):
+        return False
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    host = parts.hostname or ""
+    return (parts.scheme == "https" and port in (None, 443) and parts.netloc.lower() in (host, f"{host}:443")
+            and bool(re.fullmatch(r"[a-z0-9.-]+", host)) and (host in PUSH_HOSTS or host.endswith(PUSH_SUFFIXES)))
+
+
+class _NoRedirects(requests.Session):
+    def request(self, method, url, **kwargs):
+        kwargs["allow_redirects"] = False
+        return super().request(method, url, **kwargs)
 
 
 def public_key() -> str:
@@ -62,7 +88,9 @@ def send_due() -> int:
 def subscribe(uid: str, sub: dict) -> dict:
     if not isinstance(sub, dict) or not sub.get("endpoint") or not isinstance(sub.get("keys"), dict):
         raise HTTPException(400, "Send the browser's PushSubscription JSON.")
-    clean = {"endpoint": str(sub["endpoint"])[:1000],
+    if not allowed_endpoint(sub["endpoint"]):
+        raise HTTPException(400, "That isn't a browser push service address.")
+    clean = {"endpoint": sub["endpoint"],
              "keys": {"p256dh": str(sub["keys"].get("p256dh", ""))[:200], "auth": str(sub["keys"].get("auth", ""))[:100]}}
 
     at = _clock(sub.get("time"))
@@ -148,9 +176,13 @@ def send_today(uid: str, dry_run: bool = False) -> dict:
     claims = {"sub": os.getenv("VAPID_SUBJECT", "mailto:team@example.com")}
     sent, dead, errors = 0, [], []
     for s in subs:
+        if not allowed_endpoint(s["endpoint"]):  # saved before the check existed
+            dead.append(s["endpoint"])
+            continue
         try:
             webpush(subscription_info=s, data=json.dumps({**msg, "tag": "cliffhanger"}),
-                    vapid_private_key=private, vapid_claims=dict(claims), ttl=12 * 3600)
+                    vapid_private_key=private, vapid_claims=dict(claims), ttl=12 * 3600,
+                    timeout=15, requests_session=_NoRedirects())
             sent += 1
         except WebPushException as e:
             status = getattr(e.response, "status_code", None)

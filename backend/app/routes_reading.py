@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app import access
 from app import reading_follow as follow
 from app import reading_ingest as ing
 from app import reading_session as sess
@@ -18,6 +19,7 @@ router = APIRouter()
 
 MAX_PHOTO = 25 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024
+MAX_DIGITISE = 500 * 1024 * 1024  # all files of one digitise request together
 
 
 def _run(fn, *args, **kwargs):
@@ -58,6 +60,8 @@ async def digitise(files: list[UploadFile] = File(...), title: str = Form(""), l
     """1.5 Digitise mode: many page photos (or a scanned PDF) → one book. Poll GET /digitise/{job_id}."""
     if len(files) > 400:
         raise HTTPException(413, "Up to 400 pages at a time.")
+    if sum(f.size or 0 for f in files) > MAX_DIGITISE:
+        raise HTTPException(413, "These pages are too large together. Send them in smaller batches.")
     items = [(f.filename or f"page-{i}.jpg", await _read(f, MAX_PHOTO * 4, "File")) for i, f in enumerate(files)]
     return _run(ing.start_digitise, items, title.strip() or None, language)
 
@@ -98,7 +102,7 @@ class MetaConfirm(BaseModel):
     author: str | None = Field(default=None, max_length=300)
 
 
-@router.post("/books/{book_id}/meta")
+@router.post("/books/{book_id}/meta", dependencies=[Depends(access.owner_only)])
 def meta_confirm(book_id: str, req: MetaConfirm) -> dict:
     return _run(ing.confirm_meta, book_id, req.title, req.author)
 

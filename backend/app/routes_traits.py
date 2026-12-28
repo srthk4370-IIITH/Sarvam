@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app import traits
+from app import access, traits
 from app.sarvam import client as sarvam
 
 router = APIRouter()
@@ -41,7 +41,7 @@ class GenreEdit(BaseModel):
     classic: bool | None = None
 
 
-@router.put("/books/{book_id}/genre")
+@router.put("/books/{book_id}/genre", dependencies=[Depends(access.owner_only)])
 def edit_genre(book_id: str, req: GenreEdit) -> dict:
     return _run(traits.set_genre, book_id, req.primary, req.secondary, req.subgenre, req.classic)
 

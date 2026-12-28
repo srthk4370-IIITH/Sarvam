@@ -8,12 +8,16 @@ and is always marked as such and kept away from plot.
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 
 from app import fiction_core as fc
 from app import fiction_world as world
+from app import memory, user_state
 from app.sarvam import client as sarvam
+
+log = logging.getLogger(__name__)
 
 OUTSIDE = "Outside the book"
 DICTIONARY = "Dictionary meaning (outside the book)"
@@ -167,8 +171,10 @@ General social history only: NEVER mention the novel's plot or characters' futur
 Reply JSON: {{"pairs": [{{"custom": str (as given), "then": str (1 sentence, how it worked then), "now": str (1 sentence, the {city} equivalent)}}]}}"""
 
 
-CUSTOMS_SYSTEM = """List the social customs, etiquette and unwritten rules this chapter takes for granted and a reader today may miss
-(who must call on a newcomer before others can be introduced, visits, marriage and money, dress, rank, meals, letters, manners).
+CUSTOMS_SYSTEM = """List the customs this text takes for granted and a reader today may miss: social rules (who must call on whom
+before anyone can be introduced, rank, what may be said or done), visiting and hospitality, courtship and marriage, money
+and inheritance, manners, dress, meals, letters, work, and rituals, mourning or festivals. Everyday rules count as much as
+ceremonies; do not look only for festivals. Nearer the end of the text matters most: list those first.
 Only customs that this text itself shows. "evidence" must be copied word for word from the text, one sentence or less.
 Reply JSON: {"customs": [{"custom": str (short name), "evidence": str}]} at most 5; an empty list if there are none."""
 
@@ -184,7 +190,7 @@ def _find_customs(c: dict, position: int) -> list[dict]:
     def norm(s: str) -> str:
         return " ".join(re.sub(r"[^\w ]", " ", s.lower()).split())
 
-    data = sarvam.chat_json(CUSTOMS_SYSTEM, " ".join(s for _, s in lines)[:14000], max_tokens=3000)
+    data = sarvam.chat_json(CUSTOMS_SYSTEM, " ".join(s for _, s in lines)[-14000:], max_tokens=3000)
     out = []
     for x in data.get("customs") or []:
         if not isinstance(x, dict) or not x.get("custom") or len(norm(str(x.get("evidence") or ""))) < 8:
@@ -196,9 +202,17 @@ def _find_customs(c: dict, position: int) -> list[dict]:
     return out[:5]
 
 
-def then_vs_city(book_id: str, ch: int, position: int, city: str = "Bengaluru") -> dict:
+def _remembered_city() -> str | None:
+    try:
+        return memory.get(user_state.current(), "city")
+    except Exception:
+        log.warning("memory unavailable", exc_info=True)
+        return None
+
+
+def then_vs_city(book_id: str, ch: int, position: int, city: str | None = None) -> dict:
     b = fc.book(book_id)
-    city = re.sub(r"[^\w .'-]", "", city).strip()[:40] or "Bengaluru"
+    city = re.sub(r"[^\w .'-]", "", city or _remembered_city() or "").strip()[:40] or "Bengaluru"
     customs = _find_customs(fc.chapter(b, ch), position)
     if not customs:
         customs = [x for x in world.items(book_id, position, "customs") if x["chapter"] <= ch][-6:]
@@ -211,8 +225,9 @@ def then_vs_city(book_id: str, ch: int, position: int, city: str = "Bengaluru") 
     for p in data.get("pairs") or []:
         if isinstance(p, dict) and p.get("now"):
             src = by.get(str(p.get("custom", "")).lower())
-            pairs.append({"custom": p.get("custom"), "then": p.get("then") or "", "now": p["now"],
-                          "from_the_book": src and src.get("evidence"), "position": src and src["pos"]})
+            if src and src.get("evidence"):  # only what the text itself shows
+                pairs.append({"custom": p.get("custom"), "then": p.get("then") or "", "now": p["now"],
+                              "from_the_book": src["evidence"], "position": src["pos"]})
     return {"city": city, "pairs": pairs, "label": OUTSIDE}
 
 

@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
-from app import user_state
+from app import access, user_state
 from app import ingest as ingest_mod
 from app import reading as rd
 from app import store
@@ -252,6 +252,8 @@ def _assemble(job_id: str) -> None:
     b = ingest_mod.build_book(raw)
     b.update({"title": title, "author": None, "format": "photos", "image_pages": [],
               "language": job["language"]})
+    if job.get("uid") not in (None, "local"):
+        b["owner"] = job["uid"]
     if job.get("book_id"):
         b["id"] = job["book_id"]  # a retake rebuilds the same book (positions change, so the Brain restarts)
     book_id = store.save_book(b)
@@ -265,10 +267,16 @@ def _assemble(job_id: str) -> None:
     job["status"] = "done"
 
 
-def digitise_status(job_id: str) -> dict:
+def _own_job(job_id: str) -> dict:
+    """The job, only for the reader who started it."""
     job = _jobs.get(job_id)
-    if job is None:
+    if job is None or job.get("uid") != user_state.current():
         raise LookupError("Digitise job not found.")
+    return job
+
+
+def digitise_status(job_id: str) -> dict:
+    job = _own_job(job_id)
     unreadable = [p for p in job["pages"] if p["status"] == "unreadable"]
     warned = [p for p in job["pages"] if not p.get("check_ok", True)]
     return {
@@ -289,9 +297,7 @@ def digitise_status(job_id: str) -> dict:
 
 def retake_page(job_id: str, index: int, data: bytes) -> dict:
     """One-tap retake (1.10): replace a page photo, re-read it, rebuild the book."""
-    job = _jobs.get(job_id)
-    if job is None:
-        raise LookupError("Digitise job not found.")
+    job = _own_job(job_id)
     if not 0 <= index < len(job["pages"]):
         raise LookupError("Page not found.")
     report = check_image(data)
@@ -527,12 +533,15 @@ def check_duplicate(sha256: str | None = None, book: dict | None = None) -> dict
     lib = _ensure_indexed()
     if sha256:
         bid = lib["hashes"].get(sha256)
-        if bid and store.get_book(bid):
+        if bid and (found := store.get_book(bid)) and access.can_read(found):
             return {"book": store.summary(store.get_book(bid)), "reason": "same_file", "similarity": 1.0}
     if book is not None:
         sk = _sketch(book)
         best, best_sim = None, 0.0
         for bid, fp in lib["fingerprints"].items():
+            other = store.get_book(bid)
+            if other is None or not access.can_read(other):
+                continue
             sim = _similarity(sk, fp["sketch"])
             if sim > best_sim:
                 best, best_sim = bid, sim
@@ -550,12 +559,16 @@ def _on_my_shelf(book_id: str, uid: str | None = None) -> None:
 def smart_upload(filename: str, data: bytes, language: str) -> dict:
     """Upload with shelf check (1.9), cover (1.7) and language map (1.6). Returns {duplicate, book, ...}."""
     sha = hashlib.sha256(data).hexdigest()
+    if same_file := rd.library_load()["hashes"].get(sha):
+        access.share(same_file)
     dup = check_duplicate(sha256=sha)
     if dup:
         _on_my_shelf(dup["book"]["id"])
         return {"duplicate": True, **dup, "message": "Already on your shelf. Opening it."}
     b = ingest_mod.ingest(filename, data, language)
     b["language"] = language
+    if user_state.uid_var.get():
+        b["owner"] = user_state.uid_var.get()
     dup = check_duplicate(book=b)
     if dup:
         rd.library_update(lambda s: s["hashes"].__setitem__(sha, dup["book"]["id"]))

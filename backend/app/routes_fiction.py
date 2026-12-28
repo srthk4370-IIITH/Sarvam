@@ -322,7 +322,7 @@ def author_card(book_id: str, language: str = "en-IN") -> dict:
 
 
 @router.get("/then-vs-city")
-def then_vs_city(book_id: str, chapter: int, position: int, city: str = "Bengaluru") -> dict:
+def then_vs_city(book_id: str, chapter: int, position: int, city: str | None = None) -> dict:
     """C5: this book's customs mapped to life in your city (outside the book)."""
     return _run(classics.then_vs_city, book_id, chapter, position, city)
 

@@ -23,7 +23,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from . import store
+from . import store, user_state
 from .sarvam import client as sarvam
 from .sarvam import models
 
@@ -254,7 +254,7 @@ def start_export(book_id: str, language: str, fmt: str = "epub", chapters: range
             "from_chapter": chapters.start, "to_chapter": chapters.stop - 1,
             "chapters_total": len(chapters), "chapters_done": 0, "progress": 0.0,
             "status": "queued", "error": None, "download_path": None, "filename": filename,
-            "created": time.time(),
+            "created": time.time(), "uid": user_state.current(),
         }
         _save_jobs()
 

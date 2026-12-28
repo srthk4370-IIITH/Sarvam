@@ -25,7 +25,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from app import brain as brain_mod
-from app import memory, search, state, store, user_state
+from app import i18n_shipped, memory, search, state, store, user_state
 from app import you
 from app.sarvam import client as sarvam
 from app.sarvam import models
@@ -195,7 +195,8 @@ def translate_catalogue(language: str, strings: dict) -> dict:
     flat = _flatten(strings)
     if len(flat) > MAX_KEYS:
         raise HTTPException(413, "Catalogue too large.")
-    flat = {k: v[:400] for k, v in flat.items()}
+    # only the app's own screen text: the cache is shared by every reader
+    flat = {k: v for k, v in flat.items() if i18n_shipped.is_shipped(k, v)}
     if language == "en-IN":
         return {"language": language, "strings": flat, "translated": 0, "cached": len(flat)}
     path = I18N_DIR / f"{language}.json"
@@ -234,6 +235,7 @@ def cached_catalogue(language: str) -> dict:
     if language not in you.UI_LANGUAGES:
         raise HTTPException(400, f"The interface isn't offered in {language}.")
     cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    cache = {k: v for k, v in cache.items() if i18n_shipped.is_shipped(k, v["src"])}
     return {"language": language, "strings": {k: v["out"] for k, v in cache.items()},
             "sources": {k: v["src"] for k, v in cache.items()}}
 

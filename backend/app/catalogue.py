@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from fastapi import HTTPException
 
-from app import ingest, reader_model, store, traits, you
+from app import access, ingest, reader_model, store, traits, user_state, you
 from app.sarvam import client as sarvam
 
 log = logging.getLogger(__name__)
@@ -176,6 +176,8 @@ def _library() -> list[dict]:
     """Every book already on the shelf, with the fields recommendations need."""
     out = []
     for b in store.iter_books():
+        if not access.can_read(b):
+            continue
         genre = b.get("genre") if isinstance(b.get("genre"), dict) else {}
         out.append({"id": b["id"], "title": b.get("title") or "", "author": b.get("author"),
                     "gutenberg_id": b.get("gutenberg_id"), "genre": genre, "subjects": b.get("subjects") or [],
@@ -448,7 +450,7 @@ def shelf_books(uid: str, shelf: str | None = None) -> list[dict]:
     mine = set(user.get("added") or []) | set(user.get("books") or {})
     out = []
     for b in store.list_books():
-        if shelf == "mine" and b["id"] not in mine:
+        if (shelf == "mine" and b["id"] not in mine) or not access.can_read(store.get_book(b["id"]) or b, uid):
             continue
         out.append({**b, "author": b.get("author") or author_for(b.get("title") or ""), "mine": b["id"] in mine})
     return out
@@ -460,6 +462,8 @@ def find_duplicate(book: dict) -> dict | None:
     for b in store.iter_books():
         if book.get("file_hash") and b.get("file_hash") == book["file_hash"]:
             return b
+        if not access.can_read(b):
+            continue
         theirs = _norm(b.get("author") or "").split()
         if key and title_key(b.get("title") or "") == key and (not author or not theirs or author[-1] == theirs[-1]):
             return b
@@ -477,12 +481,14 @@ def upload(uid: str, filename: str, data: bytes, language: str) -> dict:
     except Exception:  # corrupt files and parser failures
         log.exception("upload failed")
         raise HTTPException(400, "Couldn't read this file. Try a PDF, EPUB or TXT.")
-    book.update({"language": language, "file_hash": hashlib.sha256(data).hexdigest()})
+    book.update({"language": language, "file_hash": hashlib.sha256(data).hexdigest(), "owner": uid})
     with _upload_lock:
         dup = find_duplicate(book)
         if not dup:
             store.save_book(book)
     if dup:
+        with user_state.as_user(uid):
+            access.share(dup["id"])
         remember_added(uid, dup["id"])
         return {**store.summary(dup), "already": True}
     remember_added(uid, book["id"])

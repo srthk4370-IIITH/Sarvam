@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import export
+from . import access, export, user_state
 
 router = APIRouter()
 
@@ -35,7 +35,12 @@ def start(book_id: str, req: ExportRequest):
 
 def _job(job_id: str) -> dict:
     job = export.job_status(job_id)
-    if job is None:
+    if job is not None and job.get("uid"):
+        mine = job["uid"] == user_state.current()
+    else:  # made before jobs carried an owner: whoever may read the book
+        book = export.store.get_book(job["book_id"]) if job else None
+        mine = book is not None and access.can_read(book)
+    if job is None or not mine:
         raise HTTPException(404, "Export not found.")
     return job
 

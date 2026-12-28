@@ -6,13 +6,13 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import catalogue, you
+from app import access, catalogue, you
 from app import store
 from app.errors import FRIENDLY, friendly_502
 from app.sarvam import client as sarvam
 from app.sarvam import models
 
-app = FastAPI(title="Reading companion API")
+app = FastAPI(title="Reading companion API", dependencies=[Depends(access.guard_books)])
 
 app.add_middleware(
     CORSMiddleware,
@@ -362,6 +362,8 @@ async def position_from_photo(book_id: str, photo: UploadFile = File(...)) -> di
     if b is None:
         raise HTTPException(404, "Book not found.")
     data = await photo.read()
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Photo is too large.")
     text = sarvam.parse_document(data, photo.filename or "page.jpg", b.get("language", "en-IN"))
     match = search.match_page(b, text)
     if match is None:

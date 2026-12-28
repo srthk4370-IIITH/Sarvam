@@ -18,6 +18,11 @@ OTHER_VOICE = r"\b(it is (often )?said|some (will )?(say|think)|people (say|thin
 RESEARCH = r"\b(stud(y|ies)|research(ers)?|experiments?|evidence|statistics)\b"
 FIRST_PERSON = r"^(I|My)\b"
 SOUND_WORDS = r"\b(bang|boom|splash|buzz|roar|moo|woof|meow|hiss|crash|pop|tick-tock|quack|growl)\b"
+# a custom on the page: social rules, visiting, marriage, money, manners, rituals (for "Then and your city")
+CITY_CUSTOM = (r"\b(marri(age|ed|es)|marry(ing)?|wedding|courtship|dowry|inherit(ed|ance)?|entail(ed)?|(pounds|thousand) a[- ]year|"
+               r"waited on|call(ed)? (on|upon)|(pay|paid|return(ed)?)\b[^.]{0,20}\bvisit|visiting|introduc(e|ed|tion)|dinner|"
+               r"curts(e)?y(ed)?|bow(ed)? to|manners|civility|propriety|etiquette|ceremony|ritual|custom(ary)?|festival|"
+               r"feast|mourning|funeral|caste|touch(ed)? (his|her|their) feet)\b")
 CLAIM = r"\b(we must|everyone|no one|always|never|all men|every man)\b"
 
 
@@ -82,6 +87,11 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
         city = _city()
         add("place", place, place, "This is where you are.", "then_vs_city", "Then and now",
             f"set beside {city}" if city else "set beside your own city")
+    habit = _sentence(CITY_CUSTOM, sentences) if v.category in ("fiction", "life_history") else None
+    if habit:
+        city = _city()
+        add("custom", here, "A custom of their time", "There is a rule at work here.", "then_vs_city", "Then and now",
+            f"set beside {city}" if city else "set beside your own city", habit)
     word = offers._unusual_word(v, [])
     if word:
         add("word", word, f"“{word}”", "A word worth keeping.", "word_bank", "What it means",
