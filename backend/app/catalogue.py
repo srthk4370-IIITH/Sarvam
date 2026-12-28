@@ -16,6 +16,7 @@ import time
 import unicodedata
 import urllib.request
 from collections import defaultdict
+from functools import lru_cache
 
 from fastapi import HTTPException
 
@@ -131,13 +132,19 @@ def person(name: str) -> str:
     return re.sub(r"\s+", " ", " ".join(parts)).strip()
 
 
+_ASCII_BREAKS = {i: " " for i in range(128) if not chr(i).isalnum()}
+
+
 def _norm(s: str) -> str:
     """Lower case, accents off; letters of every script stay (with their vowel signs)."""
-    s = unicodedata.normalize("NFKD", s or "").lower()
+    if not s or s.isascii():  # most of the catalogue: nothing to decompose
+        return " ".join((s or "").lower().translate(_ASCII_BREAKS).split())
+    s = unicodedata.normalize("NFKD", s).lower()
     s = "".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else " " for c in s)
     return " ".join("".join(c for c in s if not 0x300 <= ord(c) <= 0x36F).split())
 
 
+@lru_cache(maxsize=60_000)
 def work_key(title: str, author: str | None) -> str:
     """Same book across editions and uploads: the main title and the author's last name."""
     main = re.split(r"[;:]|\bor,|\r|\n", title or "", maxsplit=1)[0]
@@ -162,8 +169,46 @@ def entries(refresh: bool = False) -> list[dict]:
         return rows
 
 
+class _Index:
+    """Normalised keys for every row, built once per load of the catalogue."""
+
+    def __init__(self, rows: list[dict]):
+        self.rows = rows
+        self.by_id = {r["gutenberg_id"]: r for r in rows}
+        self.keys: list[tuple[str, str, str]] = []  # title, author, everything
+        self.works: set[str] = set()
+        self.authors: dict[str, set[str]] = defaultdict(set)  # main title -> authors
+        words: set[str] = set()
+        for r in rows:
+            title, author = _norm(r["title"]), _norm(r.get("author") or "")
+            hay = f"{title} {author} {_norm(' '.join(r.get('subjects') or []))}"
+            self.keys.append((title, author, hay))
+            words.update(hay.split())
+            key = work_key(r["title"], r.get("author"))
+            self.works.add(key)
+            if r.get("author"):
+                self.authors[key.split("|")[0]].add(r["author"])
+        self.words = words
+        # most downloaded first, so a search never has to sort
+        self.order = sorted(range(len(rows)), key=lambda i: (-(rows[i].get("downloads") or 0), rows[i]["gutenberg_id"]))
+        self.titles = [k[0] for k in self.keys]
+        self.hays = [k[2] for k in self.keys]
+        self.vocabulary = " " + " ".join(words)
+
+
+_index: _Index | None = None
+
+
+def index() -> _Index:
+    global _index
+    rows = entries()
+    if _index is None or _index.rows is not rows:
+        _index = _Index(rows)
+    return _index
+
+
 def by_id(gid: int) -> dict | None:
-    return next((r for r in entries() if r["gutenberg_id"] == gid), None)
+    return index().by_id.get(gid)
 
 
 def public(row: dict, why: str = "") -> dict:
@@ -198,14 +243,19 @@ _REFERENCE = re.compile(r"dictionary|encyclop|thesaurus|linked index|\bindex of\
 _GENERIC_SUBJECTS = {"fiction", "best books ever listings", "harvard classics", "category classics of literature"}
 
 
-def _subject_terms(subjects: list[str]) -> set[str]:
+def _subject_terms(subjects: list[str]) -> frozenset[str]:
+    return _terms(tuple(subjects))
+
+
+@lru_cache(maxsize=60_000)
+def _terms(subjects: tuple[str, ...]) -> frozenset[str]:
     out = set()
     for s in subjects:
         for part in s.split("--"):
             t = _norm(part)
             if t and t not in _GENERIC_SUBJECTS and not t.startswith("category "):
                 out.add(t)
-    return out
+    return frozenset(out)
 
 
 def taste(uid: str, library: list[dict], rows: list[dict]) -> dict:
@@ -353,6 +403,9 @@ def told_words(uid: str, before_first_book: bool) -> list[str]:
     return list(dict.fromkeys(w for w in words if len(w) > 3 and w not in _FILLER))[:20]
 
 
+RANKED = 4000
+
+
 def recommend(uid: str, limit: int = 12) -> dict:
     rows = entries()
     library = _library()
@@ -360,30 +413,78 @@ def recommend(uid: str, limit: int = 12) -> dict:
     t["words"] = told_words(uid, before_first_book=not t["liked"])
     exclude_ids = {b["gutenberg_id"] for b in library if b["gutenberg_id"]}
     exclude_keys = {work_key(b["title"], b["author"]) for b in library}
-    return {"books": rank(rows, t, exclude_ids, exclude_keys, limit), "personal": bool(t["liked"]),
+    pool = rows
+    if len(rows) > RANKED:  # scoring every row is too slow: the most read, and the authors this reader knows
+        idx = index()
+        known = {_norm(i["author"] or "") for i in t["liked"]} - {""}
+        pool = [rows[i] for i in idx.order[:RANKED]] + [rows[i] for i in idx.order[RANKED:] if idx.keys[i][1] in known]
+    return {"books": rank(pool, t, exclude_ids, exclude_keys, limit), "personal": bool(t["liked"]),
             "catalogue_size": len(rows)}
 
 
 # ---------- search ----------
 
-def search(q: str = "", category: str | None = None, limit: int = 24) -> dict:
-    words = _norm(q).split()
-    hits = []
-    for r in entries():
-        if category and r.get("category") != category:
-            continue
-        title, author = _norm(r["title"]), _norm(r.get("author") or "")
-        hay = f"{title} {author} {_norm(' '.join(r.get('subjects') or []))}"
-        if not all(w in hay for w in words):
-            continue
-        tier = 3 if words and all(w in title for w in words) else 2 if words and all(w in f"{title} {author}" for w in words) else 1
-        hits.append((tier, r.get("downloads") or 0, r))
-    hits.sort(key=lambda h: (-h[0], -h[1], h[2]["gutenberg_id"]))
-    books = [public(r) for _, _, r in hits[:limit]]
-    library = {b["gutenberg_id"]: b["id"] for b in _library() if b["gutenberg_id"]}
+_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+
+def _one_edit(word: str) -> set[str]:
+    cuts = [(word[:i], word[i:]) for i in range(len(word) + 1)]
+    out = {a + b[1:] for a, b in cuts if b}
+    out |= {a + b[1] + b[0] + b[2:] for a, b in cuts if len(b) > 1}
+    out |= {a + c + b[1:] for a, b in cuts if b for c in _LETTERS}
+    out |= {a + c + b for a, b in cuts for c in _LETTERS}
+    return out
+
+
+def _spellings(word: str, idx: _Index) -> tuple[list[str], bool]:
+    """The word as typed if the catalogue has it (or the start of it), else the words one slip away."""
+    if len(word) < 4 or word in idx.vocabulary:
+        return [word], False
+    near = sorted(_one_edit(word) & idx.words)
+    return (near, True) if near else ([word], False)
+
+
+def search(q: str = "", category: str | None = None, limit: int = 24, language: str | None = None,
+           cursor: str | None = None) -> dict:
+    """One page of matches, best title first. `cursor` is the previous page's `next_cursor`."""
+    idx = index()
+    phrase = _norm(q[:100])
+    typed = phrase.split()[:12]
+    words = [_spellings(w, idx) for w in typed]
+    slipped = any(fixed for _, fixed in words)
+    alts = [a for a, _ in words]
+    if slipped:
+        phrase = " ".join(a[0] for a in alts)
+
+    found = idx.order
+    for alt in alts:
+        hays = idx.hays
+        if len(alt) == 1:
+            w = alt[0]
+            found = [i for i in found if w in hays[i]]
+        else:
+            found = [i for i in found if any(w in hays[i] for w in alt)]
+    if category:
+        found = [i for i in found if idx.rows[i].get("category") == category]
+    if language:
+        found = [i for i in found if idx.rows[i].get("language", "en") == language]
+    if alts:  # best title match first; within each, the order above (most downloaded) stands
+        def inside(text: str) -> bool:
+            return all(any(w in text for w in a) for a in alts)
+
+        tiers: list[list[int]] = [[], [], [], [], []]
+        for i in found:
+            title = idx.titles[i]
+            tier = (0 if title == phrase else 1 if title.startswith(phrase + " ") else
+                    2 if inside(title) else 3 if inside(f"{title} {idx.keys[i][1]}") else 4)
+            tiers[tier].append(i)
+        found = [i for t in tiers for i in t]
+    at = int(cursor) if cursor and cursor.isdigit() else 0
+    books = [public(idx.rows[i]) for i in found[at : at + limit]]
+    library = {b.get("gutenberg_id"): b["id"] for b in _library() if b.get("gutenberg_id")} if books else {}
     for b in books:
         b["book_id"] = library.get(b["gutenberg_id"])
-    return {"books": books, "total": len(hits)}
+    return {"books": books, "total": len(found), "next_cursor": str(at + limit) if at + limit < len(found) else None}
 
 
 # ---------- add to shelf ----------
@@ -431,8 +532,8 @@ def author_for(title: str) -> str | None:
     key = title_key(title)
     if key in KNOWN_AUTHORS:
         return KNOWN_AUTHORS[key]
-    names = {r.get("author") for r in entries() if title_key(r["title"]) == key and r.get("author")}
-    return names.pop() if len(names) == 1 else None
+    names = index().authors.get(key) or set()
+    return next(iter(names)) if len(names) == 1 else None
 
 
 def remember_added(uid: str, book_id: str) -> None:

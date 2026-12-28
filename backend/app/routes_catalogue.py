@@ -16,9 +16,10 @@ def recommend(limit: int = Query(12, ge=1, le=40), uid: str = User) -> dict:
 
 
 @router.get("/catalogue/search")
-def search(q: str = "", category: str | None = None,
+def search(q: str = Query("", max_length=100), category: str | None = None,
+           language: str | None = None, cursor: str | None = None,
            limit: int = Query(24, ge=1, le=60)) -> dict:
-    return catalogue.search(q, category, limit)
+    return catalogue.search(q, category, limit, language, cursor)
 
 
 @router.post("/catalogue/{gutenberg_id}/add")

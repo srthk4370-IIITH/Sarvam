@@ -181,3 +181,19 @@ def test_smart_upload_lands_on_this_readers_shelf_and_listening_does_not(local_s
     assert again["duplicate"] and again["book"]["id"] == first["book"]["id"]
     for uid in ("reader-a", "reader-b"):
         assert [b["id"] for b in catalogue.shelf_books(uid, "mine")] == [first["book"]["id"]]
+
+
+def test_search_forgives_typos_and_pages(monkeypatch):
+    rows = [{"gutenberg_id": i, "title": t, "author": a, "category": "fiction", "subjects": [], "language": lang,
+             "downloads": d, "description": ""}
+            for i, t, a, lang, d in [(1, "Frankenstein", "Mary Shelley", "en", 5),
+                                     (2, "The Return of Frankenstein", "Nobody", "en", 50),
+                                     (3, "Les Misérables", "Victor Hugo", "fr", 9)]]
+    monkeypatch.setattr(catalogue, "entries", lambda refresh=False: rows)
+    monkeypatch.setattr(catalogue, "_index", None)
+    assert [b["gutenberg_id"] for b in catalogue.search("frankenstien")["books"]] == [1, 2]  # exact title first
+    assert catalogue.search("miserables")["books"][0]["gutenberg_id"] == 3
+    assert catalogue.search("", language="fr")["total"] == 1
+    first = catalogue.search("", limit=2)
+    rest = catalogue.search("", limit=2, cursor=first["next_cursor"])
+    assert len(first["books"]) == 2 and len(rest["books"]) == 1 and rest["next_cursor"] is None

@@ -38,7 +38,7 @@ def _known_classic(book: dict) -> bool:
     if known and catalogue.work_key(title, known) == key:
         return True
     try:
-        return any(catalogue.work_key(r.get("title") or "", r.get("author")) == key for r in catalogue.entries())
+        return key in catalogue.index().works
     except Exception:  # the catalogue store being down must not open private books
         return False
 
