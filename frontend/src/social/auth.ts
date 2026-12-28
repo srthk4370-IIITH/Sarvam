@@ -100,13 +100,15 @@ export async function checkVerified(): Promise<boolean> {
 
 /** Device settings that survive a sign-out. Everything else under bb: belongs to the reader and goes,
  *  so a key added later is cleared by default. */
-const DEVICE_KEYS = /^bb:(mode|atmosphere|reading-prefs|moments-prefs|narration-speed|translationView|register|registerRoman|codeswitch|pace|sleep-minutes|wordTiming|magicWord|install-asked|ui-lang|tour:|tips-seen|seenNew|saathi-intro-seen|cover:)/;
+const DEVICE_KEYS = /^bb:(mode|atmosphere|reading-prefs|moments-prefs|narration-speed|translationView|register|registerRoman|codeswitch|pace|sleep-minutes|wordTiming|install-asked|ui-lang|tour:|tips-seen|seenNew|saathi-intro-seen|cover:)/;
 export function forgetReader() {
   try {
     Object.keys(localStorage)
       .filter((k) => (k.startsWith("bb:") && !DEVICE_KEYS.test(k)) || k === "reader_city")
       .forEach((k) => localStorage.removeItem(k));
   } catch {}
+  // the always-listening "Saathi" opt-in is the person's, not the device's: a mounted agent stops now
+  dispatchEvent(new CustomEvent("bb:prefs", { detail: { key: "magicWord", value: false } }));
 }
 
 export async function signOutNow() {
