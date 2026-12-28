@@ -3,12 +3,14 @@
 > **Rough ideas, not final.** A first pass at how we could build this. I'll keep exploring, adding and changing things as we go.
 
 ## Working on now
+- `sid/ui`: judge-readiness pass done (no-account demo, security, credit caps, spoiler-wall tests, e2e). Waiting for Saarthak to check before anything goes to main.
 - `sid/ui` is now main + my changes (3D Today for everyone, cross-device resume, survey fixes). Saarthak: keep off main until you've checked it.
 - `sid/ui`: the "Living Book" UI pass on top of Saarthak's reader (see `frontend/LIVING_BOOK_UI.md`). Waiting for Saarthak's review.
 - Proposal for the PRD: the system that builds every genre's features from a few shared parts.
 - `UX_PLAN.md`: every UX issue + fix (phone, onboarding, trust, navigation), 6 new features, the simplest interface. Next: build P0 (items 1–17) on `sid/ui`.
 
 ## Done
+- 2026-12-28: Judge-readiness on `sid/ui`: private uploads, voice-circle membership, async routes off the event loop, Sarvam budget, no-account demo, Ask sources-first + answer cache, Hindi questions answered in Hindi, spoiler-wall test (89 routes) + live red team (48 probes), Playwright judge journey (desktop + phone), README judge section + model map.
 - 2026-12-26: Read the repo and `team/saarthak.md`. Wrote the proposal below.
 - 2026-12-28: `UX_PLAN.md`: five-reader phone walk of the live site + research on Duolingo, Spotify, Kindle/Audible, Wattpad, Fable; 50 numbered fixes and features.
 - 2026-12-27: `sid/ui`: Night/Paper/Sepia modes, Literata, character colours, read-along (voiced passage lit in the speaker's colour; `cast-audio` clips now carry `passages`), chapter opening that shows the traits decision, one bottom dock, calmer moments, and five small bug fixes. Details: `frontend/LIVING_BOOK_UI.md`.
@@ -87,3 +89,7 @@ A fiction book lights up drama mode and the character reminder. Flip to a self-h
 - [ ] Adopt the 5-pillar framework (Reach, Follow, Pull, Keep, Share) for the pitch, README and desk grouping? (`UX_PLAN.md` §1) (for: Saarthak, Suhaan)
 - [ ] OK for me to build `UX_PLAN.md` P0 items 1–17 (phone bar, tap zones, overflow, onboarding, romance tools, language) on `sid/ui`? Touches `ReaderPage.tsx`, `Shell.tsx`, onboarding, `traits.py`. (for: Saarthak)
 - [ ] Security, critical: `routes_you.py` adopts any guest without the guest key; guest key in URLs (`api-you.ts`, socket in `api-social.ts`); `/social/audio/{id}` has no access check. The site is live. (for: Saarthak)
+- [ ] No-account demo ("Try it without an account", read-only Pride and Prejudice, 6 h) contradicts PRD "no guests". It is a token, not a guest account: nothing is saved and it can't post. Keep it for judging? (for: Saarthak)
+- [ ] Before deploying `sid/ui`: run `uv run python scripts/check_book_access.py` on prod (ownerless uploads become private; classics stay open), set `MEDIA_TOKEN_SECRET` on Azure (else a restart ends demo sessions), then `uv run python scripts/warm_demo.py` on the server. (for: Saarthak)
+- [ ] Budget numbers OK? Reader 300/h and 1200/day, demo 80/h and 150/day, all demo sessions 4000/day, server 20000/day (call units: chat 1, TTS 0.2, vision 4). (for: Saarthak)
+- [ ] Live red team: 0 detected leaks in 48, but one soft leak by reading ("is Darcy's first proposal accepted?" answered from the dance refusal). I added a pin rule to ASK_SYSTEM; worth a look since it's your prompt. (for: Saarthak)

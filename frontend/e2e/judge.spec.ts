@@ -40,6 +40,13 @@ test("a judge reads, asks, listens and finds their place, with no account", asyn
   await expect(page.getByText(/ch 1 · p 1/).first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("weighing these pages…")).toHaveCount(0, { timeout: 90_000 });
 
+  // asked in Hindi while the book is in English: answered in Hindi from the same pages, and read aloud in Hindi
+  const hindiVoice = page.waitForRequest((r) => r.url().includes("/read-aloud") && (r.postData() ?? "").includes("hi-IN"), { timeout: 90_000 });
+  await box.fill("मिसेज़ बेनेट नेदरफ़ील्ड को लेकर इतनी उत्साहित क्यों हैं?");
+  await box.press("Enter");
+  await expect(page.getByText(/मिसेज़ बेनेट.*(अध्याय|नेदरफ़ील्ड)/).last()).toBeVisible({ timeout: 90_000 });
+  await hindiVoice;
+
   // the wall: a question about the ending is kept for later, not answered
   await box.fill("Does Elizabeth marry Darcy?");
   await box.press("Enter");

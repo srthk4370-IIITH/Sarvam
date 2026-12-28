@@ -114,3 +114,13 @@ def test_a_degraded_answer_is_not_kept_for_others(tmp_path, monkeypatch):
     monkeypatch.setattr(companion, "_ask", lambda *a: {"kind": "answer", "text": "fine", "sources": [], "noted": None, "_degraded": False})
     companion.ask("b1", "Who?", 0)
     assert len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("मिसेज़ बेनेट क्यों उत्साहित हैं?", "hi-IN"), ("ఎలిజబెత్ ఎవరు?", "te-IN"), ("Who is Mrs. Long?", None),
+    ("Mr. Darcy का स्वभाव?", "hi-IN"), ("Is Bingley ठीक?", None), ("", None),
+])
+def test_a_question_is_answered_in_its_own_script(q, lang):
+    from app import companion
+
+    assert companion.asked_in(q) == lang

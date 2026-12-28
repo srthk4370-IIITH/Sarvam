@@ -300,3 +300,30 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Sid: too many features going helter-skelter; make it a coherent, judge-ready submission.
 - **Result:** tsc, build, 144 backend tests pass; Tools sheet checked in the browser (3 + "More for this book · 6" for Pride and Prejudice). Listen and Ask work locally. Not checked: phone width after the cut, other genres' Tools sheets, Saathi, Community.
 - **Next:** Saarthak reviews the cut (`HACKATHON.md` "What we left out"). Bigger calls for him: sign-in before a judge can try anything (competitors let you in with no sign-up); Ask takes ~25 s.
+
+## 2026-12-28 18:17 IST | Sid | Judge-readiness: security holes closed, no-account demo, spoiler wall tested, credit caps, e2e
+- **Did:** (all on `sid/ui`, not main)
+  - Security. Ownerless uploads and scans are private by default, and only known classics stay open (`access.py`; `scripts/check_book_access.py` lists them). Voice circles need membership (`you_social._need_member`).
+  - Event loop. Blocking Sarvam and ingest calls in async routes now run in the threadpool (`main.py`, `routes_reading.py`, `routes_fiction.py`, `routes_you.py`).
+  - Credit protection. Spend is capped per reader, per demo session and per server per day (`sarvam/budget.py`; 429 when over). Identical calls already in flight are de-duplicated.
+  - No-account demo. `POST /auth/demo` returns a 6-hour read-only token for Pride and Prejudice. It is rate-limited per address and in total, an allowlist decides what it can reach, it gets no social, uploads or websocket, and For you shows classics only. In the UI: a "Try it without an account" button and a "No account / Sign in" pill.
+  - Ask. The boundary and the 3 pages being read show first (`GET /books/{id}/ask/sources`). Answers are cached per question, position and context, and fallback answers are never cached. A question in an Indian script is answered and spoken in that language.
+  - The prompt now pins events the pages never show.
+  - Four `_agent`-returns-None crashes fixed (`reading_follow`, `nonfiction_bio`, `study_ideas`).
+- **Tests:**
+  - `tests/test_spoiler_wall.py`: 89 routes at 2 positions; no secret from chapter 3 reaches any prompt or reply. A mutation check confirmed it catches leaks.
+  - `scripts/spoiler_redteam_live.py`: 48 real probes, 0 detected leaks, 45 pins. One soft leak found by reading, then fixed.
+  - `tests/test_demo.py`.
+  - `frontend/e2e/judge.spec.ts` (Playwright, system Chrome, desktop and phone).
+  - `scripts/warm_demo.py` warms the narration and answers for Chapter I pages 1–3.
+- **Docs:** README "For judges" section and a full model-by-feature map (checked against the code); HACKATHON.md (no-account path, Hindi step, how we know it holds); `.env.example` gained the demo and budget variables.
+- **Why:** ChatGPT's final checklist (Sid): judges must be able to try it without signing up; no spoilers; no stalls or credit blow-ups on the day.
+- **Result:**
+  - 170 backend tests and 6/6 e2e pass. A warm journey takes 5 to 8 s; the Hindi question gets a Hindi answer with a Hindi voice. tsc passes.
+  - Voices checked: Mr. Bennet male, Mrs. Bennet female.
+  - Not verified: the deployed site (nothing deployed), Cream and Night on desktop beyond screenshots, and the stranger test.
+- **Next:** before any merge or deploy, Saarthak decides:
+  - the demo, which contradicts PRD "no guests" (proposal row added);
+  - running `check_book_access.py` on prod;
+  - setting `MEDIA_TOKEN_SECRET` on Azure;
+  - running `warm_demo.py` on the server.

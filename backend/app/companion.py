@@ -243,11 +243,37 @@ def sources_first(book_id: str, question: str, position: int) -> dict:
             "sources": [{"position": h["position"], "chapter": h["chapter"], "page": h["page"], "text": h["text"][:500]} for h in hits]}
 
 
+# Unicode blocks of the Indian scripts we can answer and speak in (Devanagari is read as Hindi)
+_SCRIPTS = ((0x0900, 0x097F, "hi-IN"), (0x0980, 0x09FF, "bn-IN"), (0x0A00, 0x0A7F, "pa-IN"), (0x0A80, 0x0AFF, "gu-IN"),
+            (0x0B80, 0x0BFF, "ta-IN"), (0x0C00, 0x0C7F, "te-IN"), (0x0C80, 0x0CFF, "kn-IN"))
+
+
+def asked_in(question: str) -> str | None:
+    """The language a question is written in, when most of its letters are one Indian script; else None."""
+    import unicodedata
+
+    letters = [c for c in question if unicodedata.category(c)[0] in "LM"]  # vowel signs are marks, not letters
+    if not letters:
+        return None
+    counts: dict[str, int] = {}
+    for c in letters:
+        for lo, hi, code in _SCRIPTS:
+            if lo <= ord(c) <= hi:
+                counts[code] = counts.get(code, 0) + 1
+                break
+    code = max(counts, key=counts.get, default=None)
+    return code if code and counts[code] * 2 > len(letters) else None
+
+
 def ask(book_id: str, question: str, position: int, help_level: str = "companion", language: str = "en-IN") -> dict:
     book = store.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
     language = sarvam.reply_language(language)
+    # asked in Hindi while reading in English: answer (and speak) in Hindi, from the same pages
+    script = asked_in(question)
+    if script and not (script == "hi-IN" and language == "mr-IN"):  # Marathi is Devanagari too
+        language = script
     context = reader_model.ask_context(book_id, position) + _about_reader()
     kept = _answer_path(book, question, position, help_level, language, context)
     if kept and kept.exists():
@@ -255,7 +281,7 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
 
         out = _json.loads(kept.read_text(encoding="utf-8"))
         reader_model.record(book_id, "ask", position, text=question, kind=out.get("kind", "answer"))
-        return {**out, "noted": None}
+        return {**out, "noted": None, "language": language}
     out = _ask(book, book_id, question, position, help_level, language)
     degraded = out.pop("_degraded", False)
     if kept and out.get("text") is not None and not degraded:
@@ -263,7 +289,7 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
 
         ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
         kept.write_text(_json.dumps({k: v for k, v in out.items() if k != "noted"}, ensure_ascii=False), encoding="utf-8")
-    return out
+    return {**out, "language": language}
 
 
 def _ask(book: dict, book_id: str, question: str, position: int, help_level: str, language: str) -> dict:

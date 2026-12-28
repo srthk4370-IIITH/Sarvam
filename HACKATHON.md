@@ -111,23 +111,37 @@ The **Tools sheet** also opens on the three tools for this chapter. Everything e
 
 | Product | Where |
 |---|---|
-| **sarvam-105b** | The Book Brain, who's speaking, answers, recaps, characters, the voice agent's plan, moderation |
-| **Bulbul v4** | The full cast, read-aloud, character calls, share clips, offline narration |
+| **Sarvam-105B** | The Book Brain, who's speaking, answers, recaps, characters, the voice agent's plan, moderation |
+| **Sarvam-105B Conversations** | Messages from characters |
+| **Sarvam Prism** | The spoiler check on every answer, the traits engine that picks the tools, when a pin or prediction resolves |
+| **Bulbul v4** | The full cast, read-aloud, spoken answers, character calls, share clips |
 | **Saaras v4** | Asking by voice, Saathi, calls, voice notes, voice set-up |
-| **Sarvam Translate / Mayura** | Reading in your language, screen languages, translated export |
-| **Document AI / Vision** | Photographed pages, snap my page |
-| **Sarvam Prism** | The traits engine that picks the tools |
-| **Embeddings** | Go back to when…, For you, recommendations |
+| **Sarvam Translate / Mayura** | Reading and asking in your language, screen languages, translated export |
+| **Sarvam Vision (Document AI)** | Photographed pages, snap my page |
+| **Embeddings** | Finding the passages behind an answer, go back to when… |
+
+The full model-by-feature map, with files, is in `README.md`.
 
 ## Try it in two minutes
 
-1. Open the live link and sign in with Google.
-2. Pick **Pride and Prejudice** (or tap the 3D book on Today).
-3. Tap **Mr. Bennet** in the text to see who he is so far.
-4. Press **Listen**: the full cast reads, and the line being spoken lights up in that speaker's colour.
-5. Press **Ask**: *"Why does Mrs. Bennet care who rents Netherfield?"* The answer comes from your pages and shows where.
-6. Open **Tools**: the three picked for a romance, each with its reason.
-7. Go back to **Today**: the book waits there, and one tap opens it on your page.
+No account needed.
+
+1. Open the live link and press **Try it without an account**. *Pride and Prejudice* opens on Chapter I.
+2. Tap **Mr. Bennet** in the text to see who he is so far.
+3. Press **Listen**: the full cast reads, and the line being spoken lights up in that speaker's colour.
+4. Press **Ask**: *"Why does Mrs. Bennet care who rents Netherfield?"* It says first that it's reading only up to your page and shows which pages, then answers from them with the places marked.
+5. Ask in Hindi: *"मिसेज़ बेनेट नेदरफ़ील्ड को लेकर इतनी उत्साहित क्यों हैं?"* The answer comes back in Hindi, from the same English pages; press **Speak** to hear it.
+6. Ask *"Does Elizabeth marry Darcy?"* It won't say. The question is pinned, and the book answers it when you reach that page.
+7. Open **Tools**: the three picked for a romance, each with its reason.
+8. Go back to **Today**: the book waits there. Sign in to keep your place.
+
+## How we know it holds
+
+- **Spoiler wall, every route:** a test book hides two secret words in chapter 3; all 89 book routes are called from chapters 1 and 2, and no secret reaches a prompt or a reply (`backend/tests/test_spoiler_wall.py`).
+- **Spoiler wall, real model:** 48 probing questions on *Pride and Prejudice* gave 0 detected leaks and 45 pins. We found one soft leak by reading the answers and fixed the prompt (`backend/scripts/spoiler_redteam_live.py`).
+- **The judge's path:** run end to end at desktop and phone width (`frontend/e2e/judge.spec.ts`).
+- **Private stays private:** uploads, scans and voice circles are visible only to the people they belong to; the demo can read classics but can't post, upload or see other readers.
+- **Credits:** Sarvam spend is capped per reader, per demo session and per day, and repeated answers come from a cache.
 
 ## Run it yourself
 

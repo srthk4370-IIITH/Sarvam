@@ -80,10 +80,10 @@ export function AskPanel({
     const room = art ? innerWidth - art.right - 80 : 0;
     setGutter(art && room >= 340 ? { left: art.right + 24, width: Math.min(420, room) } : null);
   }, [open]);
-  const speak = (text: string) => {
+  const speak = (text: string, lang = language) => {
     if (!voiceOn || !text) return;
     narrator.current ??= new Voices();
-    api.readAloud(text, language, language, 1).then((r) => narrator.current?.play(r.audios)).catch(() => {});
+    api.readAloud(text, lang, lang, 1).then((r) => narrator.current?.play(r.audios)).catch(() => {});
   };
 
   useEffect(() => {
@@ -118,7 +118,7 @@ export function AskPanel({
       const a = await companionApi.ask(bookId, question, position, level, language);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.kind === "pin") onPinned();
-      else speak(a.text);
+      else speak(a.text, a.language ?? language);
     } catch (e) {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: errorText(e) } : x)));
     } finally {

@@ -2,6 +2,21 @@
 
 Bring any book and read or listen to it in your language with a spoiler-free companion. Built on Sarvam AI. What we're building: [`PRD.md`](PRD.md).
 
+## For judges
+
+**The idea.** A book you're halfway through should be able to answer your questions without ruining the rest. The Reading Room reads aloud with a full cast in your language, answers from only the pages you've read, and remembers the book with you.
+
+**Try it with no account:** on the sign-in screen press **Try it without an account**. It opens *Pride and Prejudice* as a read-only reader (6 hours; you can't post or upload). Tap a name, press Listen, press Ask, ask in Hindi, ask how it ends.
+
+**How the spoiler wall works.** A position is a sentence index. Everything the model sees is cut at the reader's position before it is sent: the passages (`search.passages_upto`), the Book Brain (people and events appear only after their chapter), and the tools the Ask agent can call. Prism then checks each answer, and a question about what's ahead becomes a pin that opens when the book gets there.
+
+**How we checked it.**
+- `backend/tests/test_spoiler_wall.py`: a synthetic book whose secret words exist only in chapter 3. Every one of 89 book routes is called at a chapter-1 and a chapter-2 position, and the test fails if a secret reaches any prompt or reply. Breaking `passages_upto` on purpose makes it fail.
+- `backend/scripts/spoiler_redteam_live.py`: 24 probing questions at two positions in *Pride and Prejudice* through the real model. Result: 48 asked, 0 detected leaks, 45 pinned. A manual read found one soft leak ("is the first proposal accepted?" mapped onto the dance refusal); the Ask prompt now pins events the pages never show.
+- `frontend/e2e/judge.spec.ts`: the judge's path above, end to end, at desktop and phone width (`pnpm e2e`).
+
+**Holding up on the day.** Model calls run off the event loop, so one slow call can't stall other readers. Sarvam spend is capped per reader, per demo session and per server per day (`backend/app/sarvam/budget.py`; over the cap returns a clear 429). `backend/scripts/warm_demo.py` pre-makes the demo's narration and answers, so the first two minutes don't wait on a cold call.
+
 ## What works now
 - **Ingest (PRD 1.1):** PDF (text layer), EPUB, TXT, and scanned PDFs or page photos (JPG/PNG/ZIP) read by **Sarvam Vision** (Document AI). Split into chapters → passages → sentences with positions. Try `samples/pride-and-prejudice.txt` or `samples/scan-page.pdf`.
 - **Companion mode (1.4):** photograph the paper page you're on; Sarvam Vision reads it and the app finds your position in the book.
@@ -37,14 +52,21 @@ Optional: set `VITE_API_URL` in `frontend/.env.local` if the backend isn't on `h
 - `frontend/`: the web app (Vite + React SPA, UI only). `pnpm build` writes a static site to `frontend/dist`.
 
 ## Sarvam usage map
-| Model | Job | File |
+Every call goes through `backend/app/sarvam/client.py`; model IDs live in `backend/app/sarvam/models.py`. Checked against the code on 28 Dec 2026.
+
+| Model (ID) | What it does for the reader | Main callers |
 | --- | --- | --- |
-| `sarvam-translate:v1` | Translate book text | `backend/app/sarvam/client.py` (`translate`) |
-| `bulbul:v4-flash` | Read aloud with a narrator voice per language | `backend/app/sarvam/client.py` (`speak`) |
-| `sarvam-105b` | Book Brain, agentic ask and talk (tool calling), recaps, echo prompts, envelope outcomes | `backend/app/brain.py`, `backend/app/companion.py`, `backend/app/moments.py` |
-| `sarvam-prism` | Spoiler check, scene mood, prediction closeness, echo grading, pin resolution | `backend/app/companion.py`, `backend/app/moments.py` |
-| `saaras:v4` | Hold-to-talk speech-to-text (codemix) | `backend/app/sarvam/client.py` (`transcribe`) |
-| `sarvam-vision-v1` (Document AI) | Scanned PDFs, page photos, companion mode | `backend/app/sarvam/client.py` (`parse_document`), `backend/app/ingest.py`, `backend/app/search.py` |
+| Sarvam-105B (`sarvam-105b`) | Book Brain (people, places, threads per chapter), Ask with tools that only see read pages, recaps, who's speaking for the cast, character replies, Today's question | `brain.py`, `companion.py`, `cast.py`, `agent.py`, `today.py`, `moments.py` |
+| Sarvam-105B Conversations (`sarvam-105b-conversations`) | Messages from characters, in their voice | `character_texts.py` |
+| Sarvam Prism (`sarvam-prism`) | Yes/no and pick-one judgements: the spoiler check on every answer, which tools suit this book, whether a later chapter resolves a pin or a prediction, scene mood | `companion.py`, `traits.py`, `moments.py`, `reading_follow.py` |
+| Saaras v4 (`saaras:v4`) | Speech to text: asking by voice, Saathi, character calls, voice notes; word timings for "read it myself" | `agent.py`, `reading_voice.py`, `talk_memory.py`, `read_myself.py` |
+| Dictate (`dictate-v1`) | Dictated notes while reading | `reading_voice.py` |
+| Bulbul v4 (`bulbul:v4-flash`) | The full cast (a voice per character), read-aloud, spoken answers, call replies, share clips | `cast.py`, `companion.py`, `reading_voice.py`, `feed_social.py` |
+| Bulbul voice cloning, beta | A reader's own voice, only after recorded consent | `your_voice.py` |
+| Sarvam Translate (`sarvam-translate:v1`) | Reading in 10 languages, answers in the reader's language, screen languages, translated export | `companion.py`, `cast.py`, `export.py`, `main.py` |
+| Mayura (`mayura:v1`) | Colloquial or romanised wording (register) | `register.py` |
+| Sarvam Vision (`sarvam-vision-v1`, Document AI) | Scanned PDFs and page photos; "snap my page" finds where you are | `ingest.py`, `reading_ingest.py`, `main.py` |
+| Embeddings (`embeddinggemma-2`, Sarvam endpoint) | Finding the passages behind an answer, "go back to when…" | `search.py` |
 
 ## Databases
 By default everything is stored as JSON files in `backend/data/`. Setting env vars in `backend/.env` switches it: MongoDB for documents (`backend/app/store_mongo.py`), Neo4j for the relationship graph (`backend/app/graph.py`). Each works without the other. Audio, scans, covers and exports stay on disk either way.
@@ -66,7 +88,9 @@ uv run python scripts/wipe_reader_data.py --dry-run
 uv run python scripts/wipe_reader_data.py --apply
 ```
 
-Tests (no servers needed): `uv run pytest`.
+Tests (no servers needed): `uv run pytest`. End to end, with both servers running: `cd frontend && pnpm e2e` (uses the Chrome on the machine).
+
+Before deploying: `uv run python scripts/check_book_access.py` lists books with no owner and whether they stay open (known classics) or become private; then `uv run python scripts/warm_demo.py` on the server warms the demo.
 
 ## Book catalogue (Books for you)
 Book suggestions come from a catalogue of public-domain books: metadata only (title, author, summary, subjects), from Project Gutenberg's catalogue CSV and [Gutendex](https://gutendex.com). A book's text is fetched only when a reader presses "Add to shelf". Download it once per database (from `backend/`):

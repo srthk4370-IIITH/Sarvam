@@ -14,3 +14,8 @@
 | 8 | You → How it reads you: the reader model and every adaptation ("opened on Mr. Bingley: you ask about them most") | It adapts how it shows, never what the book says | reader model |
 
 **If something fails live:** Sarvam responses are cached (`backend/.cache/sarvam/`), so the scripted steps replay instantly; typed "Ask Saathi" in the command line (/) works if the mic fails; keep a screen recording as backup.
+
+## On `sid/ui` only (not on main yet)
+- **No-account start:** on the sign-in screen, **Try it without an account** opens Pride and Prejudice read-only. Run `backend/scripts/warm_demo.py` first so the first pages and questions are instant.
+- **Ask in Hindi while reading English:** "मिसेज़ बेनेट नेदरफ़ील्ड को लेकर इतनी उत्साहित क्यों हैं?" The answer comes back in Hindi, from the same pages, read aloud in a Hindi voice (Translate, sarvam-105b, Bulbul).
+- **The wall, shown:** while it thinks, Ask says "Reading only up to Chapter I, page 1. Nothing past it." and lists the pages. "Does Elizabeth marry Darcy?" is pinned, not answered.

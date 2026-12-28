@@ -180,6 +180,8 @@ export type HelpLevel = "explorer" | "companion" | "guide";
 export type Source = { position: number; chapter: number; page: number; text: string };
 export type AskResponse = {
   kind: "answer" | "pointer" | "hint" | "pin";
+  /** the language it answered in: the question's, when asked in another script than the book's */
+  language?: string;
   text: string;
   sources: Source[];
   pin?: { id: string; question: string };
