@@ -100,6 +100,8 @@ def remove(uid: str, handle: str) -> None:
 
 def listing(uid: str, cursor: str | None = None) -> dict:
     """Friends 20 at a time, newest first; the requests either way come with the first page."""
+    from app.social import presence  # presence asks who is a friend, so it is loaded after this module
+
     mine = books.shelf(uid)
     out: dict = {"friends": [], "incoming": [], "outgoing": []}
     rows, out["next"] = db.page("friends", {"users": uid, "status": "friends"}, [("at", -1), ("id", -1)], cursor)
@@ -113,13 +115,16 @@ def listing(uid: str, cursor: str | None = None) -> dict:
             out["outgoing" if row["from"] == uid else "incoming"].append(cards[other])
             continue
         theirs = books.shelf(other)
+        now = presence.open_works(other) if presence.shows(other) else {}
         shared = [{"work_id": w, "title": mine[w]["work"]["title"], "their_chapter": theirs[w]["chapter"],
                    "your_chapter": mine[w]["chapter"], "chapters": mine[w]["chapters"]} for w in mine if w in theirs]
         card = cards[other]
         if theirs:  # friends see what each other is reading
-            r = max(theirs.values(), key=lambda r: r["last_at"])
+            r = max(theirs.values(), key=lambda r: (r["work"]["work_id"] in now, r["last_at"]))
             card["now_reading"] = {"work_id": r["work"]["work_id"], "title": r["work"]["title"], "chapter": r["chapter"]}
+        card["reading_now"] = bool(now)
         out["friends"].append({**card, "shared": shared})
+    out["friends"].sort(key=lambda c: not c["reading_now"])  # stable: newest friends first after that
     return out
 
 

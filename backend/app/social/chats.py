@@ -43,11 +43,19 @@ def out_message(m: dict, cards: dict | None = None) -> dict:
     return out
 
 
+def _for_viewer(uid: str, m: dict) -> dict:
+    """The "reached your line" note reads the other way round to the one who reached it."""
+    return {**m, "text": "You reached their line"} if m.get("reached") and m["author_id"] == uid else m
+
+
 def sealed_for(uid: str, messages: list[dict]) -> list[dict]:
     ids = {m["reply_to"] for m in messages if m.get("reply_to")}
     found = db.find_many("messages", ids)
     cards: dict = profiles.cards({m["author_id"] for m in [*messages, *found.values()]})
-    out = spoilers.seal_all([out_message(m, cards) for m in messages], uid)
+    out = spoilers.seal_all([out_message(_for_viewer(uid, m), cards) for m in messages], uid)
+    from app.social import reactions
+
+    reactions.attach(uid, out, messages, cards)
     # the message being answered rides above the reply, under its own seal
     hidden = friends.hidden(uid)
     quoted = {m["id"]: q for m in messages if m.get("reply_to") and (q := found.get(m["reply_to"]))
@@ -152,7 +160,7 @@ def chat_views(uid: str, chats_: list[dict]) -> list[dict]:
     mine = [c for c in chats_ if uid in c["members"]]
     last = _lasts(uid, mine, hidden)
     cards = profiles.cards({m for c in chats_ for m in c["members"]} | {m["author_id"] for m in last.values()}, uid)
-    sealed = dict(zip(last, spoilers.seal_all([out_message(m, cards) for m in last.values()], uid)))
+    sealed = dict(zip(last, spoilers.seal_all([out_message(_for_viewer(uid, m), cards) for m in last.values()], uid)))
     out_all = []
     for chat in chats_:
         members = [cards[m] for m in chat["members"] if m not in hidden]

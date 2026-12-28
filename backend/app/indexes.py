@@ -34,7 +34,8 @@ SOCIAL = {
     "reports": [_k("target_id")],
     "unseals": [_k("by", "item")],
     "chats": [_k("members", "-at"), _k("invited", "-at")],
-    "messages": [_k("chat_id", "-at"), _k("author_id", "kind", "-at"), _k("audio_id")],
+    "messages": [_k("chat_id", "-at"), _k("author_id", "kind", "-at"), _k("audio_id"),
+                 _k("chat_id", "kind", "-at")],
     "translations": [_k("message_id"), _k("audio_id")],
     "lines": [_k("work_id", "-at"), _k("author_id", "-at"), _k("audio_id")],
     "favourites": [_k("owner", "-at", "-_id"), _k("owner", "kind", "-at", "-_id"), _k("owner", "kind", "ref")],
@@ -49,6 +50,7 @@ SOCIAL = {
     "forum_votes": [_k("uid", "target"), _k("target")],
     "forum_members": [_k("work_id"), _k("uid")],
     "readers": [_k("uid")],
+    "reached": [_k("uid")],
     "moderation_queue": [_k("status", "at")],
 }
 

@@ -34,8 +34,13 @@ def erase(uid: str) -> None:
         _drop_message(m)
     for coll, field in (("lines", "author_id"), ("links", "author_id"), ("favourites", "owner"),
                         ("friends", "users"), ("blocks", "by"), ("blocks", "target"), ("invites", "uid"),
-                        ("unseals", "by")):
+                        ("unseals", "by"), ("reached", "uid")):
         for doc in db.find(coll, {field: uid}):
             db.delete(coll, doc["id"])
     db.delete_audio_of(uid)
+    for coll in ("lines", "messages"):  # reactions on what others wrote
+        for doc in db.find(coll, {f"reactions.{uid}": {"$exists": True}}) if db._db() is not None else \
+                [d for d in db.find(coll) if uid in (d.get("reactions") or {})]:
+            db.change(coll, doc["id"], unset=[f"reactions.{uid}"])
+    db.delete("reel_seen", uid)
     db.delete("profiles", uid)

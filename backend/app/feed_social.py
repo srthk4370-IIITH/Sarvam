@@ -10,7 +10,7 @@ import logging
 import re
 import time
 
-from app import cast, feed, feed_reels, reader_model, search, state, store, you
+from app import access, cast, feed, feed_reels, reader_model, search, store, you
 from app.forum import store as forum
 from app.sarvam import client as sarvam
 from app.sarvam import models
@@ -19,7 +19,9 @@ from app.social import friends, lines, profiles, spoilers, store_social as db
 log = logging.getLogger(__name__)
 
 REELS_PAGE = 8
-LINES_PER_BOOK = 16
+LINES_PER_BOOK = 3
+DAY = 86400
+SEEN_KEPT = 1000
 # which of the reader model's interests each kind of book serves
 AFFINITY = {"fiction": ("people", "plot", "feelings"), "poetry_plays": ("words", "feelings"),
             "ideas": ("ideas",), "self_help": ("ideas", "feelings"), "academic": ("ideas", "words"),
@@ -193,85 +195,173 @@ def _quotable(passage: dict, i: int, s: str) -> bool:
         and s.count("“") == s.count("”")
 
 
-def _line_reels(book_id: str, book: dict, position: int, language: str) -> list[dict]:
-    day = you.today_ist()
+# Reels are for finding the next book: openings and early lines of books the reader hasn't opened, what
+# others made of them, and a few cards from the rooms of books they do read.
 
-    def pick(found: list, n: int) -> list:
-        return sorted(found, key=lambda x: hashlib.sha256(f"{day}{book_id}{x[0]}".encode()).hexdigest())[:n]
-
-    w = spoilers.work_for_book(book_id)
-    spoken = [(pos, spoilers.chapter_of(book_id, pos), text, who)
-              for pos, (text, who) in _spoken(book_id, book).items() if pos <= position]
-    plain = [(pos, ch, s, None) for pos, ch, p, i, s in _sentences(book, position) if _quotable(p, i, s)]
-    chosen = pick(spoken, LINES_PER_BOOK // 2)
-    chosen += pick([x for x in plain if x[0] not in {c[0] for c in chosen}], LINES_PER_BOOK - len(chosen))
-    out = []
-    for pos, chapter, text, who in chosen:
-        reel = {"id": f"{'line' if who else 'quote'}:{book_id}:{pos}", "kind": "line" if who else "quote",
-                "work": forum.work_card(w), "chapter": chapter, "text": text, "book_id": book_id, "position": pos,
-                "audio_url": f"/feed/reels/audio/{book_id}/{pos}?language={language or book.get('language', 'en-IN')}"}
-        if who:
-            reel["by"] = {"character": who}
-        out.append(reel)
+def _unopened(uid: str) -> dict[str, dict]:
+    """{work_id: {book_id, work, gutenberg_id}} of public books this reader has neither opened nor added."""
+    record = you.load_user(uid)
+    have = {w["work_id"] for bid in [*(record.get("books") or {}), *(record.get("added") or [])]
+            if (w := spoilers.work_for_book(bid))}
+    out: dict[str, dict] = {}
+    for b in store.list_summaries():
+        if not (b.get("public") or access._demo_can_read(b)) or not access.can_read(b, uid):
+            continue
+        w = spoilers.work_for_book(b["id"])
+        if w and w["work_id"] not in have:
+            out.setdefault(w["work_id"], {"book_id": b["id"], "work": w, "gutenberg_id": b.get("gutenberg_id")})
     return out
 
 
-def reels(uid: str, cursor: int = 0, language: str | None = None) -> dict:
-    view = forum.View(uid)
-    own, posts = [], []
-    reading = []
-    for r in feed._reading(uid, {})[:5]:
-        book = store.get_book(r["book_id"])
-        if book:
-            reading.append((r["book_id"], book, min(r["position"], book["total_positions"] - 1)))
-    for book_id, book, position in reading:
-        own.append(_line_reels(book_id, book, position, language or ""))
-    # one line from each book in turn
-    own = [b[i] for i in range(LINES_PER_BOOK) for b in own if i < len(b)]
-    if cursor == 0 and reading:  # written once per character and chapter, then kept
-        try:
-            feed._posts(feed._post_slots(reading[0][1], reading[0][2]))
-        except sarvam.CreditsExhausted:
-            raise
-        except Exception:
-            log.warning("character posts for reels failed", exc_info=True)
-    for book_id, book, position in reading:
-        w = spoilers.work_for_book(book_id)
-        for key, p in state.load(book_id).get("posts", {}).items():
-            if p["position"] <= position:
-                posts.append({"id": f"character_post:{book_id}:{key}", "kind": "character_post",
-                              "work": forum.work_card(w), "chapter": p["chapter"], "text": p["text"],
-                              "by": {"character": p["character"]}, "book_id": book_id, "position": p["position"]})
-    shared = []
-    demo = you.is_demo(uid)  # a demo reader's reels are their own lines and the characters, nobody else's
-    for item in ([] if demo else _friend_line_items(uid, view)):
-        shared.append({"id": f"friend_line:{item['line_id']}", "kind": "friend_line", "work": item["work"],
-                        "chapter": item["chapter"], "by": item["user"], "line_id": item["line_id"],
-                        **{k: item[k] for k in ("text", "note", "audio_url", "sealed", "sealed_reason") if item.get(k) is not None}})
+_openings: dict[str, list[tuple[int, int, str]]] = {}  # book_id -> (position, chapter, line)
+
+
+def openings(book_id: str) -> list[tuple[int, int, str]]:
+    """The first quotable sentence of the story, then a few more from that same chapter."""
+    if book_id not in _openings:
+        book = store.get_book(book_id)
+        if book is None:
+            return []
+        from app.brain import _first_story_chapter
+
+        first = book["chapters"][_first_story_chapter(book)]
+        found = [(p["start"] + i, first["index"], s.strip()) for p in first["passages"]
+                 for i, s in enumerate(p["sentences"]) if _quotable(p, i, s.strip())]
+        picks = found[:1] + sorted(found[1:40], key=lambda x: hashlib.sha256(f"{book_id}{x[0]}".encode()).hexdigest())
+        _openings[book_id] = picks[:LINES_PER_BOOK]
+    return _openings[book_id]
+
+
+def _seen(uid: str) -> dict[str, float]:
+    return (db.get("reel_seen", uid) or {}).get("seen") or {}
+
+
+def mark_seen(uid: str, ids: list[str]) -> None:
+    if you.is_demo(uid) or not ids:
+        return
+    now = time.time()
+
+    def add(doc: dict) -> None:
+        seen = {**doc.get("seen", {}), **{i[:200]: now for i in ids}}
+        doc["seen"] = dict(sorted(seen.items(), key=lambda kv: kv[1])[-SEEN_KEPT:])
+
+    db.insert_new("reel_seen", {"id": uid, "seen": {}})
+    db.update("reel_seen", uid, add)
+
+
+def _cursor(cursor: str | None) -> tuple[float, int]:
+    """"<when this round began>:<place in it>". Seen marks made during a round don't reorder it."""
     try:
-        talk, teasers = ([], []) if demo else feed_reels.community(uid, view, spoilers.work_for_book)
-    except Exception:  # a broken forum must not take the lines with it
+        since, offset = str(cursor).split(":")
+        return float(since), max(0, int(offset))
+    except ValueError:
+        return time.time(), 0
+
+
+def _deck(uid: str, since: float, books: dict, view: forum.View) -> list[tuple[str, str, object]]:
+    """(card id, kind, what to build it from): unseen ones, three to every one from a room."""
+    def mixed(card: str) -> str:
+        return hashlib.sha256(f"{int(since)}{card}".encode()).hexdigest()
+
+    lines_ = [(f"open:{w}:{k}", "opening", (w, k)) for k in range(LINES_PER_BOOK) for w in books]
+    lines_.sort(key=lambda x: (x[2][1], mixed(x[0])))
+    hidden = friends.hidden(uid) | {uid}
+    reviews = [(f"review:{d['id']}", "review", d)
+               for d in (db.find("reviews", {"work_id": {"$in": sorted(books)}, "hidden": {"$ne": True}},
+                                 desc=True, limit=200) if books else []) if d["uid"] not in hidden]
+    reviews.sort(key=lambda x: mixed(x[0]))
+    main = []
+    while lines_ or reviews:
+        main += lines_[:2] + reviews[:1]
+        del lines_[:2], reviews[:1]
+    try:
+        talk, teasers = feed_reels.community(uid, view, spoilers.work_for_book)
+    except Exception:  # a broken forum must not take the books with it
         log.exception("community reels failed")
         talk, teasers = [], []
-    mixed = feed_reels.mix({"own": own, "talk": talk, "people": posts, "friends": shared, "teaser": teasers}, REELS_PAGE)
-    return {"reels": mixed[cursor:cursor + REELS_PAGE],
-            "next": cursor + REELS_PAGE if len(mixed) > cursor + REELS_PAGE else None}
+    rooms = [(r["id"], "room", r) for r in [*talk, *teasers]]
+
+    seen = {card: at for card, at in _seen(uid).items() if at < since}
+
+    def fresh(cards: list) -> list:
+        return [c for c in cards if since - seen.get(c[0], 0) >= DAY]
+
+    if unseen := fresh(main):
+        main, rooms = unseen, fresh(rooms)
+    else:  # nothing new about any book: the longest unseen come round again
+        main.sort(key=lambda c: seen.get(c[0], 0))
+        rooms.sort(key=lambda c: seen.get(c[0], 0))
+    out = []
+    for i in range(0, len(main), 3):
+        out += main[i:i + 3]
+        if len(main[i:i + 3]) == 3 and rooms:
+            out.append(rooms.pop(0))
+    return out
+
+
+def _card(uid: str, card: str, kind: str, ref, books: dict, language: str | None) -> dict | None:
+    if kind == "room":
+        return ref
+    if kind == "review":
+        from app import reviews
+
+        book = books[ref["work_id"]]
+        shown = reviews.public(ref, uid)
+        return {"id": card, "kind": "review", "chapter": 0, "text": shown["text"], "rating": shown["rating"],
+                "by": shown["user"], **_about(book)}
+    work_id, k = ref
+    book = books[work_id]
+    found = openings(book["book_id"])
+    if k >= len(found):
+        return None
+    position, chapter, text = found[k]
+    source = book["work"].get("language") or (store.get_meta(book["book_id"]) or {}).get("language") or "en-IN"
+    return {"id": card, "kind": "opening", "chapter": chapter, "position": position, "text": text,
+            "audio_url": f"/feed/reels/audio/{book['book_id']}/{position}?language={language or source}",
+            **_about(book)}
+
+
+def _about(book: dict) -> dict:
+    return {"book_id": book["book_id"], "work": forum.work_card(book["work"]), "title": book["work"]["title"],
+            "author": book["work"]["author"]}
+
+
+def reels(uid: str, cursor: str | None = None, language: str | None = None) -> dict:
+    if you.is_demo(uid):
+        return {"reels": [], "next": None}
+    since, at = _cursor(cursor)
+    books = _unopened(uid)
+    deck = _deck(uid, since, books, forum.View(uid))
+    out: list[dict] = []
+    while at < len(deck) and len(out) < REELS_PAGE:
+        card = _card(uid, *deck[at], books, language)
+        at += 1
+        if card:
+            out.append(card)
+    if at < len(deck):
+        next_ = f"{since}:{at}"
+    else:  # round over: the next one leaves out what has been seen meanwhile
+        next_ = f"{time.time()}:0" if out else None
+    return {"reels": out, "next": next_}
 
 
 def reel_audio(uid: str, book_id: str, position: int, language: str | None = None) -> str:
-    """One base64 WAV of a line the viewer has read, in the speaker's cast voice (else the narrator's).
+    """One base64 WAV of a book's opening line, or of a line the viewer has read, in the speaker's cast
+    voice (else the narrator's).
     Made on first request; Bulbul and translation results are cached by the client."""
     book = store.get_book(book_id)
-    if book is None:
+    if book is None or not access.can_read(book, uid):
         raise KeyError(book_id)
+    opening = not you.is_demo(uid) and (book.get("public") or access._demo_can_read(book)) \
+        and position in {p for p, _, _ in openings(book_id)}
     rec = you.load_user(uid)["books"].get(book_id) or {}
-    if position > max(int(rec.get("max_position") or 0), int(rec.get("position") or 0)) or not rec:
+    if not opening and (position > max(int(rec.get("max_position") or 0), int(rec.get("position") or 0)) or not rec):
         raise LookupError("You haven't read that line yet.")
     source = book.get("language", "en-IN")
     language = language or source
     if language not in models.NARRATOR_VOICES:
         raise ValueError(f"Language {language} is not supported yet.")
-    text, who = _spoken(book_id, book).get(position, (None, None))
+    text, who = (None, None) if opening else _spoken(book_id, book).get(position, (None, None))
     if text is None:
         line = next((s for pos, _, _, _, s in _sentences(book, position) if pos == position), None)
         if not line:

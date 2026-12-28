@@ -79,6 +79,10 @@ async def socket(ws: WebSocket, user: str | None = None, mt: str | None = None) 
                 from app.social import chats
 
                 await run_in_threadpool(chats.typing, uid, str(event.get("chat_id") or ""))
+            elif kind == "reading":
+                from app.social import presence
+
+                await run_in_threadpool(presence.reading, uid, ws, str(event.get("book_id") or ""))
     except WebSocketDisconnect:
         pass
     finally:
@@ -86,3 +90,6 @@ async def socket(ws: WebSocket, user: str | None = None, mt: str | None = None) 
             _conns.get(uid, {}).pop(ws, None)
             if not _conns.get(uid):
                 _conns.pop(uid, None)
+        from app.social import presence
+
+        await run_in_threadpool(presence.reading, uid, ws, None)

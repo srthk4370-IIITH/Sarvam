@@ -1,4 +1,4 @@
-"""Community posts in the reels, and the rhythm the reels are mixed in (PRD 7.15, FY2b).
+"""Community posts in the reels: the few cards from rooms of books the viewer reads (PRD 7.15, FY2b).
 
 Every post and reply goes through the viewer's `forum.View`, so anything from further into the book
 than the viewer arrives as a sealed teaser with no title, body, flair or replies.
@@ -16,9 +16,6 @@ BODY_CHARS = 400
 REPLY_CHARS = 220
 REPLIES = 2
 MAX_TEASERS = 2
-MAX_RUN = 2
-# which queue each place in the feed would like to draw from
-RHYTHM = ("own", "talk", "people", "own", "talk", "friends", "teaser")
 
 
 def _weights(uid: str, shelf: dict[str, int], work_of_book) -> dict[str, float]:
@@ -102,34 +99,3 @@ def community(uid: str, view: forum.View, work_of_book, limit: int = 20) -> tupl
     view.prime([p for _, p, _ in best] + [c for rows in by_post.values() for c in rows])
     return ([_open_reel(view, p, view.visible(by_post.get(p["id"], [])), w) for _, p, w in best],
             [_teaser(view, p, w) for _, _, p, w in teasers])
-
-
-def _family(reel: dict) -> str:
-    return "sealed" if reel.get("sealed") else reel["kind"]
-
-
-def mix(queues: dict[str, list[dict]], page: int) -> list[dict]:
-    """Draw from the queues in rhythm, never more than two of one kind in a row. Once only one kind is
-    left, the rest wait for another day, unless there isn't yet a full page to show."""
-    queues = {name: list(q) for name, q in queues.items()}
-    out: list[dict] = []
-    beat = 0
-    while any(queues.values()):
-        run = {_family(r) for r in out[-MAX_RUN:]}
-        barred = run.pop() if len(out) >= MAX_RUN and len(run) == 1 else None
-        for step in range(len(RHYTHM)):
-            queue = queues.get(RHYTHM[(beat + step) % len(RHYTHM)]) or []
-            found = next((i for i, r in enumerate(queue) if _family(r) != barred), None)
-            if found is not None:
-                out.append(queue.pop(found))
-                beat += step + 1
-                break
-        else:
-            if len(out) >= page:
-                break
-            out.append(next(q for q in queues.values() if q).pop(0))
-    # never lead with a locked reel
-    first = next((i for i, r in enumerate(out) if not r.get("sealed")), 0)
-    if first:
-        out.insert(0, out.pop(first))
-    return out
