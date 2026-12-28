@@ -70,9 +70,25 @@ _uid = user_state.uid_var
 
 
 def _public(method: str, path: str) -> bool:
-    return method == "OPTIONS" or (method in ("GET", "HEAD") and (
+    return method == "OPTIONS" or (method == "POST" and path == "/auth/demo") or (method in ("GET", "HEAD") and (
         path in ("/health", "/languages", "/docs", "/openapi.json")
         or path.startswith(("/i18n/", "/you/cards/"))))  # share cards are public by their code
+
+
+# A demo reader reads: inside a book they can ask, listen, pin, guess and use the book's tools (all kept
+# per reader); outside one, only listening, speech and their own progress. Nothing others can see, nothing
+# that adds or changes a book, nothing about an account. Anything not listed is refused.
+_DEMO_BOOK_WRITE = re.compile(r"^/books/[A-Za-z0-9_-]+/(?!meta$|genre$|export$|brain/build$|brain/wake$|position-from-photo$)[A-Za-z0-9_/{}.-]+$")
+_DEMO_OTHER_WRITE = frozenset({"/read-aloud", "/stt", "/agent/turn", "/agent/voice", "/you/progress", "/you/words",
+                               "/guess-first/offer", "/you/analogy", "/today", "/today/answer"})
+_DEMO_I18N = re.compile(r"^/i18n/[A-Za-z-]+$")
+DEMO_REFUSED = "That needs an account. Sign in to post, add books and keep your place."
+
+
+def demo_allowed(method: str, path: str) -> bool:
+    if method in ("GET", "HEAD", "OPTIONS"):
+        return True
+    return bool(_DEMO_BOOK_WRITE.match(path)) or path in _DEMO_OTHER_WRITE or bool(_DEMO_I18N.match(path) and method == "POST")
 
 
 async def identify_reader(request, call_next):
@@ -90,6 +106,12 @@ async def identify_reader(request, call_next):
             headers = ({"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
                        if origin and (origin in allowed or "*" in allowed) else None)
             return JSONResponse({"detail": e.detail}, e.status_code, headers)
+    if you.is_demo(uid) and not demo_allowed(request.method, request.url.path):
+        origin = request.headers.get("origin", "")
+        allowed = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+        headers = ({"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+                   if origin and (origin in allowed or "*" in allowed) else None)
+        return JSONResponse({"detail": DEMO_REFUSED}, 403, headers)
     token = _uid.set(uid)
     try:
         return await call_next(request)

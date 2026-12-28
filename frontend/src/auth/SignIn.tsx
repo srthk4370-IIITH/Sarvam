@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Choice } from "@/features/kit";
 import type { AgeBand } from "@/lib/api-you";
-import { resetPassword, signInEmail, signInGoogle, signUpEmail, firebaseOn, type AuthResult } from "@/social/auth";
+import { resetPassword, signInEmail, signInGoogle, signUpEmail, startDemo, firebaseOn, type AuthResult } from "@/social/auth";
 import { Button, ErrorLine, Ink, cx } from "@/ui/kit";
 import { LitCover } from "@/ui/LitCover";
 
@@ -98,6 +98,12 @@ export function SignIn() {
         </form>
         {error && <ErrorLine>{error}</ErrorLine>}
         {note && <p role="status" className="text-sm text-ivory-2">{note}</p>}
+        <div className="border-t border-line pt-4">
+          <Button type="button" tone="ghost" disabled={busy} onClick={() => void run(startDemo())} className="w-full">
+            Try it without an account
+          </Button>
+          <p className="mt-2 text-center text-xs text-ivory-3">Opens Pride and Prejudice. Read, listen and ask; sign in to keep your place.</p>
+        </div>
         <div className={cx("flex justify-between text-sm text-ivory-3")}>
           <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="hover:text-ivory">
             {mode === "in" ? "New here? Create an account" : "I already have an account"}

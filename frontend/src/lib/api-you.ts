@@ -22,7 +22,7 @@ export async function identityHeaders(extra?: HeadersInit): Promise<Headers> {
   if (tokenProvider) {
     try {
       const t = await tokenProvider();
-      if (t) h.set("Authorization", `Bearer ${t}`);
+      if (t) h.set("Authorization", t.startsWith("Demo ") ? t : `Bearer ${t}`); // the judge demo sends its own scheme
     } catch {}
   }
   return h;

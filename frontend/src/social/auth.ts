@@ -1,4 +1,6 @@
-/** Firebase sign-in (Google, or email and password). Sign-in comes first: there are no guests. */
+/** Firebase sign-in (Google, or email and password). Sign-in comes first, with one exception: the
+ *  judge demo ("Try it without an account"), a read-only six-hour reader kept in sessionStorage. */
+import { API } from "@/lib/api";
 import { clearMediaToken, setAuthTokenProvider } from "@/lib/api-you";
 import { reconnect } from "@/lib/api-social";
 import type { Auth, User } from "firebase/auth";
@@ -14,6 +16,54 @@ export const firebaseOn = !!(config.apiKey && config.authDomain && config.projec
 
 let ready: Promise<Auth> | null = null;
 
+// ---------------------------------------------------------------- judge demo
+
+const DEMO_KEY = "bb-demo";
+type Demo = { token: string; exp: number };
+
+/** The demo session in this tab, if one is running and hasn't expired. */
+export function demoSession(): Demo | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DEMO_KEY) || "null") as Demo | null;
+    return d && d.exp * 1000 > Date.now() ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+const firebaseToken = async () => (ready ? ((await (await ready).currentUser?.getIdToken()) ?? null) : null);
+setAuthTokenProvider(async () => {
+  const d = demoSession();
+  return d ? `Demo ${d.token}` : firebaseToken();
+});
+
+/** Start the demo, then open Pride and Prejudice (a full load, so the app starts as the demo reader). */
+export async function startDemo(): Promise<AuthResult> {
+  try {
+    const r = await fetch(`${API}/auth/demo`, { method: "POST" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: (body as { detail?: string }).detail || "The demo couldn't start. Try again in a moment." };
+    const { token, exp } = body as Demo;
+    sessionStorage.setItem(DEMO_KEY, JSON.stringify({ token, exp }));
+    const books = await fetch(`${API}/books`, { headers: { Authorization: `Demo ${token}` } })
+      .then((x) => (x.ok ? (x.json() as Promise<{ id: string; title: string }[]>) : []))
+      .catch(() => []);
+    const first = books.find((b) => /pride and prejudice/i.test(b.title)) ?? books[0];
+    location.assign(first ? `/read/${first.id}` : "/");
+    return {};
+  } catch {
+    return { error: "Can't reach the reading room. Check your connection." };
+  }
+}
+
+/** Leave the demo for the sign-in screen. Nothing the demo reader did stays on this device. */
+export function endDemo() {
+  sessionStorage.removeItem(DEMO_KEY);
+  clearMediaToken();
+  forgetReader();
+  location.assign("/");
+}
+
 export function initAuth(): Promise<Auth> | null {
   if (!firebaseOn) return null;
   if (ready) return ready;
@@ -23,16 +73,21 @@ export function initAuth(): Promise<Auth> | null {
     await auth.authStateReady();
     return auth;
   })();
-  setAuthTokenProvider(async () => (await (await ready!).currentUser?.getIdToken()) ?? null);
   return ready;
 }
 
-export type Account = { name: string | null; photo: string | null; email: string | null; emailVerified: boolean } | null;
+export type Account = { name: string | null; photo: string | null; email: string | null; emailVerified: boolean; demo?: boolean } | null;
+
+const DEMO_ACCOUNT: NonNullable<Account> = { name: null, photo: null, email: null, emailVerified: false, demo: true };
 
 const account = (u: User | null): Account => (u ? { name: u.displayName, photo: u.photoURL, email: u.email, emailVerified: u.emailVerified } : null);
 
 /** Who is signed in, now and whenever it changes (null = signed out). */
 export function watchAccount(fn: (a: Account) => void): () => void {
+  if (demoSession()) {
+    fn(DEMO_ACCOUNT);
+    return () => {};
+  }
   let off = () => {};
   let dead = false;
   initAuth()?.then(async (auth) => {

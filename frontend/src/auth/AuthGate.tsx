@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { clearMediaToken, freshMediaToken } from "@/lib/api-you";
 import { errorText } from "@/lib/api";
 import { reconnect } from "@/lib/api-social";
-import { firebaseOn, watchAccount, type Account } from "@/social/auth";
+import { demoSession, endDemo, firebaseOn, watchAccount, type Account } from "@/social/auth";
 import { ErrorLine, Ink } from "@/ui/kit";
 import { FirstRun, loadFirstRun, type FirstRunState } from "./FirstRun";
 import { SignIn } from "./SignIn";
@@ -16,7 +16,7 @@ const Waiting = () => (
 
 /** Nothing in the app renders until someone is signed in and has a handle. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<Account | undefined>(firebaseOn ? undefined : null);
+  const [account, setAccount] = useState<Account | undefined>(firebaseOn || demoSession() ? undefined : null);
   useEffect(() => watchAccount(setAccount), []);
   if (account === undefined) return <Waiting />;
   if (!account) return <SignIn />;
@@ -32,10 +32,11 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
   const [error, setError] = useState("");
   const load = useCallback(() => {
     setError("");
+    if (account.demo) return setState("done"); // the demo opens straight into the book: no first run
     loadFirstRun(account.name)
       .then((s) => setState(s ?? "done"))
       .catch((e) => setError(errorText(e, "Can't reach the reading room. Try again in a moment.")));
-  }, [account.name]);
+  }, [account.name, account.demo]);
   useEffect(() => {
     clearMediaToken(); // never carry the last account's token over (signed out in another tab)
     load();
@@ -61,7 +62,19 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
   return (
     <>
       {children}
-      <VerifyHost />
+      {account.demo ? <DemoBar /> : <VerifyHost />}
     </>
+  );
+}
+
+/** While trying it without an account: one quiet line, and the way to sign in. */
+function DemoBar() {
+  return (
+    <div role="status" className="fixed top-14 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-4 text-xs text-ivory-2 shadow-lg backdrop-blur">
+      <span>Trying it without an account</span>
+      <button type="button" onClick={endDemo} className="rounded-full bg-maroon px-3 py-1 text-ivory hover:bg-maroon-2">
+        Sign in
+      </button>
+    </div>
   );
 }

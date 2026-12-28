@@ -152,6 +152,39 @@ def media_user(token: str) -> str | None:
     return uid if good and _SAFE_ID.match(uid) else None
 
 
+# ---------------------------------------------------------------- judge demo (proposal on sid/ui)
+# "Try it without an account": a short-lived, read-only reader for judges and first-time visitors.
+# The token is an HMAC like the media token, in its own namespace, so neither can stand in for the other.
+# What a demo reader may do is decided in reader_model.demo_allowed; its Sarvam share in sarvam/budget.py.
+
+DEMO_TTL = 6 * 3600
+DEMO_PREFIX = "demo_"
+
+
+def demo_enabled() -> bool:
+    return os.getenv("JUDGE_DEMO", "1") != "0"
+
+
+def demo_token() -> dict:
+    uid = DEMO_PREFIX + secrets.token_hex(8)
+    exp = int(time.time()) + DEMO_TTL
+    body = f"{uid}.{exp}"
+    return {"token": f"{body}.{_sign('demo:' + body)}", "exp": exp, "user_id": uid}
+
+
+def demo_user(token: str) -> str | None:
+    try:
+        uid, exp, sig = token.split(".")
+        good = hmac.compare_digest(sig.encode(), _sign(f"demo:{uid}.{exp}").encode()) and int(exp) > time.time()
+    except ValueError:
+        return None
+    return uid if good and uid.startswith(DEMO_PREFIX) and _SAFE_ID.match(uid) else None
+
+
+def is_demo(uid: str | None) -> bool:
+    return bool(uid) and uid.startswith(DEMO_PREFIX)
+
+
 def firebase_uid(claims: dict) -> str:
     return "fb_" + re.sub(r"[^A-Za-z0-9_-]", "", claims.get("uid", ""))[:40]
 
@@ -167,6 +200,11 @@ def identify(request: Request) -> dict:
         google = (claims.get("firebase") or {}).get("sign_in_provider") == "google.com"
         return {"user_id": firebase_uid(claims), "auth": "firebase", "name": claims.get("name"),
                 "email": claims.get("email"), "email_verified": bool(claims.get("email_verified")) or google}
+    if demo_enabled() and authz.lower().startswith("demo "):
+        uid = demo_user(authz[5:].strip())
+        if uid:  # never verified: nothing a demo reader does is seen by others
+            return {"user_id": uid, "auth": "demo", "name": "Guest reader", "email": None, "email_verified": False}
+        raise HTTPException(401, "The demo has ended. Start it again, or sign in.")
     if dev_users_allowed():
         header = request.headers.get("x-user", "").strip()
         if _SAFE_ID.match(header):
@@ -174,7 +212,7 @@ def identify(request: Request) -> dict:
     if request.method in ("GET", "HEAD"):
         uid = media_user(request.query_params.get("mt", ""))
         if uid:  # read-only: never counts as verified
-            return {"user_id": uid, "auth": "firebase" if uid.startswith("fb_") else "dev", "name": None,
+            return {"user_id": uid, "auth": "firebase" if uid.startswith("fb_") else ("demo" if is_demo(uid) else "dev"), "name": None,
                     "email": None, "email_verified": False}
     raise HTTPException(401, SIGN_IN_MESSAGE)
 

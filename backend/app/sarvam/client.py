@@ -86,7 +86,8 @@ def _charge(kind: str | None) -> None:
     except budget.OverBudget as e:
         log.warning("Sarvam budget reached (%s) for %s", e.who, kind)
         raise OverBudget("You've used a lot of the book's voice and AI today. Give it an hour and try again."
-                         if e.who == "reader" else "The reading room has used today's AI budget. Back tomorrow.",
+                         if e.who == "reader" else "The demo has used today's AI share. Sign in to keep going."
+                         if e.who == "demo" else "The reading room has used today's AI budget. Back tomorrow.",
                          429) from None
 
 

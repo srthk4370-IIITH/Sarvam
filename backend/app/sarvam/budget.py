@@ -37,22 +37,37 @@ def _trim(rows: list[tuple[float, float]], now: float) -> list[tuple[float, floa
     return [r for r in rows if now - r[0] < 86400]
 
 
+# Demo readers (no account): a smaller share each, and all of them together have a daily pool, so a flood of
+# demo sessions can't spend what signed-in readers need.
+DEMO_HOURLY = float(os.getenv("SARVAM_DEMO_HOURLY", "80"))
+DEMO_DAILY = float(os.getenv("SARVAM_DEMO_DAILY", "150"))
+DEMO_POOL_DAILY = float(os.getenv("SARVAM_DEMO_POOL_DAILY", "4000"))
+_demo_pool: list[tuple[float, float]] = []
+
+
 def charge(kind: str, uid: str | None) -> None:
     units = COST.get(kind, 1.0)
     now = time.time()
+    demo = bool(uid) and uid.startswith("demo_")
     with _lock:
-        global _server
+        global _server, _demo_pool
         _server = _trim(_server, now)
         if sum(u for _, u in _server) + units > SERVER_DAILY:
             raise OverBudget("server")
+        if demo:
+            _demo_pool = _trim(_demo_pool, now)
+            if sum(u for _, u in _demo_pool) + units > DEMO_POOL_DAILY:
+                raise OverBudget("demo")
         if uid:
             rows = _trim(_spent.get(uid, []), now)
             hour = sum(u for t, u in rows if now - t < 3600)
             day = sum(u for _, u in rows)
-            if hour + units > READER_HOURLY or day + units > READER_DAILY:
+            if hour + units > (DEMO_HOURLY if demo else READER_HOURLY) or day + units > (DEMO_DAILY if demo else READER_DAILY):
                 _spent[uid] = rows
                 raise OverBudget("reader")
             _spent[uid] = [*rows, (now, units)]
+        if demo:
+            _demo_pool.append((now, units))
         _server.append((now, units))
 
 
@@ -65,3 +80,4 @@ def reset() -> None:
     with _lock:
         _spent.clear()
         _server.clear()
+        _demo_pool.clear()
