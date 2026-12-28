@@ -414,6 +414,8 @@ def interview(book_id: str, message: str, position: int, history: list[dict], la
     reader_model.record(book_id, "talk", position, text=message)
     convo = "\n".join(f"{h.get('role')}: {h.get('content')}" for h in history[-8:])
     result = companion._agent(book, position, system, f"{convo}\nreader: {message}" if convo else message)
+    if not result:
+        raise sarvam.SarvamError("No reply came back.")
     reply = (result.get("reply") or result.get("text") or "").strip()
     refused = bool(result.get("refused_spoiler"))
     from app import search
@@ -480,7 +482,7 @@ def reply_letter(book_id: str, letter_id: str, position: int, language: str = "e
     facts = [e["summary"] for k in sorted(ex, key=int) for e in ex[k]["events"] if e.get("kind", "life") == "life"]
     if facts:  # the book's own record of their life, so the reply doesn't misremember it
         system += "\nYour life as this book records it (from the text, in order; trust these over memory): " + " | ".join(facts[-40:])
-    result = companion._agent(book, end, system, f"The reader's letter:\n{letter['text']}")
+    result = companion._agent(book, end, system, f"The reader's letter:\n{letter['text']}") or {}
     reply = (result.get("reply") or result.get("text") or "").strip()
     if not reply:
         raise sarvam.SarvamError("No reply came back. Try again.")

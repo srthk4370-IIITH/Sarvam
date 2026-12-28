@@ -153,6 +153,8 @@ def debate(book_id: str, position: int, message: str, history: list[dict], chapt
     focus = f"\nThe debate is about the part titled \"{b['chapters'][chapter]['title']}\"." if chapter is not None and chapter < len(b["chapters"]) else ""
     system = DEBATE_SYSTEM.format(author=_author(b), title=b["title"], lang=S.lang_rule(language)) + focus
     result = companion._agent(b, position, system, f"{convo}\nreader: {message}" if convo else message)
+    if not result:
+        raise sarvam.SarvamError("No reply came back.")
     reply = (result.get("reply") or result.get("text") or "").strip()
     sents = S.sentences(b, position)
     quotes = [g for g in (S.ground(q, sents) for q in result.get("quotes") or [] if isinstance(q, str)) if g]

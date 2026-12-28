@@ -178,6 +178,8 @@ def unlock_spoiler(book_id: str, question: str, position: int, confirm: bool, la
     q, _ = resolve_nicknames(book_id, question, position)
     end = b["total_positions"] - 1
     data = companion._agent(b, end, UNLOCK_SYSTEM.format(title=b["title"], language=language), q)
+    if not data:  # the model's reply couldn't be read: say so instead of a 500
+        raise sarvam.SarvamError("No answer came back.")
     answer = str(data.get("answer") or data.get("text") or "").strip()
     docs = {d["position"]: d for d in search.passages_upto(b, end)}
     srcs = []
