@@ -188,6 +188,7 @@ class Text(BaseModel):
     text: str = Field(max_length=4000)
     work_id: str | None = None
     chapter: int | None = None
+    reply_to: str | None = Field(default=None, max_length=64)
 
 
 async def _body(request: Request) -> tuple[dict, tuple[bytes, str, str] | None]:
@@ -231,7 +232,8 @@ async def send_message(chat_id: str, request: Request) -> dict:
         body = Text(**{"text": "", **data})
     except ValidationError:
         raise HTTPException(400, "Send {text, work_id?, chapter?}.")
-    return await run_in_threadpool(chats.send, uid, chat_id, body.text, body.work_id, body.chapter, audio)
+    return await run_in_threadpool(chats.send, uid, chat_id, body.text, body.work_id, body.chapter, audio,
+                                   body.reply_to)
 
 
 @router.post("/social/chats/{chat_id}/read")

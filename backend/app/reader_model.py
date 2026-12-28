@@ -72,7 +72,8 @@ _uid = user_state.uid_var
 def _public(method: str, path: str) -> bool:
     return method == "OPTIONS" or (method == "POST" and path == "/auth/demo") or (method in ("GET", "HEAD") and (
         path in ("/health", "/languages", "/docs", "/openapi.json")
-        or path.startswith(("/i18n/", "/you/cards/"))))  # share cards are public by their code
+        or path.startswith(("/i18n/", "/you/cards/",  # share cards are public by their code
+                            "/public/lines/", "/social/avatars/"))))  # so are line links; pictures by their id
 
 
 # A demo reader reads: inside a book they can ask, listen, pin, guess and use the book's tools (all kept

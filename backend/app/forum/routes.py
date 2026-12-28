@@ -23,7 +23,11 @@ PAGE = 20
 
 
 class PostIn(BaseModel):
-    work_id: str
+    work_id: str = ""
+    # a post that quotes a line: the server checks the quote and writes the body around it
+    line: str = Field(default="", max_length=2000)
+    line_book_id: str = Field(default="", max_length=64)
+    line_position: int = Field(default=0, ge=0)
     title: str = Field(default="", max_length=160)
     body: str = Field(default="", max_length=5000)
     flair: str = "discussion"
@@ -149,6 +153,12 @@ def thread(work_id: str, n: int, uid: str = Depends(you.user_id)) -> dict:
 def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -> dict:
     if data.flair not in forum.FLAIRS:
         raise HTTPException(400, f"flair must be one of {', '.join(forum.FLAIRS)}.")
+    quoted = ""
+    if data.line:
+        from app.social import links
+
+        data.work_id, quoted = links.line_post(uid, data.line_book_id, data.line_position, data.line,
+                                               data.body or ("(voice)" if audio else ""))
     w = forum.work(data.work_id)
     _may_publish(uid, "post")
     body, transcript = data.body.strip(), None
@@ -156,7 +166,9 @@ def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -
         heard = voice.transcribe(*audio, required=True)["text"][:5000]
         transcript = forum.cap_quotes(heard, w["book_ids"])
         body = body or transcript
-    title = data.title.strip() or (" ".join(body.split()[:10]) if audio else "")
+    if data.line:  # the quote first, then their own words
+        body = f"{quoted.split(chr(10))[0]}\n\n{body}" if body else quoted
+    title = data.title.strip() or (" ".join(body.split()[:10]) if audio or data.line else "")
     if not title:
         raise HTTPException(400, "A post needs a title.")
     body = forum.cap_quotes(body, w["book_ids"])
@@ -166,6 +178,8 @@ def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None) -
             "title": title, "body": body, "flair": data.flair, "chapter": chapter, "votes": {}}
     if raised is not None:
         post["chapter_raised_from"] = raised
+    if data.line:
+        post["line"] = True  # counted against the daily limit
     if audio:
         audio_id = store_social.put_audio(audio[0], audio[1], uid)
         store_social.put("post_audio", {"id": audio_id, "post_id": post["id"]})  # who may play it
