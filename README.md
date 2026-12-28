@@ -63,7 +63,7 @@ Wipe all reader data (profiles, notes, social; books and their caches stay). It 
 ```bash
 cd backend
 uv run python scripts/wipe_reader_data.py --dry-run
-uv run python scripts/wipe_reader_data.py
+uv run python scripts/wipe_reader_data.py --apply
 ```
 
 Tests (no servers needed): `uv run pytest`.

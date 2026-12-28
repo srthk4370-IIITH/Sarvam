@@ -246,3 +246,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** PRD 6.0.
 - **Result:** Partly works. `tsc -b`, `pnpm build` and 113 backend tests pass on the merge. Not tried in a browser; no security review; not on `main`; live site unchanged.
 - **Next:** Gap round 3, security review, live sign-in test, back up and wipe guest data, run the author migration, merge to `main`, deploy with `DEMO_EMAILS`, rerun the stranger test.
+
+## 2026-12-28 08:08 IST | Saarthak | Review pass on the first-run build
+- **Did:** Sonnet agents reviewed and fixed frontend (phone bar and envelope overflow, library search keys; b1f29d4) and backend security (verified email needed for public /you posts; reader-data wipe script is dry-run unless --apply; e6cc3e6). Haiku agents scanned for plan gaps.
+- **Why:** Pre-merge review.
+- **Result:** `tsc -b` and 114 backend tests pass. Code review only: nothing tried signed in.
+- **Next:** Saarthak tries http://localhost:3000. Open, low: any signed-in user can write shared i18n strings; push endpoint accepts any URL (SSRF); books by id readable and editable by any signed-in user; digitise job and export have no owner check; goal ask on Today never seen; chapter-end envelope can drop the reading-time ask; arrow keys turn pages behind the Brain popup.
