@@ -81,6 +81,12 @@ export function SignIn() {
         <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => { carryAge(); void run(signInGoogle()); }} className="w-full">
           Continue with Google
         </Button>
+        <div>
+          <Button type="button" tone="ghost" disabled={busy} onClick={() => void run(startDemo())} className="w-full">
+            Try it without an account
+          </Button>
+          <p className="mt-2 text-center text-xs text-ivory-3">Opens Pride and Prejudice. Read, listen and ask; sign in to keep your place.</p>
+        </div>
         <div className="kicker text-center">or with email</div>
         <form
           className="space-y-3"
@@ -98,12 +104,6 @@ export function SignIn() {
         </form>
         {error && <ErrorLine>{error}</ErrorLine>}
         {note && <p role="status" className="text-sm text-ivory-2">{note}</p>}
-        <div className="border-t border-line pt-4">
-          <Button type="button" tone="ghost" disabled={busy} onClick={() => void run(startDemo())} className="w-full">
-            Try it without an account
-          </Button>
-          <p className="mt-2 text-center text-xs text-ivory-3">Opens Pride and Prejudice. Read, listen and ask; sign in to keep your place.</p>
-        </div>
         <div className={cx("flex justify-between text-sm text-ivory-3")}>
           <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="hover:text-ivory">
             {mode === "in" ? "New here? Create an account" : "I already have an account"}

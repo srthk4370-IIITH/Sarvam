@@ -1,5 +1,6 @@
 """Sign-in helpers. GET /auth/media-token: the short-lived token audio and image URLs carry as ?mt=."""
 
+import os
 import threading
 import time
 
@@ -19,7 +20,7 @@ def media_token(request: Request) -> dict:
 
 _demo_hits: dict[str, list[float]] = {}
 _demo_lock = threading.Lock()
-DEMO_PER_IP_HOURLY = 6
+DEMO_PER_IP_HOURLY = int(os.getenv("DEMO_PER_IP_HOURLY", "6"))
 DEMO_ALL_HOURLY = 300  # across every address, so rotating addresses can't mint without end
 
 

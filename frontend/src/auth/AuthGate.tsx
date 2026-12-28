@@ -70,8 +70,10 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
 /** While trying it without an account: one quiet line, and the way to sign in. */
 function DemoBar() {
   return (
-    <div role="status" className="fixed bottom-4 left-4 z-[60] flex items-center max-sm:top-2 max-sm:bottom-auto max-sm:left-1/2 max-sm:-translate-x-1/2 gap-3 rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-4 text-xs text-ivory-2 shadow-lg backdrop-blur">
-      <span>Trying it without an account</span>
+    // under any open panel (z-50), so it never covers a title or a close button
+    <div role="status" className="fixed bottom-4 left-4 z-40 flex items-center gap-2 whitespace-nowrap rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-3 text-xs text-ivory-2 shadow-lg backdrop-blur max-sm:top-2 max-sm:right-2 max-sm:bottom-auto max-sm:left-auto sm:gap-3 sm:pl-4">
+      <span className="max-sm:hidden">Trying it without an account</span>
+      <span className="sm:hidden">No account</span>
       <button type="button" onClick={endDemo} className="rounded-full bg-maroon px-3 py-1 text-ivory hover:bg-maroon-2">
         Sign in
       </button>

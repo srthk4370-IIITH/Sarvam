@@ -73,7 +73,8 @@ def _forum_posts(view: forum.View) -> list[tuple[dict, dict, dict]]:
     return sorted((x for x in found if x[0]["author_id"] not in view.hidden), key=lambda x: -forum.hot(x[0]))
 
 
-def _discover(uid: str) -> list[dict]:
+def _discover(uid: str, public_only: bool = False) -> list[dict]:
+    """public_only (a demo reader): free classics only, with no counts or hints about other readers."""
     record = you.load_user(uid)
     catalog = forum.catalog()
     mine = {w["work_id"]: w for bid in record["books"] if (s := spoilers.work_for_book(bid))
@@ -92,7 +93,10 @@ def _discover(uid: str) -> list[dict]:
         others = w["readers"] - {uid}
         free = bool(w["public_book_id"])
         # a private upload without an author is more likely a personal document than a book
-        if work_id in mine or not (free or (others and w["author"])):
+        if work_id in mine or not (free or (others and w["author"])) or (public_only and not free):
+            continue
+        if public_only:
+            ranked.append((2, work_id, w, "A free classic.", 0))
             continue
         kindred = sum(1 for m in mine.values() for _ in others & (m["readers"] - {uid}))
         fits = {k: interests.get(k, 0) for k in AFFINITY.get(w["genre"], ())}
@@ -123,7 +127,7 @@ def items(uid: str) -> list[dict]:
     out: list[dict] = []
     if you.is_demo(uid):  # a demo reader sees books, never other people's posts, lines or progress
         try:
-            return _discover(uid)
+            return _discover(uid, public_only=True)
         except Exception:
             log.exception("social feed items failed")
             return out

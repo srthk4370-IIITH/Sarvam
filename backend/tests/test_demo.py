@@ -84,9 +84,9 @@ def test_forged_forwarded_for_does_not_reset_the_limit(web):
 def test_demo_feed_shows_no_other_people(web, monkeypatch):
     from app import feed_social
 
-    monkeypatch.setattr(feed_social, "_discover", lambda uid: [{"kind": "discover_book"}])
+    monkeypatch.setattr(feed_social, "_discover", lambda uid, public_only=False: [{"kind": "discover_book", "public_only": public_only}])
     monkeypatch.setattr(feed_social, "_forum_posts", lambda view: (_ for _ in ()).throw(AssertionError("forum read for a demo reader")))
-    assert feed_social.items("demo_0123456789abcdef") == [{"kind": "discover_book"}]
+    assert feed_social.items("demo_0123456789abcdef") == [{"kind": "discover_book", "public_only": True}]
 
 
 @pytest.mark.parametrize("hops,expected", [
