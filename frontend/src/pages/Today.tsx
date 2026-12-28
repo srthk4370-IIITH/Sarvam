@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useReducedMotionConfig, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
@@ -10,6 +10,7 @@ import { countParts, useBrainCount } from "@/brain/useBrainCount";
 import { Skel } from "@/brain/Skel";
 import { api, type BookContents } from "@/lib/api";
 import { Cover } from "@/ui/Cover";
+import { Book3D } from "@/ui/Book3D";
 import { Feed } from "./Feed";
 import { lastSpot, local } from "@/lib/local";
 import { planSitting } from "@/lib/sitting";
@@ -101,20 +102,20 @@ function Magnetic({ children, onClick, className }: { children: ReactNode; onCli
   );
 }
 
-/** The book floats in the hero: tilts toward the cursor, sinks back as you scroll away. */
-function FloatingBook({ book, progress, mx, my, scroll }: { book: BookContents; progress: number; mx: MotionValue<number>; my: MotionValue<number>; scroll: MotionValue<number> }) {
-  const rotY = useTransform(mx, [-1, 1], [-26, 6]);
-  const rotX = useTransform(my, [-1, 1], [10, -10]);
+/** The book floats in the hero: turns in your hands, tap it to resume, sinks back as you scroll away. */
+function FloatingBook({ book, progress, scroll, onOpen }: { book: BookContents; progress: number; scroll: MotionValue<number>; onOpen: () => void }) {
+  const still = useReducedMotionConfig();
+  const [width] = useState(() => (innerWidth < 640 ? 192 : 240));
   const sy = useTransform(scroll, [0, 1], [0, 160]);
   const sScale = useTransform(scroll, [0, 1], [1, 0.82]);
   const sOpacity = useTransform(scroll, [0, 0.9], [1, 0.2]);
   const R = 46;
   const C = 2 * Math.PI * R;
   return (
-    <motion.div style={{ y: sy, scale: sScale, opacity: sOpacity, perspective: 1200 }} className="relative mx-auto w-52 sm:w-64">
+    <motion.div style={{ y: sy, scale: sScale, opacity: sOpacity, width }} className="relative mx-auto">
       {/* glow and orbiting ring of progress */}
-      <motion.div aria-hidden className="absolute -inset-16 rounded-full bg-maroon/30 blur-3xl" animate={{ opacity: [0.5, 0.85, 0.5], scale: [0.95, 1.05, 0.95] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />
-      <svg aria-hidden viewBox="0 0 100 100" className="absolute -inset-12 h-[calc(100%+6rem)] w-[calc(100%+6rem)] -rotate-90 overflow-visible">
+      <motion.div aria-hidden className="pointer-events-none absolute -inset-16 rounded-full bg-maroon/30 blur-3xl" animate={{ opacity: [0.5, 0.85, 0.5], scale: [0.95, 1.05, 0.95] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />
+      <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -inset-12 h-[calc(100%+6rem)] w-[calc(100%+6rem)] -rotate-90 overflow-visible">
         <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="0.4" />
         <motion.circle cx="50" cy="50" r={R} fill="none" stroke="url(#ring)" strokeWidth="0.8" strokeLinecap="round" strokeDasharray={C} initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - progress) }} transition={{ duration: 2.2, ease, delay: 0.8 }} />
         <defs>
@@ -124,8 +125,8 @@ function FloatingBook({ book, progress, mx, my, scroll }: { book: BookContents; 
           </linearGradient>
         </defs>
       </svg>
-      <motion.div style={{ rotateY: rotY, rotateX: rotX }} initial={{ y: 80, opacity: 0, rotateZ: -6 }} animate={{ y: [0, -10, 0], opacity: 1, rotateZ: -3 }} transition={{ y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.2 }, opacity: { duration: 1 }, rotateZ: softSpring }}>
-        <Cover bookId={book.id} title={book.title} author={book.author} className="aspect-[2/3] w-full shadow-[0_60px_90px_-30px_rgba(0,0,0,1),0_0_80px_-30px_rgba(226,100,120,0.7)]" />
+      <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: still ? 0 : [0, -8, 0], opacity: 1 }} transition={{ y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.2 }, opacity: { duration: 1 } }} className="relative">
+        <Book3D title={book.title} author={book.author} bookId={book.id} width={width} onOpen={onOpen} label={t("common.step_back_in", "Step back in")} />
       </motion.div>
       {/* floor reflection */}
       <div aria-hidden className="mt-3 h-20 overflow-hidden opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent)]">
@@ -255,12 +256,8 @@ export function Today() {
   const lang = document.documentElement.lang;
   const locale = !lang || lang === "en" ? "en-IN" : `${lang}-IN`;
 
-  // hero motion: cursor tilt and scroll-away
+  // hero motion: scroll-away
   const hero = useRef<HTMLDivElement>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const smx = useSpring(mx, { stiffness: 60, damping: 20 });
-  const smy = useSpring(my, { stiffness: 60, damping: 20 });
   const { scrollYProgress } = useScroll({ target: hero, offset: ["start start", "end start"] });
   const textY = useTransform(scrollYProgress, [0, 1], [0, -80]);
   const textOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
@@ -271,10 +268,6 @@ export function Today() {
       {/* ---------- hero ---------- */}
       <section
         ref={hero}
-        onMouseMove={(e) => {
-          mx.set((e.clientX / innerWidth) * 2 - 1);
-          my.set((e.clientY / innerHeight) * 2 - 1);
-        }}
         className="relative mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-6xl flex-col justify-center px-6 pt-8 pb-16 sm:px-10"
       >
         <div className={cx("grid items-center gap-12", last && "lg:grid-cols-[1.25fr_1fr]")}>
@@ -339,7 +332,7 @@ export function Today() {
             )}
           </motion.div>
 
-          {last ? book ? <FloatingBook book={book} progress={progress} mx={smx} my={smy} scroll={scrollYProgress} /> : <Skel lines={6} className="mx-auto w-52" /> : books && books.length > 0 && <DriftingShelf books={books} />}
+          {last ? book ? <FloatingBook book={book} progress={progress} scroll={scrollYProgress} onOpen={() => nav(`/read/${last.bookId}`)} /> : <Skel lines={6} className="mx-auto w-52" /> : books && books.length > 0 && <DriftingShelf books={books} />}
         </div>
 
         {/* scroll cue */}
