@@ -1,3 +1,4 @@
+import { undoable } from "@/ui/undoable";
 import { AnimatePresence } from "motion/react";
 import { Copy, Link2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -89,13 +90,11 @@ export function FriendsStrip() {
               id={open.user_id}
               user={open}
               onBlocked={() => (setOpen(null), changed())}
-              onRemove={() =>
-                void act(async () => {
-                  await social.unfriend(open.handle);
-                  setOpen(null);
-                  changed();
-                })
-              }
+              onRemove={() => {
+                const who = open;
+                setOpen(null);
+                undoable(`Removing @${who.handle}`, () => void act(async () => (await social.unfriend(who.handle), changed())));
+              }}
             />
           </div>
         )}
@@ -150,10 +149,7 @@ export function Friends() {
                   user={u}
                   onBlocked={data.reload}
                   onRemove={() =>
-                    void act(async () => {
-                      await social.unfriend(u.handle);
-                      data.reload();
-                    })
+                    undoable(`Removing @${u.handle}`, () => void act(async () => (await social.unfriend(u.handle), data.reload())))
                   }
                 />
               </PersonRow>

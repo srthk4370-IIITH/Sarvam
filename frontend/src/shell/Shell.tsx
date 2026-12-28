@@ -8,6 +8,8 @@ import { demoSession } from "@/social/auth";
 const Nudges = lazy(() => import("@/moments/NudgePopup").then((m) => ({ default: m.Nudges })));
 import { settle } from "@/moments/nudges";
 import { newScreen } from "@/moments/stage";
+import { NudgeAsk } from "@/features/you/NudgeAsk";
+import { UndoBar } from "@/ui/Undo";
 import { NoticeBell } from "@/social/NoticeBell";
 import { TextedYou } from "@/social/TextedYou";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
@@ -358,6 +360,8 @@ export function Shell() {
           {!onboard && !calm && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && !calm && <WhatsNew />}
           {!onboard && !calm && <TextedYou />}
+          {!onboard && !calm && pathname === "/" && <NudgeAsk />}
+          <UndoBar />
           {onboard && (
             <motion.div role="dialog" aria-modal="true" aria-label="Welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">

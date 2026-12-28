@@ -68,9 +68,12 @@ function CommentNode({ c, postId, workId, yours, onAdded, depth }: { c: Comment;
   const [replying, setReplying] = useState(false);
   const [gone, setGone] = useState(false);
   const x = opened ? { ...opened, children: c.children } : c;
+  useEffect(() => {
+    if (location.hash === `#c-${c.id}`) setTimeout(() => document.getElementById(`c-${c.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 400);
+  }, [c.id]);
   if (gone) return null;
   return (
-    <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={spring} className={cx(depth > 0 && "border-l border-line pl-4")}>
+    <motion.div id={`c-${c.id}`} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={spring} className={cx(depth > 0 && "border-l border-line pl-4")}>
       <CommentLine
         c={x}
         onOpen={setOpened}

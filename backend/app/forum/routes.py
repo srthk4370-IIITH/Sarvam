@@ -201,6 +201,16 @@ def join(work_id: str, uid: str = Depends(you.user_id)) -> dict:
     return _run(go)
 
 
+@router.post("/works/{work_id}/leave", dependencies=Verified)
+def leave(work_id: str, uid: str = Depends(you.user_id)) -> dict:
+    def go() -> dict:
+        forum.work(work_id)
+        forum.leave(work_id, uid)
+        return {"joined": False}
+
+    return _run(go)
+
+
 ORDER = {"new": [("at", -1), ("id", -1)], "top": [("score", -1), ("at", -1), ("id", -1)],
          "hot": [("rank", -1), ("id", -1)]}
 
@@ -378,7 +388,7 @@ def _create_comment(uid: str, work_id: str, data: CommentIn, floor: int, post_id
     comment = forum.add_comment(comment)
     _after(verdict, "comment", comment)
     if post_id:
-        url = f"/post/{post_id}"
+        url = f"/post/{post_id}#c-{comment_id}"
         replied = parent["author_id"] if parent else None
         if replied:
             notices.add(replied, uid, "reply", url)

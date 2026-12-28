@@ -41,6 +41,9 @@ export function NoticeBell() {
     }
   };
 
+  const answer = (handle: string, accept: boolean) =>
+    void social.respond(handle, accept).then(() => (dispatchEvent(new Event("bb:friends")), load()), () => {});
+
   return (
     <div className="relative">
       <button onClick={toggle} aria-label={t("notice.title", "Notifications")} aria-expanded={open} className="relative rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
@@ -62,6 +65,21 @@ export function NoticeBell() {
               </>
             );
             const row = "block rounded-xl px-3 py-2 text-sm";
+            const handle = n.handle;
+            if (handle)
+              return (
+                <div key={n.id} className={row}>
+                  {body}
+                  <span className="mt-1.5 flex gap-2">
+                    <button type="button" onClick={() => answer(handle, true)} className="rounded-full bg-maroon px-3 py-1 text-xs text-ivory">
+                      {t("notice.accept", "Accept")}
+                    </button>
+                    <button type="button" onClick={() => answer(handle, false)} className="px-2 py-1 text-xs text-ivory-3 hover:text-ivory">
+                      {t("notice.decline", "Decline")}
+                    </button>
+                  </span>
+                </div>
+              );
             return n.url ? (
               <Link key={n.id} to={n.url} onClick={toggle} className={`${row} hover:bg-white/5`}>
                 {body}

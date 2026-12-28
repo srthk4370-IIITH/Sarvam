@@ -30,7 +30,8 @@ def listing(uid: str) -> list[dict]:
             continue
         card = profiles.card(r["from"], uid)
         out.append({"id": r["id"], "kind": r["kind"], "url": r["url"], "at": r["at"], "read": r["read"],
-                    "from": card["display_name"] or card["handle"] or "A friend"})
+                    "from": card["display_name"] or card["handle"] or "A friend",
+                    "handle": card["handle"] if r["kind"] == "request" and friends.status(uid, r["from"]) == "incoming" else None})
     voice = []
     for v in mailbox.waiting(uid):
         url = None

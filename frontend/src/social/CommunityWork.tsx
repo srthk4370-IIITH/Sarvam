@@ -25,6 +25,7 @@ export default function CommunityWorkPage() {
   const [next, setNext] = useState<string | number | null>(null);
   const [loading, setLoading] = useState(false);
   const join = useSend();
+  const [left, setLeft] = useState<boolean | null>(null); // what this visit changed
   const [error, setError] = useState("");
   const [rev, setRev] = useState(0);
   const [writing, setWriting] = useState(false);
@@ -63,7 +64,7 @@ export default function CommunityWorkPage() {
   }, !!next && !loading);
 
   const c = community.data;
-  const joined = !!c?.joined || join.state === "sent";
+  const joined = left ?? (!!c?.joined || join.state === "sent");
   const yours = c?.your_chapter ?? null;
   const threads = new Map((c?.chapter_threads ?? []).map((t) => [t.chapter, t]));
   for (let n = 1; n <= (yours ?? 0); n++) if (!threads.has(n)) threads.set(n, { chapter: n, title: book?.toc[n]?.title, comments: 0 });
@@ -105,8 +106,8 @@ export default function CommunityWorkPage() {
               {join.state === "failed" ? (
                 <NotSent onRetry={join.retry} />
               ) : (
-                <Button tone="ghost" disabled={joined} onClick={() => join.run(() => forum.join(workId))}>
-                  {joined ? "Joined" : "Join"}
+                <Button tone="ghost" onClick={() => (setLeft(!joined), join.run(() => (joined ? forum.leave(workId) : forum.join(workId))))}>
+                  {joined ? "Leave" : "Join"}
                 </Button>
               )}
               <Button tone="wax" onClick={() => setWriting(true)}>

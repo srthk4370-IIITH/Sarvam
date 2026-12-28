@@ -58,6 +58,7 @@ export function Library() {
   const [dropping, setDropping] = useState(false);
   const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState("");
   const [picked, setPicked] = useState<"mine" | "room" | null>(null);
   const [already, setAlready] = useState<{ id: string; title: string } | null>(null);
 
@@ -92,6 +93,7 @@ export function Library() {
   const own = all.filter((b) => b.mine || local.spot(b.id));
   const tab = picked ?? (own.length ? "mine" : "room");
   const shown: Item[] = (tab === "mine" ? own : all)
+    .filter((b) => `${b.title} ${b.author ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()))
     .map((b) => ({ id: b.id, title: b.title, author: b.author, total: b.total_positions, genre: b.genre }))
     .sort((a, b) => (tab === "mine" ? (local.spot(b.id)?.at ?? 0) - (local.spot(a.id)?.at ?? 0) : bestRank(a.title) - bestRank(b.title)));
   const heading = tab === "mine" ? t("library.title", "Your library") : t("nav.library", "Library");
@@ -137,6 +139,7 @@ export function Library() {
         ))}
       </div>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
+        <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t("library.search", "Search by title or author")} aria-label={t("library.search", "Search by title or author")} className="mt-4 w-full max-w-sm rounded-full border border-line-2 bg-room-2/70 px-4 py-2 text-sm text-ivory" />
         <FindByNeed className="mt-6" />
         <FindABook shelf={all} />
       </div>
@@ -167,6 +170,8 @@ export function Library() {
         </div>
       ) : shown.length ? (
         <Turntable key={tab} items={shown} onOpen={(id) => nav(`/read/${id}`)} label={tab === "mine" ? t("library.yours", "YOURS") : t("library.rooms", "THE ROOM'S")} />
+              ) : q.trim() ? (
+        <p className="mx-auto mt-20 text-center font-serif text-2xl text-ivory-3 italic">{t("library.no_match", "No book by that name here.")}</p>
       ) : (
         <p className="mx-auto mt-20 max-w-xl text-center font-serif text-2xl text-ivory-3 italic">{tab === "mine" ? t("library.empty_mine", "Nothing here yet. Drop a book, or open one from the room's shelf.") : t("library.empty_room", "The shelf is empty. Drop a book here, or search above.")}</p>
       )}

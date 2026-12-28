@@ -113,6 +113,7 @@ export function ReaderPage() {
   const [book, setBook] = useState<BookContents | null>(null);
   const [fatal, setFatal] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
+  const [back, setBack] = useState<number | null>(null);
   const [at, setAt] = useState<{ chapter: number; page: number } | null>(null);
   const target = useRef<number | null>(null);
   const hops = useRef(0);
@@ -598,10 +599,12 @@ export function ReaderPage() {
       if (!book) return;
       setDir(pos >= position ? 1 : -1);
       target.current = pos;
-      setAt(locate(book, pos));
+      const next = locate(book, pos);
+      if (page && next.chapter !== page.chapter) setBack(position);
+      setAt(next);
       setAskOpen(false);
     },
-    [book, position],
+    [book, position, page],
   );
   useEffect(() => {
     jumpRef.current = jumpTo;
@@ -1148,6 +1151,16 @@ export function ReaderPage() {
               ›
             </button>
           </nav>
+        )}
+        {page && (
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-xs text-ivory-3">
+            <span>About {Math.max(1, Math.round((page.passages.reduce((n, p) => n + p.sentences.join(" ").split(/\s+/).length, 0) * (page.pages_in_chapter - page.page)) / 220))} min left in this chapter</span>
+            {back != null && (
+              <button type="button" onClick={() => (jumpTo(back), setBack(null))} className="rounded-full border border-line-2 px-3 py-1 text-ivory-2 hover:text-ivory">
+                Back to where I was
+              </button>
+            )}
+          </div>
         )}
         {pageErr ? (
           <ErrorLine onRetry={() => at && setAt({ ...at })}>{pageErr}</ErrorLine>

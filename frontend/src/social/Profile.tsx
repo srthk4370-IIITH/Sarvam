@@ -1,3 +1,4 @@
+import { undoable } from "@/ui/undoable";
 import { Loading } from "@/ui/Slow";
 import { Copy, MessageCircle, Pencil, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -219,7 +220,7 @@ function FriendButtons({ view, onChange }: { view: ProfileView; onChange: () => 
           <UserPlus size={14} /> {view.friend === "outgoing" || ask.state === "sent" ? "Asked" : "Add friend"}
         </Button>
       )}
-      <SafetyMenu kind="user" id={view.user.user_id} user={view.user} onBlocked={() => nav("/chats")} onRemove={view.friend === "friends" ? () => void run(() => social.unfriend(h)) : undefined} />
+      <SafetyMenu kind="user" id={view.user.user_id} user={view.user} onBlocked={() => nav("/chats")} onRemove={view.friend === "friends" ? () => undoable(`Removing @${h}`, () => void run(() => social.unfriend(h))) : undefined} />
     </div>
   );
 }

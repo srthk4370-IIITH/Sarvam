@@ -266,6 +266,7 @@ export const forum = {
   postLine: (body: { line: string; line_book_id: string; line_position: number; body: string; chapter: number }, audio?: Blob | null) =>
     req<Post>("/forum/posts", audio ? form({ ...body, audio }) : post(body)),
   post: (id: string) => req<{ post: Post; comments: Comment[] }>(`/forum/posts/${e(id)}`),
+  leave: (workId: string) => req<{ joined: boolean }>(`/forum/works/${e(workId)}/leave`, post()),
   remove: (id: string) => req<{ ok: boolean }>(`/forum/posts/${e(id)}`, { method: "DELETE" }),
   comment: (postId: string, body: Draft) => req<Comment>(`/forum/posts/${e(postId)}/comments`, draft(body)),
   vote: (target_kind: "post" | "comment", target_id: string, value: -1 | 0 | 1) => req<{ score: number; my_vote: -1 | 0 | 1 }>("/forum/vote", post({ target_kind, target_id, value })),
@@ -277,7 +278,7 @@ export const forum = {
 
 // ---------------------------------------------------------------- live
 
-export type Notice = { id: string; kind: "request" | "accepted" | "comment" | "reply" | "post" | "voice"; from: string; url: string | null; at: number; read: boolean; ready?: boolean };
+export type Notice = { id: string; kind: "request" | "accepted" | "comment" | "reply" | "post" | "voice"; from: string; url: string | null; at: number; read: boolean; ready?: boolean; handle?: string | null };
 export type VoiceWaiting = { id: string; kind: "note" | "line" | "chat"; from: string; ready: boolean; title: string | null; chapter: number | null; book_id: string | null; chat_id: string | null; audio_url?: string };
 
 export type ServerEvent =

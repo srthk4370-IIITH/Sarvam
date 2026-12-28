@@ -260,6 +260,11 @@ def join(work_id: str, uid: str) -> None:
     db.insert_new("forum_members", {"id": f"{work_id}:{uid}", "work_id": work_id, "uid": uid})
 
 
+def leave(work_id: str, uid: str) -> None:
+    ensure_moved(code_of(work_id))
+    db.delete("forum_members", f"{work_id}:{uid}")
+
+
 def add_post(post: dict) -> dict:
     ensure_moved(code_of(post["work_id"]))
     post = {"score": 0, "up": 0, "down": 0, "comments": 0, "listed": True, "last_at": post["at"],
