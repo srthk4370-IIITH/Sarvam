@@ -10,6 +10,7 @@ from typing import Literal
 
 import logging
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -21,6 +22,12 @@ from app import fiction_world as world
 from app.sarvam import client as sarvam
 
 router = APIRouter(prefix="/books/{book_id}/fiction", tags=["fiction"])
+
+
+async def _off(fn, *args, **kwargs):
+    """For async routes: run the blocking work (Sarvam calls, ingest, file writes) off the event loop,
+    so one slow upload or recording doesn't stall every other reader on the single worker."""
+    return await run_in_threadpool(_run, fn, *args, **kwargs)
 
 
 def _run(fn, *args, **kwargs):
@@ -418,11 +425,11 @@ def storyteller_reveal(book_id: str, item_id: str, req: RevealReq) -> dict:
 @router.post("/kids/read-along")
 async def read_along(book_id: str, audio: UploadFile = File(...), sentence: str = Form(...), language: str = Form("en-IN")) -> dict:
     """K3: words light up as the child reads them (Saaras). Stars, never a score."""
-    _run(fc.book, book_id)
+    await _off(fc.book, book_id)
     data = await audio.read()
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(413, "Recording too long.")
-    return _run(kids.read_along, data, audio.filename or "reading.webm", sentence, language)
+    return await _off(kids.read_along, data, audio.filename or "reading.webm", sentence, language)
 
 
 @router.get("/kids/sfx")

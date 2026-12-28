@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -20,6 +21,12 @@ router = APIRouter()
 MAX_PHOTO = 25 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024
 MAX_DIGITISE = 500 * 1024 * 1024  # all files of one digitise request together
+
+
+async def _off(fn, *args, **kwargs):
+    """For async routes: run the blocking work (Sarvam calls, ingest, file writes) off the event loop,
+    so one slow upload or recording doesn't stall every other reader on the single worker."""
+    return await run_in_threadpool(_run, fn, *args, **kwargs)
 
 
 def _run(fn, *args, **kwargs):
@@ -52,7 +59,7 @@ async def _read(f: UploadFile, limit: int, what: str) -> bytes:
 @router.post("/capture/check")
 async def capture_check(photo: UploadFile = File(...)) -> dict:
     """1.3 Smart capture: blur, light, contrast, tilt and two-page spread, checked before any Vision call."""
-    return _run(ing.check_image, await _read(photo, MAX_PHOTO, "Photo"))
+    return await _off(ing.check_image, await _read(photo, MAX_PHOTO, "Photo"))
 
 
 @router.post("/books/digitise")
@@ -63,7 +70,7 @@ async def digitise(files: list[UploadFile] = File(...), title: str = Form(""), l
     if sum(f.size or 0 for f in files) > MAX_DIGITISE:
         raise HTTPException(413, "These pages are too large together. Send them in smaller batches.")
     items = [(f.filename or f"page-{i}.jpg", await _read(f, MAX_PHOTO * 4, "File")) for i, f in enumerate(files)]
-    return _run(ing.start_digitise, items, title.strip() or None, language)
+    return await _off(ing.start_digitise, items, title.strip() or None, language)
 
 
 @router.get("/digitise/{job_id}")
@@ -74,7 +81,7 @@ def digitise_status(job_id: str) -> dict:
 
 @router.post("/digitise/{job_id}/pages/{index}/retake")
 async def digitise_retake(job_id: str, index: int, photo: UploadFile = File(...)) -> dict:
-    return _run(ing.retake_page, job_id, index, await _read(photo, MAX_PHOTO, "Photo"))
+    return await _off(ing.retake_page, job_id, index, await _read(photo, MAX_PHOTO, "Photo"))
 
 
 @router.get("/books/{book_id}/page-report")
@@ -142,7 +149,7 @@ async def smart_upload(file: UploadFile = File(...), language: str = Form("en-IN
     """Upload with the shelf check (1.9), cover (1.7) and language map (1.6)."""
     data = await _read(file, 100 * 1024 * 1024, "File")
     try:
-        return _run(ing.smart_upload, file.filename or "book.txt", data, language)
+        return await _off(ing.smart_upload, file.filename or "book.txt", data, language)
     except HTTPException:
         raise
     except Exception:
@@ -319,7 +326,7 @@ async def voice_ask(book_id: str, audio: UploadFile = File(...), position: int =
                     help_level: str = Form("companion"), reply_language: str = Form(""), speak: bool = Form(True)) -> dict:
     """2.13 Speak in any language: Saaras auto-detects it and the answer comes back in it, as text and voice."""
     data = await _read(audio, MAX_AUDIO, "Recording")
-    return _run(voice.voice_ask, book_id, data, audio.filename or "speech.webm", position, help_level,
+    return await _off(voice.voice_ask, book_id, data, audio.filename or "speech.webm", position, help_level,
                 reply_language or None, speak)
 
 
@@ -328,7 +335,7 @@ async def journal_add(book_id: str, position: int = Form(...), audio: UploadFile
                       text: str = Form(""), language: str = Form("auto")) -> dict:
     """2.19 Book journal note: voice (Sarvam Dictate, Saaras fallback) or typed."""
     data = await _read(audio, MAX_AUDIO, "Recording") if audio is not None else None
-    return _run(voice.add_journal, book_id, position, data, (audio.filename if audio else None) or "note.webm",
+    return await _off(voice.add_journal, book_id, position, data, (audio.filename if audio else None) or "note.webm",
                 text or None, language)
 
 
@@ -371,7 +378,7 @@ def command(book_id: str, req: CommandRequest) -> dict:
 async def command_voice(book_id: str, audio: UploadFile = File(...), position: int = Form(...),
                         chapter: int | None = Form(None), page: int | None = Form(None)) -> dict:
     data = await _read(audio, MAX_AUDIO, "Recording")
-    return _run(voice.voice_command, book_id, data, audio.filename or "speech.webm", position, chapter, page)
+    return await _off(voice.voice_command, book_id, data, audio.filename or "speech.webm", position, chapter, page)
 
 
 # ---------- Follow and pull (2.1, 2.14-2.16, 2.18, 2.24, D3) ----------
@@ -386,7 +393,7 @@ def opening(book_id: str, position: int = 0) -> dict:
 async def why_set(book_id: str, audio: UploadFile | None = File(None), text: str = Form(""),
                   language: str = Form("unknown")) -> dict:
     data = await _read(audio, MAX_AUDIO, "Recording") if audio is not None else None
-    return _run(follow.set_why, book_id, text or None, data, (audio.filename if audio else None) or "why.webm", language)
+    return await _off(follow.set_why, book_id, text or None, data, (audio.filename if audio else None) or "why.webm", language)
 
 
 @router.get("/books/{book_id}/why")

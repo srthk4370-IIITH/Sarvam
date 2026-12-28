@@ -498,7 +498,7 @@ def create_note(uid: str, book_id: str, position: int, audio: bytes, filename: s
     if lang not in models.LANGUAGE_NAMES and lang not in you.UI_LANGUAGES:
         lang = "en-IN"
     if circle:
-        you.load_shared("circles", circle)  # 404 if wrong
+        _need_member(uid, you.load_shared("circles", circle), circle)  # 404 if wrong, 403 if not theirs
     else:
         circle = you.new_code(6)
         you.save_shared("circles", circle, {"code": circle, "book_id": book_id, "title": book["title"],
@@ -518,8 +518,19 @@ def create_note(uid: str, book_id: str, position: int, audio: bytes, filename: s
     return {"circle": circle, "note": {k: v for k, v in note.items() if k not in ("user_id", "audio")}}
 
 
+def _need_member(uid: str, c: dict, code: str) -> None:
+    """A circle is for the reader who made it, everyone who left a note, and friends it was shared with.
+    Knowing the code is not enough: it must have reached you."""
+    if uid == c.get("created_by") or uid in (c.get("members") or ()) \
+            or any(n.get("user_id") == uid for n in c.get("notes", [])) \
+            or any(i.get("code") == code for i in inbox(uid)):
+        return
+    raise HTTPException(403, "This circle hasn't been shared with you.")
+
+
 def list_notes(uid: str, circle: str, position: int, language: str) -> dict:
     c = you.load_shared("circles", circle)
+    _need_member(uid, c, circle)
     unlocked, locked = [], []
     for n in c["notes"]:
         if n["position"] <= position or n["user_id"] == uid:
@@ -542,6 +553,7 @@ def list_notes(uid: str, circle: str, position: int, language: str) -> dict:
 
 def _note(circle: str, note_id: str, uid: str, position: int) -> dict:
     c = you.load_shared("circles", circle)
+    _need_member(uid, c, circle)
     for n in c["notes"]:
         if n["id"] == note_id:
             if n["position"] > position and n["user_id"] != uid:
@@ -646,6 +658,8 @@ def share_with(uid: str, kind: str, code: str, handles: list[str]) -> list[str]:
                "from": _name(prof), "at": time.time()}
         items = [i for i in inbox(other) if i["code"] != code]
         store.write_shared("inbox", _inbox_code(other), {"items": [row, *items][:50]})
+        if kind == "circle":  # stays a member even after the inbox row ages out
+            you.update_shared("circles", code, lambda c, o=other: c.__setitem__("members", sorted({*(c.get("members") or []), o})))
         sent.append(handle)
     return sent
 

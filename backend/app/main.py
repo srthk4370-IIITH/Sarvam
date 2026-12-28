@@ -2,6 +2,7 @@
 
 import os
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -79,7 +80,7 @@ async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN"
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File is larger than 100 MB.")
-    return catalogue.upload(uid, file.filename or "book.txt", data, language)
+    return await run_in_threadpool(catalogue.upload, uid, file.filename or "book.txt", data, language)
 
 
 @app.get("/books")
@@ -361,7 +362,7 @@ async def stt(audio: UploadFile = File(...), language: str = Form("unknown")) ->
     data = await audio.read()
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(413, "Recording too long.")
-    return sarvam.transcribe(data, audio.filename or "speech.webm", language)
+    return await run_in_threadpool(sarvam.transcribe, data, audio.filename or "speech.webm", language)
 
 
 @app.post("/books/{book_id}/position-from-photo")
@@ -369,14 +370,14 @@ async def position_from_photo(book_id: str, photo: UploadFile = File(...)) -> di
     """Companion mode (PRD 1.4): snap the paper page you're on; Sarvam Vision reads it and we find it in the book."""
     from app import search
 
-    b = store.get_book(book_id)
+    b = await run_in_threadpool(store.get_book, book_id)
     if b is None:
         raise HTTPException(404, "Book not found.")
     data = await photo.read()
     if len(data) > 25 * 1024 * 1024:
         raise HTTPException(413, "Photo is too large.")
-    text = sarvam.parse_document(data, photo.filename or "page.jpg", b.get("language", "en-IN"))
-    match = search.match_page(b, text)
+    text = await run_in_threadpool(sarvam.parse_document, data, photo.filename or "page.jpg", b.get("language", "en-IN"))
+    match = await run_in_threadpool(search.match_page, b, text)
     if match is None:
         raise HTTPException(422, "Couldn't find this page in the book. Try a clearer photo of the full page.")
     return match

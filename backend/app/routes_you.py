@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
@@ -86,7 +87,7 @@ async def onboarding_voice(audio: UploadFile = File(...), step: str | None = For
     data = await audio.read()
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(413, "Recording too long.")
-    return you_world.onboarding_voice(data, audio.filename or "answer.webm", step, language)
+    return await run_in_threadpool(you_world.onboarding_voice, data, audio.filename or "answer.webm", step, language)
 
 
 # ---------------------------------------------------------------- PE5 analogies
@@ -336,8 +337,10 @@ def view_duel(code: str, position: int, uid: str = User) -> dict:
 async def create_note(book_id: str = Form(...), position: int = Form(...), audio: UploadFile = File(...),
                       circle: str | None = Form(None), language: str = Form("unknown"), uid: str = User) -> dict:
     data = await audio.read()
-    return you_social.create_note(uid, book_id, position, data, audio.filename or "note.webm",
-                                  circle.upper() if circle else None, language)
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(413, "Keep voice notes under a minute.")
+    return await run_in_threadpool(you_social.create_note, uid, book_id, position, data, audio.filename or "note.webm",
+                                   circle.upper() if circle else None, language)
 
 
 @router.get("/you/circles/{circle}/notes")

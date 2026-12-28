@@ -124,3 +124,39 @@ def test_then_and_your_city_is_grounded_and_uses_the_remembered_city(monkeypatch
     assert [(p["custom"], p["from_the_book"]) for p in out["pairs"]] == [("calling", line)]
     assert glimpses._sentence(glimpses.CITY_CUSTOM, [(0, line)])
     assert not glimpses._sentence(glimpses.CITY_CUSTOM, [(0, "The sun rose over the hill.")])
+
+
+def test_an_old_upload_with_no_owner_stays_private(web, monkeypatch):
+    """Uploads from before ownership existed carry no owner: they must not be open to everyone."""
+    from app import reading as rd
+
+    seed, hashed, mapped = _book(), _book(file_hash="abc"), _book()
+    rd.library_update(lambda s: s["hashes"].__setitem__("sha-of-file", mapped))
+    monkeypatch.setattr(access, "_uploads", (0.0, frozenset()))
+    assert web.get(f"/books/{seed}", headers=BOB).status_code == 200  # a seed classic stays open
+    for book in (hashed, mapped):
+        assert web.get(f"/books/{book}", headers=BOB).status_code == 404
+    store.update_key(mapped, "readers", ["fb_bob"])  # what re-adding the same file does
+    assert web.get(f"/books/{mapped}", headers=BOB).status_code == 200
+
+
+def test_a_voice_circle_needs_to_reach_you(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+
+    from app import you, you_social
+
+    monkeypatch.setattr(you, "SHARED_DIR", tmp_path)
+    monkeypatch.setattr(store, "read_shared", lambda kind, code: None)
+    circle = {"code": "ABC123", "book_id": "b", "title": "T", "created_by": "fb_alice", "notes": [
+        {"id": "n1", "user_id": "fb_carol", "name": "C", "position": 0, "chapter": 0, "page": 0, "text": "hi",
+         "language": "en-IN", "audio": "x"}]}
+    monkeypatch.setattr(you, "load_shared", lambda kind, code: circle)
+    for uid in ("fb_alice", "fb_carol"):  # the maker and someone who left a note
+        you_social._need_member(uid, circle, "ABC123")
+    with pytest.raises(HTTPException) as e:
+        you_social.list_notes("fb_mallory", "ABC123", 10, "en-IN")
+    assert e.value.status_code == 403
+    with pytest.raises(HTTPException):
+        you_social.note_audio("fb_mallory", "ABC123", "n1", 10)
+    circle["members"] = ["fb_bob"]  # shared with a friend
+    you_social._need_member("fb_bob", circle, "ABC123")
