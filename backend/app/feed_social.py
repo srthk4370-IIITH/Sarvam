@@ -121,6 +121,12 @@ def _discover(uid: str) -> list[dict]:
 def items(uid: str) -> list[dict]:
     """friend_progress, friend_line, forum_post and discover_book items."""
     out: list[dict] = []
+    if you.is_demo(uid):  # a demo reader sees books, never other people's posts, lines or progress
+        try:
+            return _discover(uid)
+        except Exception:
+            log.exception("social feed items failed")
+            return out
     try:
         view = forum.View(uid)
     except Exception:
@@ -231,12 +237,13 @@ def reels(uid: str, cursor: int = 0, language: str | None = None) -> dict:
                               "work": forum.work_card(w), "chapter": p["chapter"], "text": p["text"],
                               "by": {"character": p["character"]}, "book_id": book_id, "position": p["position"]})
     shared = []
-    for item in _friend_line_items(uid, view):
+    demo = you.is_demo(uid)  # a demo reader's reels are their own lines and the characters, nobody else's
+    for item in ([] if demo else _friend_line_items(uid, view)):
         shared.append({"id": f"friend_line:{item['line_id']}", "kind": "friend_line", "work": item["work"],
                         "chapter": item["chapter"], "by": item["user"], "line_id": item["line_id"],
                         **{k: item[k] for k in ("text", "note", "audio_url", "sealed", "sealed_reason") if item.get(k) is not None}})
     try:
-        talk, teasers = feed_reels.community(uid, view, spoilers.work_for_book)
+        talk, teasers = ([], []) if demo else feed_reels.community(uid, view, spoilers.work_for_book)
     except Exception:  # a broken forum must not take the lines with it
         log.exception("community reels failed")
         talk, teasers = [], []

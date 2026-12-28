@@ -225,7 +225,7 @@ def _answer_path(book: dict, question: str, position: int, help_level: str, lang
     import hashlib
     import json as _json
 
-    key = _json.dumps([book["id"], book.get("total_positions"), " ".join(question.lower().split()), position,
+    key = _json.dumps(["v1", book["id"], book.get("total_positions"), " ".join(question.lower().split()), position,
                        help_level, language, context], ensure_ascii=False)
     return ANSWERS_DIR / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
 
@@ -257,7 +257,8 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
         reader_model.record(book_id, "ask", position, text=question, kind=out.get("kind", "answer"))
         return {**out, "noted": None}
     out = _ask(book, book_id, question, position, help_level, language)
-    if kept and out.get("text") is not None:
+    degraded = out.pop("_degraded", False)
+    if kept and out.get("text") is not None and not degraded:
         import json as _json
 
         ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -271,7 +272,7 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
     brain_mod.ensure_ahead(book_id, search.locate(book, position)["chapter"], ahead=0)
     try:
         defined = define.answer(book, question, position, help_level, language)
-    except sarvam.CreditsExhausted:
+    except (sarvam.CreditsExhausted, sarvam.OverBudget):  # never answer around a spent budget
         raise
     except sarvam.SarvamError:
         log.warning("definition failed, asking the agent", exc_info=True)
@@ -287,13 +288,14 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
     try:
         result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language)
                         + reader_model.ask_context(book_id, position) + _about_reader(), question)
-    except sarvam.CreditsExhausted:
+    except (sarvam.CreditsExhausted, sarvam.OverBudget):  # never answer around a spent budget
         raise
     except sarvam.SarvamError:
         log.warning("ask agent failed", exc_info=True)
         result = None
     hits = search.search(book, position, question, k=6)
     hits = [h for h in hits if h["text"]]
+    degraded = not result  # the agent failed: a plainer answer is fine to show, not to keep for others
     if not result:
         result = _plain_answer(book, position, question, style, language, hits)
 
@@ -314,10 +316,11 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
             if (define.future_names(book, position, text, question)
                     or _spoiler_check(book, position, text, _evidence(book, position, sources, hits))):
                 kind = "pin"
-        except sarvam.CreditsExhausted:
+        except (sarvam.CreditsExhausted, sarvam.OverBudget):  # never answer around a spent budget
             raise
         except sarvam.SarvamError:  # unchecked model words are not shown
             log.warning("spoiler check failed, quoting instead", exc_info=True)
+            degraded = True
             quoted = _quote_reply(hits)
             kind, text = quoted["kind"], quoted["text"]
             sources = [{"position": h["position"], "chapter": h["chapter"], "page": h["page"], "text": h["text"][:500]} for h in hits[:1]]
@@ -327,7 +330,7 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
         text = _pin_text(language)
         sources = []
     reader_model.record(book_id, "ask", position, text=question, kind=kind)
-    out = {"kind": kind, "text": text, "sources": sources, "noted": noted()}
+    out = {"kind": kind, "text": text, "sources": sources, "noted": noted(), "_degraded": degraded}
     if kind == "pin":
         out["pin"] = {"id": None, "question": question}
     return out

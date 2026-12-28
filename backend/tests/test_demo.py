@@ -79,3 +79,38 @@ def test_forged_forwarded_for_does_not_reset_the_limit(web):
     for i in range(routes_auth.DEMO_PER_IP_HOURLY):
         assert web.post("/auth/demo", headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.9"}).status_code == 200
     assert web.post("/auth/demo", headers={"X-Forwarded-For": "10.9.9.9, 203.0.113.9"}).status_code == 429
+
+
+def test_demo_feed_shows_no_other_people(web, monkeypatch):
+    from app import feed_social
+
+    monkeypatch.setattr(feed_social, "_discover", lambda uid: [{"kind": "discover_book"}])
+    monkeypatch.setattr(feed_social, "_forum_posts", lambda view: (_ for _ in ()).throw(AssertionError("forum read for a demo reader")))
+    assert feed_social.items("demo_0123456789abcdef") == [{"kind": "discover_book"}]
+
+
+@pytest.mark.parametrize("hops,expected", [
+    ("10.0.0.1, 203.0.113.9", "203.0.113.9"), ("203.0.113.9:5678", "203.0.113.9"),
+    ("[2001:db8::1]:443", "2001:db8::/64"), ("2001:db8::abcd", "2001:db8::/64"), ("not-an-ip", None),
+])
+def test_demo_limit_keys_on_a_real_address(hops, expected):
+    from starlette.requests import Request
+
+    req = Request({"type": "http", "headers": [(b"x-forwarded-for", hops.encode())], "client": ("198.51.100.7", 1)})
+    assert routes_auth._client_ip(req) == (expected or "198.51.100.7")
+
+
+def test_a_degraded_answer_is_not_kept_for_others(tmp_path, monkeypatch):
+    from app import companion
+
+    monkeypatch.setattr(companion, "ANSWERS_DIR", tmp_path)
+    book = {"id": "b1", "title": "T", "total_positions": 1, "chapters": []}
+    monkeypatch.setattr(companion.store, "get_book", lambda _id: book)
+    monkeypatch.setattr(companion.reader_model, "ask_context", lambda *a: "")
+    monkeypatch.setattr(companion.reader_model, "record", lambda *a, **k: None)
+    monkeypatch.setattr(companion, "_ask", lambda *a: {"kind": "pointer", "text": "a quote", "sources": [], "noted": None, "_degraded": True})
+    companion.ask("b1", "Who?", 0)
+    assert not list(tmp_path.iterdir())
+    monkeypatch.setattr(companion, "_ask", lambda *a: {"kind": "answer", "text": "fine", "sources": [], "noted": None, "_degraded": False})
+    companion.ask("b1", "Who?", 0)
+    assert len(list(tmp_path.iterdir())) == 1

@@ -26,9 +26,32 @@ DEMO_ALL_HOURLY = 300  # across every address, so rotating addresses can't mint 
 def _client_ip(request: Request) -> str:
     """The caller's address. Behind Azure's front end the last X-Forwarded-For entry is the one it appended
     (anything to its left came from the client and can be forged); with no proxy, the socket address."""
+    import ipaddress
+
     hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
-    ip = hops[-1] if hops else (request.client.host if request.client else "?")
-    return ip.rsplit(":", 1)[0] if ip.count(":") == 1 else ip  # drop a port from "1.2.3.4:5678"
+    raw = hops[-1] if hops else (request.client.host if request.client else "")
+    if raw.startswith("["):  # "[2001:db8::1]:443"
+        raw = raw[1:].split("]", 1)[0]
+    elif raw.count(":") == 1:  # "1.2.3.4:5678"
+        raw = raw.split(":", 1)[0]
+    try:
+        ip = ipaddress.ip_address(raw)
+    except ValueError:
+        ip = ipaddress.ip_address(request.client.host) if request.client and _is_ip(request.client.host) else None
+    if ip is None:
+        return "unknown"
+    # one IPv6 customer usually holds a whole /64: count it as one address
+    return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)
+
+
+def _is_ip(value: str) -> bool:
+    import ipaddress
+
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
 
 
 @router.post("/auth/demo")
