@@ -523,7 +523,7 @@ def _need_member(uid: str, c: dict, code: str) -> None:
     Knowing the code is not enough: it must have reached you."""
     if uid == c.get("created_by") or uid in (c.get("members") or ()) \
             or any(n.get("user_id") == uid for n in c.get("notes", [])) \
-            or any(i.get("code") == code for i in inbox(uid)):
+            or any(i.get("kind") == "circle" and i.get("code") == code for i in inbox(uid)):
         return
     raise HTTPException(403, "This circle hasn't been shared with you.")
 
@@ -647,7 +647,9 @@ def share_with(uid: str, kind: str, code: str, handles: list[str]) -> list[str]:
     item = you.load_shared(SHARE_KINDS[kind], code)
     mine = [item.get("created_by"), item.get("user_id"), item.get("from_user"),
             *[e.get("user_id") for e in item.get("entries", [])], *[n.get("user_id") for n in item.get("notes", [])]]
-    if uid not in mine and not any(i["code"] == code for i in inbox(uid)):
+    if kind == "circle":  # passing a circle on grants membership, so only a member may
+        _need_member(uid, item, code)
+    elif uid not in mine and not any(i.get("kind") == kind and i["code"] == code for i in inbox(uid)):
         raise HTTPException(403, "You can only share your own.")
     sent = []
     for handle in handles[:12]:

@@ -165,6 +165,15 @@ def test_a_voice_circle_needs_to_reach_you(tmp_path, monkeypatch):
         you_social.note_audio("fb_mallory", "ABC123", "n1", 10)
     circle["members"] = ["fb_bob"]  # shared with a friend
     you_social._need_member("fb_bob", circle, "ABC123")
+    # a duel inbox row with the same code does not open the circle
+    monkeypatch.setattr(you_social, "inbox", lambda uid: [{"kind": "duel", "code": "ABC123"}] if uid == "fb_mallory" else [])
+    with pytest.raises(HTTPException):
+        you_social._need_member("fb_mallory", circle, "ABC123")
+    # and a non-member can't pass the circle on (which would make their friend a member)
+    monkeypatch.setattr(you_social, "_require_sharing", lambda uid: {"name": "M"})
+    with pytest.raises(HTTPException) as e:
+        you_social.share_with("fb_mallory", "circle", "ABC123", ["friend"])
+    assert e.value.status_code == 403 and "fb_dave" not in (circle.get("members") or [])
 
 
 def test_sarvam_spend_is_capped_per_reader(monkeypatch):
