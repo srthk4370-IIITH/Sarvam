@@ -90,7 +90,13 @@ export function MomentsLayer(props: MomentsLayerProps) {
   }, []);
 
   const push = useCallback((items: MomentRequest[]) => {
-    setQueue((q) => [...q, ...items.filter((m) => !seen.current.has(m.id) && !q.some((x) => x.id === m.id))]);
+    // a tool offer for a tool that's left out of this build would open nothing: drop it
+    const live = (m: MomentRequest) => {
+      const [tag, feature] = m.id.split(":");
+      if (tag === "offer" && feature && !byId(feature)) return false;
+      return !(m.action?.tool && !byId(m.action.tool));
+    };
+    setQueue((q) => [...q, ...items.filter((m) => live(m) && !seen.current.has(m.id) && !q.some((x) => x.id === m.id))]);
   }, []);
 
   useEffect(() => {

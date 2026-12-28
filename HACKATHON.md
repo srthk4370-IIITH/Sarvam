@@ -1,0 +1,145 @@
+# The Reading Room: Sarvam Year-End Hackathon, Read More Books track
+
+**Live:** https://the-reading-room-336.pages.dev (sign in with Google) · **Code:** this repo · **Track:** Resolution 01, *Build something that helps people read more and remember it.*
+
+## The idea in one line
+
+**Every book gets a Book Brain that knows exactly as much as you've read, and the book decides which tools you see.**
+
+Most people don't stop reading because they dislike books. They stop because they can't get in, they get lost, the pull fades, they forget after a break, or nobody else is reading with them. Each of the five parts below answers one of those reasons. Every answer stops at your page, so nothing spoils the book.
+
+## How it fits together
+
+```
+          the book you're reading
+                   │
+      ┌────────────▼────────────┐
+      │       Book Brain        │  sarvam-105b reads each chapter: people, bonds,
+      │   (behind the wall)     │  places, open questions, each tied to where it appears
+      └────────────┬────────────┘
+                   │  everything below is cut off at YOUR position
+   ┌──────────┬────┴─────┬──────────┬──────────┐
+ REACH      FOLLOW      PULL       KEEP       SHARE
+ can't      get lost    lose the   forget     nobody to
+ get in                 pull       after a    share with
+                                   break
+```
+
+**The engine, in four steps.** It *understands* the book (the Brain). It *detects* what kind of book and chapter this is (Sarvam Prism traits: romance, mystery, biography, self-help…). It *decides* at most three tools for this chapter, each with the reason shown. It *protects* you: the spoiler wall applies to every answer, card and notification.
+
+## The features we kept, by part
+
+### Reach: getting in
+| Feature | What you do | Sarvam |
+|---|---|---|
+| **Listen with the full cast** | Press Listen; each character speaks in their own voice and the passage being read lights up in their colour | 105B (who's speaking), Bulbul v4 |
+| **Read it in my language** | Translated page, side by side or tap to flip | Sarvam Translate / Mayura |
+| **Ask the book** | Type or say a question; the answer comes only from pages you've read and shows them | 105B, Saaras v4 |
+| **Ask in another language** | Read in English, ask and hear the answer in Hindi | Saaras, 105B, Bulbul |
+| **Saathi voice agent** | Hold Space or say "Saathi…": "take me back to where Darcy insults her and read it in Hindi" | Saaras, 105B (plans the steps), Bulbul |
+| **Hear it** (Library) | Hear how a book begins before you start | Bulbul |
+| **Add your own book** | Upload a file or photograph pages | Document AI / Vision |
+
+### Follow: not getting lost
+| Feature | What you do | Sarvam |
+|---|---|---|
+| **Tap a name** | Who this person is *so far*, your first impression, talk or ask | 105B (Brain) |
+| **Who's in the room** | The people in this scene sit in the margin; the speaker glows | 105B |
+| **Story map** | Everything you know so far: the people, how they're connected, the open questions pinned to the lines that raised them | 105B |
+| **Previously in…** | Back after a break: tell it what you remember first, or just hear the recap. How long the recap is depends on how long you were away | 105B, Saaras |
+| **Go back to when…** | "When did they first meet?" jumps to that page, then back | Embeddings |
+
+### Pull: wanting to come back
+| Feature | What you do | Sarvam |
+|---|---|---|
+| **Today: the 3D book** | Your book on the home screen. Turn it, tap it, and it opens on your page. A new reader starts with Pride and Prejudice | |
+| **Make a prediction** | Seal a guess in an envelope; it opens itself on the page that answers it | 105B |
+| **Pins** | Pin a question on a line; the pin turns over when the book answers it | 105B |
+| **Talk to / call a character** | They know only what you've read and remember what you talked about last time | 105B, Bulbul, Saaras |
+| **Characters text you** | A character messages you about where you are in the book | 105B |
+| **For you** | Your lines come back, characters post, friends move on: never anything ahead of your page | 105B, Embeddings |
+
+### Keep: remembering
+| Feature | What you do | Sarvam |
+|---|---|---|
+| **This sitting** | Pick 5, 15 or 30 minutes: how many pages that is, and where to stop | |
+| **Word bank** | Keep a word from a line; it comes back for review, more widely spaced each time | 105B |
+| **Morning line** | A line you kept comes back one morning | |
+| **Streak** | Only 5 minutes a day counts, with skip days, no guilt | |
+| **Offline tonight** | Save the next stretch, with narration, for the metro | Bulbul |
+
+### Share: reading together
+| Feature | What you do | Sarvam |
+|---|---|---|
+| **Community** | A room for every book; posts from further ahead stay sealed until you get there | 105B (moderation) |
+| **Friends, chats, clubs** | Send a line, leave a voice note that friends hear when they reach that page, read at a club's pace | Saaras, Bulbul |
+| **Guess duel / Gift a sealed line** | Friends seal guesses on the same question; a gift opens when they reach the line | |
+| **Share card** | A line you've read, your take, and a clip in the cast voice | Bulbul |
+
+### The tools the book picks
+Each kind of book shows **at most three tools for this chapter**, each with its reason, plus a short "More for this book" list:
+
+| Kind of book | Its tools |
+|---|---|
+| Romance and drama | Hot seat (two characters answer the same question), Relationship weather, People you've met |
+| Mystery | Clue tracker, Suspect board, Fair-play check |
+| Fantasy and sci-fi | Lore codex, World rules |
+| Classics | Old words, Historical background |
+| Biography and history | Their world, What would you do, Interview them, Life thread |
+| Self-help | Try it today, Takeaways, My rulebook, Research behind it |
+| Textbooks | Study pack, Guess the next step, Teach the curious kid, ?? Confusion pin |
+| Ideas and philosophy | Debate the author, Steelman me, Mind-shift meter, Make it click |
+| Poetry and plays | Sit with a line, Voices by role, Recital, What this line holds |
+| Children | Story corner (read to me), Read along, Your turn, storyteller |
+
+## What we left out, and why
+
+We built over 90 features. For judging we cut each screen down to what a first-time reader can understand in a minute. The code is still there: to bring a tool back, delete one line in `frontend/src/features/registry.ts` (`HIDDEN`). To see every tool on one device, set `localStorage["bb:all-tools"] = "true"`.
+
+| Left out | Why |
+|---|---|
+| Author's world, Then and your city, Then and now, Your contents | Historical background and Old words already give the context; four more classics tools crowded the Tools sheet |
+| Sound taps | The children's set reads better with three tools: read to me, read along, storyteller |
+| The world then, Where it happened, Letters across time, Who is telling this, The way I heard it | Their world covers the era, and Interview covers talking to the person; five more crowded biographies |
+| Shaky map, Argument map, Thinkers' table, The other voice, Exam mode, Many readings, The line that hit you | Each repeats a tool we kept (Study pack, Debate, Steelman, Mind shift, Sit with a line) |
+| Read it aloud yourself, Read it like… (tone dial), Code-switch dial, Languages on this page | "Read it in my language" plus Listen already cover reading across languages; four language controls confused testers |
+| Fold and filter, Your voice (cloning), Library story map | Fold and voice cloning are power settings; the library map needs several books in progress, which a judge won't have |
+
+The **Tools sheet** also opens on the three tools for this chapter. Everything else for the book waits behind one "More for this book" button.
+
+## Sarvam products used
+
+| Product | Where |
+|---|---|
+| **sarvam-105b** | The Book Brain, who's speaking, answers, recaps, characters, the voice agent's plan, moderation |
+| **Bulbul v4** | The full cast, read-aloud, character calls, share clips, offline narration |
+| **Saaras v4** | Asking by voice, Saathi, calls, voice notes, voice set-up |
+| **Sarvam Translate / Mayura** | Reading in your language, screen languages, translated export |
+| **Document AI / Vision** | Photographed pages, snap my page |
+| **Sarvam Prism** | The traits engine that picks the tools |
+| **Embeddings** | Go back to when…, For you, recommendations |
+
+## Try it in two minutes
+
+1. Open the live link and sign in with Google.
+2. Pick **Pride and Prejudice** (or tap the 3D book on Today).
+3. Tap **Mr. Bennet** in the text to see who he is so far.
+4. Press **Listen**: the full cast reads, and the line being spoken lights up in that speaker's colour.
+5. Press **Ask**: *"Why does Mrs. Bennet care who rents Netherfield?"* The answer comes from your pages and shows where.
+6. Open **Tools**: the three picked for a romance, each with its reason.
+7. Go back to **Today**: the book waits there, and one tap opens it on your page.
+
+## Run it yourself
+
+```bash
+# backend
+cd backend && cp .env.example .env   # add SARVAM_API_KEY (and Firebase settings for sign-in)
+uv run uvicorn app.main:app --port 8000
+# frontend
+cd frontend && pnpm install && pnpm dev   # http://localhost:3000
+```
+
+More: `README.md` (setup and deploy), `PRD.md` (the full product spec), `DEMO.md` (the demo script).
+
+## Team
+Saarthak, Suhaan and Sid, IIIT Hyderabad.

@@ -71,6 +71,9 @@ Each model has one clear job inside the system:
 A fiction book lights up drama mode and the character reminder. Flip to a self-help book: the same system switches to "just the ideas" and shows why. Public-domain books only.
 
 ## To discuss
+- [ ] The hackathon cut on `sid/ui`: 25 tools hidden (not deleted) so each book shows a short set; reasons in `HACKATHON.md` "What we left out". Undo any line in `features/registry.ts` `HIDDEN`. OK? (for: Saarthak)
+- [ ] Judges must sign in before they see anything. Other Read More Books teams let you try with no sign-up. A "try Pride and Prejudice without an account" path, read-only, no social? (for: Saarthak)
+- [ ] Ask took ~25 s for one question locally. Stream the answer or show the sources first? (for: Saarthak)
 - [ ] Survey holes in the backend, before judges hammer it: (1) blocking Sarvam calls in `async def` routes freeze the one uvicorn worker, make them `def` or use a threadpool; (2) no per-user daily quota on costly calls (read-aloud, export, brain wake, uploads, STT); (3) old uploads with no owner are readable by every signed-in user (`access.py:24`). (for: Saarthak)
 - [ ] Review `sid/ui` (now based on main) and tell me if it can go to main. (for: Saarthak)
 - [ ] Build the system (traits + building blocks) instead of separate genre features (for: Saarthak)

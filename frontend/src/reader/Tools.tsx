@@ -324,6 +324,11 @@ export function Desk({
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [open, onClose]);
+  // the three for this chapter lead; the rest wait behind one button so the sheet isn't a catalogue
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open) setAll(false);
+  }, [open]);
   const openPins = pins.filter((p) => !p.answered);
   const sealed = envelopes.filter((e) => e.status === "sealed");
   const bookThreads = threads.filter((t) => t.kind === "question" && !t.closed).slice(0, 6);
@@ -388,7 +393,12 @@ export function Desk({
             {picks.map((p) => row(p.def, p.why, true))}
           </section>
         )}
-        {grouped.map(
+        {others.length > 0 && !all && (picks.length > 0 || simple) && (
+          <button type="button" onClick={() => setAll(true)} className="mb-6 w-full rounded-xl border border-line-2 px-3 py-2.5 text-left text-[13px] text-ivory-2 hover:border-maroon-3/50 hover:text-ivory">
+            More for this book · {others.length}
+          </button>
+        )}
+        {(all || (picks.length === 0 && !simple)) && grouped.map(
           ([g, list]) =>
             list.length > 0 && (
               <section key={g} className="mb-5">

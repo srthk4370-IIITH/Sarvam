@@ -19,8 +19,34 @@ const GROUPS: Record<Exclude<Group, "understand">, string[]> = {
 export const groupOf = (def: FeatureDef): Group =>
   def.group ?? (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).find((g) => GROUPS[g].includes(def.id)) ?? "understand";
 
+/**
+ * The hackathon cut (Sid, 28 Dec): tools that repeat another one or sit far from the core loop are
+ * kept in the code but left off every screen, so each kind of book shows a short, clear set.
+ * Why each one went: HACKATHON.md, "What we left out". Bring one back by deleting its line here,
+ * or see everything on one device with localStorage `bb:all-tools` = true.
+ */
+export const HIDDEN = new Set([
+  // fiction: the classics context lives in Historical background and Old words
+  "author_card", "then_vs_city", "then_and_now", "chapter_naming", "sound_taps",
+  // biography: Their world covers the era; one place to talk to them (Interview)
+  "era_card", "where_it_happened", "letters_across_time", "tellers", "heard_it",
+  // study and ideas: one tool per need (Study pack, Debate, Steelman, Mind shift, Sit with a line)
+  "shaky_map", "argument_map", "thinkers_table", "other_voice", "exam_mode", "many_readings", "anthology",
+  // reading: translation and Listen already cover these
+  "read_aloud_yourself", "register_dial", "code_switch", "language_mix", "fold_filter", "your_voice", "library_links",
+]);
+const showAll = (() => {
+  try {
+    return localStorage.getItem("bb:all-tools") === "true";
+  } catch {
+    return false;
+  }
+})();
+export const isHidden = (id: string) => !showAll && HIDDEN.has(id);
+
 export const FEATURES: FeatureDef[] = Object.values(modules)
   .flatMap((m) => m.features ?? [])
+  .filter((f) => !isHidden(f.id))
   .map((f) => ({ ...f, group: groupOf(f), kidsOnly: f.genres.length === 1 && f.genres[0] === "children" }));
 
 /** Named components areas export for hosts (moments, settings sheet, etc.). */
