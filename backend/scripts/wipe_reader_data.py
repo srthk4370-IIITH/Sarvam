@@ -1,7 +1,7 @@
 """Delete everything readers made or did, keeping books and everything made from their text.
 
-    uv run python scripts/wipe_reader_data.py --dry-run   count what would go
-    uv run python scripts/wipe_reader_data.py             back up to data/backup-<time>/, then delete
+    uv run python scripts/wipe_reader_data.py             count what would go (dry run, the default)
+    uv run python scripts/wipe_reader_data.py --apply     back up to data/backup-<time>/, then delete
 
 Deleted: profiles, every reader's part of each sidecar (and the old shared copies of it), reader models,
 social and forum documents and voice notes, share cards, journal and "why" recordings, cloned voices.
@@ -129,8 +129,11 @@ class Wipe:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dry-run", action="store_true", help="count only; change nothing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="count only; change nothing (default)")
+    mode.add_argument("--apply", action="store_true", help="back up, then delete")
     args = parser.parse_args()
+    args.dry_run = not args.apply
     wipe = Wipe(args.dry_run)
     wipe.run()
     for what, n in sorted(wipe.counts.items()):

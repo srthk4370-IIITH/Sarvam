@@ -16,6 +16,7 @@ from app import you, you_progress, you_push, you_social, you_world
 
 router = APIRouter()
 User = Depends(you.user_id)
+Verified = [Depends(you.require_verified)]  # anything other readers will see
 
 
 # ---------------------------------------------------------------- G11 accounts
@@ -273,7 +274,7 @@ class TakeCardBody(BaseModel):
     kind: Literal["take", "finished", "called_it"] = "take"
 
 
-@router.post("/you/cards")
+@router.post("/you/cards", dependencies=Verified)
 def create_card(body: TakeCardBody, uid: str = User) -> dict:
     return you_social.create_take_card(uid, body.book_id, body.position, body.take, body.quote, body.clip, body.language, body.kind)
 
@@ -308,7 +309,7 @@ class DuelBody(BaseModel):
     question: str | None = None
 
 
-@router.post("/you/duels")
+@router.post("/you/duels", dependencies=Verified)
 def create_duel(body: DuelBody, uid: str = User) -> dict:
     return you_social.create_duel(uid, body.book_id, body.position, body.guess, body.confidence, body.question)
 
@@ -319,7 +320,7 @@ class JoinDuel(BaseModel):
     confidence: float = Field(default=0.5, ge=0, le=1)
 
 
-@router.post("/you/duels/{code}/join")
+@router.post("/you/duels/{code}/join", dependencies=Verified)
 def join_duel(code: str, body: JoinDuel, uid: str = User) -> dict:
     return you_social.join_duel(uid, code.upper(), body.position, body.guess, body.confidence)
 
@@ -331,7 +332,7 @@ def view_duel(code: str, position: int, uid: str = User) -> dict:
 
 # ---------------------------------------------------------------- SH3 page-locked voice notes
 
-@router.post("/you/notes")
+@router.post("/you/notes", dependencies=Verified)
 async def create_note(book_id: str = Form(...), position: int = Form(...), audio: UploadFile = File(...),
                       circle: str | None = Form(None), language: str = Form("unknown"), uid: str = User) -> dict:
     data = await audio.read()
@@ -364,7 +365,7 @@ class RecommendBody(BaseModel):
     to_name: str | None = None
 
 
-@router.post("/you/recommend")
+@router.post("/you/recommend", dependencies=Verified)
 def recommend(body: RecommendBody, uid: str = User) -> dict:
     return you_social.create_recommendation(uid, body.book_id, body.position, body.message, body.sealed_note, body.to_name)
 

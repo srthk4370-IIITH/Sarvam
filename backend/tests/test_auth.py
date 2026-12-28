@@ -67,3 +67,12 @@ def test_only_people_it_was_shared_with_can_play_a_recording(anon, social, auth_
     assert anon.get(f"/social/audio/{audio}", headers=auth_headers("fb_b")).status_code == 200
     assert anon.get(f"/social/audio/{audio}", headers=auth_headers("fb_c")).status_code == 403
     assert anon.get(f"/social/audio/{audio}").status_code == 401
+
+
+def test_public_you_posts_need_verified_email():
+    """Cards, duels, voice notes and recommendations are seen by others."""
+    from app import you
+    from app.routes_you import router
+
+    gated = {r.path for r in router.routes if any(d.call is you.require_verified for d in r.dependant.dependencies)}
+    assert gated == {"/you/cards", "/you/duels", "/you/duels/{code}/join", "/you/notes", "/you/recommend"}
