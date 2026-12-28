@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, type BookContents } from "@/lib/api";
 import { forum, type Flair, type Post, type Sort } from "@/lib/api-social";
 import { Button, Panel, cx, spring, useNote } from "@/ui/kit";
-import { Oops, PageHead, inputCls, socialError, useAct, useBooks, useFetch, workIdFor } from "./common";
+import { NotSent, Oops, PageHead, inputCls, socialError, useAct, useBooks, useFetch, useNearEnd, useSend, workIdFor } from "./common";
 import { FLAIRS, PostCard } from "./posts";
 import { SpoilerButton } from "./Spoilers";
 
@@ -49,7 +49,9 @@ export default function CommunityWorkPage() {
   const [sort, setSort] = useState<Sort>("hot");
   const [flair, setFlair] = useState<Flair | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
-  const [next, setNext] = useState<number | null>(null);
+  const [next, setNext] = useState<string | number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const join = useSend();
   const [error, setError] = useState("");
   const [rev, setRev] = useState(0);
   const [writing, setWriting] = useState(false);
@@ -76,14 +78,19 @@ export default function CommunityWorkPage() {
     return () => removeEventListener("bb:spoilers", on);
   }, []);
 
-  const more = () =>
-    act(async () => {
+  // the next page is asked for before the end is on screen
+  const end = useNearEnd(() => {
+    if (loading || !next) return;
+    setLoading(true);
+    void act(async () => {
       const r = await forum.posts(workId, { sort, flair, cursor: next });
       setPosts((p) => [...(p ?? []), ...r.posts]);
       setNext(r.next ?? null);
-    });
+    }).finally(() => setLoading(false));
+  }, !!next && !loading);
 
   const c = community.data;
+  const joined = !!c?.joined || join.state === "sent";
   const yours = c?.your_chapter ?? null;
   const threads = new Map((c?.chapter_threads ?? []).map((t) => [t.chapter, t]));
   for (let n = 1; n <= (yours ?? 0); n++) if (!threads.has(n)) threads.set(n, { chapter: n, title: book?.toc[n]?.title, comments: 0 });
@@ -112,18 +119,13 @@ export default function CommunityWorkPage() {
             aside={
               <div className="flex items-center gap-2">
                 <SpoilerButton work={{ work_id: c.work.work_id, title: c.work.title }} />
-                <Button
-                  tone={c.joined ? "ghost" : "wax"}
-                  disabled={c.joined}
-                  onClick={() =>
-                    act(async () => {
-                      const r = await forum.join(workId);
-                      community.setData({ ...c, joined: r.joined, members: c.members + (r.joined ? 1 : 0) });
-                    })
-                  }
-                >
-                  {c.joined ? "Joined" : "Join"}
-                </Button>
+                {join.state === "failed" ? (
+                  <NotSent onRetry={join.retry} />
+                ) : (
+                  <Button tone={joined ? "ghost" : "wax"} disabled={joined} onClick={() => join.run(() => forum.join(workId))}>
+                    {joined ? "Joined" : "Join"}
+                  </Button>
+                )}
                 <Button tone="wax" onClick={() => setWriting(true)}>
                   <PenLine size={14} /> Write
                 </Button>
@@ -184,8 +186,8 @@ export default function CommunityWorkPage() {
         </AnimatePresence>
       </div>
       {next && (
-        <div className="mt-6 text-center">
-          <Button onClick={() => void more()}>More</Button>
+        <div ref={end} className="mt-6 flex justify-center">
+          <Loading lines={2} />
         </div>
       )}
       </>}

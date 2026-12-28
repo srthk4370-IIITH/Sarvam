@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { forum, type WorkRow } from "@/lib/api-social";
-import { Button, cx, spring } from "@/ui/kit";
+import { Button, Panel, cx, spring } from "@/ui/kit";
+import { PeopleSearch } from "./people";
 import { local } from "@/lib/local";
 import { CommunityTabs, Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
 import { SpoilerButton } from "./Spoilers";
@@ -19,6 +20,7 @@ export default function CommunityPage() {
   }, [q]);
   const works = useFetch(() => forum.works(asked), [asked]);
   const books = useBooks();
+  const [finding, setFinding] = useState(false);
   const rows = works.data?.works ?? [];
   // "yours" is what you added or opened, as on the Library's shelf; the rest of the room's books are other rooms
   const own = books.filter((b) => (b as { mine?: boolean }).mine || local.spot(b.id));
@@ -27,8 +29,10 @@ export default function CommunityPage() {
   const extra: WorkRow[] = books
     .filter((b) => !rows.some((r) => r.work.work_id === workIdFor(b)) && (!asked || b.title.toLowerCase().includes(asked.toLowerCase())))
     .map((b) => ({ work: { work_id: workIdFor(b), title: b.title, author: b.author }, members: 0, posts: 0, your_chapter: null }));
-  const yours = [...rows.filter((r) => mineIds.has(r.work.work_id) || r.your_chapter != null), ...extra];
-  const others = rows.filter((r) => !yours.includes(r));
+  const busiest = (a: WorkRow, b: WorkRow) => b.posts - a.posts || b.members - a.members;
+  const yours = [...rows.filter((r) => mineIds.has(r.work.work_id) || r.your_chapter != null), ...extra].sort(busiest);
+  // a room nobody is in is only there when you search for it
+  const others = rows.filter((r) => !yours.includes(r) && (asked || r.posts > 0 || r.members > 0)).sort(busiest);
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-8 pb-32 sm:px-8">
@@ -39,6 +43,7 @@ export default function CommunityPage() {
         aside={
           <div className="flex items-center gap-2">
             <SpoilerButton />
+            <Button onClick={() => setFinding(true)}>Find readers</Button>
             <Link to="/u/me">
               <Button>Your profile</Button>
             </Link>
@@ -53,6 +58,9 @@ export default function CommunityPage() {
       {!works.data && !works.error && <Loading />}
       <Shelf title="Your books" rows={yours} />
       <Shelf title="Other rooms" rows={others} />
+      <Panel open={finding} onClose={() => setFinding(false)} title="Find readers">
+        {finding && <PeopleSearch onOpened={() => setFinding(false)} />}
+      </Panel>
       {works.data && !yours.length && !others.length && <p className="font-serif text-xl text-ivory-3 italic">{asked ? "No room by that name yet." : "Open a book and its room appears here."}</p>}
     </div>
   );

@@ -1,8 +1,8 @@
 /** Friends and forums inside the book: send a line, friends' embers in the margin, paragraph comments. */
 import { motion } from "motion/react";
-import { MessageSquare, Send, X } from "lucide-react";
+import { Copy, Link2, MessageSquare, Send, Share2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { forum, social, NEEDS_HANDLE, type Comment, type MarginLine } from "@/lib/api-social";
+import { forum, social, NEEDS_HANDLE, type Comment, type LineLink, type MarginLine } from "@/lib/api-social";
 import { Button, Ink, Panel, bouncy, cx, spring, useNote } from "@/ui/kit";
 import { Avatar, Dialog, HoldToRecord, Oops, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch, useMe } from "./common";
 import { HandleForm } from "./HandleHost";
@@ -233,61 +233,97 @@ export function SendLineSheet({ bookId, line, onClose, onSent }: { bookId: strin
   );
 }
 
+/** One sheet: friends get it in their chat, nobody picked makes a link, or it goes to the book's community. */
 function SendForm({ bookId, line, onClose, onSent }: { bookId: string; line: LineToSend; onClose: () => void; onSent: () => void }) {
   const friends = useFetch(() => social.friends(), []);
   const [to, setTo] = useState<string[]>([]);
-  const [open, setOpen] = useState(false); // post publicly
+  const [community, setCommunity] = useState(false);
   const [note, setNote] = useState("");
   const [voice, setVoice] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<LineLink | null>(null);
   const say = useNote();
   const act = useAct();
   const quote = quote25(line.text);
+  const words = note.trim();
+  const sharing = typeof navigator.share === "function";
 
   async function submit() {
     setBusy(true);
-    const r = await act(() => social.sendLine({ book_id: bookId, position: line.position, text: quote, note: note.trim() || undefined, to: open ? "public" : to, chapter: line.chapter }, voice));
+    if (community) {
+      const post = await act(() => forum.postLine({ line: quote.replace(/…$/, ""), line_book_id: bookId, line_position: line.position, body: words, chapter: line.chapter }, voice));
+      if (post) {
+        say("Posted to the community.", "wax");
+        onClose();
+      }
+    } else if (to.length) {
+      const r = await act(() => social.sendLine({ book_id: bookId, position: line.position, text: quote, note: words || undefined, to, chapter: line.chapter }, voice));
+      if (r) {
+        say(`Sent to ${to.map((h) => `@${h}`).join(", ")}.`, "wax");
+        onSent();
+        onClose();
+      }
+    } else {
+      // the server cuts it to what this book allows
+      const made = await act(() => social.link({ book_id: bookId, position: line.position, text: line.text.trim().split(/\s+/).slice(0, 60).join(" "), message: words }, voice));
+      if (made) {
+        setLink(made);
+        if (!sharing) copy(made);
+      }
+    }
     setBusy(false);
-    if (!r) return;
-    say(open ? "Posted for the room." : `Sent to ${to.map((h) => `@${h}`).join(", ")}.`, "wax");
-    onSent();
-    onClose();
   }
+  const full = (l: LineLink) => new URL(l.url, location.origin).href;
+  const copy = (l: LineLink) => void navigator.clipboard?.writeText(full(l)).then(() => say("Link copied.")).catch(() => {});
+
+  if (link)
+    return (
+      <div className="space-y-5">
+        <blockquote className="rounded-xl border border-line-2 bg-leaf px-4 py-3 font-serif text-lg text-ivory italic">“{link.quote}”</blockquote>
+        <input readOnly value={full(link)} aria-label="Link to this line" onFocus={(e) => e.target.select()} className={inputCls} />
+        <div className="flex gap-2">
+          {sharing && (
+            <Button tone="wax" onClick={() => void navigator.share({ title: link.title, url: full(link) }).catch(() => {})} className="flex-1">
+              <Share2 size={14} /> Share
+            </Button>
+          )}
+          <Button tone={sharing ? "ghost" : "wax"} onClick={() => copy(link)} className="flex-1">
+            <Copy size={14} /> Copy link
+          </Button>
+        </div>
+      </div>
+    );
 
   return (
     <div className="space-y-5">
       <blockquote className="rounded-xl border border-line-2 bg-leaf px-4 py-3 font-serif text-lg text-ivory italic">“{quote}”</blockquote>
-      <div className="space-y-2">
-        <div className="kicker">To</div>
-        {friends.error && NEEDS_HANDLE.test(friends.error) ? <HandleForm onDone={friends.reload} /> : <Oops error={friends.error} onRetry={friends.reload} />}
-        {!friends.data && !friends.error && <Ink />}
-        <div className={cx("flex flex-wrap gap-2", open && "pointer-events-none opacity-40")}>
-          {friends.data?.friends.map((f) => {
-            const on = to.includes(f.handle);
-            return (
-              <motion.button
-                type="button"
-                key={f.user_id}
-                whileTap={{ scale: 0.92 }}
-                aria-pressed={on}
-                disabled={open}
-                onClick={() => setTo(on ? to.filter((h) => h !== f.handle) : [...to, f.handle])}
-                className={cx("flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px]", on ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-2")}
-              >
-                <Avatar user={f} size={24} link={false} />@{f.handle}
-              </motion.button>
-            );
-          })}
+      {!community && (
+        <div className="space-y-2">
+          <div className="kicker">To</div>
+          {friends.error && NEEDS_HANDLE.test(friends.error) ? <HandleForm onDone={friends.reload} /> : <Oops error={friends.error} onRetry={friends.reload} />}
+          {!friends.data && !friends.error && <Ink />}
+          <div className="flex flex-wrap gap-2">
+            {friends.data?.friends.map((f) => {
+              const on = to.includes(f.handle);
+              return (
+                <motion.button
+                  type="button"
+                  key={f.user_id}
+                  whileTap={{ scale: 0.92 }}
+                  aria-pressed={on}
+                  onClick={() => setTo(on ? to.filter((h) => h !== f.handle) : [...to, f.handle])}
+                  className={cx("flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px]", on ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-2")}
+                >
+                  <Avatar user={f} size={24} link={false} />@{f.handle}
+                </motion.button>
+              );
+            })}
+          </div>
         </div>
-        {friends.data && !friends.data.friends.length && <p className="font-serif text-ivory-3 italic">No friends here yet. Invite one from Chats, or post it for the room.</p>}
-        <label className="flex items-center gap-3 text-sm text-ivory">
-          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="accent-[#b02a40]" />
-          Post publicly to this book's readers
-        </label>
-      </div>
-      <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note with it (optional)" aria-label="Note" className={cx(inputCls, "resize-none")} />
+      )}
+      <textarea rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={community ? "Your own words" : "Message (optional)"} aria-label={community ? "Your own words" : "Message"} className={cx(inputCls, "resize-none")} />
       <div className="flex items-center gap-3">
-        <HoldToRecord onVoice={setVoice} disabled={busy} />
+        <HoldToRecord onVoice={setVoice} disabled={busy} max={59} />
         {voice ? (
           <span className="flex items-center gap-2 text-sm text-ivory-2">
             Voice note attached
@@ -299,9 +335,13 @@ function SendForm({ bookId, line, onClose, onSent }: { bookId: string; line: Lin
           <span className="text-xs text-ivory-3">Hold to add your voice (optional).</span>
         )}
       </div>
-      <p className="text-xs text-ivory-3">Friends who haven't reached chapter {line.chapter} get it sealed.</p>
-      <Button tone="wax" disabled={busy || (!open && !to.length)} onClick={() => void submit()} className="w-full">
-        <Send size={14} /> {busy ? "Sending…" : "Send"}
+      {(community || !!to.length) && <p className="text-xs text-ivory-3">Readers who haven't reached chapter {line.chapter} get it sealed.</p>}
+      <Button tone="wax" disabled={busy} onClick={() => void submit()} className="w-full">
+        {community || to.length ? <Send size={14} /> : <Link2 size={14} />}
+        {busy ? "Sending…" : community ? "Post" : to.length ? "Send" : sharing ? "Share link" : "Copy link"}
+      </Button>
+      <Button tone="quiet" disabled={busy} onClick={() => setCommunity(!community)} className="w-full">
+        {community ? "Back to friends" : "Post to this book's community"}
       </Button>
     </div>
   );

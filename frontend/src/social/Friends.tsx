@@ -1,10 +1,11 @@
 import { AnimatePresence } from "motion/react";
-import { Copy, Link2, MessageCircle, UserPlus } from "lucide-react";
+import { Copy, Link2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { social, subscribe, type UserCard } from "@/lib/api-social";
+import { social, subscribe, type SharedRead } from "@/lib/api-social";
 import { Button, Ink, useNote } from "@/ui/kit";
-import { Oops, PersonRow, SafetyMenu, inputCls, socialError, useAct, useFetch } from "./common";
+import { Oops, PersonRow, SafetyMenu, inputCls, useAct, useFetch } from "./common";
+import { PeopleSearch } from "./people";
 
 export function Friends() {
   const data = useFetch(() => social.friends(), []);
@@ -28,7 +29,7 @@ export function Friends() {
   return (
     <div className="space-y-6">
       <Invite />
-      <Finder onSent={data.reload} />
+      <PeopleSearch onSent={data.reload} />
       <Oops error={data.error} onRetry={data.reload} />
       {!f && !data.error && <Ink />}
       {!!f?.incoming.length && (
@@ -50,26 +51,22 @@ export function Friends() {
         <Group title={`Friends · ${f.friends.length}`}>
           <AnimatePresence initial={false}>
             {f.friends.map((u) => (
-              <PersonRow
-                key={u.user_id}
-                user={u}
-                sub={u.shared?.length ? u.shared.map((s) => `${s.title.toUpperCase()} · THEM CH ${s.their_chapter} · YOU CH ${s.your_chapter}`).join("  |  ") : undefined}
-              >
+              <PersonRow key={u.user_id} user={u} sub={u.shared?.[0] ? <Together read={u.shared[0]} them={u.display_name || u.handle} /> : undefined}>
                 <button onClick={() => void dm(u.handle)} aria-label={`Message ${u.handle}`} className="rounded-full p-2 text-ivory-3 hover:text-ivory">
                   <MessageCircle size={15} />
                 </button>
-                <button
-                  onClick={() =>
-                    act(async () => {
+                <SafetyMenu
+                  kind="user"
+                  id={u.user_id}
+                  user={u}
+                  onBlocked={data.reload}
+                  onRemove={() =>
+                    void act(async () => {
                       await social.unfriend(u.handle);
                       data.reload();
                     })
                   }
-                  className="readout text-[9px] hover:text-ivory"
-                >
-                  REMOVE
-                </button>
-                <SafetyMenu kind="user" id={u.user_id} user={u} onBlocked={data.reload} />
+                />
               </PersonRow>
             ))}
           </AnimatePresence>
@@ -87,6 +84,21 @@ export function Friends() {
   );
 }
 
+/** Where the two of you are in a book you share: one line, a mark each. */
+function Together({ read, them }: { read: SharedRead; them: string }) {
+  const last = Math.max(1, read.chapters ? read.chapters - 1 : 0, read.their_chapter, read.your_chapter);
+  const at = (n: number) => `${(Math.max(0, n) / last) * 100}%`;
+  return (
+    <span className="mt-0.5 flex items-center gap-2">
+      <span className="truncate">{read.title.toUpperCase()}</span>
+      <span role="img" aria-label={`${them} is at chapter ${read.their_chapter}, you are at chapter ${read.your_chapter}`} className="relative h-px min-w-12 flex-1 bg-line-2">
+        <span className="absolute -top-[3px] h-[7px] w-[7px] -translate-x-1/2 rounded-full bg-maroon-3" style={{ left: at(read.their_chapter) }} />
+        <span className="absolute -top-[5px] h-[11px] w-[2px] -translate-x-1/2 bg-ivory" style={{ left: at(read.your_chapter) }} />
+      </span>
+    </span>
+  );
+}
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
@@ -96,7 +108,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Invite() {
+export function Invite() {
   const [url, setUrl] = useState("");
   const act = useAct();
   const note = useNote();
@@ -136,54 +148,6 @@ function Invite() {
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-function Finder({ onSent }: { onSent: () => void }) {
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<UserCard[] | null>(null);
-  const [error, setError] = useState("");
-  const [sent, setSent] = useState<string[]>([]);
-  const act = useAct();
-  useEffect(() => {
-    setFound(null);
-    setError("");
-    if (q.trim().length < 2) return;
-    let off = false;
-    const t = setTimeout(() => {
-      social
-        .search(q.trim())
-        .then((r) => !off && setFound(r.users))
-        .catch((e) => !off && setError(socialError(e)));
-    }, 300);
-    return () => {
-      off = true;
-      clearTimeout(t);
-    };
-  }, [q]);
-  return (
-    <div className="space-y-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a reader by handle or name" aria-label="Find a reader" className={inputCls} />
-      <Oops error={error} />
-      {found && !found.length && <p className="font-serif text-ivory-3 italic">No reader by that name.</p>}
-      {found?.map((u) => (
-        <PersonRow key={u.user_id} user={u}>
-          <Button
-            disabled={sent.includes(u.handle)}
-            onClick={() =>
-              act(async () => {
-                await social.befriend(u.handle);
-                setSent((s) => [...s, u.handle]);
-                onSent();
-              })
-            }
-          >
-            <UserPlus size={13} /> {sent.includes(u.handle) ? "Asked" : "Add"}
-          </Button>
-          <SafetyMenu kind="user" id={u.user_id} user={u} />
-        </PersonRow>
-      ))}
     </div>
   );
 }

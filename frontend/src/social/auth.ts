@@ -38,7 +38,7 @@ setAuthTokenProvider(async () => {
 });
 
 /** Start the demo, then open Pride and Prejudice (a full load, so the app starts as the demo reader). */
-export async function startDemo(): Promise<AuthResult> {
+export async function startDemo(to?: string): Promise<AuthResult> {
   try {
     const r = await fetch(`${API}/auth/demo`, { method: "POST" });
     const body = await r.json().catch(() => ({}));
@@ -49,7 +49,7 @@ export async function startDemo(): Promise<AuthResult> {
       .then((x) => (x.ok ? (x.json() as Promise<{ id: string; title: string }[]>) : []))
       .catch(() => []);
     const first = books.find((b) => /pride and prejudice/i.test(b.title)) ?? books[0];
-    location.assign(first ? `/read/${first.id}` : "/");
+    location.assign(to ?? (first ? `/read/${first.id}` : "/"));
     return {};
   } catch {
     return { error: "Can't reach the reading room. Check your connection." };

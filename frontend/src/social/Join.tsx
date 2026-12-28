@@ -12,8 +12,9 @@ export default function JoinPage() {
   const [busy, setBusy] = useState(false);
   // a dead link says so before offering Accept
   const [dead, setDead] = useState("");
+  const [from, setFrom] = useState<Awaited<ReturnType<typeof social.checkInvite>>["from"]>();
   useEffect(() => {
-    social.checkInvite(code).catch((e) => {
+    social.checkInvite(code).then((r) => setFrom(r.from)).catch((e) => {
       const status = (e as { status?: number }).status;
       if (status === 400 || status === 404) setDead(socialError(e));
     });
@@ -49,7 +50,9 @@ export default function JoinPage() {
         </>
       ) : (
         <>
-          <h1 className="font-serif text-3xl text-ivory">Someone wants to read alongside you</h1>
+          {from && <Avatar user={{ user_id: "", handle: from.handle, display_name: from.display_name, avatar_url: from.avatar_url }} size={72} link={false} />}
+          <h1 className="font-serif text-3xl text-ivory">{from ? from.display_name || `@${from.handle}` : "Someone"} wants to read alongside you</h1>
+          {from?.now_reading && <p className="readout text-maroon-3">READING {from.now_reading.title.toUpperCase()}</p>}
           <p className="font-serif text-ivory-2">Friends can send each other lines and voice notes. Nothing from further ahead opens before you get there.</p>
           <Button tone="wax" disabled={busy} onClick={() => void accept()}>
             {busy ? "Opening…" : "Accept the invite"}

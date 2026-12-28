@@ -6,7 +6,7 @@ import { forum, type Flair, type Post } from "@/lib/api-social";
 import { FavouriteButton } from "@/foryou/FavouriteButton";
 import { Count } from "@/ui/fx";
 import { bouncy, cx, spring } from "@/ui/kit";
-import { Avatar, Byline, SafetyMenu, Sealed, VoiceBubble, ago, chapterLabel, useAct } from "./common";
+import { Avatar, Byline, NotSent, SafetyMenu, Sealed, VoiceBubble, ago, chapterLabel, useSend } from "./common";
 
 export const FLAIRS: { id: Flair; label: string }[] = [
   { id: "theory", label: "Theory" },
@@ -21,18 +21,16 @@ export const flairLabel = (f?: Flair | null) => FLAIRS.find((x) => x.id === f)?.
 export function Votes({ kind, id, score = 0, mine = 0 }: { kind: "post" | "comment"; id: string; score?: number; mine?: -1 | 0 | 1 }) {
   const [v, setV] = useState({ score, mine });
   const [burst, setBurst] = useState(0);
-  const act = useAct();
-  async function cast(value: 1 | -1) {
+  const vote = useSend();
+  function cast(value: 1 | -1) {
     const next = v.mine === value ? 0 : value;
-    const before = v;
     setV({ score: v.score - v.mine + next, mine: next });
     if (next === 1) setBurst((b) => b + 1);
-    const r = await act(() => forum.vote(kind, id, next));
-    setV(r ? { score: r.score, mine: r.my_vote } : before);
+    vote.run(() => forum.vote(kind, id, next).then((r) => setV({ score: r.score, mine: r.my_vote })));
   }
   return (
     <span className="relative inline-flex items-center gap-0.5 rounded-full border border-line px-1" onClick={(e) => e.stopPropagation()}>
-      <motion.button type="button" whileTap={{ y: -5, scale: 1.3 }} transition={bouncy} onClick={() => void cast(1)} aria-label="Upvote" aria-pressed={v.mine === 1} className={cx("p-1", v.mine === 1 ? "text-maroon-3" : "text-ivory-3 hover:text-ivory")}>
+      <motion.button type="button" whileTap={{ y: -5, scale: 1.3 }} transition={bouncy} onClick={() => cast(1)} aria-label="Upvote" aria-pressed={v.mine === 1} className={cx("p-1", v.mine === 1 ? "text-maroon-3" : "text-ivory-3 hover:text-ivory")}>
         <ArrowBigUp size={15} fill={v.mine === 1 ? "currentColor" : "none"} />
       </motion.button>
       <AnimatePresence>
@@ -51,9 +49,10 @@ export function Votes({ kind, id, score = 0, mine = 0 }: { kind: "post" | "comme
         )}
       </AnimatePresence>
       <Count value={v.score} className="min-w-5 text-center font-mono text-[12px] text-ivory" />
-      <motion.button type="button" whileTap={{ y: 5, scale: 1.3 }} transition={bouncy} onClick={() => void cast(-1)} aria-label="Downvote" aria-pressed={v.mine === -1} className={cx("p-1", v.mine === -1 ? "text-ivory" : "text-ivory-3 hover:text-ivory")}>
+      <motion.button type="button" whileTap={{ y: 5, scale: 1.3 }} transition={bouncy} onClick={() => cast(-1)} aria-label="Downvote" aria-pressed={v.mine === -1} className={cx("p-1", v.mine === -1 ? "text-ivory" : "text-ivory-3 hover:text-ivory")}>
         <ArrowBigDown size={15} fill={v.mine === -1 ? "currentColor" : "none"} />
       </motion.button>
+      {vote.state === "failed" && <NotSent onRetry={vote.retry} />}
     </span>
   );
 }

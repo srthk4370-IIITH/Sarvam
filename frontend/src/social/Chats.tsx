@@ -1,14 +1,16 @@
 import { Loading } from "@/ui/Slow";
-import { Plus, Users } from "lucide-react";
+import { BookOpen, Link2, MessageCircle, Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { errorText, companionApi } from "@/lib/api";
 import { social, subscribe, type CharacterChat, type Chat, type Message } from "@/lib/api-social";
 import { Button, Ink, Panel, cx } from "@/ui/kit";
+import { prefetchChat } from "./chatCache";
 import { ChatView } from "./ChatView";
 import { NewClub } from "./Club";
-import { Avatar, CommunityTabs, Oops, ago, inputCls, useAct, useFetch, useMe } from "./common";
-import { Friends } from "./Friends";
+import { Avatar, CommunityTabs, Oops, ago, inputCls, useAct, useFetch, useMe, useNearEnd } from "./common";
+import { Friends, Invite } from "./Friends";
+import { PeopleSearch } from "./people";
 
 const preview = (m?: Message | null) => (!m ? "Say something" : m.sealed ? "A sealed envelope" : m.kind === "voice" ? "Voice note" : m.kind === "line" ? "Sent a line" : (m.text ?? ""));
 export const chatName = (c: Chat, myId?: string) => c.title || c.members.filter((m) => m.user_id !== myId).map((m) => m.display_name || `@${m.handle}`).join(", ") || "Chat";
@@ -20,8 +22,9 @@ export default function ChatsPage() {
   const data = useFetch(() => social.chats(), []);
   const [params] = useSearchParams();
   const tab = params.get("tab") === "friends" ? "friends" : "chats";
-  const [club, setClub] = useState(false);
+  const [making, setMaking] = useState<"" | "new" | "message" | "club" | "invite">("");
   const act = useAct();
+  const [more, setMore] = useState<{ after: unknown; chats: Chat[]; next?: string | number | null }>({ after: null, chats: [] });
   useEffect(() => {
     const off = subscribe((ev) => (ev.type === "message" || ev.type === "open") && data.reload());
     addEventListener("bb:unread", data.reload);
@@ -30,7 +33,23 @@ export default function ChatsPage() {
       removeEventListener("bb:unread", data.reload);
     };
   }, [data.reload]);
-  const chats = data.data?.chats ?? [];
+  const extra = more.chats.filter((c) => !data.data?.chats.some((x) => x.id === c.id));
+  const chats = [...(data.data?.chats ?? []), ...extra];
+  const next = more.after ? more.next : data.data?.next;
+  const [loading, setLoading] = useState(false);
+  const end = useNearEnd(() => {
+    if (loading || !next) return;
+    setLoading(true);
+    void act(async () => {
+      const r = await social.chats(next);
+      setMore((m) => ({ after: next, chats: [...m.chats, ...r.chats], next: r.next }));
+    }).finally(() => setLoading(false));
+  }, !!next && !loading);
+  // the ones most likely to be opened are fetched ahead
+  const top = data.data?.chats.slice(0, 3).map((c) => c.id).join(" ");
+  useEffect(() => {
+    top?.split(" ").filter(Boolean).forEach(prefetchChat);
+  }, [top]);
   const characters = data.data?.characters ?? [];
   const charId = (c: CharacterChat) => `char~${c.book_id}~${c.character}`;
   const talking = characters.find((c) => charId(c) === id);
@@ -41,8 +60,8 @@ export default function ChatsPage() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 [&>nav]:mb-0">
           <CommunityTabs at={tab} />
           <span className="flex items-center gap-2">
-            <Button onClick={() => setClub(true)}>
-              <Plus size={13} /> Club
+            <Button onClick={() => setMaking("new")}>
+              <Plus size={13} /> New
             </Button>
           </span>
         </div>
@@ -86,7 +105,7 @@ export default function ChatsPage() {
               {chats.map((c) => {
                 const other = c.members.find((m) => m.user_id !== me?.user?.user_id) ?? c.members[0];
                 return (
-                  <Link key={c.id} to={`/chats/${c.id}`} className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5", c.id === id ? "border-maroon-3/40 bg-maroon/10" : "border-line bg-room-2/60 hover:border-line-2")}>
+                  <Link key={c.id} to={`/chats/${c.id}`} onPointerDown={() => prefetchChat(c.id)} onMouseEnter={() => prefetchChat(c.id)} onFocus={() => prefetchChat(c.id)} className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5", c.id === id ? "border-maroon-3/40 bg-maroon/10" : "border-line bg-room-2/60 hover:border-line-2")}>
                     {c.kind === "club" || !other ? (
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-maroon-3/40 text-maroon-3">
                         <Users size={15} />
@@ -105,6 +124,7 @@ export default function ChatsPage() {
                   </Link>
                 );
               })}
+              <div ref={end} />
             </div>
           )}
         </div>
@@ -118,11 +138,28 @@ export default function ChatsPage() {
           <div className="grid h-full place-items-center p-8 text-center font-serif text-xl text-ivory-3 italic">Pick a conversation.</div>
         )}
       </section>
-      <Panel open={club} onClose={() => setClub(false)} kicker="read together" title="Start a book club">
-        {club && (
+      <Panel open={!!making} onClose={() => setMaking("")} title={making === "club" ? "Start a book club" : making === "message" ? "Message" : making === "invite" ? "Invite" : "New"}>
+        {making === "new" && (
+          <div className="flex flex-col gap-2">
+            {(
+              [
+                ["message", "Message", MessageCircle],
+                ["club", "Book club", BookOpen],
+                ["invite", "Invite", Link2],
+              ] as const
+            ).map(([k, label, Icon]) => (
+              <button key={k} type="button" onClick={() => setMaking(k)} className="flex items-center gap-3 rounded-xl border border-line bg-room-2/60 px-4 py-3 font-serif text-lg text-ivory hover:border-line-2">
+                <Icon size={16} className="text-maroon-3" /> {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {making === "message" && <PeopleSearch listFriends onOpened={() => setMaking("")} />}
+        {making === "invite" && <Invite />}
+        {making === "club" && (
           <NewClub
             onDone={(c) => {
-              setClub(false);
+              setMaking("");
               data.reload();
               nav(`/chats/${c.id}`);
             }}
