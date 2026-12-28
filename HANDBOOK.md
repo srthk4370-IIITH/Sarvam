@@ -264,3 +264,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak's choices on `sid/ui` (FIRST_RUN_PLAN Round 23).
 - **Result:** `tsc -b`, `pnpm build`, 141 backend tests pass; covers checked in a headless screenshot. The rest not tried signed in, and the speech change not heard with real Sarvam.
 - **Next:** Saarthak looks at :3000 on desktop and phone width.
+
+## 2026-12-28 09:35 IST | Saarthak | Deployed first-run redesign to live; two testers run
+- **Did:** Fast-forwarded main to 9eac41e. Azure: set DEMO_EMAILS, zip-deployed backend (app/, data/i18n, data/books, root files). Cloudflare Pages deployed.
+- **Why:** Saarthak asked to deploy now.
+- **Result:** Works: health 200, unsigned /books 401, CORS ok, site shows the handle screen. Live was down about 20 minutes: the settings change restarted the server mid-build, so packages never installed (`No module named uvicorn`). Next time set app settings first, wait for health 200, then deploy. A 504 from `az webapp deploy` does not mean the build failed; check `az webapp log deployment list`.
+- **Next:** Guest-data wipe and author migration not run. Breaker (46 claims) and fussy-reader (71 claims) reports not yet verified or fixed.
