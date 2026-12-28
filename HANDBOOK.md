@@ -282,3 +282,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak's decisions on the fussy-reader report.
 - **Result:** See the commit; type check, build and backend tests run. Not tried in a browser.
 - **Next:** Check in the browser at desktop and phone width. Not on `main`, not deployed.
+
+## 2026-12-28 10:05 IST | Saarthak | Redeployed with tester fixes, no downtime
+- **Did:** main fast-forwarded to 38ff6a7; Azure zip deploy (--async, no settings change); Cloudflare Pages deploy.
+- **Why:** Tester claims fixed plus Round 24 decisions.
+- **Result:** Works: build status 4, health 200, new /social/invite/{code} route present, live site loads with no console errors (signed-in screens not clicked through on live).
+- **Next:** You page "0 open questions" vs book (fussy 63) not reproduced. Guest-data wipe and author migration not run.
