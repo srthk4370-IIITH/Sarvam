@@ -443,8 +443,9 @@ def page_audio(book_id: str, chapter: int, page: int, language: str) -> Path:
 
 def classics() -> list[dict]:
     out = []
-    for b in store.iter_books():
-        if not b.get("public"):
+    for row in store.list_summaries():
+        b = store.get_book(row["id"]) if row.get("public") else None
+        if b is None:
             continue
         brain = b.get("brain") or {}
         out.append({**store.summary(b), "book_id": b["id"], "source": b.get("source"), "gutenberg_id": b.get("gutenberg_id"),

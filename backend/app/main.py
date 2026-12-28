@@ -3,11 +3,11 @@
 import os
 
 from fastapi.concurrency import run_in_threadpool
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import access, catalogue, you
+from app import access, caching, catalogue, you
 from app import store
 from app.errors import FRIENDLY, friendly_502
 from app.sarvam import client as sarvam
@@ -15,11 +15,14 @@ from app.sarvam import models
 
 app = FastAPI(title="Reading companion API", dependencies=[Depends(access.guard_books)])
 
+app.add_middleware(caching.Gzip)  # inside CORS and sign-in, so it sees each route's whole reply
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Next-Cursor"],
+    max_age=86400,  # one preflight a day, not one per request
 )
 
 
@@ -37,7 +40,8 @@ def health() -> dict:
 
 
 @app.get("/languages")
-def languages() -> list[dict]:
+def languages(response: Response) -> list[dict]:
+    response.headers["Cache-Control"] = caching.PUBLIC
     return [{"code": code, "name": name} for code, name in models.LANGUAGE_NAMES.items()]
 
 
@@ -84,49 +88,77 @@ async def upload_book(file: UploadFile = File(...), language: str = Form("en-IN"
 
 
 @app.get("/books")
-def books(shelf: str | None = None, uid: str = Depends(you.user_id)) -> list[dict]:
-    return catalogue.shelf_books(uid, shelf)
+def books(request: Request, shelf: str | None = None, limit: int | None = Query(None, ge=1, le=500),
+          cursor: str | None = None, uid: str = Depends(you.user_id)) -> Response:
+    """The shelf, newest first. `limit` returns a slice; X-Next-Cursor is the `cursor` for the next one."""
+    rows = catalogue.shelf_books(uid, shelf)
+    if cursor:
+        rows = rows[next((i + 1 for i, b in enumerate(rows) if b["id"] == cursor), len(rows)):]
+    headers = {}
+    if limit and len(rows) > limit:
+        rows = rows[:limit]
+        headers["X-Next-Cursor"] = rows[-1]["id"]
+    return caching.tagged(request, rows, "private, no-cache", headers)
 
 
 @app.get("/books/{book_id}")
-def book_contents(book_id: str) -> dict:
+def book_contents(book_id: str, request: Request) -> Response:
     """Table of contents with page counts per chapter."""
-    b = store.get_book(book_id)
+    b = store.get_contents(book_id)
     if b is None:
         raise HTTPException(404, "Book not found.")
-    out = store.summary(b)
-    out["toc"] = [
-        {"index": c["index"], "title": c["title"], "pages": len(c["pages"]), "start": c["start"], "end": c["end"]}
-        for c in b["chapters"]
-    ]
-    return out
+    for key in store.ACCESS_KEYS:
+        b.pop(key, None)
+    return caching.tagged(request, b, caching.BOOK)
 
 
-@app.get("/books/{book_id}/chapters/{chapter}/pages/{page}")
-def book_page(book_id: str, chapter: int, page: int) -> dict:
-    """One reader page: its passages, sentences and positions (PRD 2.4, paginated)."""
-    b = store.get_book(book_id)
-    if b is None:
-        raise HTTPException(404, "Book not found.")
-    if not 0 <= chapter < len(b["chapters"]):
-        raise HTTPException(404, "Chapter not found.")
-    ch = b["chapters"][chapter]
-    if not 0 <= page < len(ch["pages"]):
-        raise HTTPException(404, "Page not found.")
+def _page(head: dict, ch: dict, chapter: int, page: int) -> dict:
     passages = [ch["passages"][i] for i in ch["pages"][page]]
-    from app import brain as brain_mod
-    brain_mod.ensure_ahead(book_id, chapter)  # keep the Brain a couple of chapters ahead of the reader
     return {
-        "book_id": book_id,
+        "book_id": head["id"],
         "chapter": chapter,
         "chapter_title": ch["title"],
         "page": page,
         "pages_in_chapter": len(ch["pages"]),
-        "chapters": len(b["chapters"]),
+        "chapters": head["chapters"],
         "passages": passages,
         "start": passages[0]["start"],
-        "language": b.get("language", "en-IN"),
+        "language": head.get("language") or "en-IN",
     }
+
+
+@app.get("/books/{book_id}/chapters/{chapter}/pages/{page}")
+def book_page(book_id: str, chapter: int, page: int, request: Request) -> Response:
+    """One reader page: its passages, sentences and positions (PRD 2.4, paginated)."""
+    head = store.get_meta(book_id)
+    if head is None:
+        raise HTTPException(404, "Book not found.")
+    ch = store.get_chapter(book_id, chapter)
+    if ch is None:
+        raise HTTPException(404, "Chapter not found.")
+    if not 0 <= page < len(ch["pages"]):
+        raise HTTPException(404, "Page not found.")
+    from app import brain as brain_mod
+    brain_mod.ensure_ahead(book_id, chapter)  # keep the Brain a couple of chapters ahead of the reader
+    return caching.tagged(request, _page(head, ch, chapter, page), caching.BOOK)
+
+
+@app.get("/books/{book_id}/pages")
+def book_pages(book_id: str, request: Request, from_chapter: int = Query(0, ge=0), from_page: int = Query(0, ge=0),
+               count: int = Query(3, ge=1, le=8)) -> Response:
+    """Up to 8 pages in order, across chapters, for fetching ahead: it is not reading, so nothing is built."""
+    head = store.get_meta(book_id)
+    if head is None:
+        raise HTTPException(404, "Book not found.")
+    out: list[dict] = []
+    chapter, page = from_chapter, from_page
+    while len(out) < count and chapter < head["chapters"]:
+        ch = store.get_chapter(book_id, chapter)
+        if ch is None:
+            break
+        out += [_page(head, ch, chapter, n) for n in range(page, min(len(ch["pages"]), page + count - len(out)))]
+        chapter, page = chapter + 1, 0
+    return caching.tagged(request, {"pages": out}, caching.BOOK)
 
 
 @app.post("/books/{book_id}/brain/build")

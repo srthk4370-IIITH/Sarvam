@@ -54,7 +54,7 @@ def catalog(max_age: float = 30) -> dict[str, dict]:
             w["book_ids"].append(s["id"])
             by_book[s["id"]] = wid
             w["chapters"] = max(w["chapters"], s.get("chapters") or 0)
-            book = store.get_book(s["id"]) or {}
+            book = store.get_meta(s["id"]) or {}
             if book.get("public"):
                 w["public_book_id"] = s["id"]
             if isinstance(book.get("genre"), dict):

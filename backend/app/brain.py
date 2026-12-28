@@ -409,11 +409,14 @@ def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
     """Start (or extend) a background build up to chapter + ahead. Never blocks the request."""
     if _demo_request():  # demo readers use what's built; their background work isn't charged to them
         return None
-    book = store.get_book(book_id)
+    book = store.get_meta(book_id)
     if book is None:
         return
-    target = min(chapter + ahead, len(book["chapters"]) - 1)
+    target = min(chapter + ahead, book["chapters"] - 1)
     st = _status.setdefault(book_id, {})
+    # already built that far and the book unchanged since: nothing to load on this page turn
+    if st.get("built") == (store.revision(book_id), target):
+        return
     st["target"] = max(st.get("target") or 0, target)
     t = _ahead_threads.get(book_id)
     if t and t.is_alive():
@@ -426,6 +429,7 @@ def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
                 done = set(store.get_book(book_id).get("brain", {}).get("chapters_done", []))
                 b = store.get_book(book_id)
                 if all(c["index"] in done or not c["passages"] for c in b["chapters"][_first_story_chapter(b) : goal + 1]):
+                    _status[book_id]["built"] = (store.revision(book_id), goal)
                     break
                 build(book_id, goal)
             _status[book_id]["error"] = None

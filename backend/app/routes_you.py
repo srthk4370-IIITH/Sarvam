@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from app import you, you_progress, you_push, you_social, you_world
+from app import caching, you, you_progress, you_push, you_social, you_world
 
 router = APIRouter()
 User = Depends(you.user_id)
@@ -106,7 +106,8 @@ def analogy(body: AnalogyBody, uid: str = User) -> dict:
 # ---------------------------------------------------------------- PE6 UI languages
 
 @router.get("/i18n/languages")
-def i18n_languages() -> list[dict]:
+def i18n_languages(response: Response) -> list[dict]:
+    response.headers["Cache-Control"] = caching.PUBLIC
     return you_world.ui_languages()
 
 
@@ -121,8 +122,9 @@ def i18n_translate(language: str, body: Catalogue) -> dict:
 
 
 @router.get("/i18n/{language}")
-def i18n_cached(language: str) -> dict:
+def i18n_cached(language: str, response: Response) -> dict:
     """Whatever is already translated for `language` (no Sarvam calls)."""
+    response.headers["Cache-Control"] = caching.PUBLIC
     return you_world.cached_catalogue(language)
 
 
