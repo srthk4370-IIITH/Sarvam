@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type Variants } from "motion/react";
-import { Fragment, forwardRef, useRef, type ReactNode } from "react";
+import { Fragment, cloneElement, forwardRef, isValidElement, useRef, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 import type { Entity, Ponder } from "@/lib/api-living";
 import { cx } from "@/ui/kit";
@@ -171,10 +171,13 @@ export const LivingText = forwardRef<
     readingSentences?: [number, number] | null;
     /** plays and verse: keep line breaks, set speaker names apart */
     verse?: boolean;
+    /** words with a dotted line under them: tap for the meaning */
+    hard?: Set<string>;
+    onWord?: (word: string, position: number) => void;
     /** Aa menu: size, spacing, font */
     style?: React.CSSProperties;
   }
->(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing, reading, readingSentences, verse, style }, ref) {
+>(function LivingText({ page, entities, ponder, dimAfter, speaking, calling, onName, lang, margin, side, wrap, voicing, reading, readingSentences, verse, style, hard, onWord }, ref) {
   const byPassage = new Map<number, Seg[]>();
   for (const ent of entities)
     for (const sp of ent.spans) {
@@ -193,6 +196,7 @@ export const LivingText = forwardRef<
     if (starts || inPlate) inPlate = !/\]\s*\]?$/.test(t);
     return hide;
   });
+  const done = new Set<string>();
   return (
     <div ref={ref} className={cx("book", verse && "whitespace-pre-line")} style={style} lang={lang.slice(0, 2)}>
       {page.passages.map((p, i) => {
@@ -272,6 +276,7 @@ export const LivingText = forwardRef<
         const voiced = !!voicing?.starts.includes(p.start);
         const voicedHue = voiced ? whoColor(voicing?.who) : null;
         const firstVoiced = voiced && voicing!.starts[0] === p.start;
+        // once each on the page, on plain stretches of text
         const node = (
           <p
             key={p.start}
@@ -301,7 +306,7 @@ export const LivingText = forwardRef<
                 {voicing.who}
               </motion.span>
             )}
-            {parts}
+            {hard && onWord ? parts.map((x) => marked(x, hard, done, (w) => onWord(w, p.start))) : parts}
             {margin?.(p.start)}
           </p>
         );
@@ -310,6 +315,39 @@ export const LivingText = forwardRef<
     </div>
   );
 });
+
+/** Turns the first occurrence of each hard word inside the text spans into a button. Name links are left alone. */
+function marked(node: ReactNode, hard: Set<string>, done: Set<string>, tap: (word: string) => void): ReactNode {
+  if (!isValidElement<{ children?: ReactNode }>(node) || node.type === "button") return node;
+  const kids = node.props.children;
+  if (Array.isArray(kids)) return cloneElement(node, undefined, ...kids.map((k: ReactNode) => marked(k, hard, done, tap)));
+  if (typeof kids !== "string") return kids ? cloneElement(node, undefined, marked(kids, hard, done, tap)) : node;
+  const bits = kids.split(/(\p{L}+)/u);
+  if (!bits.some((b) => hard.has(b) && !done.has(b))) return node;
+  return cloneElement(
+    node,
+    undefined,
+    ...bits.map((b, i) => {
+      if (!hard.has(b) || done.has(b)) return b;
+      done.add(b);
+      return (
+        <button
+          key={i}
+          type="button"
+          data-word
+          aria-label={`${b}: what it means`}
+          onClick={(e) => {
+            e.stopPropagation();
+            tap(b);
+          }}
+          className="inline cursor-help border-0 border-b border-dotted border-maroon-3/70 bg-transparent p-0 font-[inherit] text-inherit hover:text-maroon-3"
+        >
+          {b}
+        </button>
+      );
+    }),
+  );
+}
 
 /** In plays, "DUNCAN." gets its own line and small capitals. */
 function words(text: string, key: string, verse?: boolean): ReactNode[] {

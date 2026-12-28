@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LoadingTip } from "@/moments/Tip";
 import { cx } from "./kit";
 
 /** True once `pending` has lasted `ms`. */
@@ -40,6 +41,7 @@ export function Loading({ lines = 4, className }: { lines?: number; className?: 
     <div className={cx("space-y-3", className)}>
       <Skeleton lines={lines} />
       <StillThinking pending />
+      <LoadingTip className="pt-4" />
     </div>
   );
 }

@@ -5,13 +5,15 @@ import { NotedChip } from "@/memory/NotedChip";
 import { StreakChip } from "@/features/you/StreakChip";
 import { AccountButton } from "@/social/AccountButton";
 import { demoSession } from "@/social/auth";
+const Nudges = lazy(() => import("@/moments/NudgePopup").then((m) => ({ default: m.Nudges })));
+import { settle } from "@/moments/nudges";
 import { TextedYou } from "@/social/TextedYou";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
 import { Panel } from "@/ui/kit";
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { API, api, type BookSummary } from "@/lib/api";
 import { local } from "@/lib/local";
 import { fresh, swr } from "@/lib/cache";
@@ -174,6 +176,12 @@ export function Shell() {
   const [books, setBooks] = useState<BookSummary[] | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const { pathname } = useLocation();
+  const go = useNavigate();
+  const screen = pathname === "/" ? "today" : (["library", "community", "you"] as const).find((s) => pathname === `/${s}`);
+  useEffect(() => {
+    const met = { "/community": "community", "/chats": "chats", "/you/memory": "memory" }[pathname];
+    if (met) settle(met);
+  }, [pathname]);
   const { mode, toggle } = useMode();
   const unread = useUnread();
   const { header, scrolled } = useHeader();
@@ -341,6 +349,7 @@ export function Shell() {
         </Panel>
         {/* the chat composer sits where the voice button floats */}
         <Suspense fallback={null}>{!pathname.startsWith("/chats") && <VoiceAgent />}</Suspense>
+        {!onboard && !calm && screen && <Suspense fallback={null}><Nudges key={screen} where={screen} onAct={(n) => (n.id === "reels" ? dispatchEvent(new CustomEvent("bb:reels")) : n.href && go(n.href))} /></Suspense>}
         <AnimatePresence>
           {!onboard && !calm && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && !calm && <WhatsNew />}

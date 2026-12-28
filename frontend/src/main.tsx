@@ -42,8 +42,9 @@ const Join = lazy(() => import("@/social/Join"));
 const LinePage = lazy(() => import("@/social/LinePage"));
 const RoomGuide = lazy(() => import("@/moments/RoomGuide"));
 const MemoryPage = lazy(() => import("@/memory/MemoryPage"));
-const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
+const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6"><span className="readout animate-pulse">OPENING…</span><LoadingTip /></div>}>{el}</Suspense>;
 import { NoteProvider } from "@/ui/kit";
+import { LoadingTip } from "@/moments/Tip";
 
 const NotFound = () => (
   <div className="mx-auto max-w-md space-y-4 p-8 text-center">
