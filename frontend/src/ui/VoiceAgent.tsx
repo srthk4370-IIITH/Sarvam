@@ -151,7 +151,7 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
   const reading = loc.pathname.startsWith("/read/");
   const [intro, setIntro] = useState(false);
   useEffect(() => {
-    if (!reading || local.get("saathi-intro-seen", false)) return;
+    if (!reading || !local.get("turned-once", false) || local.get("saathi-intro-seen", false)) return;
     const t = setTimeout(() => setIntro(true), 6000);
     return () => clearTimeout(t);
   }, [reading]);

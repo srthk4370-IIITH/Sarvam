@@ -14,6 +14,7 @@ import type { FeatureDef } from "@/features/types";
 import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
 import { moment as playMoment } from "@/lib/sound";
+import { whoColor } from "@/ui/who";
 import { NowPlayingBar, player, usePlayer, type Drifted } from "@/player";
 import { toggleFavourite, useFavourites } from "@/foryou/favStore";
 import { BottomBar } from "./bar/BottomBar";
@@ -135,6 +136,11 @@ export function ReaderPage() {
       setPageIndex(arrival.first ? 0 : 1);
     } else if (pageKey !== firstKey.current) setPageIndex((i) => i + 1);
   }, [pageKey, arrival.first]);
+  // calm start: nothing offers itself until the reader has turned a page this visit
+  const turned = pageIndex > (arrival.first ? 0 : 1);
+  useEffect(() => {
+    if (turned) local.set("turned-once", true);
+  }, [turned]);
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   // one panel on the right at a time: opening a tool closes the margin answer
@@ -1034,7 +1040,7 @@ export function ReaderPage() {
               wrap={fold.data?.enabled ? (start, node) => <FoldablePassage fold={fold.get(start)}>{node}</FoldablePassage> : undefined}
               margin={(start) => (
                 <>
-                  {wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignore", position, { kind: wisp.kind })} />}
+                  {turned && wisp && wisp.anchor_passage === start && <WispEmber key={`${page.chapter}:${page.page}`} wisp={wisp} note={sparse ? (profile?.pace === "fast" ? "ONE EMBER A CHAPTER · YOU READ FAST" : "ONE EMBER A CHAPTER · YOU LET THEM PASS") : undefined} onOpen={openWisp} onIgnore={() => track(id, "wisp_ignore", position, { kind: wisp.kind })} />}
                   {studyBook && <QueryMark onMark={() => markConfused(start)} />}
                   {linesAt[start] && <FriendEmbers key={`${page.chapter}:${page.page}:f`} lines={linesAt[start]} />}
                   <ParagraphBubble count={pageSocial.counts[String(start)] ?? 0} onOpen={() => setParaAt(start)} />
@@ -1082,12 +1088,15 @@ export function ReaderPage() {
         toolsOpen={toolsOpen}
         aaOpen={aaOpen}
         big={kids}
+        voiceColor={whoColor(speaker)}
+        page={page ? page.page + 1 : undefined}
+        pages={page?.pages_in_chapter}
         brain={<BrainCounter bookId={id} position={position} chapter={page?.chapter ?? 0} />}
       />
       <AaMenu kids={kids} open={aaOpen} onClose={() => setAaOpen(false)} exam={ExamToggle && genre === "academic" && <ExamToggle {...momentProps} onClose={() => setAaOpen(false)} />} />
       <NowPlayingBar />
       <NotedChip />
-      {page && (
+      {page && turned && (
         <ErrorBoundary fallback={null}>
         <MomentsLayer
           bookId={id}

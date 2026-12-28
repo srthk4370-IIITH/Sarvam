@@ -13,8 +13,10 @@ import { VoiceAgent } from "@/ui/VoiceAgent";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { API, api, type BookSummary } from "@/lib/api";
-import { lastSpot, local } from "@/lib/local";
+import { local } from "@/lib/local";
 import { Room } from "@/ui/Room";
+import { rememberCategories } from "@/ui/coverEngine";
+import { Ribbon } from "@/ui/Ribbon";
 import { cx, spring, useNote } from "@/ui/kit";
 import { useUnread } from "@/social/common";
 import { t, useT } from "@/i18n";
@@ -86,7 +88,7 @@ function InstallCard() {
   useEffect(() => {
     const check = () => {
       // a saved place past the first line means a sitting has happened
-      if (installPrompt && !local.get("install-asked", false) && (lastSpot()?.spot.position ?? 0) > 0) {
+      if (installPrompt && !local.get("install-asked", false) && local.get("turned-once", false)) {
         local.set("install-asked", true); // offered once, answered or not
         setShow(true);
       }
@@ -176,6 +178,7 @@ export function Shell() {
     api
       .books()
       .then((b) => {
+        rememberCategories(b);
         setBooks(b);
         setOnline(true);
       })
@@ -188,6 +191,7 @@ export function Shell() {
   // first launch: voice onboarding (PE1); the service worker powers nudges and the commute pack
   const [onboard, setOnboard] = useState(false);
   const [settings, setSettings] = useState(false);
+  const calm = !local.get("turned-once", false);
   // the voice agent can open settings from any screen
   useEffect(() => {
     const on = (e: Event) => {
@@ -228,7 +232,7 @@ export function Shell() {
             <span className="hidden font-serif text-xl tracking-tight whitespace-nowrap text-ivory italic sm:inline">the reading room</span>
           </NavLink>
 
-          <nav aria-label="Main" className="relative order-last mx-auto flex items-center gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
+          <nav aria-label="Main" className="relative order-last mx-auto hidden items-center md:flex gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
             {NAV.map((n) => {
               const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
               return (
@@ -272,6 +276,29 @@ export function Shell() {
         <main className="relative flex-1 pb-[calc(var(--curve)+4rem)]">
           <Outlet />
         </main>
+        {/* phones: the places sit under the thumb, the ribbon marking where you are */}
+        <nav data-bottom-bar aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-room/95 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+          {NAV.map((n) => {
+            const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+            return (
+              <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex min-h-12 flex-col items-center justify-center gap-1 text-[12px] font-medium", active ? "text-ivory" : "text-ivory-3")}>
+                <span className="relative grid h-[18px] place-items-center">
+                  {active ? (
+                    <motion.span layoutId="tab-ribbon" transition={spring} className="block">
+                      <Ribbon className="h-[18px] w-3 text-maroon-3" />
+                    </motion.span>
+                  ) : (
+                    <span className="mt-2 block h-1 w-1 rounded-full bg-ivory-3/50" />
+                  )}
+                  {n.to === "/community" && unread > 0 && (
+                    <span className="absolute -top-1 left-3 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>{unread}</span>
+                  )}
+                </span>
+                {t(`nav.${n.label.toLowerCase()}`, n.label)}
+              </NavLink>
+            );
+          })}
+        </nav>
         <InstallCard />
         <NowPlayingBar />
         <NotedChip />
@@ -291,9 +318,9 @@ export function Shell() {
         {/* the chat composer sits where the voice button floats */}
         {!pathname.startsWith("/chats") && <VoiceAgent />}
         <AnimatePresence>
-          {!onboard && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
-          {!onboard && <WhatsNew />}
-          {!onboard && <TextedYou />}
+          {!onboard && !calm && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
+          {!onboard && !calm && <WhatsNew />}
+          {!onboard && !calm && <TextedYou />}
           {onboard && (
             <motion.div role="dialog" aria-modal="true" aria-label="Welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">

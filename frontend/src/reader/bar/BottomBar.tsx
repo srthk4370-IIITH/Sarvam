@@ -18,6 +18,9 @@ export function BottomBar({
   aaOpen,
   big,
   brain,
+  voiceColor,
+  page,
+  pages,
 }: {
   onBack: () => void;
   onNext: () => void;
@@ -35,6 +38,11 @@ export function BottomBar({
   big?: boolean;
   /** the Book Brain counter (today-you-brain) */
   brain?: ReactNode;
+  /** the colour of whoever is being read right now */
+  voiceColor?: string | null;
+  /** 1-based page of the chapter */
+  page?: number;
+  pages?: number;
 }) {
   const [more, setMore] = useState(false);
   const extras = (
@@ -45,18 +53,25 @@ export function BottomBar({
     </>
   );
   return (
-    <nav data-bottom-bar aria-label="Reader controls" className="fixed inset-x-0 bottom-0 z-40 flex justify-center border-t border-line-2 bg-room-2/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:bottom-3 sm:mx-auto sm:w-fit sm:rounded-2xl sm:border sm:px-3">
+    <nav data-bottom-bar aria-label="Reader controls" className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap justify-center border-t border-line-2 bg-room-2/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:bottom-3 sm:mx-auto sm:w-fit sm:rounded-2xl sm:border sm:px-3">
+      {!!page && !!pages && (
+        <>
+          {/* how far through the chapter */}
+          <span aria-hidden className="absolute inset-x-0 -top-px h-[2px] origin-left bg-maroon-3/80 transition-transform duration-500" style={{ transform: `scaleX(${page / pages})` }} />
+        </>
+      )}
       <Item big={big} label="Previous page" hide icon={<ChevronLeft size={big ? 28 : 20} />} onClick={onBack} disabled={!canBack} />
-      <Item big={big} label={preparing ? "Preparing" : listening ? "Pause" : "Listen"} icon={listening ? <Pause size={big ? 26 : 19} /> : <Headphones size={big ? 26 : 19} />} onClick={onListen} active={listening} disabled={preparing} />
+      <Item big={big} label={preparing ? "Preparing" : listening ? "Pause" : "Listen"} icon={listening ? <Pause size={big ? 26 : 19} /> : <Headphones size={big ? 26 : 19} />} onClick={onListen} active={listening} disabled={preparing} color={listening ? (voiceColor ?? undefined) : undefined} />
       <Item big={big} label="Ask" icon={<MessageCircleQuestion size={big ? 26 : 19} />} onClick={onAsk} />
       {big ? <Item big label="More" icon={<Ellipsis size={26} />} onClick={() => setMore((m) => !m)} active={more} /> : extras}
       {big && more && <div className="absolute inset-x-0 bottom-full flex items-center justify-center gap-1 border-t border-line-2 bg-room-2 p-1 sm:mb-1 sm:rounded-2xl sm:border">{extras}</div>}
       <Item big={big} label="Next page" hide icon={<ChevronRight size={big ? 28 : 20} />} onClick={onNext} disabled={!canNext} />
+      {!!page && !!pages && <p className="basis-full text-center text-[10px] leading-4 text-ivory-3 tabular-nums">page {page} of {pages}</p>}
     </nav>
   );
 }
 
-function Item({ label, name, icon, onClick, disabled, active, hide, big }: { label: string; name?: string; icon: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean; hide?: boolean; big?: boolean }) {
+function Item({ label, name, icon, onClick, disabled, active, hide, big, color }: { label: string; name?: string; icon: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean; hide?: boolean; big?: boolean; color?: string }) {
   return (
     <button
       type="button"
@@ -64,6 +79,7 @@ function Item({ label, name, icon, onClick, disabled, active, hide, big }: { lab
       disabled={disabled}
       aria-label={name ?? label}
       aria-pressed={active}
+      style={color ? { color } : undefined}
       className={cx("flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-3 text-[11px] sm:flex-none sm:px-4", big ? "min-h-16 min-w-14" : "min-h-12 min-w-11", active ? "text-maroon-3" : "text-ivory-2 hover:bg-white/[0.06] hover:text-ivory", disabled && "opacity-30")}
     >
       {icon}

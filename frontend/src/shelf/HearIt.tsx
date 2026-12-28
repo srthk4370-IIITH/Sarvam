@@ -1,6 +1,6 @@
 import { Square, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, streamCast } from "@/lib/api";
+import { api, errorText, streamCast, type BookContents } from "@/lib/api";
 import { catalogueApi } from "@/lib/api-catalogue";
 import { VoiceQueue } from "@/lib/sound";
 import { cx } from "@/ui/kit";
@@ -8,7 +8,24 @@ import { sameTitle } from "./best";
 
 let stopOther: (() => void) | null = null;
 
-/** Hear it before you start (R7): the book's first lines in full cast. A catalogue book (gid) is fetched first. */
+const FRONT = /content|preface|copyright|dedicat|transcriber|illustration|note|introduction/i;
+
+/** Where the book really begins: the first passage of prose, past title pages, contents and front matter. */
+async function firstSentence(book: BookContents) {
+  // front matter often carries the book's own name
+  const chapters = book.toc.filter((t) => t.pages > 0 && !FRONT.test(t.title) && !sameTitle(t.title, book.title));
+  for (const ch of chapters.slice(0, 4)) {
+    const page = await api.page(book.id, ch.index, 0);
+    const hit = page.passages.find((p) => {
+      const t = p.sentences.join(" ").replace(/\[.*?\]/g, "").trim();
+      return t.length > 60 && /\p{Ll}|[\u0900-\u0DFF]/u.test(t) && /[.!?;”"।]/.test(t);
+    });
+    if (hit) return { chapter: ch.index, passage: hit.start };
+  }
+  return { chapter: (chapters[0] ?? book.toc[0]).index, passage: 0 };
+}
+
+/** Hear it before you start (R7): the book's first real sentence onwards, in full cast. A catalogue book (gid) is fetched first. */
 export function HearIt({ bookId, gid, compact }: { bookId?: string; gid?: number | string; compact?: boolean }) {
   const [state, setState] = useState<"idle" | "waiting" | "playing">("idle");
   const [slow, setSlow] = useState(false);
@@ -41,17 +58,18 @@ export function HearIt({ bookId, gid, compact }: { bookId?: string; gid?: number
     try {
       const id = bookId ?? (await catalogueApi.add(Number(gid), false)).id;
       const book = await api.book(id);
-      // front matter carries the book's own name: start at the first chapter after it
-      const first = book.toc.find((c) => !sameTitle(c.title, book.title)) ?? book.toc[0];
+      const first = await firstSentence(book);
       if (run.current !== mine) return;
       let clips = 0;
       await streamCast(
         id,
-        first.index,
+        first.chapter,
         0,
         book.language,
         (c) => {
           if (run.current !== mine || clips >= 3) return;
+          // headings and front matter on the same page are passed over
+          if (c.passage_start != null && c.passage_start < first.passage) return;
           clips += 1;
           mine.voice.append([c.audio]);
           setState("playing");
