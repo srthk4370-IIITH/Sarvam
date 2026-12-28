@@ -1,4 +1,5 @@
 import { Suspense, useState } from "react";
+import { fictionApi } from "@/lib/api-fiction";
 import { byId, named } from "@/features/registry";
 import { FeatureSheet } from "@/features/Host";
 import type { FeatureDef, FeatureProps } from "@/features/types";
@@ -21,6 +22,40 @@ function envelopeFor(genre?: string | null) {
   if (genre === "children") return { tool: "storyteller", title: "Your turn, storyteller", label: "Tell it", payoff: "tell the chapter your way" };
   if (genre === "fiction" || genre === "poetry_plays" || !genre) return { tool: "book_club", title: "Talk about this chapter?", label: "Join book club", payoff: "what others might argue" };
   return null;
+}
+
+/** One optional line: the reader's own name for the chapter, shown in Contents. */
+function NameChapter({ bookId, chapter, position }: { bookId: string; chapter: number; position: number }) {
+  const [title, setTitle] = useState("");
+  const [state, setState] = useState<"" | "busy" | "kept" | "failed">("");
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || state === "busy") return;
+    setState("busy");
+    try {
+      await fictionApi.nameChapter(bookId, chapter, title.trim(), position);
+      setState("kept");
+    } catch {
+      setState("failed");
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)} className="mx-auto flex max-w-sm items-center gap-2 border-b border-line-2 focus-within:border-maroon-3/60">
+      <input
+        aria-label="What would you call this chapter?"
+        placeholder="What would you call this chapter?"
+        value={title}
+        maxLength={80}
+        onChange={(e) => (setTitle(e.target.value), setState(""))}
+        className="min-w-0 flex-1 bg-transparent py-2 text-center font-serif text-[16px] text-ivory placeholder:text-ivory-3 focus:outline-none"
+      />
+      {title.trim() && (
+        <button type="submit" disabled={state === "busy"} className="px-1 py-2 text-[13px] text-maroon-3 hover:text-ivory">
+          {state === "kept" ? "Kept" : state === "failed" ? "Try again" : "Keep"}
+        </button>
+      )}
+    </form>
+  );
 }
 
 /** The end of a chapter: at most one envelope, then "Stop at the cliff, or one more?" (PRD 6.0). */
@@ -71,6 +106,7 @@ export function ChapterEndFlow({ bookId, chapter, position, genre, subgenre, onN
           <StudyPack {...props} />
         </Suspense>
       )}
+      <NameChapter bookId={bookId} chapter={chapter} position={position} />
       <div className="text-center">
         <p className="font-serif text-xl text-ivory">Stop at the cliff, or one more?</p>
         <div className="mt-3 flex justify-center gap-2">

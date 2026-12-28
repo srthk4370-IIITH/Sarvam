@@ -61,7 +61,6 @@ export type LineActions = {
   hear: (p: Picked) => void;
   hearHindi: (p: Picked) => void;
   seal: (p: Picked) => void;
-  share: (p: Picked) => void;
   pin: (q: string, position: number) => void;
   send: (p: Picked) => void;
 };
@@ -105,22 +104,42 @@ export function SelectionBar({
     onClose();
   };
   const oneWord = picked.text.split(/\s+/).length <= 3;
-  const items: [string, (p: Picked) => void][] = [
+  type Item = [string, (p: Picked) => void];
+  const first: Item[] = [
     ["Keep", actions.keep],
-    ["Keep this word", actions.keepWord],
-    ["Voice note", actions.voiceNote],
-    ["Comment", actions.comment],
+    ["Send", actions.send],
     ["Ask about this", actions.ask],
+    ["Voice note", actions.voiceNote],
+    ["Hear it read", actions.hear],
+  ];
+  const rest: Item[] = [
+    ["Keep this word", actions.keepWord],
+    ["Comment", actions.comment],
     ["I'm lost here", actions.lost],
     ["What's going on here", actions.goingOn],
-    ["Hear it read", actions.hear],
     ["Hear it in Hindi", actions.hearHindi],
     ["Make a prediction here", actions.seal],
-    ["Share card", actions.share],
-    ["Send", actions.send],
   ];
+  // Send covers the share card
+  const extra = lineTools.filter((d) => d.id !== "take_card");
   const words = [...new Set(picked.text.split(/\s+/).map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).filter(Boolean))];
   const cell = "min-h-11 rounded-xl px-2 py-2 text-[13px] leading-tight text-ivory-2 hover:bg-white/[0.06] hover:text-ivory disabled:opacity-35";
+  const button = ([label, run]: Item) => (
+    <button
+      key={label}
+      type="button"
+      role="menuitem"
+      className={cell}
+      onClick={() => {
+        // a longer selection: ask which word
+        if (run === actions.keepWord && !oneWord) return setChoosing(true);
+        run(picked);
+        done();
+      }}
+    >
+      {label}
+    </button>
+  );
   return (
     <motion.div
       role="menu"
@@ -166,50 +185,40 @@ export function SelectionBar({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4">
-          {items.map(([label, run]) => (
-            <button
-              key={label}
-              type="button"
-              role="menuitem"
-              className={cell}
-              onClick={() => {
-                // a longer selection: ask which word
-                if (run === actions.keepWord && !oneWord) return setChoosing(true);
-                run(picked);
-                done();
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          <button type="button" role="menuitem" className={cell} onClick={() => setPinning(true)}>
-            Pin a question
-          </button>
-          {lineTools.length > 0 && (
+        <>
+          <div className="grid grid-cols-3 gap-0.5">
+            {first.map(button)}
             <button type="button" role="menuitem" aria-expanded={more} className={cell} onClick={() => setMore((m) => !m)}>
               More ···
             </button>
+          </div>
+          {more && (
+            <div className="mt-1.5 border-t border-line pt-1.5">
+              <div className="grid grid-cols-3 gap-0.5">
+                {rest.map(button)}
+                <button type="button" role="menuitem" className={cell} onClick={() => setPinning(true)}>
+                  Pin a question
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-0.5">
+                {extra.map((d) => (
+                  <button
+                    key={d.id}
+                    role="menuitem"
+                    onClick={() => {
+                      onLineTool?.(d, picked);
+                      done();
+                    }}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
+                  >
+                    <d.icon size={13} />
+                    {d.title}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-        </div>
-      )}
-      {more && !pinning && (
-        <div className="mt-1.5 grid grid-cols-2 gap-0.5 border-t border-line pt-1.5">
-          {lineTools.map((d) => (
-            <button
-              key={d.id}
-              role="menuitem"
-              onClick={() => {
-                onLineTool?.(d, picked);
-                done();
-              }}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
-            >
-              <d.icon size={13} />
-              {d.title}
-            </button>
-          ))}
-        </div>
+        </>
       )}
     </motion.div>
   );

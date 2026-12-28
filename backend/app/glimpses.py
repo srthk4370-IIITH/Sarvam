@@ -14,15 +14,8 @@ from app import offers, page_engine, reading_follow, state, store, user_state
 log = logging.getLogger(__name__)
 
 OLD_WORDS = r"\b(thee|thou|thy|thine|hath|doth|whence|wherefore|forsooth|ere)\b"
-OTHER_VOICE = r"\b(it is (often )?said|some (will )?(say|think)|people (say|think|tell)|many (say|believe)|you (may|might) say)\b"
 RESEARCH = r"\b(stud(y|ies)|research(ers)?|experiments?|evidence|statistics)\b"
-FIRST_PERSON = r"^(I|My)\b"
 SOUND_WORDS = r"\b(bang|boom|splash|buzz|roar|moo|woof|meow|hiss|crash|pop|tick-tock|quack|growl)\b"
-# a custom on the page: social rules, visiting, marriage, money, manners, rituals (for "Then and your city")
-CITY_CUSTOM = (r"\b(marri(age|ed|es)|marry(ing)?|wedding|courtship|dowry|inherit(ed|ance)?|entail(ed)?|(pounds|thousand) a[- ]year|"
-               r"waited on|call(ed)? (on|upon)|(pay|paid|return(ed)?)\b[^.]{0,20}\bvisit|visiting|introduc(e|ed|tion)|dinner|"
-               r"curts(e)?y(ed)?|bow(ed)? to|manners|civility|propriety|etiquette|ceremony|ritual|custom(ary)?|festival|"
-               r"feast|mourning|funeral|caste|touch(ed)? (his|her|their) feet)\b")
 CLAIM = r"\b(we must|everyone|no one|always|never|all men|every man)\b"
 
 
@@ -81,25 +74,10 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
             add("person", p["name"], p["name"], "Someone new walks in.", "character_cards",
                 "Who is this", "what you know of them so far", _sentence(re.escape(p["name"]), sentences))
             break
-    scene = (page_engine._load(b["id"]).get("pages", {}).get(f"{ch}:{pg}") or {}).get("scene") or {}
-    place = scene.get("place") or ""
-    if place and place not in page_engine.GENERIC_PLACE.values() and re.search(r"\b[A-Z]\w+", place):
-        city = _city()
-        add("place", place, place, "This is where you are.", "then_vs_city", "Then and now",
-            f"set beside {city}" if city else "set beside your own city")
-    habit = _sentence(CITY_CUSTOM, sentences) if v.category in ("fiction", "life_history") else None
-    if habit:
-        city = _city()
-        add("custom", here, "A custom of their time", "There is a rule at work here.", "then_vs_city", "Then and now",
-            f"set beside {city}" if city else "set beside your own city", habit)
     word = offers._unusual_word(v, [])
     if word:
         add("word", word, f"“{word}”", "A word worth keeping.", "word_bank", "What it means",
             "kept in your word bank", _sentence(rf"\b{re.escape(word)}\b", sentences))
-    first = _sentence(FIRST_PERSON, sentences) if pg == 0 and v.category in ("fiction", "life_history") else None
-    if first:
-        add("pov", here, "Who is telling this?", "Someone here says “I”.", "tellers", "See who",
-            "whose eyes you are reading through", first)
     old = _sentence(OLD_WORDS, sentences)
     if old:
         add("old_words", here, "An old way of saying it", "The words have changed since.", "old_words",
@@ -115,10 +93,6 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
         add("life_thread", f"{b['id']}:{ch}", "The thread of a life", "One more piece of it.", "life_timeline",
             "See the thread", "this life up to your page")
     if v.category == "ideas":
-        other = _sentence(OTHER_VOICE, sentences)
-        if other:
-            add("pov", here, "The other voice", "This may not be the author speaking.", "other_voice",
-                "Who says this", "the view being answered", other)
         study = _sentence(RESEARCH, sentences)
         if study:
             add("research", here, "What is behind this?", "The author leans on evidence here.", "research_behind",
@@ -127,9 +101,6 @@ def _glimpses(v: offers.PageView, sentences: list[tuple[int, str]]) -> list[dict
     if hints and sentences and v.category in ("ideas", "academic", "self_help"):
         add("in_my_world", f"{b['id']}:{ch}", "In your world", f"Put beside what you told the room ({hints[:80]}).",
             "analogy", "Show me", "this idea in terms of your life", sentences[-1])
-    if v.category == "ideas":
-        add("many_readings", f"{b['id']}:{ch}", "This can be read more than one way", "It is a claim, not a fact.",
-            "many_readings", "See the readings", "the same idea from other sides")
     if v.category == "children":
         sound = _sentence(SOUND_WORDS, sentences)
         if sound:

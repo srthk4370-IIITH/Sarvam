@@ -33,7 +33,7 @@ def test_ideas_glimpses_quote_the_page(library):  # noqa: F811
     text = "Some will say that studies show the reverse. I do not."
     library.save_book(make_book("ideas", text=text))
     found = {g["kind"]: g for g in ask(1, questions=False)["glimpses"]}
-    assert {"pov", "research"} <= set(found) and found["research"]["line"] in text
+    assert "research" in found and found["research"]["line"] in text
 
 
 def test_place_keeps_first_name():
