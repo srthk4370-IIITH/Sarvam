@@ -33,7 +33,7 @@ export function WispEmber({ wisp, note, onOpen, onIgnore }: { wisp: Wisp; note?:
           animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
           exit={{ opacity: 0, scale: 0.3, filter: "blur(4px)", transition: { duration: 1.4 } }}
           transition={{ duration: 2.4, ease: [0.22, 1, 0.36, 1], delay: 1.2 }}
-          className="absolute top-[0.45em] -left-11 z-10 font-sans not-italic sm:-left-14"
+          className="absolute top-[0.45em] -left-11 z-10 font-sans not-italic max-sm:-left-6 sm:-left-14"
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
         >
@@ -43,10 +43,12 @@ export function WispEmber({ wisp, note, onOpen, onIgnore }: { wisp: Wisp; note?:
             onClick={(e) => {
               e.stopPropagation();
               used.current = true;
+              // no hover on touch: the first tap says what it noticed, the next one acts
+              if (!hover && matchMedia("(hover: none)").matches) return setHover(true);
               setGone(true);
               if (acts) onOpen(wisp);
             }}
-            className="relative grid h-5 w-5 place-items-center"
+            className="relative grid h-5 w-5 place-items-center after:absolute after:-inset-2.5"
           >
             <motion.span
               className="absolute inset-0 rounded-full bg-maroon-3/40 blur-[6px]"
@@ -62,7 +64,7 @@ export function WispEmber({ wisp, note, onOpen, onIgnore }: { wisp: Wisp; note?:
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0 }}
                 transition={softSpring}
-                className="pointer-events-none absolute top-1/2 left-7 w-60 indent-0 -translate-y-1/2 rounded-xl border border-line-2 bg-room-2/95 px-3.5 py-2.5 text-left shadow-[0_20px_50px_-20px_rgba(0,0,0,1)] backdrop-blur-xl"
+                className="pointer-events-none absolute top-1/2 left-7 w-60 max-sm:top-7 max-sm:left-0 max-sm:translate-y-0! indent-0 -translate-y-1/2 rounded-xl border border-line-2 bg-room-2/95 px-3.5 py-2.5 text-left shadow-[0_20px_50px_-20px_rgba(0,0,0,1)] backdrop-blur-xl"
               >
                 <span className="readout block text-maroon-3">{KIND[wisp.kind] ?? "THE BOOK NOTICES"}</span>
                 <span className="mt-1 block font-serif text-[15px] leading-snug text-ivory">{wisp.text}</span>
@@ -92,8 +94,8 @@ export function QueryMark({ onMark }: { onMark: () => void }) {
       aria-label="I'm confused here"
       title="Confused here? Mark it."
       className={
-        "absolute top-[0.3em] -right-9 flex flex-col items-center font-mono transition-opacity sm:-right-11 " +
-        (done ? "text-maroon-3 opacity-100" : "text-ivory-3 opacity-0 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100")
+        "absolute top-[0.3em] -right-9 flex flex-col items-center font-mono transition-opacity after:absolute after:-inset-2 max-sm:-right-7 sm:-right-11 " +
+        (done ? "text-maroon-3 opacity-100" : "text-ivory-3 opacity-0 [@media(hover:none)]:opacity-60 group-hover/p:opacity-60 hover:!opacity-100 focus:opacity-100")
       }
     >
       <CircleHelp size={13} />

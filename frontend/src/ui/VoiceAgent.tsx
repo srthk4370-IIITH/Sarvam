@@ -458,11 +458,11 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
   return (
     <div className={cx("fixed z-[60] flex-col items-end gap-3", covered ? "hidden" : "flex", className)} style={lift ? { bottom: lift + 12 } : undefined}>
       {intro && (
-        <div role="note" className="w-60 rounded-2xl border border-line-2 bg-room-2/95 p-3 text-[13px] text-ivory-2 shadow-xl">
+        <div role="note" className="saathi-hint w-60 max-sm:mb-10 rounded-2xl border border-line-2 bg-room-2/95 p-3 text-[13px] text-ivory-2 shadow-xl">
           This is Saathi. Hold to ask about what you have read, or say where to go.
           <span className="mt-1 flex gap-3">
-            <button onClick={seen} className="text-maroon-3 underline">Got it</button>
-            <Link to="/room-guide" onClick={seen} className="text-ivory-3 underline hover:text-ivory">Room guide</Link>
+            <button onClick={seen} className="text-maroon-3 underline max-sm:min-h-10">Got it</button>
+            <Link to="/room-guide" onClick={seen} className="text-ivory-3 underline hover:text-ivory max-sm:py-2.5">Room guide</Link>
           </span>
         </div>
       )}

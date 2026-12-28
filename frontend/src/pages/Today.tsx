@@ -374,7 +374,7 @@ export function Today() {
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 2 }} className="mt-6 flex flex-wrap items-center gap-3">
                   <span className="inline-flex gap-0.5 rounded-full border border-line-2 bg-room-2/50 p-0.5 text-xs backdrop-blur">
                     {[5, 15, 30].map((m) => (
-                      <button key={m} onClick={() => setMins(m)} className={cx("relative rounded-full px-3 py-1", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+                      <button key={m} onClick={() => setMins(m)} className={cx("relative rounded-full px-3 py-1 max-sm:min-h-10", mins === m ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
                         {mins === m && <motion.span layoutId="mins" className="absolute inset-0 rounded-full bg-maroon/80" transition={spring} />}
                         <span className="relative">{m} {t("today.min", "min")}</span>
                       </button>

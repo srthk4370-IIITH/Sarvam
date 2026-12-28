@@ -6,6 +6,7 @@
 
 ## Done
 - 2026-12-29: `saarthak/fix-together`: friend's voice notes arrive by themselves, visible "here too" presence; not merged.
+- 2026-12-29: phone popups and small-screen fixes (branch saarthak/phone)
 - 2026-12-28: Reviewed Sid's `sid/ui` and took it in with changes (FIRST_RUN_PLAN Rounds 25 to 28): tools, What to read, Send and line links, Community, no-account reader, speed, moderation.
 - 2026-12-28: Round 24 (FIRST_RUN_PLAN): plainer names (Story map, Make a prediction, Hands-free, Today's reading, Cream page), people tiles without codes, icon phone tabs.
 - 2026-12-28: Chose what to take from `sid/ui` (FIRST_RUN_PLAN Round 23); ported with Claude: 3D book, cover engine, phone bar and tabs, calm start, speech fix for "Mrs.".

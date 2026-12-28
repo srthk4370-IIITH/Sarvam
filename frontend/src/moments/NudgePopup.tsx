@@ -93,7 +93,7 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
   }, [current]);
 
   // the reading column is 44rem: below this there's no margin to sit in
-  const docked = where === "reader" && width < 1180;
+  const docked = width < (where === "reader" ? 1180 : 768);
   useEffect(() => {
     if (!current || !docked) return;
     document.body.style.paddingBottom = "4rem";
@@ -130,7 +130,8 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
             <button type="button" onClick={() => ((last.current = Date.now()), setOpened(current.id))} className="min-w-0 truncate py-2 pl-1 text-left font-serif text-[14px] text-ivory">
               {current.tags ? say(`tag${tag % current.tags.length}`, current.tags[tag % current.tags.length]) : say("title", current.title)}
             </button>
-            <button type="button" onClick={() => settle(current.id, "no")} aria-label={t("nudge.dismiss", "Dismiss")} className="shrink-0 p-2.5 text-ivory-3 hover:text-ivory">
+            <button type="button" onClick={act} className="min-h-10 shrink-0 px-2 text-xs font-medium text-maroon-3">{say("cta", current.cta)}</button>
+            <button type="button" onClick={() => settle(current.id, "no")} aria-label={t("nudge.dismiss", "Dismiss")} className="grid h-10 w-10 shrink-0 place-items-center text-ivory-3 hover:text-ivory">
               <X size={13} />
             </button>
           </motion.div>

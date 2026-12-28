@@ -55,7 +55,7 @@ import { MomentCaption, useMoments } from "./Moments";
 import { AskPanel, TalkStage } from "./Conversations";
 import { EnvelopeReveal, SealComposer } from "./Envelope";
 import { Leaf, LivingText } from "./Leaf";
-import { PresenceCard } from "./People";
+import { Cameo, PresenceCard } from "./People";
 import { MarginPins } from "./Pins";
 import { DEMO_TOOLS, LOCKS, lock } from "@/auth/demo";
 import { demoSession } from "@/social/auth";
@@ -1088,7 +1088,7 @@ export function ReaderPage() {
       <header className="fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-room from-80% to-transparent px-5 pt-3 pb-4 sm:px-8">
         <motion.div animate={{ opacity: awake ? 1 : 0.75 }} transition={softSpring} className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/library" className="rounded-full p-1.5 text-ivory-3 transition hover:bg-white/5 hover:text-ivory" aria-label="Back to the library">
+          <Link to="/library" className="rounded-full p-1.5 text-ivory-3 transition hover:bg-white/5 hover:text-ivory max-sm:-ml-2.5 max-sm:p-3" aria-label="Back to the library">
             <ArrowLeft size={17} />
           </Link>
           <span className="truncate font-serif text-[17px] text-ivory-2 italic">{book?.title}</span>
@@ -1189,6 +1189,28 @@ export function ReaderPage() {
                 </button>
               )}
             </div>
+            {/* phones have no margin: who is in the room, and this page's pins, sit above the words */}
+            {hasPeople && !!ann?.present?.length && (
+              <div aria-label="In this scene" className="mb-3 flex w-0 min-w-full items-center gap-1 overflow-x-auto font-sans not-italic lg:hidden">
+                <span className="shrink-0 pr-1 text-[11px] text-ivory-3">In the room</span>
+                {ann.present.slice(0, 5).map((p) => (
+                  <button key={p.id} type="button" onClick={() => setTalk({ who: p.name })} aria-label={`Talk to ${p.name}`} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line-2 py-1 pr-3 pl-1 text-xs text-ivory-2">
+                    <Cameo name={p.name} size={28} live={!!speaking && speaker === p.name} />
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pagePins.length > 0 && (
+              <div className="mb-3 flex w-0 min-w-full flex-col gap-1 font-sans not-italic lg:hidden">
+                {pagePins.map((p) => (
+                  <button key={p.id} type="button" onClick={() => (p.answered && p.answer_position != null ? jumpTo(p.answer_position) : setToolsOpen(true))} className="flex min-h-10 items-center gap-2 text-left text-xs text-ivory-3">
+                    <span className="shrink-0 text-maroon-3">{p.answered ? "Answered" : "Pinned"}</span>
+                    <span className="min-w-0 truncate">{p.question}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <LivingText
               ref={textRef}
               page={page}

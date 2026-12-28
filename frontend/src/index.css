@@ -373,3 +373,15 @@ input[type="range"] {
 [data-mode="sepia"] article.bg-leaf {
   box-shadow: 0 1px 2px rgba(30, 37, 64, 0.06), 0 28px 60px -32px rgba(30, 37, 64, 0.22) !important;
 }
+
+/* phones: one thing at a time */
+@media (max-width: 767px) {
+  body:has([aria-modal="true"]) .texted-you, body:has([data-moment]) .saathi-hint { display: none; }
+}
+
+/* touch: small controls get a thumb-sized box */
+@media (pointer: coarse) {
+  button[aria-label="Close"], button[aria-label="Dismiss"], button[aria-label="Skip the tour"], button[aria-label="Settings"], button[aria-label^="Theme:"] { min-width: 40px; min-height: 40px; }
+  nav[aria-label="Community"] a { min-height: 40px; display: inline-flex; align-items: center; }
+  header button, [role="tablist"] button { min-height: 40px; }
+}
