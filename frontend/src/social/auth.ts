@@ -98,11 +98,14 @@ export async function checkVerified(): Promise<boolean> {
   return user.emailVerified;
 }
 
-/** What belongs to the reader, not the device: places, who's in the room, agent history, adaptations. */
-const READER_KEYS = /^bb:(spot:|lastRoom:|who:|left:|envelope:|brain-revealed:|moments-seen:|agentHistory|adaptations|onboarded|lang:|talkedOnce|taught:)/;
+/** Device settings that survive a sign-out. Everything else under bb: belongs to the reader and goes,
+ *  so a key added later is cleared by default. */
+const DEVICE_KEYS = /^bb:(mode|atmosphere|reading-prefs|moments-prefs|narration-speed|translationView|register|registerRoman|codeswitch|pace|sleep-minutes|wordTiming|magicWord|install-asked|ui-lang|tour:|tips-seen|seenNew|saathi-intro-seen|cover:)/;
 export function forgetReader() {
   try {
-    Object.keys(localStorage).filter((k) => READER_KEYS.test(k)).forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage)
+      .filter((k) => (k.startsWith("bb:") && !DEVICE_KEYS.test(k)) || k === "reader_city")
+      .forEach((k) => localStorage.removeItem(k));
   } catch {}
 }
 
