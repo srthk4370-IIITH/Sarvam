@@ -124,6 +124,8 @@ fly secrets set CORS_ORIGINS=https://<your-vercel-app>.vercel.app,http://localho
 
 
 ## Deploy (beta)
+**Step by step, including rollback and troubleshooting: [`deploy.md`](deploy.md).**
+
 - **Site:** Cloudflare Pages project `the-reading-room` → https://the-reading-room-336.pages.dev
   `cd frontend && VITE_API_URL=https://the-reading-room-api.azurewebsites.net pnpm build`, copy `dist` to a folder **outside the repo** (wrangler's auto-setup rewrites `vite.config.ts` if run inside `frontend/`), then `npx wrangler pages deploy <folder> --project-name the-reading-room --branch main`.
 - **Backend:** Azure App Service `the-reading-room-api` (B1 Linux, Python 3.11, Malaysia West: the student subscription allows few regions and only this one had quota), resource group `reading-room-rg`.

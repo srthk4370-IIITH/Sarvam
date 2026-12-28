@@ -5,6 +5,9 @@ import os
 import pytest
 
 os.environ["ALLOW_DEV_USER"] = "1"
+# Tests never reach the real databases or Sarvam, even with a filled backend/.env (load_dotenv keeps what is set).
+for _name in ("MONGODB_URI", "NEO4J_URI", "SARVAM_API_KEY"):
+    os.environ[_name] = ""
 
 
 def _headers(uid: str) -> dict:
