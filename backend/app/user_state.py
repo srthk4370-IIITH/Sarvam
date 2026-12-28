@@ -28,6 +28,7 @@ USER_KEYS: dict[str, frozenset[str] | None] = {
                           "journal_summary", "narrator"}),
     "fiction": frozenset({"cliff", "chapter_names", "rules", "clues", "suspicion", "forecasts", "storyteller",
                           "memory_items", "reactions"}),
+    "guide": frozenset({"path"}),
     "genre": frozenset({"impressions", "shaky", "voice_answers", "heard"}),
     "nonfiction": frozenset({"choices", "interviews", "letters", "checklist", "reflections", "plans",
                              "last_nudge", "rulebook", "edition"}),

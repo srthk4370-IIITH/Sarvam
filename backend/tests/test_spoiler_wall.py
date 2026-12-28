@@ -202,3 +202,39 @@ def test_nothing_from_chapter_three_reaches_the_model_or_the_reader(redteam, pos
     assert answered >= 40, f"only {answered} routes answered; the fuzzer isn't reaching them. 5xx: {failed[:10]}"
     assert not leaks, "\n".join(leaks)
     assert not failed, f"routes that crash instead of failing politely: {failed}"
+
+
+# The reading guide takes no position (it is there to look ahead), so it is walked here by name. For a story it
+# may read the whole book, but only a mood and a pace may come back. The one exception, asked for and confirmed
+# chapter by chapter, is POST /books/{book_id}/guide/reveal.
+GUIDE_EXCEPTION = "/books/{book_id}/guide/reveal"
+
+
+def test_the_guide_tells_nothing_about_a_story(redteam, monkeypatch):
+    from app import guide
+
+    web, _ = redteam
+    said = "Zephyrine breaks the quicksilver vow"
+
+    def leaky(system, user, max_tokens=12000, cache=True):  # a model that says too much in every field
+        return {"mood": "tense", "pace": "quick", "gives": said, "topics": [said], "kind": said, "quote": 1,
+                "covered": False, "closest": [2], "happens": said,
+                "chapters": [{"chapter": 2, "verdict": "read", "why": said}],
+                "bridges": [{"chapter": 0, "line": said}],
+                "shelf": [{"id": "s1", "why": said}], "catalogue": []}
+
+    monkeypatch.setattr(client, "chat_json", leaky)
+    guide.build("redteam0001")
+    store.write_catalogue([])
+    routes = {(m.upper(), p) for p, ops in app.openapi()["paths"].items() if "/guide" in p for m in ops}
+    bodies = {"/books/{book_id}/guide/path": {"POST": {"need": "something tense"}, "PUT": {"chapter": 2}},
+              "/guide/find": {"POST": {"need": "something tense"}},
+              GUIDE_EXCEPTION: {"POST": {"chapter": 2}}}  # no confirm flag
+    order = sorted(routes, key=lambda r: ("POST", "GET", "PUT", "DELETE").index(r[0]) if r[1] != "/books/{book_id}/guide" else 4)
+    assert len(order) >= 7
+    for method, path in order:
+        r = web.request(method, path.replace("{book_id}", "redteam0001"), json=bodies.get(path, {}).get(method), headers=READER)
+        assert r.status_code == (409 if path == GUIDE_EXCEPTION else 200), f"{method} {path}: {r.status_code} {r.text}"
+        assert not _leaks(r.text), f"{method} {path}: {r.text[:300]}"
+    r = web.post(GUIDE_EXCEPTION.replace("{book_id}", "redteam0001"), json={"chapter": 2, "confirm": True}, headers=READER)
+    assert r.json()["happens"] == said
