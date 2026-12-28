@@ -1,7 +1,7 @@
 # Saarthak
 
 ## Working on now
-- `saarthak/notices`: notification bell and chapter switcher; pushed, untested in browser, not merged.
+- Click-through of the notification bell and 29 Dec UX fixes (live, not yet tried in a browser).
 - `saarthak/queue`: popup queue (`frontend/src/moments`); pushed, not merged.
 - `saarthak/nudges`: discovery nudges and first-page help (`frontend/src/moments`, `reader`); not merged.
 - `saarthak/round28` is built and tested locally; waiting for the go to merge to main and deploy (`deploy.md`).

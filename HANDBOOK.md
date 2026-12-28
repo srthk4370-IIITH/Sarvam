@@ -388,3 +388,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request; PRD change log 29 Dec.
 - **Result:** partly checked: typecheck, app import, a notices check and 49 social/forum tests pass. Not tried in a browser; not merged or deployed.
 - **Next:** click through with two accounts, then merge. Daily push exists but needs the reader to turn it on; the scheduler in production was not checked.
+
+## 2026-12-29 IST | Saarthak | Eight UX fixes and notification centre: merged and deployed
+- **Did:** nudge ask on Today, back after jump, Library search, minutes left, comment links, bell accept/decline, undo remove friend, leave community. Set `PUSH_SCHEDULER=1` on Azure (the daily push had no trigger before). Data backed up, main merged, server and site deployed.
+- **Why:** user request; PRD change log 29 Dec.
+- **Result:** partly checked: typecheck, build, 280 backend tests, live health and new routes answer. Not clicked through in a browser, no real push received.
+- **Next:** two-account click-through on laptop and phone; confirm one nudge arrives.
