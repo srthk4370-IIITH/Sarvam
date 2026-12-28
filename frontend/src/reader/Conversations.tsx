@@ -495,11 +495,8 @@ export function TalkStage({
                     onClick={() => onPick(p.name)}
                     className="group w-44 rounded-xl border border-line bg-room-2/70 p-4 text-left backdrop-blur hover:border-maroon-3/50"
                   >
-                    <div className="readout flex justify-between text-[9px]">
-                      <span>P-{String(i + 1).padStart(2, "0")}</span>
-                      {favourites.includes(p.name) && <span className="text-maroon-3">YOUR FOCUS</span>}
-                    </div>
-                    <div className="mt-2 font-serif text-lg leading-tight text-ivory">{p.name}</div>
+                    {favourites.includes(p.name) && <div className="readout text-[9px] text-maroon-3">YOUR FOCUS</div>}
+                    <div className="font-serif text-lg leading-tight text-ivory">{p.name}</div>
                     {p.about && <div className="mt-1 line-clamp-2 text-xs text-ivory-3">{p.about}</div>}
                   </motion.button>
                 ))}
@@ -698,7 +695,7 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
                 <Mic language={language} onText={(t) => setText((v) => (v ? `${v} ${t}` : t))} size={36} />
                 <span className="flex-1" />
                 <button disabled={!text.trim()} onClick={() => { onSeal(text.trim()); setDone("sealed"); }} className="inline-flex items-center gap-1 rounded-full border border-line-2 px-3 py-1.5 text-xs text-ivory-2 hover:text-ivory disabled:opacity-30">
-                  <Lock size={11} /> seal as a guess
+                  <Lock size={11} /> make a prediction
                 </button>
                 <button disabled={!text.trim()} onClick={() => { onAnswer(text.trim()); setDone("kept"); }} className="rounded-full bg-maroon px-4 py-1.5 text-xs text-ivory disabled:opacity-30">
                   keep it

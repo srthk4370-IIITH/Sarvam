@@ -109,7 +109,7 @@ FEATURES: list[dict] = [
      "why": ["A mystery → clue board and suspect sliders"]},
     {"feature": "predict_twist", "prd": "M3", "block": "moment", "tier": 0, "label": "Predict the twist",
      "needs": [{"sub": ["mystery_thriller"]}],
-     "why": ["A mystery → seal your whodunit guess"]},
+     "why": ["A mystery → make a whodunit prediction"]},
     {"feature": "relationship_map", "prd": "RD1/F10", "block": "lens", "tier": 1, "label": "Relationship map",
      "needs": [{"sub": ["romance_drama"]}],
      "why": ["Relationships drive this story → relationship map"]},

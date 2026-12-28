@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Coffee, Moon, Settings2, Sun } from "lucide-react";
+import { BookOpen, Coffee, House, Moon, Settings2, Sun, User, Users } from "lucide-react";
 import { NowPlayingBar } from "@/player";
 import { NotedChip } from "@/memory/NotedChip";
 import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
@@ -27,17 +27,17 @@ const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () =
 export const useShell = () => useContext(Ctx);
 
 const NAV = [
-  { to: "/", label: "Today" },
-  { to: "/library", label: "Library" },
-  { to: "/community", label: "Community" },
-  { to: "/you", label: "You" },
+  { to: "/", label: "Today", icon: House },
+  { to: "/library", label: "Library", icon: BookOpen },
+  { to: "/community", label: "Community", icon: Users },
+  { to: "/you", label: "You", icon: User },
 ];
 
 // chats and posts are part of Community
 const isActive = (to: string, path: string) => (to === "/" ? path === "/" : path.startsWith(to) || (to === "/community" && /^\/(chats|post)\b/.test(path)));
 
 export type Mode = "dark" | "light" | "sepia";
-export const MODE_LABEL: Record<Mode, string> = { dark: "Night", light: "Paper", sepia: "Sepia" };
+export const MODE_LABEL: Record<Mode, string> = { dark: "Night", light: "Cream page", sepia: "Sepia" };
 const NEXT_MODE: Record<Mode, Mode> = { dark: "light", light: "sepia", sepia: "dark" };
 export function ModeIcon({ mode, size = 16 }: { mode: Mode; size?: number }) {
   const Icon = mode === "dark" ? Moon : mode === "light" ? Sun : Coffee;
@@ -290,14 +290,14 @@ export function Shell() {
             const active = isActive(n.to, pathname);
             return (
               <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex min-h-12 flex-col items-center justify-center gap-1 text-[12px] font-medium", active ? "text-ivory" : "text-ivory-3")}>
+                {/* the ribbon hangs from the bar's top edge over the current tab */}
+                {active && (
+                  <motion.span layoutId="tab-ribbon" transition={spring} className="absolute -top-1 left-1/2 ml-3 block">
+                    <Ribbon className="h-[18px] w-3 text-maroon-3" />
+                  </motion.span>
+                )}
                 <span className="relative grid h-[18px] place-items-center">
-                  {active ? (
-                    <motion.span layoutId="tab-ribbon" transition={spring} className="block">
-                      <Ribbon className="h-[18px] w-3 text-maroon-3" />
-                    </motion.span>
-                  ) : (
-                    <span className="mt-2 block h-1 w-1 rounded-full bg-ivory-3/50" />
-                  )}
+                  <n.icon size={18} aria-hidden />
                   {n.to === "/community" && unread > 0 && (
                     <span className="absolute -top-1 left-3 grid h-4 min-w-4 place-items-center rounded-full bg-maroon-2 px-1 text-[9px] font-bold text-ivory" aria-label={`${unread} unread`}>{unread}</span>
                   )}

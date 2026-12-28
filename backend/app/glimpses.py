@@ -174,7 +174,7 @@ def _envelope(v: offers.PageView, sentences: list[tuple[int, str]], number: int,
     asked = {e["question"] for e in saved["envelopes"]}
     open_q = next((t["question"] for t in reversed(threads) if t["question"] not in asked), None)
     if open_q and v.category in ("fiction", "life_history", "children") and v.page + 1 >= pages * 0.6:
-        found.append(make("guess", open_q, "The story hasn't answered this yet.", sentences[-1], "Seal my guess",
+        found.append(make("guess", open_q, "The story hasn't answered this yet.", sentences[-1], "Make a prediction",
                           "it opens itself when the story answers"))
     if v.category == "ideas":
         claim = _sentence(CLAIM, sentences)

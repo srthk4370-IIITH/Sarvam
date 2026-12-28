@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cx, softSpring, spring } from "@/ui/kit";
 import { Mic } from "./Mic";
 
-export type Command = { id: string; label: string; hint?: string; icon: ReactNode; run: () => void; keys?: string };
+export type Command = { id: string; label: string; hint?: string; icon: ReactNode; run: () => void; keys?: string; also?: string };
 
 /**
  * The one control at the bottom (Farsight's centre pill): "Ask the book… /". It opens upward into
@@ -46,7 +46,7 @@ export function CommandLine({
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return commands;
-    const own = commands.filter((c) => c.label.toLowerCase().includes(t) || c.hint?.toLowerCase().includes(t));
+    const own = commands.filter((c) => c.label.toLowerCase().includes(t) || c.hint?.toLowerCase().includes(t) || c.also?.includes(t));
     const more = (extra?.(t) ?? []).filter((c) => !own.some((o) => o.id === c.id));
     // anything typed can also go to the voice agent, which can do several things at once
     const agent: Command = { id: "agent", label: `Ask Saathi: “${q.trim()}”`, hint: "the voice agent · does it for you", icon: <Sparkles size={16} />, run: () => window.dispatchEvent(new CustomEvent("bb:agent-text", { detail: q.trim() })) };

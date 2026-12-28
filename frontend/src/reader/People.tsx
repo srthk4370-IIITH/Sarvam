@@ -281,7 +281,7 @@ function InTheBrain({ name, bookId, position }: { name: string; bookId: string; 
         </p>
       ))}
       <Link to={`/read/${bookId}/brain#web`} className="readout inline-block text-maroon-3 hover:text-ivory">
-        SEE ALL IN THE BRAIN{met ? ` · ${met} ${met === 1 ? "PERSON" : "PEOPLE"} YOU'VE MET` : ""} →
+        SEE ALL IN THE STORY MAP{met ? ` · ${met} ${met === 1 ? "PERSON" : "PEOPLE"} YOU'VE MET` : ""} →
       </Link>
     </div>
   );

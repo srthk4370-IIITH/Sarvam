@@ -190,7 +190,7 @@ export function Library() {
                 <Cover title={c.title} author={c.author} className="aspect-[2/3] w-full shadow-[0_30px_60px_-25px_rgba(0,0,0,1)]" />
                 <div className="readout mt-3 flex justify-between text-[9.5px]">
                   <span>{(c.classic?.genre ?? "classic").toUpperCase()}</span>
-                  {c.classic?.warm && <span className="text-maroon-3">{t("library.brain_ready", "Brain ready")}</span>}
+                  {c.classic?.warm && <span className="text-maroon-3">{t("library.brain_ready", "Story map ready")}</span>}
                 </div>
                 {c.classic?.blurb && <p className="mt-1 line-clamp-2 text-xs text-ivory-3 group-hover:text-ivory-2">{c.classic.blurb}</p>}
               </motion.button>

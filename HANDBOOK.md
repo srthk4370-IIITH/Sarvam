@@ -276,3 +276,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Breaker and fussy-reader reports. Behaviour changes: the header "pages to chapter's end" is gone; the extra "Next chapter" button is gone; on phones the mic is in the bottom bar and Hands busy is under Tools; the You page gear is removed.
 - **Result:** `tsc -b`, `pnpm build`, 144 backend tests pass. This last batch is not tried in a browser.
 - **Next:** Check in the browser at desktop and phone width. Fussy 63 (You shows 0 open questions while the book shows 4) not fixed: cause not found in code. Not on `main`, not deployed.
+
+## 2026-12-28 IST | Saarthak | Round 24: plainer names, quieter people panel, icon tabs
+- **Did:** Renamed on screen: Cream page, Hands-free, Today's reading, Make a prediction, Story map (code and routes unchanged; voice planner and command line still know the old words). Removed P-01 / CH n+ / sparkline from the people tiles (and P-01 in the talk picker). Lucide icons on phone tabs, ribbon kept. PRD 6.0, DEMO, FIRST_RUN_PLAN Round 24.
+- **Why:** Saarthak's decisions on the fussy-reader report.
+- **Result:** See the commit; type check, build and backend tests run. Not tried in a browser.
+- **Next:** Check in the browser at desktop and phone width. Not on `main`, not deployed.

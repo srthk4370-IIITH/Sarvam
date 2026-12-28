@@ -40,7 +40,7 @@ const LABEL: Record<string, (a: Record<string, unknown>) => string> = {
   go_chapter: (a) => `Chapter ${a.chapter}`,
   open_feature: (a) => `Opening ${FEATURES.find((f) => f.id === a.id)?.title ?? a.id}`,
   open_screen: (a) => `Opening ${a.screen}`,
-  brain_act: (a) => `Brain · ${a.act}`,
+  brain_act: (a) => `Story map · ${a.act}`,
   read_aloud: (a) => `Reading aloud${a.language ? ` in ${a.language}` : ""}${a.pace && Number(a.pace) < 1 ? ", slowly" : ""}`,
   pause: () => "Pausing",
   faster: () => "Faster",
@@ -49,7 +49,7 @@ const LABEL: Record<string, (a: Record<string, unknown>) => string> = {
   open_talk: (a) => `Calling ${a.character}`,
   open_settings: () => "Settings",
   pin: (a) => `Pinned: ${a.question}`,
-  seal_guess: () => "Sealing a guess",
+  seal_guess: () => "Making a prediction",
   ask_book: () => "Reading back through your pages",
   talk_character: (a) => `${a.character} answers`,
   who_is: (a) => `Who is ${a.name ?? "this"}`,
@@ -63,7 +63,7 @@ function remember(user: string, assistant: string) {
   local.set("agentHistory", [...history(), { role: "user", content: user }, { role: "assistant", content: assistant }].slice(-8));
 }
 
-/** Hands-busy mode: short spoken commands, nothing else. */
+/** Hands-free mode: short spoken commands, nothing else. */
 const COMMANDS: [RegExp, string][] = [
   [/^(next( page)?|turn( the)? page)$/, "next"],
   [/^(go )?back$|^previous( page)?$/, "back"],
@@ -475,7 +475,7 @@ export function VoiceAgent({ className = "bottom-6 right-6" }: { className?: str
       )}
       {(reading || hands) && (
         <button type="button" aria-pressed={hands} onClick={() => { setHands((h) => !h); setHeard(""); setOpen(false); }} title="Say: next, go back, who's that, slower, faster, pause" className={cx("rounded-full border px-3 py-1 text-[11px]", hands ? "border-maroon-3 bg-maroon text-ivory" : "border-line-2 bg-room-2/80 text-ivory-3")}>
-          Hands busy{hands ? ": listening" : ""}
+          Hands-free{hands ? ": listening" : ""}
         </button>
       )}
       <AnimatePresence>

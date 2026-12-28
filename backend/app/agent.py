@@ -67,7 +67,10 @@ Rules:
   Use rewind_to or go_chapter only when the reader asks to move to another place in the book.
 - "Who is <person>?" is always who_is, never ask_book.
 - Use open_feature only when a feature in the list fits.
-- Hands-busy phrases: "next" is next_page, "go back" is prev_page, "who's that" is who_is, "slower", "faster", "pause".
+- Hands-free phrases: "next" is next_page, "go back" is prev_page, "who's that" is who_is, "slower", "faster", "pause".
+- The brain screen (brain_act, open_screen "brain") is called "Story map" in the app; readers may also say "brain" or "book brain".
+  "Seal a guess" and "make a prediction" both mean seal_guess; "hands busy" means hands-free; "heartbeat" means "Today's reading".
+  In "say", use only the new names: Story map, prediction, hands-free, Today's reading.
 - If the request is unclear, ask one short question in "say" with no steps.
 
 Feature list (id: title - blurb):

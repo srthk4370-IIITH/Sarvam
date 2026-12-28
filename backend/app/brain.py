@@ -422,7 +422,7 @@ def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
         except sarvam.CreditsExhausted:
             _status[book_id]["error"] = "Sarvam credits have run out."
         except Exception as e:  # keep the reader working; ask/echo will retry on demand
-            _status[book_id]["error"] = f"Brain build paused: {e}"
+            _status[book_id]["error"] = f"Story map build paused: {e}"
 
     t = threading.Thread(target=run, name=f"brain-ahead-{book_id}", daemon=True)
     _ahead_threads[book_id] = t

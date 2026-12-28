@@ -56,7 +56,7 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
     <div className="space-y-4">
       {!duel && (
         <>
-          <p className="font-serif text-lg text-ivory-2">Seal a guess and challenge a friend. No points; only who called it.</p>
+          <p className="font-serif text-lg text-ivory-2">Make a prediction and challenge a friend. No points; only who called it.</p>
           {!!sealed.data?.length && (
             <div className="space-y-1.5">
               <Kicker>Duel on a guess you sealed, or on the open question at your page</Kicker>
@@ -67,7 +67,7 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
               ))}
             </div>
           )}
-          {form(() => void run(youApi.createDuel({ book_id: bookId, position, guess: guess.trim(), confidence: Number(sure), question: question || undefined })), "Seal and start")}
+          {form(() => void run(youApi.createDuel({ book_id: bookId, position, guess: guess.trim(), confidence: Number(sure), question: question || undefined })), "Make a prediction")}
           <FromFriends kind="duel" bookId={bookId} verb="Open the duel" onOpen={(i) => void run(youApi.duel(i.code, position))} />
         </>
       )}
@@ -99,7 +99,7 @@ export default function GuessDuel({ bookId, position }: FeatureProps) {
               ) : (
                 <p className="font-serif text-ivory-3 italic">Sealed until you reach the page that answers it.</p>
               )}
-              {!duel.joined && !duel.open && form(() => void run(youApi.joinDuel(duel.code, position, guess.trim(), Number(sure))), "Seal mine")}
+              {!duel.joined && !duel.open && form(() => void run(youApi.joinDuel(duel.code, position, guess.trim(), Number(sure))), "Make my prediction")}
             </>
           )}
           {!duel.open && <SendToFriends kind="duel" code={duel.code} label="Challenge a friend" />}

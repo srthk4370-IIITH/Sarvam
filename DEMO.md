@@ -10,7 +10,7 @@
 | 4 | Ch 5: the ember in the margin ("Sir William Lucas is back"), tap it | The book notices things with you, one ember at a time | page engine |
 | 5 | Tap Elizabeth → Talk: she steps into the margin and answers in voice; ask about the future, she keeps the secret | Characters know only what you've read | sarvam-105b, Bulbul, Prism spoiler check |
 | 6 | Ask (A): the answer arrives as a margin note in the narrator's voice | Answers grounded in your pages, with the lines they came from | sarvam-105b, embeddings |
-| 7 | Brain (B): acts; hover the web (bonds + key), the red-string threads tied to the lines that raised them | Everything so far, nothing ahead | sarvam-105b, Neo4j |
+| 7 | Story map (B): acts; hover the web (bonds + key), the red-string threads tied to the lines that raised them | Everything so far, nothing ahead | sarvam-105b, Neo4j |
 | 8 | You → How it reads you: the reader model and every adaptation ("opened on Mr. Bingley: you ask about them most") | It adapts how it shows, never what the book says | reader model |
 
 **If something fails live:** Sarvam responses are cached (`backend/.cache/sarvam/`), so the scripted steps replay instantly; typed "Ask Saathi" in the command line (/) works if the mic fails; keep a screen recording as backup.

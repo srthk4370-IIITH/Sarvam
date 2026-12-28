@@ -37,7 +37,7 @@ export function WakingBrain({ bookId, onRead }: { bookId: string; onRead?: () =>
   const stacked: Record<number, number> = {};
   return (
     <div className="space-y-3">
-      <Kicker decode>{p?.status === "done" ? "The brain is awake" : "Reading ahead of you"}</Kicker>
+      <Kicker decode>{p?.status === "done" ? "The Story map is awake" : "Reading ahead of you"}</Kicker>
       <div className="relative h-24" aria-hidden>
         <div className="absolute inset-x-0 top-1/2 h-px bg-line-2" />
         <motion.div className="absolute top-1/2 left-0 h-px bg-ivory-2" animate={{ width: `${Math.round((p?.fraction ?? 0) * 100)}%` }} transition={softSpring} />

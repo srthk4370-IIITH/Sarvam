@@ -118,7 +118,7 @@ function ReadingSettings() {
   return (
     <Section title={t("settings.reading", "Reading")}>
       <p className="text-sm text-ivory">{t("settings.theme", "Theme")}</p>
-      <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: t("settings.night", "Night") }, { id: "light", label: t("settings.paper", "Paper") }, { id: "sepia", label: t("settings.sepia", "Sepia") }]} />
+      <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: t("settings.night", "Night") }, { id: "light", label: t("settings.paper", "Cream page") }, { id: "sepia", label: t("settings.sepia", "Sepia") }]} />
       <p className="text-sm text-ivory">{t("settings.font", "Font")}</p>
       {/* "Easier letters" lives under Accessibility; listed here only while the reader's page is already set to it */}
       <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: t("settings.serif", "Serif") }, { id: "sans", label: t("settings.sans", "Sans") }, ...(reading.font === "easier" ? [{ id: "easier" as const, label: t("settings.easier", "Easier letters") }] : [])]} />

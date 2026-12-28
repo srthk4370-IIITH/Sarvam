@@ -30,7 +30,7 @@ export function Notes() {
       <h2 className="mt-2 font-serif text-4xl text-ivory">{t("notes.title", "Your notes and voice")}</h2>
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
       {!books && !err && <div className="mt-6"><Loading /></div>}
-      {full && !full.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t("notes.empty", "Pin a question, seal a guess or speak a note while you read; it waits here.")}</p>}
+      {full && !full.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t("notes.empty", "Pin a question, make a prediction or speak a note while you read; it waits here.")}</p>}
       <div className="mt-6 space-y-5">
         {full?.map((b, i) => (
           <motion.div key={`${b.book_id}:${b.work?.work_id}`} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ ...spring, delay: (i % 4) * 0.05 }} className="rounded-2xl border border-line bg-room-2/70 p-6">

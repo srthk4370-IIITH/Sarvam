@@ -608,7 +608,7 @@ export function ReaderPage() {
       .catch((e) => {
         setEnvelopes((l) => l.filter((x) => x.id !== tmp));
         setSealSeed(question);
-        moments.push({ id: `seal-err:${tmp}`, kicker: "SEAL · FAILED", line: errorText(e, "Couldn't seal that guess."), why: `Your guess: “${guess}”`, ms: 12000, action: { label: "try again", run: () => setSealOpen(true) } });
+        moments.push({ id: `seal-err:${tmp}`, kicker: "PREDICTION · FAILED", line: errorText(e, "Couldn't save that prediction."), why: `Your guess: “${guess}”`, ms: 12000, action: { label: "try again", run: () => setSealOpen(true) } });
       });
   }
 
@@ -758,8 +758,8 @@ export function ReaderPage() {
   const commands: Command[] = [
     { id: "listen", label: speaking ? "Stop listening" : "Listen to this page", hint: "voices of the cast", icon: <Headphones size={16} />, keys: "L", run: () => void listen() },
     { id: "talk", label: "Talk to someone you've met", hint: `${people.length} ${people.length === 1 ? "person" : "people"}`, icon: <MessagesSquare size={16} />, keys: "T", run: () => setTalk({ who: null }) },
-    { id: "seal", label: "Seal a guess", hint: "opens when the story gets there", icon: <Mail size={16} />, keys: "E", run: () => setSealOpen(true) },
-    { id: "brain", label: "Open the Book Brain", hint: "people · places · threads", icon: <Brain size={16} />, keys: "B", run: () => nav(`/read/${id}/brain`) },
+    { id: "seal", label: "Make a prediction", also: "seal a guess", hint: "opens when the story gets there", icon: <Mail size={16} />, keys: "E", run: () => setSealOpen(true) },
+    { id: "brain", label: "Open the Story map", also: "brain book brain", hint: "people · places · threads", icon: <Brain size={16} />, keys: "B", run: () => nav(`/read/${id}/brain`) },
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
     { id: "sound", label: atmosphere.on ? "Quiet the room" : "Bring back the room's sound", hint: scene.sound?.music?.mood ?? "", icon: <Music2 size={16} />, keys: "M", run: atmosphere.toggle },
   ];
@@ -937,12 +937,12 @@ export function ReaderPage() {
   const canNext = !!page && !!book && (!lastPage || page.chapter + 1 < book.toc.length);
   const quick = [
     { label: "Talk to someone", run: () => setTalk({ who: null }) },
-    { label: "Seal a guess", run: () => setSealOpen(true) },
-    { label: "Book Brain", run: () => nav(`/read/${id}/brain`) },
+    { label: "Make a prediction", run: () => setSealOpen(true) },
+    { label: "Story map", run: () => nav(`/read/${id}/brain`) },
     { label: atmosphere.on ? "Room sound off" : "Room sound on", run: atmosphere.toggle },
     { label: "Settings", run: () => setSettingsOpen(true) },
-    // phones keep the page clear: hands-busy mode starts from here (its button shows while it is on)
-    ...(innerWidth < 640 ? [{ label: "Hands busy", run: () => void setTimeout(() => document.querySelector<HTMLButtonElement>('button[title^="Say: next"]')?.click(), 100) }] : []),
+    // phones keep the page clear: hands-free mode starts from here (its button shows while it is on)
+    ...(innerWidth < 640 ? [{ label: "Hands-free", run: () => void setTimeout(() => document.querySelector<HTMLButtonElement>('button[title^="Say: next"]')?.click(), 100) }] : []),
   ];
 
   return (
@@ -970,7 +970,7 @@ export function ReaderPage() {
         <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3" animate={{ width: `${chapterProgress * 100}%` }} transition={softSpring} />
       </div>
 
-      {hasPeople && <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} events={brain?.events ?? []} chapter={page?.chapter ?? 0} speaking={speaking ? speaker : null} fresh={null} favourites={profile?.favourite_people ?? []} onTalk={(n) => setTalk({ who: n })} />}
+      {hasPeople && <Dossiers present={(ann?.present ?? []).map((p) => p.name)} people={brain?.people ?? []} speaking={speaking ? speaker : null} fresh={null} favourites={profile?.favourite_people ?? []} onTalk={(n) => setTalk({ who: n })} />}
       <Desk
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}

@@ -71,7 +71,7 @@ export default function Forecasts({ bookId, position }: FeatureProps) {
                   </div>
                   <Slider label="HOW SURE" value={sure} min={1} max={10} onChange={setSure} />
                   <Button tone="wax" disabled={!weather || busy} onClick={() => void seal(link.a, link.b)}>
-                    Seal the forecast
+                    Make a prediction
                   </Button>
                 </div>
               )}

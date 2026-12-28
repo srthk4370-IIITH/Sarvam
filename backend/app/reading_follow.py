@@ -58,7 +58,7 @@ def opening(book_id: str, position: int = 0) -> dict:
                               "first_pos": t["pos"]})
         cands = [c for c in cands if not _odd_card(c["kind"], c["name"])]
         if not cands:
-            return {"silhouettes": [], "why": get_why(book_id), "message": "The Brain hasn't found anyone yet."}
+            return {"silhouettes": [], "why": get_why(book_id), "message": "The Story map hasn't found anyone yet."}
         listing = "\n".join(f"{c['id']} ({c['kind']}): {c['note'] or c['name']}" for c in cands[:20])
         data = sarvam.chat_json(OPENING_SYSTEM, listing, max_tokens=1500)
         by_id = {c["id"]: c for c in cands}
@@ -411,7 +411,7 @@ def guess_check(book_id: str, question: str, guess: str, position: int, language
 
     ans = ask_in(book_id, question, position, "guide", language)
     if ans.get("kind") == "pin":
-        return {"verdict": "later", "message": "The book hasn't answered this yet. Seal your guess in an envelope?",
+        return {"verdict": "later", "message": "The book hasn't answered this yet. Make a prediction and seal it in an envelope?",
                 "answer": ans.get("text"), "sources": [], "seal_suggestion": {"question": question, "guess": guess}}
     score = sarvam.decide({"question": question, "reader_guess": guess, "answer_from_the_book": ans.get("text", "")},
                           {"q": {"type": "score", "instructions": "How close is the reader's guess to the answer from the book?",

@@ -7,10 +7,10 @@
    "Ask"
   ],
   "brain.ask_hint": [
-   "Ask the Brain: who was that, and why?"
+   "Ask the Story map: who was that, and why?"
   ],
   "brain.ask_label": [
-   "Ask the Brain"
+   "Ask the Story map"
   ],
   "brain.asking_about": [
    "WHO YOU KEEP ASKING ABOUT"
@@ -34,7 +34,7 @@
    "The book hasn't left anything open yet."
   ],
   "brain.empty_yours": [
-   "Pin a question or seal a guess while you read; it hangs here until the book answers."
+   "Pin a question or make a prediction while you read; it hangs here until the book answers."
   ],
   "brain.everything": [
    "Everything so far."
@@ -76,7 +76,7 @@
    "The people you meet, and what ties them, will appear here as you read."
   ],
   "brain.open": [
-   "Open the Brain"
+   "Open the Story map"
   ],
   "brain.open_question": [
    "OPEN QUESTION"
@@ -142,13 +142,13 @@
    "WHERE YOU ARE"
   ],
   "brain.woke": [
-   "YOUR BRAIN JUST WOKE UP"
+   "YOUR STORY MAP JUST WOKE UP"
   ],
   "brain.wondering": [
    "Still wondering:"
   ],
   "brain.yours": [
-   "Your Brain"
+   "Your Story map"
   ],
   "card.closed": [
    "Closed the last page of"
@@ -316,7 +316,7 @@
    "books"
   ],
   "library.brain_ready": [
-   "Brain ready"
+   "Story map ready"
   ],
   "library.classics": [
    "Classics · Ready to read"
@@ -412,7 +412,7 @@
    "Library"
   ],
   "notes.empty": [
-   "Pin a question, seal a guess or speak a note while you read; it waits here."
+   "Pin a question, make a prediction or speak a note while you read; it waits here."
   ],
   "notes.kicker": [
    "IN YOUR OWN WORDS"
@@ -466,7 +466,7 @@
    "Often"
   ],
   "settings.paper": [
-   "Paper"
+   "Cream page"
   ],
   "settings.questions": [
    "Questions"
@@ -553,7 +553,7 @@
    "BOOKS WAITING"
   ],
   "today.brain": [
-   "YOUR BRAIN SO FAR"
+   "YOUR STORY MAP SO FAR"
   ],
   "today.evening": [
    "Good evening."
@@ -718,8 +718,8 @@
    "Arrowup",
    "Ask",
    "Ask Saathi…",
-   "Ask the Brain",
-   "Ask the Brain: who was that, and why?",
+   "Ask the Story map",
+   "Ask the Story map: who was that, and why?",
    "Ask two of them the same thing",
    "Assistant",
    "Audio",
@@ -870,6 +870,7 @@
    "M50 30 C 46 36, 54 40, 50 46",
    "Major",
    "Make your own edition",
+   "Making a prediction",
    "Map",
    "Medium",
    "Meet the strongest case",
@@ -920,7 +921,7 @@
    "Person",
    "Photo",
    "Pin",
-   "Pin a question or seal a guess while you read; it hangs here until the book answers.",
+   "Pin a question or make a prediction while you read; it hangs here until the book answers.",
    "Place",
    "Places",
    "Plain",
@@ -976,7 +977,6 @@
    "Say: next, go back, who's that, slower, faster, pause",
    "Sea",
    "Sealed",
-   "Sealing a guess",
    "See where to stop next",
    "Sentence",
    "Settings",
@@ -1015,7 +1015,7 @@
    "Tense",
    "That didn't work. Check what you typed and try again.",
    "That took too long. Try asking again, or more simply.",
-   "The Brain couldn't load the people.",
+   "The Story map couldn't load the people.",
    "The book hasn't left anything open yet.",
    "The book is asking",
    "The first place the book takes you will be drawn here.",
@@ -1358,8 +1358,8 @@
    "Arrowup",
    "Ask",
    "Ask Saathi…",
-   "Ask the Brain",
-   "Ask the Brain: who was that, and why?",
+   "Ask the Story map",
+   "Ask the Story map: who was that, and why?",
    "Ask two of them the same thing",
    "Assistant",
    "Audio",
@@ -1510,6 +1510,7 @@
    "M50 30 C 46 36, 54 40, 50 46",
    "Major",
    "Make your own edition",
+   "Making a prediction",
    "Map",
    "Medium",
    "Meet the strongest case",
@@ -1560,7 +1561,7 @@
    "Person",
    "Photo",
    "Pin",
-   "Pin a question or seal a guess while you read; it hangs here until the book answers.",
+   "Pin a question or make a prediction while you read; it hangs here until the book answers.",
    "Place",
    "Places",
    "Plain",
@@ -1616,7 +1617,6 @@
    "Say: next, go back, who's that, slower, faster, pause",
    "Sea",
    "Sealed",
-   "Sealing a guess",
    "See where to stop next",
    "Sentence",
    "Settings",
@@ -1655,7 +1655,7 @@
    "Tense",
    "That didn't work. Check what you typed and try again.",
    "That took too long. Try asking again, or more simply.",
-   "The Brain couldn't load the people.",
+   "The Story map couldn't load the people.",
    "The book hasn't left anything open yet.",
    "The book is asking",
    "The first place the book takes you will be drawn here.",
@@ -2710,12 +2710,10 @@
    "Because you're reading Pride and Prejudice",
    "Beforeinstallprompt",
    "Bl",
-   "Block",
    "Book",
    "Books",
    "Bottom",
    "Br",
-   "Brain ready",
    "Bring a book in",
    "Broken",
    "Button",
@@ -2737,6 +2735,7 @@
    "Couldn't look for readers.",
    "Couldn't prepare this. Try again in a moment.",
    "Couldn't read that file.",
+   "Cream page",
    "DELETE",
    "Dark",
    "Decode",
@@ -2833,7 +2832,6 @@
    "POST",
    "PUT",
    "Page",
-   "Paper",
    "Patch",
    "Pdf",
    "Pending",
@@ -2897,10 +2895,11 @@
    "Step back in",
    "Still thinking...",
    "Stop",
+   "Story map ready",
    "String",
    "Suggestions didn't load.",
    "T",
-   "THE LIBRARY BRAIN · EVERY BOOK, ONLY AS FAR AS YOU'VE READ",
+   "THE LIBRARY STORY MAP · EVERY BOOK, ONLY AS FAR AS YOU'VE READ",
    "THE ROOM'S",
    "Take",
    "Tense",
@@ -2958,7 +2957,6 @@
    "b",
    "beforeinstallprompt",
    "bl",
-   "block",
    "book",
    "books",
    "bottom",
@@ -3502,6 +3500,7 @@
    "Couldn't load audio.",
    "Couldn't prepare this. Try again in a moment.",
    "Couldn't undo. Try again.",
+   "Cream page",
    "Ctx",
    "DELETE",
    "Dark",
@@ -3582,6 +3581,7 @@
    "M18 284 V46 Q18 18 46 18 H154 Q182 18 182 46 V284 Z",
    "Main",
    "Make it yours",
+   "Making a prediction",
    "Malayalam",
    "Marathi",
    "Message",
@@ -3617,7 +3617,6 @@
    "POST",
    "PUT",
    "Page",
-   "Paper",
    "Patch",
    "Pause",
    "Pausing",
@@ -3681,7 +3680,6 @@
    "Say: next, go back, who's that, slower, faster, pause",
    "Scroll",
    "Sealed",
-   "Sealing a guess",
    "Seen",
    "Sepia",
    "Settings",
@@ -4173,7 +4171,7 @@
    "Pick a handle",
    "Pick a handle, and friends can find the lines you keep.",
    "Pin",
-   "Pin a question, seal a guess or speak a note while you read; it waits here.",
+   "Pin a question, make a prediction or speak a note while you read; it waits here.",
    "Pinned",
    "Pins",
    "Place",

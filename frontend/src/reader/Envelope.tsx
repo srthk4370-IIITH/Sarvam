@@ -168,7 +168,7 @@ export function SealComposer({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div role="dialog" aria-modal="true" aria-label="Seal a guess" className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.7)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "write" ? onClose : undefined}>
+        <motion.div role="dialog" aria-modal="true" aria-label="Make a prediction" className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.7)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "write" ? onClose : undefined}>
           <motion.div
             onClick={(e) => e.stopPropagation()}
             className="flex flex-col items-center gap-6"
@@ -176,7 +176,7 @@ export function SealComposer({
             transition={{ duration: 0.9, ease: [0.55, 0, 0.3, 1] }}
           >
             {failed && <p role="alert" className="text-sm text-maroon-3">Couldn't prepare this. Try again in a moment.</p>}
-            <div className="kicker">{phase === "write" ? "seal a guess · the book opens it when it knows" : phase === "wax" || phase === "away" ? "sealed" : "sealing"}</div>
+            <div className="kicker">{phase === "write" ? "make a prediction · the book opens it when it knows" : phase === "wax" || phase === "away" ? "sealed" : "sealing"}</div>
             <div style={{ paddingTop: phase === "write" ? H * 0.7 : 0, transition: "padding 0.6s" }}>
               <EnvelopeArt
                 flapOpen={phase === "write" || phase === "in"}
@@ -217,7 +217,7 @@ export function SealComposer({
                   not now
                 </Button>
                 <Button tone="wax" onClick={() => void seal()} disabled={!question.trim() || !guess.trim()}>
-                  Seal it
+                  Make a prediction
                 </Button>
               </div>
             )}

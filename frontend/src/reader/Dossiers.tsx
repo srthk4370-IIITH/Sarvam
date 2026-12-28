@@ -1,21 +1,18 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 import { useMemo } from "react";
-import { Scramble, Spark } from "@/ui/fx";
+import { Scramble } from "@/ui/fx";
 import { cx, softSpring } from "@/ui/kit";
 
 export type PersonMeta = { name: string; about: string; first_chapter: number; id: number };
 
 /**
  * Who is in the room, as dossier tiles at the left edge (Farsight's intelligence tiles, for
- * people in a book): an ID, the name decoding into place, a line of how present they've been
- * across the chapters you've read, and their state. The speaker's line pulses. Tap = talk.
+ * people in a book): the name decoding into place and their state. The speaker's tile glows. Tap = talk.
  */
 export function Dossiers({
   present,
   people,
-  events,
-  chapter,
   speaking,
   fresh,
   favourites = [],
@@ -23,23 +20,14 @@ export function Dossiers({
 }: {
   present: string[];
   people: PersonMeta[];
-  events: { summary: string; chapter: number }[];
-  chapter: number;
   speaking: string | null;
   fresh: string | null;
   favourites?: string[];
   onTalk: (name: string) => void;
 }) {
   const tiles = useMemo(
-    () =>
-      present.slice(0, 4).map((name) => {
-        const meta = people.find((p) => p.name === name);
-        const key = name.replace(/^(Mr|Mrs|Miss|Ms|Dr|Sir|Lady)\.?\s+/i, "").split(" ").pop()!.toLowerCase();
-        const first = meta?.first_chapter ?? 0;
-        const per = Array.from({ length: Math.max(chapter - first + 1, 2) }, (_, i) => events.filter((e) => e.chapter === first + i && e.summary.toLowerCase().includes(key)).length);
-        return { name, id: meta?.id ?? 0, per, mentions: per.reduce((a, b) => a + b, 0), first };
-      }),
-    [present, people, events, chapter],
+    () => present.slice(0, 4).map((name) => ({ name, first: people.find((p) => p.name === name)?.first_chapter ?? 0 })),
+    [present, people],
   );
 
   return (
@@ -77,18 +65,11 @@ export function Dossiers({
                   transition={{ duration: live ? 1.6 : 1.1, repeat: live ? Infinity : 0, ease: "easeInOut" }}
                 />
               )}
-              <div className="readout flex items-center justify-between text-[9.5px]">
-                <span>P-{String(t.id + 1).padStart(2, "0")}</span>
-                <span className={live || favourites.includes(t.name) ? "text-maroon-3" : fresh === t.name ? "text-ivory" : ""}>{live ? "◉ SPEAKING" : fresh === t.name ? "NEW" : favourites.includes(t.name) ? "YOUR FOCUS" : "IN SCENE"}</span>
-              </div>
-              <div className="mt-1 truncate font-serif text-[18px] leading-tight text-ivory">
+              <div className="truncate font-serif text-[18px] leading-tight text-ivory">
                 <Scramble text={t.name} duration={600} delay={i * 80} />
               </div>
-              <div className="mt-2">
-                <Spark values={t.per} width={176} height={16} live={live} />
-              </div>
               <div className="readout mt-1.5 flex items-center justify-between text-[9.5px]">
-                <span className="truncate">{t.mentions ? `${t.mentions} MOMENTS · ` : ""}CH {t.first}+</span>
+                <span className={live || favourites.includes(t.name) ? "text-maroon-3" : fresh === t.name ? "text-ivory" : ""}>{live ? "◉ SPEAKING" : fresh === t.name ? "NEW" : favourites.includes(t.name) ? "YOUR FOCUS" : "IN SCENE"}</span>
                 <span className="flex items-center gap-0.5 text-ivory-3 opacity-0 transition group-hover:opacity-100">
                   talk <ArrowUpRight size={10} />
                 </span>

@@ -115,7 +115,7 @@ export function SelectionBar({
     ["What's going on here", actions.goingOn],
     ["Hear it read", actions.hear],
     ["Hear it in Hindi", actions.hearHindi],
-    ["Seal a guess here", actions.seal],
+    ["Make a prediction here", actions.seal],
     ["Share card", actions.share],
     ["Send", actions.send],
   ];
@@ -424,7 +424,7 @@ export function Desk({
 
         <section className="mt-8">
           <div className="kicker mb-3">Sealed guesses · {sealed.length}</div>
-          {envelopes.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Seal a guess from Tools; it opens itself when the story gets there.</p>}
+          {envelopes.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Make a prediction from Tools; it opens itself when the story gets there.</p>}
           <div className="grid grid-cols-2 gap-3">
             {envelopes.map((e, i) => (
               <motion.button

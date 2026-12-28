@@ -191,3 +191,10 @@ Palette: "Keep my colour pallete and my Farsight feel". Maroon-black room, maroo
 5. "Hear it" keeps the full cast and starts at the first real sentence.
 6. Drop cap on pages that open with a name; "Mrs. Bennet" keeps its full stop on screen, and the voices don't read it. Saarthak: "the full stop should not be read as such, couple of models do that".
 7. Sid's ribbon app icons in maroon; Sepia reading mode with the maroon accent.
+
+## Round 24: plainer names and a quieter panel (2026-12-28, decided by Saarthak)
+
+1. "Paper" theme: same design, labelled "Cream page".
+2. Names on screen: "Hands busy" is "Hands-free"; "heartbeat" is "Today's reading"; "Seal a guess" is "Make a prediction"; "Book Brain" / "Brain" is "Story map". Code, routes and API paths keep their names; voice commands still understand the old words.
+3. Reader's left panel: no "P-01", "CH 1+" or slanted line; names, glow and layout stay.
+4. Phone bottom tabs: icons (house Today, books Library, people Community, person You) instead of dots; the ribbon still marks the current tab.

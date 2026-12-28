@@ -190,7 +190,7 @@ function Carrying({ bookId, position }: { bookId: string; position: number }) {
     <div className="mx-auto max-w-xl space-y-5">
       {parts.length > 0 && (
         <Link to={`/read/${bookId}/brain`} className="block rounded-3xl border border-maroon-3/25 p-5 hover:border-maroon-3">
-          <span className="readout text-maroon-3">{t("today.brain", "YOUR BRAIN SO FAR")}</span>
+          <span className="readout text-maroon-3">{t("today.brain", "YOUR STORY MAP SO FAR")}</span>
           <span className="mt-2 block font-serif text-xl text-ivory">{parts.map((p) => `${p.n} ${p.label}`).join(" · ")} →</span>
         </Link>
       )}

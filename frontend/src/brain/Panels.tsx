@@ -203,7 +203,7 @@ export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pi
       </div>
       {shown.length === 0 ? (
         <p className="mt-16 text-center font-serif text-xl text-ivory-3 italic">
-          {tab === "yours" ? t("brain.empty_yours", "Pin a question or seal a guess while you read; it hangs here until the book answers.") : tab === "done" ? t("brain.empty_done", "Nothing answered yet. Keep reading.") : t("brain.empty_open", "The book hasn't left anything open yet.")}
+          {tab === "yours" ? t("brain.empty_yours", "Pin a question or make a prediction while you read; it hangs here until the book answers.") : tab === "done" ? t("brain.empty_done", "Nothing answered yet. Keep reading.") : t("brain.empty_open", "The book hasn't left anything open yet.")}
         </p>
       ) : (
         <div className="columns-1 gap-10 md:columns-2 xl:columns-3">

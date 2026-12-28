@@ -52,7 +52,7 @@ export default function RevealReactions({ bookId, position, language }: FeatureP
               ))}
             </div>
           ) : (
-            <Empty>Seal a prediction about someone. When it opens, they answer you here.</Empty>
+            <Empty>Make a prediction about someone. When it opens, they answer you here.</Empty>
           )
         }
       </Loaded>

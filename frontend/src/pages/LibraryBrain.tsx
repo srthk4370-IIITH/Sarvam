@@ -46,7 +46,7 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
   return (
     <motion.section initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={spring} className="mx-auto mt-16 max-w-6xl px-6 sm:px-10">
       <div className="readout text-maroon-3">
-        <Scramble text="THE LIBRARY BRAIN · EVERY BOOK, ONLY AS FAR AS YOU'VE READ" />
+        <Scramble text="THE LIBRARY STORY MAP · EVERY BOOK, ONLY AS FAR AS YOU'VE READ" />
       </div>
       <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text="What you're carrying">
         What you're carrying
@@ -92,7 +92,7 @@ export function LibraryBrain({ books }: { books: BookSummary[] }) {
                 </div>
               )}
               {threads[0] && <p className="mt-3 line-clamp-2 border-l-2 border-[var(--maroon-3)]/70 pl-3 font-serif text-[15px] text-ivory-2 italic">{threads[0].question}</p>}
-              <span className="readout mt-4 block text-[9px]">OPEN ITS BRAIN →</span>
+              <span className="readout mt-4 block text-[9px]">OPEN ITS STORY MAP →</span>
             </motion.button>
           );
         })}

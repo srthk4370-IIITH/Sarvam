@@ -52,7 +52,7 @@ export function BrainPage() {
   useEffect(() => {
     setGone("");
     api.book(id).then(setBook).catch((e) => setGone(errorText(e, t("brain.no_book", "This book couldn't be opened."))));
-    fictionApi.relations(id, position).then(setRel).catch((e) => setErr(errorText(e, "The Brain couldn't load the people.")));
+    fictionApi.relations(id, position).then(setRel).catch((e) => setErr(errorText(e, "The Story map couldn't load the people.")));
     fictionApi.map(id, position).then(setMap).catch(() => {});
     brainApi.view(id, position).then(setView).catch(() => {});
     companionApi.pins(id, position).then(setPins).catch(() => {});
@@ -465,7 +465,7 @@ function AskBrain({ bookId, position, language }: { bookId: string; position: nu
       }}
     >
       <div className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("brain.ask_label", "Ask the Brain")} placeholder={t("brain.ask_hint", "Ask the Brain: who was that, and why?")} className="min-w-0 flex-1 rounded-full border border-maroon-3/40 bg-transparent px-4 py-2.5 text-ivory placeholder:text-ivory-3 focus:outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("brain.ask_label", "Ask the Story map")} placeholder={t("brain.ask_hint", "Ask the Story map: who was that, and why?")} className="min-w-0 flex-1 rounded-full border border-maroon-3/40 bg-transparent px-4 py-2.5 text-ivory placeholder:text-ivory-3 focus:outline-none" />
         <button disabled={busy || !q.trim()} className="rounded-full bg-maroon px-5 text-sm text-ivory disabled:opacity-30">{t("brain.ask", "Ask")}</button>
       </div>
       {busy && <Skel lines={2} className="mt-3" />}

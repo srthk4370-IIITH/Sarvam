@@ -398,7 +398,7 @@ COMMAND_SYSTEM = """You turn a reader's spoken command in a reading app into one
 Hinglish or any Indian language. Intents:
 who_is (args.name: person asked about, or null for "who is this"), next_page, prev_page,
 rewind_to (args.query: the moment to go back to, e.g. "when she found the letter"), translate (args.language: language name in English),
-read_aloud, pause, faster, slower, pin (args.question: the question to keep), open_brain, recap (a "what happened so far" request),
+read_aloud, pause, faster, slower, pin (args.question: the question to keep), open_brain (the Story map, also called brain or book brain), recap (a "what happened so far" request),
 ask (any other question about the book; args.question).
 Reply JSON: {"intent": str, "args": {...}}"""
 

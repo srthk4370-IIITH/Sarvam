@@ -68,7 +68,7 @@ export function GuessFirstFork({ bookId, position, question, language = "en-IN",
             {r.verdict !== "later" && r.sources.slice(0, 1).map((s) => <BookQuote key={s.position} text={clip(s.text, 180)} label={`page ${s.page + 1}`} />)}
             {r.verdict === "later" && r.seal_suggestion && !sealed && (
               <div className="space-y-2">
-                <Kicker>SEAL IT · HOW SURE?</Kicker>
+                <Kicker>MAKE A PREDICTION · HOW SURE?</Kicker>
                 <div className="flex gap-2">
                   {([[30, "A hunch"], [60, "Fairly"], [90, "Certain"]] as const).map(([c, l]) => (
                     <Button key={c} tone="ghost" disabled={seal.busy} onClick={() => sealIt(c / 100)}><Mail size={12} /> {l}</Button>

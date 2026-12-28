@@ -21,7 +21,7 @@ from app.their_world import story_passages
 log = logging.getLogger(__name__)
 
 TITLES = {
-    "word_bank": "Word bank", "character_cards": "People you've met", "heartbeat": "Heartbeat",
+    "word_bank": "Word bank", "character_cards": "People you've met", "heartbeat": "Today's reading",
     "tellers": "Who is telling this", "hot_seat": "Hot seat", "clue_board": "Clue tracker",
     "book_club": "Book club", "forecasts": "Relationship weather", "world_rules": "World rules",
     "fair_play": "Fair-play check", "their_world": "Their world", "interview_at_age": "Interview them",
@@ -344,7 +344,7 @@ def candidates(book_id: str, v: PageView, state: dict, allowed: set[str]) -> lis
 
     # the only trigger that costs a call: one cached Prism score, and only if nothing stronger is on the page
     if "heartbeat" in allowed and v.category != "academic" and not v.chapter_end and not any(c.score >= 3 for c in out) and _tension(book_id, v) >= 0.7:
-        add(2.8, "heartbeat", "THE PULSE", "This is as tense as it has felt in a while. See the heartbeat of your reading?")
+        add(2.8, "heartbeat", "THE PULSE", "This is as tense as it has felt in a while. See it in Today's reading?")
     return out
 
 

@@ -46,7 +46,7 @@ export function AaMenu({ open, onClose, exam, kids }: { open: boolean; onClose: 
           ))}
         </Row>
         <Row label="Theme">
-          {([["dark", "Night"], ["light", "Paper"], ["sepia", "Sepia"]] as const).map(([m, name]) => (
+          {([["dark", "Night"], ["light", "Cream page"], ["sepia", "Sepia"]] as const).map(([m, name]) => (
             <Choice
               key={m}
               on={theme === m}
