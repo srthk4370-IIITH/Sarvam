@@ -105,6 +105,10 @@ INDEXES = [
     "CREATE INDEX person_key IF NOT EXISTS FOR (n:Person) ON (n.book_id, n.name)",
     "CREATE INDEX place_key IF NOT EXISTS FOR (n:Place) ON (n.book_id, n.name)",
     "CREATE INDEX event_key IF NOT EXISTS FOR (n:Event) ON (n.book_id, n.eid)",
+    "CREATE INDEX relates_key IF NOT EXISTS FOR ()-[r:RELATES]-() ON (r.book_id, r.rid)",
+    "CREATE INDEX relates_pos IF NOT EXISTS FOR ()-[r:RELATES]-() ON (r.book_id, r.start_pos)",
+    "CREATE INDEX in_key IF NOT EXISTS FOR ()-[r:IN]-() ON (r.book_id)",
+    "CREATE INDEX at_key IF NOT EXISTS FOR ()-[r:AT]-() ON (r.book_id)",
 ]
 
 WRITES = {  # in this order: nodes before the relationships that match them

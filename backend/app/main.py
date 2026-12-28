@@ -417,3 +417,10 @@ for _name in ("routes_cast", "routes_traits", "routes_export", "routes_today",
 from app.forum.routes import router as forum_router  # book forums (backend/SOCIAL_API.md)
 
 app.include_router(forum_router)
+
+
+@app.on_event("startup")
+def _ensure_indexes() -> None:
+    from app import indexes
+
+    indexes.start()
