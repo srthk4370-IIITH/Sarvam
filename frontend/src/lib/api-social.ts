@@ -66,7 +66,46 @@ export type Chat = { id: string; kind: "dm" | "club"; title: string; members: Us
 export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number };
 
 export type Flair = "theory" | "question" | "discussion" | "fan_take" | "meme" | "review";
-export type Post = Sealable & {
+/** What a post or a reply may carry, one of each. */
+export type Attachments = {
+  line?: { text: string; work_id: string; book_id: string; position: number; chapter: number; title: string; author: string; classic?: boolean } | null;
+  book?: { gutenberg_id: number | null; book_id: string | null; title: string; author: string } | null;
+  gif?: { id: string; w: number; h: number; url: string; preview: string } | null;
+  picture?: { url: string; w: number; h: number; alt: string } | null;
+  audio_url?: string | null;
+  /** waiting for its picture to be checked; only the author sees it */
+  checking?: boolean;
+  refused?: boolean;
+};
+/** What the composer sends; `audio` and `picture` are files. */
+export type Draft = {
+  work_id?: string;
+  title?: string;
+  body: string;
+  flair?: Flair;
+  chapter: number;
+  parent_id?: string;
+  line?: string;
+  line_book_id?: string;
+  line_position?: number;
+  book_gid?: number;
+  book_id?: string;
+  gif_id?: string;
+  alt?: string;
+  audio?: Blob | null;
+  picture?: File | null;
+};
+const draft = ({ audio, picture, ...fields }: Draft): RequestInit => {
+  if (!audio && !picture) return post(fields);
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== "") f.append(k, String(v));
+  if (audio) f.append("audio", audio, "note.wav");
+  if (picture) f.append("picture", picture, picture.name);
+  return { method: "POST", body: f };
+};
+
+export type Post = Sealable & Attachments & {
+  untitled?: boolean;
   id: string;
   work_id: string;
   author: UserCard;
@@ -79,9 +118,9 @@ export type Post = Sealable & {
   my_vote?: -1 | 0 | 1;
   comments?: number;
   chapter_raised_from?: number | null;
-  audio_url?: string | null;
 };
-export type Comment = Sealable & {
+export type Comment = Sealable & Attachments & {
+  chapter_raised_from?: number | null;
   id: string;
   post_id?: string | null;
   parent_id?: string | null;
@@ -207,13 +246,15 @@ export const forum = {
   join: (workId: string) => req<{ joined: boolean }>(`/forum/works/${e(workId)}/join`, post()),
   posts: (workId: string, o: { sort: Sort; flair?: string | null; chapter?: number | null; cursor?: string | number | null }) =>
     req<{ posts: Post[] } & Next>(`/forum/works/${e(workId)}/posts${q(o)}`),
-  create: (body: { work_id: string; title: string; body: string; flair: Flair; chapter: number }) => req<Post>("/forum/posts", post(body)),
+  create: (body: Draft) => req<Post>("/forum/posts", draft(body)),
+  gifsOn: () => req<{ on: boolean }>("/social/gifs/on"),
+  gifs: (text: string) => req<{ on: boolean; gifs: NonNullable<Attachments["gif"]>[] }>(`/social/gifs${q({ q: text })}`),
   /** A post that quotes a line of a book; the server checks the line and finds the room. */
   postLine: (body: { line: string; line_book_id: string; line_position: number; body: string; chapter: number }, audio?: Blob | null) =>
     req<Post>("/forum/posts", audio ? form({ ...body, audio }) : post(body)),
   post: (id: string) => req<{ post: Post; comments: Comment[] }>(`/forum/posts/${e(id)}`),
   remove: (id: string) => req<{ ok: boolean }>(`/forum/posts/${e(id)}`, { method: "DELETE" }),
-  comment: (postId: string, body: { body: string; parent_id?: string; chapter: number }) => req<Comment>(`/forum/posts/${e(postId)}/comments`, post(body)),
+  comment: (postId: string, body: Draft) => req<Comment>(`/forum/posts/${e(postId)}/comments`, draft(body)),
   vote: (target_kind: "post" | "comment", target_id: string, value: -1 | 0 | 1) => req<{ score: number; my_vote: -1 | 0 | 1 }>("/forum/vote", post({ target_kind, target_id, value })),
   chapterThread: (workId: string, n: number) => req<{ thread: Post }>(`/forum/works/${e(workId)}/chapters/${n}`),
   paragraphCounts: (bookId: string, chapter: number, page: number) => req<{ counts: Record<string, number> }>(`/forum/paragraphs${q({ book_id: bookId, chapter, page })}`),

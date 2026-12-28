@@ -14,6 +14,8 @@ export type UserCard = {
 export type Work = { work_id: string; title: string; author?: string | null };
 
 export type ForumPost = {
+  untitled?: boolean;
+  line?: { text: string } | null;
   id: string;
   work_id: string;
   author?: UserCard;
