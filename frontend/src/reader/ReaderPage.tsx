@@ -26,7 +26,7 @@ import { StillThinking } from "@/ui/Slow";
 import { BookEndRitual, ChapterEndFlow, MomentsLayer } from "@/moments";
 import { BrainCounter } from "@/brain/BrainCounter";
 import { BrainReveal } from "@/brain/BrainReveal";
-import { maybeAsk } from "@/memory/ask";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { NotedChip } from "@/memory/NotedChip";
 import { ErrorLine, Panel, softSpring } from "@/ui/kit";
 import { useReadingTracker } from "@/features/you";
@@ -135,12 +135,6 @@ export function ReaderPage() {
       setPageIndex(arrival.first ? 0 : 1);
     } else if (pageKey !== firstKey.current) setPageIndex((i) => i + 1);
   }, [pageKey, arrival.first]);
-  // a chapter's end is the moment to ask when they like to read (memory-language)
-  const atChapterEnd = !!page && page.page + 1 === page.pages_in_chapter;
-  useEffect(() => {
-    if (atChapterEnd) void maybeAsk("reading_time", { bookId: id });
-  }, [atChapterEnd, id]);
-
   const [openEnt, setOpenEnt] = useState<{ entity: Entity; el: HTMLElement } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   // one panel on the right at a time: opening a tool closes the margin answer
@@ -177,7 +171,6 @@ export function ReaderPage() {
     return () => {
       off();
       voice.onEnd = () => {};
-      // maybeAsk("reading_time") waits for the first chapter end: here nobody would see it
     };
   }, [voice, id]);
 
@@ -722,6 +715,7 @@ export function ReaderPage() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as Element)?.closest?.("input,textarea") || e.metaKey || e.ctrlKey || askOpen || talk || sealOpen || reveal || cmdOpen || sending || paraAt != null || toolsOpen || aaOpen) return;
+      if (brainReveal || document.querySelector('[aria-modal="true"]')) return; // nothing turns behind a popup
       const key = e.key.toLowerCase();
       if (key === "arrowright" || key === "pagedown") turn(1);
       else if (key === "arrowleft" || key === "pageup") turn(-1);
@@ -766,7 +760,7 @@ export function ReaderPage() {
   // ---------- IM3: listening follows the book ----------
   const listenNext = useRef(false);
   autoTurn.current = () => {
-    if (!page || !book) return;
+    if (!page || !book || brainReveal) return; // the reveal turns the page when it closes
     const lastOfBook = page.page + 1 >= page.pages_in_chapter && page.chapter + 1 >= book.toc.length;
     if (lastOfBook) {
       following.current = false;
@@ -1094,6 +1088,7 @@ export function ReaderPage() {
       <NowPlayingBar />
       <NotedChip />
       {page && (
+        <ErrorBoundary fallback={null}>
         <MomentsLayer
           bookId={id}
           chapter={page.chapter}
@@ -1106,8 +1101,11 @@ export function ReaderPage() {
           onOpenTool={(tid, selection) => void openTool(tid, selection)}
           onJump={jumpTo}
         />
+        </ErrorBoundary>
       )}
-      <BrainReveal bookId={id} position={position} open={brainReveal} onClose={() => (setBrainReveal(false), turn(1))} />
+      <ErrorBoundary fallback={null}>
+        <BrainReveal bookId={id} position={position} open={brainReveal} onClose={() => (setBrainReveal(false), turn(1))} />
+      </ErrorBoundary>
 
       {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
       {/* PE7 screen readers hear where they are */}

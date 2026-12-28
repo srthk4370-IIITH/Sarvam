@@ -48,7 +48,7 @@ export function ShelfUpload({ language = "en-IN", onOpen, onAdded }: { language?
             <p className="mt-1 font-serif text-xl text-ivory">{result.book.title}</p>
             {result.book.author && <p className="text-sm text-ivory-2">{result.book.author}</p>}
             {!result.duplicate && result.languages?.mixed && (
-              <p className="readout mt-1 text-[10px]">MIXED: {Object.entries(result.languages.mix).map(([k, v]) => `${langName(k)} ${Math.round(v * 100)}%`).join(" · ")}</p>
+              <p className="readout mt-1 text-[10px]">MIXED: {Object.entries(result.languages?.mix ?? {}).map(([k, v]) => `${langName(k)} ${Math.round(v * 100)}%`).join(" · ")}</p>
             )}
             <div className="mt-2">
               <Button tone="wax" onClick={() => onOpen(result.book.id)}>Open it</Button>

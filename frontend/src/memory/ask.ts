@@ -4,14 +4,13 @@ import { youApi } from "@/lib/api-you";
 import { local } from "@/lib/local";
 import { t } from "@/i18n";
 
-export type AskKind = "city" | "reading_time" | "goal" | "talk_language";
+// never ask for a daily goal or a reading time: both have defaults, and the goal is editable in Settings
+export type AskKind = "city" | "talk_language";
 
 const AGAIN_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
 const ASKS: Record<AskKind, { title: string; why: string }> = {
   city: { title: "Which city are you reading from?", why: "So the next custom can be compared with where you live." },
-  reading_time: { title: "When do you like to read?", why: "So your next sitting can be waiting at the right time." },
-  goal: { title: "How many minutes a day feels right?", why: "Even ten is great." },
   talk_language: { title: "Which language shall we talk in?", why: "Every answer and voice will use it." },
 };
 

@@ -16,7 +16,6 @@ import { planSitting } from "@/lib/sitting";
 import { useShell } from "@/shell/Shell";
 import { Count, Scramble } from "@/ui/fx";
 import { Button, cx, softSpring, spring } from "@/ui/kit";
-import { maybeAsk } from "@/memory/ask";
 import { t, useT } from "@/i18n";
 
 type LastRoom = { scene?: { place?: string; time?: string; mood?: string }; present?: string[]; chapter?: string };
@@ -251,13 +250,6 @@ export function Today() {
     youApi.stats().then((s) => setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0)).catch(() => {});
     const reminder = local.get<{ on: boolean; time: string } | null>("reminder", null);
     if (reminder?.on) call("/today/push/time", send("POST", { time: reminder.time })).catch(() => {});
-    // on the second day, ask what they're reading for
-    const day = new Date().toDateString();
-    const first = local.get<string>("first-day", "");
-    if (!first) local.set("first-day", day);
-    else if (first !== day) {
-      void maybeAsk("goal");
-    }
   }, [last]);
 
   const plan = useMemo(() => (book && last ? planSitting(book, { chapter: last.spot.chapter, page: last.spot.page }, mins) : null), [book, last, mins]);

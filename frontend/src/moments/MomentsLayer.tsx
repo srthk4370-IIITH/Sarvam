@@ -248,7 +248,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
         </AnimatePresence>
       </div>
       {leaving !== null && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" role="dialog" aria-label="Before you go">
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Before you go">
           <div className="w-[min(400px,92vw)] rounded-2xl border border-line-2 bg-room-2 p-5 font-sans">
             <h3 className="font-serif text-2xl text-ivory">Before you go</h3>
             <p className="mt-1 text-sm text-ivory-3">Keep this spot as a cliff bookmark, and the line you stopped on comes back to you in the morning.</p>

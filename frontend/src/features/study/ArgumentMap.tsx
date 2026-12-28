@@ -75,7 +75,7 @@ function Body({ m, wide, sel, setSel, counter, bookId, position, language, onJum
   const detail = selected && (
     <Reveal show>
       <div className="space-y-3 rounded-xl border border-maroon-3/40 bg-maroon/10 p-4">
-        <Kicker>{KIND[selected.kind].label}</Kicker>
+        <Kicker>{(KIND[selected.kind] ?? KIND.claim).label}</Kicker>
         <p className="font-serif text-[17px] text-ivory">{selected.text}</p>
         {selected.source ? <Src source={selected.source} onJump={onJump} /> : <p className="readout">NO QUOTE FOR THIS ONE</p>}
         <Button disabled={counter.busy} onClick={() => void counter.run(() => studyApi.counterpoints(bookId, position, selected.text, language))}>
@@ -120,7 +120,7 @@ function Body({ m, wide, sel, setSel, counter, bookId, position, language, onJum
             {placed.map((n, i) => (
               <motion.foreignObject key={n.id} x={n.x} y={n.y} width={W} height={H} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.04 }}>
                 <button onClick={() => setSel(sel === n.id ? null : n.id)} aria-pressed={sel === n.id} className={cx("h-full w-full rounded-xl border bg-room-2 px-3 py-2 text-left", sel === n.id ? "border-maroon-3" : "border-line-2 hover:border-ivory-3")}>
-                  <span className="readout block text-[9px]" style={{ color: KIND[n.kind].ink }}>{KIND[n.kind].label.toUpperCase()}</span>
+                  <span className="readout block text-[9px]" style={{ color: (KIND[n.kind] ?? KIND.claim).ink }}>{(KIND[n.kind] ?? KIND.claim).label.toUpperCase()}</span>
                   <span className="line-clamp-3 text-[11.5px] leading-snug text-ivory">{n.text}</span>
                 </button>
               </motion.foreignObject>
@@ -129,16 +129,16 @@ function Body({ m, wide, sel, setSel, counter, bookId, position, language, onJum
         </div>
       ) : (
         <div className="space-y-2">
-          {[...m.nodes].sort((a, b) => KIND[a.kind].row - KIND[b.kind].row).map((n, i) => {
+          {[...m.nodes].sort((a, b) => (KIND[a.kind] ?? KIND.claim).row - (KIND[b.kind] ?? KIND.claim).row).map((n, i) => {
             const to = m.edges.find((e) => e.from === n.id);
             const target = to && m.nodes.find((x) => x.id === to.to);
             return (
               <Arrive key={n.id} i={i}>
-                <div style={{ marginLeft: KIND[n.kind].row * 14 }}>
+                <div style={{ marginLeft: (KIND[n.kind] ?? KIND.claim).row * 14 }}>
                   <button onClick={() => setSel(sel === n.id ? null : n.id)} aria-pressed={sel === n.id} className={cx("w-full rounded-xl border px-3 py-2 text-left", sel === n.id ? "border-maroon-3 bg-maroon/10" : "border-line-2", n.kind === "objection" && "border-dashed")}>
-                    <span className="readout block text-[9px]" style={{ color: KIND[n.kind].ink }}>
-                      {KIND[n.kind].label.toUpperCase()}
-                      {to && target && ` · ${to.kind} the ${KIND[target.kind].label.toLowerCase()}`.toUpperCase()}
+                    <span className="readout block text-[9px]" style={{ color: (KIND[n.kind] ?? KIND.claim).ink }}>
+                      {(KIND[n.kind] ?? KIND.claim).label.toUpperCase()}
+                      {to && target && ` · ${to.kind} the ${(KIND[target.kind] ?? KIND.claim).label.toLowerCase()}`.toUpperCase()}
                     </span>
                     <span className={cx("font-serif text-ivory", n.kind === "thesis" ? "text-lg" : "text-[15px]")}>{n.text}</span>
                   </button>

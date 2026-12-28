@@ -81,7 +81,7 @@ export default function BookClub({ bookId, chapter, position, language }: Featur
                 className={`rounded-xl border px-4 py-3 ${speaking === i ? "border-ivory-3/60 bg-white/[0.05]" : "border-line-2"}`}
               >
                 <div className="flex items-center gap-2">
-                  <Kicker>{`${WHO[t.who].name} · ${WHO[t.who].tag}`}</Kicker>
+                  <Kicker>{`${WHO[t.who]?.name ?? "A reader"} · ${WHO[t.who]?.tag ?? ""}`}</Kicker>
                   {speaking === i && <Speaking />}
                 </div>
                 <p className="mt-1 font-serif text-[16px] leading-relaxed text-ivory-2">{t.text}</p>

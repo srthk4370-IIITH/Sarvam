@@ -12,28 +12,29 @@ const KEY = "reader_city";
 export default function ThenVsCity({ bookId, chapter, position }: FeatureProps) {
   const [city, setCity] = useState(() => localStorage.getItem(KEY) ?? "");
   const [asked, setAsked] = useState(() => localStorage.getItem(KEY) ?? "");
+  // the profile's city wins (it is what Settings and memory edit); ask only when neither knows one
   useEffect(() => {
-    if (localStorage.getItem(KEY)) return;
     let alive = true;
+    const local = localStorage.getItem(KEY);
     youApi.profile().then((p) => {
-      const c = (p as { city?: string | null }).city;
-      if (!alive || !c) return;
-      setCity(c);
-      setAsked(c);
+      if (!alive) return;
+      const c = p.city?.trim();
+      if (c) {
+        setCity(c);
+        setAsked(c);
+        localStorage.setItem(KEY, c);
+      } else if (!local) void maybeAsk("city", { bookId });
     }).catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
-  useEffect(() => {
-    if (!asked) void maybeAsk("city", { bookId });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [bookId]);
   const go = () => {
     const c = city.trim();
     if (!c) return;
     localStorage.setItem(KEY, c);
     setAsked(c);
+    youApi.patchProfile({ city: c }).catch(() => {});
   };
   return (
     <Block kicker="THEN AND YOUR CITY" title="If it happened where you live" aside={<Outside />}>
@@ -51,7 +52,7 @@ function Pairs({ bookId, chapter, position, city }: { bookId: string; chapter: n
   return (
     <Loaded state={state} label={`finding ${city}'s version…`}>
       {(d) =>
-        d.pairs.length ? (
+        d.pairs?.length ? (
           <div className="space-y-2">
             {d.pairs.map((p, i) => (
               <Card key={i} i={i}>

@@ -243,6 +243,7 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
     const k = (e: KeyboardEvent) => {
       // typing in the search box, or Enter on another control, is not for the turntable
       if ((e.target as Element).closest?.("input,textarea,select,button,a,[role=dialog]")) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (e.key === "ArrowRight") go(focus + 1);
       else if (e.key === "ArrowLeft") go(focus - 1);
       else if (e.key === "Enter" && items[focus]) onOpen(items[focus].id);

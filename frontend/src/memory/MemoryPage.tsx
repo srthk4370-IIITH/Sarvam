@@ -59,7 +59,7 @@ export default function MemoryPage() {
         </p>
       )}
 
-      {asking && LABELS[asking] && (
+      {(asking === "city" || asking === "talk_language") && (
         <section className="mt-6 rounded-2xl border border-current/30 p-4">
           <h2 className="font-serif text-xl">{t(`memory.label.${asking}`, LABELS[asking])}</h2>
           <Editor key={asking} fkey={asking} initial="" onSave={(v) => save(asking, v, "asked")} />

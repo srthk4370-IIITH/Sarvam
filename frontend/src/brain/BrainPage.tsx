@@ -162,6 +162,7 @@ export function BrainPage() {
     };
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.("input,textarea,[contenteditable]")) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (["ArrowDown", "PageDown", " "].includes(e.key)) go(idx + 1);
       else if (["ArrowUp", "PageUp"].includes(e.key)) go(idx - 1);
       else return;

@@ -13,7 +13,8 @@ const DOTS = 9;
 
 const seenIds = (): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(SEEN) ?? "[]");
+    const v: unknown = JSON.parse(localStorage.getItem(SEEN) ?? "[]");
+    return Array.isArray(v) ? v : [];
   } catch {
     return [];
   }

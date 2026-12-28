@@ -75,7 +75,7 @@ export default function OtherVoice({ bookId, position, chapter, page, language, 
                       </div>
                     )}
                     <Reveal show={got?.passage_start === p.start}>
-                      {got && <p className="mt-2 text-sm text-maroon-3">{got.correct ? "You heard it." : "Not this time."} It is {WHO[got.voice].toLowerCase()}.</p>}
+                      {got && <p className="mt-2 text-sm text-maroon-3">{got.correct ? "You heard it." : "Not this time."} It is {(WHO[got.voice] ?? "someone else").toLowerCase()}.</p>}
                     </Reveal>
                   </motion.div>
                 </Arrive>

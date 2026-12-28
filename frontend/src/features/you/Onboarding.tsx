@@ -71,7 +71,7 @@ export function Onboarding({ onDone, onSkip = onDone }: { onDone: () => void; on
         <button type="button" onClick={onSkip} className="text-xs text-ivory-3 hover:text-ivory">Not now</button>
       </div>
       <h2 className="font-serif text-3xl leading-snug text-ivory italic">How do you like to read?</h2>
-      <p className="text-sm text-ivory-3">Languages, minutes a day, what you enjoy. Say as much or as little as you like.</p>
+      <p className="text-sm text-ivory-3">Languages, what you enjoy. Say as much or as little as you like.</p>
       {!heard ? (
         <div className="space-y-4">
           <div className="flex items-center gap-4">

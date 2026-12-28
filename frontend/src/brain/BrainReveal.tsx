@@ -38,7 +38,7 @@ function Reveal({ bookId, position, onClose }: Props) {
           </div>
         )}
         <div className="mt-7 flex items-center gap-4">
-          <Button tone="wax" onClick={onClose}>Keep reading</Button>
+          <Button tone="wax" autoFocus onClick={onClose}>Keep reading</Button>
           <Link to={`/read/${bookId}/brain`} className="text-sm text-ivory-2 underline hover:text-ivory">Open the Brain</Link>
         </div>
       </motion.div>

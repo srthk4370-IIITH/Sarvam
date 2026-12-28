@@ -18,6 +18,7 @@ import { AuthGate } from "@/auth/AuthGate";
 import { initAuth } from "@/social/auth";
 import { HandleHost } from "@/social/HandleHost";
 import { I18nProvider } from "@/i18n";
+import { Broken, ErrorBoundary } from "@/ui/ErrorBoundary";
 // B6: each screen loads when it's opened, so the first page is quick
 const Today = lazy(() => import("@/pages/Today").then((m) => ({ default: m.Today })));
 const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.Library })));
@@ -39,7 +40,12 @@ import { NoteProvider } from "@/ui/kit";
 const router = createBrowserRouter([
   {
     element: <Shell />,
+    errorElement: <Broken />,
     children: [
+      // a screen that breaks keeps the header and menu
+      {
+        errorElement: <Broken />,
+        children: [
       { path: "/", element: wait(<Today />) },
       { path: "/library", element: wait(<Library />) },
       { path: "/you", element: wait(<You />) },
@@ -55,10 +61,12 @@ const router = createBrowserRouter([
       { path: "/chats/:id", element: wait(<Chats />) },
       { path: "/u/:handle", element: wait(<Profile />) },
       { path: "/join/:code", element: wait(<Join />) },
+        ],
+      },
     ],
   },
-  { path: "/read/:id", element: wait(<ReaderPage />) },
-  { path: "/read/:id/brain", element: wait(<BrainPage />) },
+  { path: "/read/:id", element: wait(<ReaderPage />), errorElement: <Broken /> },
+  { path: "/read/:id/brain", element: wait(<BrainPage />), errorElement: <Broken /> },
 ]);
 
 // sign-in first: set up before the first request so it carries the token
@@ -84,15 +92,19 @@ function A11yRoot({ children }: { children: React.ReactNode }) {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <ErrorBoundary>
     <NoteProvider>
       <AuthGate>
         <I18nProvider>
           <A11yRoot>
             <RouterProvider router={router} />
-            <HandleHost />
+            <ErrorBoundary fallback={null}>
+              <HandleHost />
+            </ErrorBoundary>
           </A11yRoot>
         </I18nProvider>
       </AuthGate>
     </NoteProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

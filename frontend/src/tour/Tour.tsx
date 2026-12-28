@@ -105,7 +105,7 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
     ? { left: Math.max(16, Math.min(innerWidth - cardW - 16, hole.x + hole.w / 2 - cardW / 2)), ...(below ? { top: Math.min(innerHeight - 250, hole.y + hole.h + 16) } : { bottom: Math.min(innerHeight - 16 - 200, innerHeight - hole.y + 16) }) }
     : { left: innerWidth / 2 - cardW / 2, top: innerHeight / 2 - 100 };
   return (
-    <div className="fixed inset-0 z-[90]" onClick={next}>
+    <div role="dialog" aria-modal="true" aria-label="Tour" className="fixed inset-0 z-[90]" onClick={next}>
       <svg className="absolute inset-0 h-full w-full">
         <defs>
           <mask id="tour-hole">

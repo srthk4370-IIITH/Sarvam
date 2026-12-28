@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import { local } from "@/lib/local";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { cx } from "./kit";
 
 /** What the reader page leaves behind for the cover (LC1): where the story is for this reader. */
@@ -39,15 +40,25 @@ const GROUNDS = [
  * A generated cover for any book: cloth ground, one ornament drawn from the title (rings, rays,
  * a horizon or stacked rules), a chrome title and a mono author line. Same title, same cover.
  */
-export function Cover({ title, author, className, small = false, bookId, category }: { title: string; author?: string | null; className?: string; small?: boolean; bookId?: string; category?: string | null }) {
+export function Cover(p: Props) {
+  // a cover that can't be drawn leaves a plain cloth block, never a blank app
+  return (
+    <ErrorBoundary fallback={<div className={cx("rounded-[6px] bg-[#1a2238]", p.className)} />}>
+      <CoverArt {...p} />
+    </ErrorBoundary>
+  );
+}
+type Props = { title: string; author?: string | null; className?: string; small?: boolean; bookId?: string; category?: string | null };
+
+function CoverArt({ title, author, className, small = false, bookId, category }: Props) {
   const reduce = useReducedMotion();
   const live = bookId ? local.get<CoverState | null>(`cover:${bookId}`, null) : null;
   const h = hash(title);
   const families = Object.values(CLOTH);
   // no category known: the title still picks a family
-  const [a, b, accent] = CLOTH[category ?? ""] ?? (h % 2 ? families[(h >> 9) % families.length] : [...GROUNDS[h % GROUNDS.length], "rgb(var(--glow))"]);
-  const kind = (h >> 3) % 4;
-  const n = 3 + ((h >> 6) % 5);
+  const [a, b, accent] = CLOTH[category ?? ""] ?? (h % 2 ? families[(h >>> 9) % families.length] : [...GROUNDS[h % GROUNDS.length], "rgb(var(--glow))"]);
+  const kind = (h >>> 3) % 4;
+  const n = 3 + ((h >>> 6) % 5);
   return (
     <div className={cx("relative overflow-hidden rounded-[6px]", className)} style={{ background: `linear-gradient(160deg, ${a}, ${b})`, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06), inset 6px 0 10px -6px rgba(0,0,0,0.8)" }}>
       <svg viewBox="0 0 200 300" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
@@ -68,15 +79,15 @@ export function Cover({ title, author, className, small = false, bookId, categor
         <>
           <motion.div aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(90% 70% at 50% 35%, ${MOOD_TINT[live.mood ?? "calm"] ?? MOOD_TINT.calm}, transparent 75%)` }} animate={reduce ? {} : { opacity: [0.7, 1, 0.7] }} transition={{ duration: 7, repeat: Infinity }} />
           <svg viewBox="0 0 200 300" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
-            {live.people.slice(0, 14).map((p, i, arr) => {
+            {(live.people ?? []).slice(0, 14).map((p, i, arr) => {
               const ph = hash(p);
-              const x = 30 + (ph % 140), y = 40 + ((ph >> 8) % 150);
+              const x = 30 + (ph % 140), y = 40 + ((ph >>> 8) % 150);
               const fav = p === live.fav;
               const next = arr[i + 1];
               const nh = next ? hash(next) : 0;
               return (
                 <g key={p}>
-                  {next && <line x1={x} y1={y} x2={30 + (nh % 140)} y2={40 + ((nh >> 8) % 150)} stroke="rgba(255,240,236,0.08)" strokeWidth="0.5" />}
+                  {next && <line x1={x} y1={y} x2={30 + (nh % 140)} y2={40 + ((nh >>> 8) % 150)} stroke="rgba(255,240,236,0.08)" strokeWidth="0.5" />}
                   <motion.circle cx={x} cy={y} r={fav ? 2.6 : 1.4} fill={fav ? "rgb(var(--glow))" : "rgba(255,246,244,0.75)"} animate={reduce ? {} : { opacity: [0.5, 1, 0.5] }} transition={{ duration: 2.5 + (ph % 30) / 10, repeat: Infinity, delay: (ph % 20) / 10 }} />
                 </g>
               );
@@ -84,7 +95,7 @@ export function Cover({ title, author, className, small = false, bookId, categor
           </svg>
           {!reduce && <motion.span aria-hidden className="absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" initial={{ left: "-40%" }} animate={{ left: "140%" }} transition={{ duration: 3.5, repeat: Infinity, repeatDelay: 6 }} />}
           {/* progress along the spine */}
-          <span className="absolute top-0 left-[7%] w-[2px] bg-maroon-3/80 shadow-[0_0_8px_rgba(var(--glow),0.8)]" style={{ height: `${Math.round(live.progress * 100)}%` }} />
+          <span className="absolute top-0 left-[7%] w-[2px] bg-maroon-3/80 shadow-[0_0_8px_rgba(var(--glow),0.8)]" style={{ height: `${Math.round((live.progress || 0) * 100)}%` }} />
         </>
       )}
       <div className={cx("absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent", small ? "p-2.5" : "p-4")}>

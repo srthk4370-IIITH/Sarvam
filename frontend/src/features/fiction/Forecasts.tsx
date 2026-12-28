@@ -47,7 +47,7 @@ export default function Forecasts({ bookId, position }: FeatureProps) {
             <div className="space-y-3">
               <div className="flex flex-wrap gap-1.5">
                 {d.links.map((l) => {
-                  const Now = ICON[l.weather];
+                  const Now = ICON[l.weather] ?? Cloud;
                   return (
                     <Pill key={l.id} on={pick === l.id} onClick={() => { setPick(l.id); setSealed(""); }}>
                       {l.a} & {l.b} <Now size={12} className="inline text-ivory-3" />
@@ -87,7 +87,7 @@ export default function Forecasts({ bookId, position }: FeatureProps) {
           fs.length ? (
             <div className="space-y-2">
               {fs.map((f, i) => {
-                const I = ICON[f.forecast];
+                const I = ICON[f.forecast] ?? Cloud;
                 return (
                   <Card key={f.id} i={i} tone={f.status === "sealed" ? "yours" : undefined}>
                     <div className="flex items-center gap-2">

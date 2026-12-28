@@ -20,7 +20,7 @@ export function LanguageMix({ bookId, chapter, page, quiet, onLanguages }: { boo
       {(d) => (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">{chips}</div>
-          <p className="readout text-[10px]">WHOLE BOOK: {Object.entries(d.book_mix).map(([k, v]) => `${langName(k)} ${Math.round(v * 100)}%`).join(" · ")}</p>
+          <p className="readout text-[10px]">WHOLE BOOK: {Object.entries(d.book_mix ?? {}).map(([k, v]) => `${langName(k)} ${Math.round(v * 100)}%`).join(" · ")}</p>
         </div>
       )}
     </Loaded>
