@@ -258,3 +258,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak's testing; review findings.
 - **Result:** `tsc -b`, `pnpm build`, 137 backend tests pass. Not tried in a signed-in browser or against real Sarvam for the city finder.
 - **Next:** Books uploaded before today have no owner, so stay readable by all. Editing meta/genre of catalogue and old books now returns 403. Saarthak tests, then wipe guests, migrate authors, merge and deploy.
+
+## 2026-12-28 11:00 IST | Saarthak | Sid's UI changes ported (Round 23)
+- **Did:** maroon palette and EB Garamond restored (`index.css`, manifest, icons); 3D book on Today (`ui/Book3D`); cover engine (`ui/coverEngine.tsx`, two drawn covers kept); phone bottom tabs with ribbon; page count, progress line and speaker colour on the reader bar; calm start; "Hear it" from the first real sentence; drop cap on name-first pages; title and initial dots removed before Bulbul and no sentence split at them (`sarvam/client.py`, tests).
+- **Why:** Saarthak's choices on `sid/ui` (FIRST_RUN_PLAN Round 23).
+- **Result:** `tsc -b`, `pnpm build`, 141 backend tests pass; covers checked in a headless screenshot. The rest not tried signed in, and the speech change not heard with real Sarvam.
+- **Next:** Saarthak looks at :3000 on desktop and phone width.

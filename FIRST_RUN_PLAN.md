@@ -179,3 +179,15 @@ Rule: **no feature gets killed for lack of creativity.** Every feature stays; it
 6. **Tool rescues and bugs**: crash, Your sitting/Heartbeat merged into This sitting, Brain counted up to your line, theorist, names, Study pack, Word bank review, codes replaced by friends, subgenre picks, tools fitted to each book type, verse lines, raw errors, empty posts, progress, copy fixes, header/popover/layout fixes, settings labels, 402 state, slow states, accessibility pass, characters text you, fell asleep listening, voice notes that wait, hands-busy mode, gift a sealed line, offline tonight chip.
 
 Later: buddy reads.
+
+## Round 23: Sid's UI changes (2026-12-28, decided by Saarthak)
+
+Palette: "Keep my colour pallete and my Farsight feel". Maroon-black room, maroon accent, EB Garamond, dark by default (Sid's light default and Libre Baskerville not taken).
+
+1. Today: take Sid's 3D book (spin, tap to resume), in our colours; the horizon hero stays; still when motion is reduced.
+2. Covers: keep Sid's two drawn covers and build an engine for every other book. Saarthak: "Try to make an engine to make every book cover like that more real ... and keep thos 2 ... not all should be same but cohesive".
+3. Phone: "page 3 of 12" with a chapter progress line, Listen in the speaker's colour, ribbon marker on the current bottom tab.
+4. Calm start: no tips, intros, glimpses or envelopes until one page has been turned.
+5. "Hear it" keeps the full cast and starts at the first real sentence.
+6. Drop cap on pages that open with a name; "Mrs. Bennet" keeps its full stop on screen, and the voices don't read it. Saarthak: "the full stop should not be read as such, couple of models do that".
+7. Sid's ribbon app icons in maroon; Sepia reading mode with the maroon accent.

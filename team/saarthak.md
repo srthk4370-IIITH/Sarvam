@@ -4,6 +4,7 @@
 - Building all of `FIRST_RUN_PLAN.md` on `saarthak/ideas` with six parallel agents (accounts/security, reader shell, glimpses and envelopes, memory and language, shelf/Today/Community/You/Brain, tool rescues and bugs); then merge to main and deploy everywhere. Touches most of `frontend/src` and `backend/app`.
 
 ## Done
+- 2026-12-28: Chose what to take from `sid/ui` (FIRST_RUN_PLAN Round 23); ported with Claude: 3D book, cover engine, phone bar and tabs, calm start, speech fix for "Mrs.".
 - 2026-12-28: Stranger test (friend) and Checkpoint 3 form; 109 findings in `improvements.md`; merged `sid/ui`; decided the first-run redesign with Claude (`FIRST_RUN_PLAN.md`, PRD 6.0).
 - 2026-12-27: Social build, first-time tour, fresh shelf (7 categories), TO1 tool offers, TW1 Their world, FY3 catalogue + recommendations, FY2b reels, plays voiced by speaker.
 - 2026-12-27: FY1 feed, LC1 covers, CR1 memory + teach-back, V2 call, RA1/TR1/VC1, G5 library brain, PE7 accessibility.
