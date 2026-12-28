@@ -11,6 +11,7 @@ import re
 import time
 import wave
 
+from app.sarvam.client import NOT_AFTER_SHORTENED
 from app import brain as brain_mod
 from app import cast as cast_mod
 from app import page_engine
@@ -109,7 +110,7 @@ def narrator_for(book_id: str, language: str, mood: str | None = None, taken: se
 
 # ---------- 2.5 Sentence-timed narration ----------
 
-SENT_SPLIT = re.compile(r"(?<=[.!?।॥])\s+")
+SENT_SPLIT = re.compile(NOT_AFTER_SHORTENED + r"(?<=[.!?।॥])\s+")
 
 
 def _wav_seconds(b64: str) -> float | None:

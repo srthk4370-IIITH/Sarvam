@@ -568,6 +568,11 @@ def _tts(text: str, language: str, speaker: str, pace: float, delivery: dict | N
     return sarvam.speak_one(text, language, speaker, round(pace * d.get("pace", 1.0), 2), d.get("pitch"), d.get("loudness"), d.get("temperature"))
 
 
+def sentences_end_short(text: str) -> bool:
+    """True when a clip ends on "Mr." and the like, so the name belongs to it."""
+    return bool(re.search(r"\b(?:Mr|Mrs|Ms|Dr|St|Rev|Col|Capt|Lt|Sgt|Prof|Mt|Messrs)\.$", text))
+
+
 def _units(ch: dict, segments: list[dict]) -> list[dict]:
     """Cut a page into clips: {passage_start, sentences: [i, j], text, segs, quote}.
 
@@ -597,6 +602,14 @@ def _units(ch: dict, segments: list[dict]) -> list[dict]:
             if not text:
                 continue
             last = units[-1] if units else None
+            if (last and last["passage_start"] == start and last["sentences"][1] == n - 1
+                    and sentences_end_short(last["text"])):
+                last["text"] += " " + text
+                last["sentences"][1] = n
+                if seg_i not in last["segs"]:
+                    last["segs"].append(seg_i)
+                last["quote"] = last["quote"] or s["quote"]
+                continue
             if not re.search(r"\w", text):
                 if last and last["passage_start"] == start:
                     last["text"] += text

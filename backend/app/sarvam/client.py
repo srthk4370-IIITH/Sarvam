@@ -117,9 +117,25 @@ def _with_retry(call: Callable[[], Any], attempts: int = 4) -> Any:
     raise SarvamError(FRIENDLY)
 
 
+# A dot that shortens a word is not the end of a sentence: "Mrs. Bennet", "St. Ives", "J. K. Rowling".
+_SHORTENED = ("Mr", "Mrs", "Ms", "Dr", "St", "Rev", "Col", "Capt", "Lt", "Sgt", "Prof", "Jr", "Sr", "Mt", "Messrs")
+# lookbehinds for sentence splitters: no split right after a title or an initial ("I." stays a sentence end)
+NOT_AFTER_SHORTENED = "".join(rf"(?<!\b{a}\.)" for a in _SHORTENED) + r"(?<!\b[A-HJ-Z]\.)"
+_SPOKEN_DOT = re.compile(
+    rf"\b({'|'.join(_SHORTENED)})\."
+    r"|\b([A-HJ-Z])\.(?=\s*[A-Z])(?!\s+(?:The|He|She|It|They|We|You|But|And|So|Then|There|This|That|In|On|At|As|If)\b)"
+    r"|\b(I)\.(?=\s*[A-Z]\.)"
+)
+
+
+def spoken_text(text: str) -> str:
+    """What Bulbul is given: without the dots of titles and initials, which some voices read as a full stop."""
+    return _SPOKEN_DOT.sub(lambda m: (m[1] or m[2] or m[3]) + (" " if m.string[m.end():m.end() + 1].isalpha() else ""), text)
+
+
 def split_text(text: str, limit: int) -> list[str]:
     """Split on sentence boundaries into chunks no longer than `limit` characters."""
-    sentences = re.split(r"(?<=[.!?।])\s+", text.strip())
+    sentences = re.split(NOT_AFTER_SHORTENED + r"(?<=[.!?।])\s+", text.strip())
     chunks: list[str] = []
     current = ""
     for s in sentences:
@@ -162,6 +178,7 @@ def speak_one(text: str, language: str, speaker: str, pace: float = 1.0, pitch: 
     """One Bulbul request (one base64 WAV). Unset delivery params stay out of the cache key and the call."""
     if speaker.startswith(models.CLONED_VOICE_PREFIX):  # the reader's own voice (VC1): no pitch/loudness controls
         return clone_speak(text, language, speaker, pace)
+    text = spoken_text(text)
     extra = {k: v for k, v in (("pitch", pitch), ("loudness", loudness), ("temperature", temperature)) if v is not None}
     payload = {"text": text, "lang": language, "speaker": speaker, "pace": pace, "model": models.TTS, **extra}
 
@@ -559,6 +576,8 @@ def clone_speak(text: str, language: str, voice_id: str, pace: float = 1.0) -> s
     import base64
     import io
     import wave
+
+    text = spoken_text(text)
 
     def one(chunk: str) -> str:
         payload = {"text": chunk, "lang": language, "voice": voice_id, "pace": pace}

@@ -16,6 +16,7 @@ import re
 import time
 from collections import Counter
 
+from app.sarvam.client import NOT_AFTER_SHORTENED
 from app import brain as brain_mod, user_state
 from app import fiction_core as fc
 from app import reader_model, search, state, store
@@ -181,7 +182,7 @@ def _spans(passages: list[dict], entities: list[dict]) -> dict[str, list[dict]]:
     return found
 
 
-SENT_END = re.compile(r"(?<!Mr\.)(?<!Mrs\.)(?<!Dr\.)(?<!St\.)(?<=[.!?।])[\"”’]?\s+")
+SENT_END = re.compile(NOT_AFTER_SHORTENED + r"(?<=[.!?।])[\"”’]?\s+")
 
 
 def _summary(book: dict, e: dict, position: int) -> str:

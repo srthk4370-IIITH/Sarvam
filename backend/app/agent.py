@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
+from app.sarvam.client import NOT_AFTER_SHORTENED
 from app import reading as rd
 from app import reading_voice as voice
 from app.sarvam import client as sarvam
@@ -77,7 +78,7 @@ Chapter list (index: title):
 
 
 def _sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<=[.!?।॥])\s+",
+    return [s for s in re.split(NOT_AFTER_SHORTENED + r"(?<=[.!?।॥])\s+",
                                 " ".join(text.split())) if s]
 
 

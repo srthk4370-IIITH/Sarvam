@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, field
 from io import BytesIO
 
+from app.sarvam.client import NOT_AFTER_SHORTENED
+
 CHAPTER_RE = re.compile(
     r"^\s*(chapter|chap\.|part|book|adhyay|अध्याय|letter|act|scene|section|canto|stave|sarga|kanda|kand|पाठ|भाग)"
     r"\s+([0-9ivxlcdm]+|[a-z-]+)\b.*$",
@@ -27,7 +29,7 @@ BARE_NUM_RE = re.compile(r"^\s*([0-9]{1,3}|[IVXLCDM]{1,7})\.?\s*$")
 
 def _is_heading(p: str) -> bool:
     return len(p) < 80 and bool(CHAPTER_RE.match(p) or ORDINAL_RE.match(p))
-SENTENCE_RE = re.compile(r"(?<=[.!?।”\"])\s+(?=[A-Z“\"'\u0900-\u0DFF])")
+SENTENCE_RE = re.compile(NOT_AFTER_SHORTENED + r"(?<=[.!?।”\"])\s+(?=[A-Z“\"'\u0900-\u0DFF])")
 PAGE_CHARS = 1400  # target characters per reader page
 
 
