@@ -6,6 +6,7 @@ import { social, subscribe, type VoiceWaiting } from "@/lib/api-social";
 import { fileUrl } from "@/lib/api-you";
 import { local } from "@/lib/local";
 import { softSpring } from "@/ui/kit";
+import { RANK, useScreen, useTimeUp, useTurn } from "@/moments/stage";
 
 /** A friend's voice note, arriving by itself wherever the reader is. Never blocks; one tap plays.
  *  One further on than the reader says so and carries nothing until they get there. */
@@ -23,7 +24,11 @@ export function VoiceArrivals() {
     social.voice(book, book ? local.spot(book)?.position : undefined).then((r) => setItems(r.items)).catch(() => {});
   }, []);
   // closed ones stay closed, but come back once they can be heard
-  const next = items.find((i) => !closed.has(`${i.id}:${i.ready}`));
+  const [snoozed, setSnoozed] = useState<Set<string>>(() => new Set());
+  const screen = useScreen();
+  useEffect(() => setSnoozed((x) => (x.size ? new Set() : x)), [screen]);
+  const next = items.find((i) => !closed.has(`${i.id}:${i.ready}`) && !snoozed.has(i.id));
+  const turn = useTurn("voice", RANK.voice, !!next);
   const waiting = items.some((i) => !i.ready);
 
   useEffect(() => {
@@ -57,6 +62,12 @@ export function VoiceArrivals() {
     setError("");
     setClosed((c) => new Set(c).add(`${i.id}:${i.ready}`));
   };
+  // unplayed, it steps aside and is back on the next page; one still ahead is said once
+  useTimeUp(turn && !playing, 20000, () => {
+    if (!next) return;
+    if (next.ready) setSnoozed((x) => new Set(x).add(next.id));
+    else close(next);
+  }, next?.id);
   async function play(i: VoiceWaiting) {
     if (playing) return stop();
     setError("");
@@ -79,7 +90,7 @@ export function VoiceArrivals() {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-36 z-50 flex justify-center px-3 sm:top-16 sm:justify-end sm:px-6">
       <AnimatePresence>
-        {next && (
+        {turn && next && (
           <motion.div
             key={`${next.id}:${next.ready}`}
             data-voice-arrival

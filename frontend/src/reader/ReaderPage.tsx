@@ -29,6 +29,7 @@ import { Room } from "@/ui/Room";
 import { StillThinking } from "@/ui/Slow";
 import { BookEndRitual, ChapterEndFlow, MomentsLayer } from "@/moments";
 import { Nudges } from "@/moments/NudgePopup";
+import { newScreen } from "@/moments/stage";
 import { settle, type Nudge } from "@/moments/nudges";
 import { LoadingTip } from "@/moments/Tip";
 import { Spotlight, tourDone, type TourStep } from "@/tour/Tour";
@@ -169,6 +170,7 @@ export function ReaderPage() {
   const [pageIndex, setPageIndex] = useState(0);
   const shownKey = page ? `${page.chapter}:${page.page}` : "";
   const firstKey = useRef("");
+  useEffect(() => newScreen(), [shownKey]);
   useEffect(() => {
     if (!shownKey) return;
     if (!firstKey.current) {

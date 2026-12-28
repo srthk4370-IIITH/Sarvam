@@ -5,18 +5,20 @@ import { useT } from "@/i18n";
 import { demoSession } from "@/social/auth";
 import { useRoomFor } from "@/ui/VoiceAgent";
 import { softSpring } from "@/ui/kit";
-import { NUDGES, nextNudge, nudgeGap, settle, shown, type Nudge, type Where } from "./nudges";
+import { NUDGES, nextNudge, settle, shown, type Nudge, type Where } from "./nudges";
+import { RANK, useScreen, useTurn } from "./stage";
 import { readMomentPrefs } from "./store";
 
 const FIRST_MS = 7000;
-const STAY_MS = 20000;
+const STAY_MS = 14000;
+const NEXT_MS = 3000;
 /** Something else is speaking: one thing at a time. */
 const GAMES = new Set(["guess", "relationship", "forecasts", "guess_next_step", "guess_duel", "fair_play", "decision_points", "heard_it"]);
 const FIRST_HELP_MS = 15000;
-const BUSY = '[aria-modal="true"],[role="dialog"],[data-moment]';
+const BUSY = '[aria-modal="true"],[role="dialog"]';
 
 /**
- * One small popup at a time, for a feature the reader hasn't met. Features that want input float as a
+ * Every feature the reader hasn't met and this page allows, queued and offered one after another. Features that want input float as a
  * chip with tags popping around it. It sits in the margin, or just above the bar on narrow screens,
  * where the page gets extra room below so the last lines can always be scrolled clear.
  */
@@ -38,12 +40,17 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
   const [opened, setOpened] = useState<string | null>(null);
   const [width, setWidth] = useState(() => innerWidth);
   const { lift } = useRoomFor();
-  const last = useRef(0);
-  const since = useRef(Date.now());
+  const screen = useScreen();
+  const [busy, setBusy] = useState(false);
+  const turn = useTurn("nudge", RANK.nudge, !!current && !busy);
+  // this page's queue: what has had its go, when the last one left, how long this one has been up
+  const q = useRef({ passed: new Set<string>(), free: Date.now(), first: true, up: 0, counted: "" });
+  const onStage = useRef(false);
+  onStage.current = turn;
   const list = useRef<Nudge[]>([]);
   const demo = !!demoSession();
-  // the chapter's own tools slot in after the basics
-  const all = [...NUDGES.slice(0, 8), ...extra, ...NUDGES.slice(8)];
+  // the basics first: the whole queue is long, and this chapter's many tools come after them
+  const all = [...NUDGES, ...extra];
   // on the very first page: only the one quiet note about the helpers (calm start)
   list.current = all.filter((n) => n.on === where && (page < 1 ? n.id === "first_help" : n.id !== "first_help" && (n.from ?? 0) <= page) && (later || !GAMES.has(n.id)) && !(demo && n.account) && (n.id !== "relationship" || names));
 
@@ -53,27 +60,44 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
     return () => removeEventListener("resize", on);
   }, []);
 
+  // a new page clears the queue and builds its own
+  useEffect(() => {
+    q.current = { passed: new Set(), free: Date.now(), first: true, up: 0, counted: "" };
+    setCurrent(null);
+  }, [screen]);
+
+  const now = useRef<Nudge | null>(null);
+  now.current = current;
   useEffect(() => {
     const tick = setInterval(() => {
       const prefs = readMomentPrefs();
-      const busy = !!document.querySelector(BUSY) || !!getSelection()?.toString() || document.hidden;
-      setCurrent((c) => {
-        if (c) {
-          if (!busy && Date.now() - last.current < STAY_MS) return c;
-          last.current = Date.now();
-          return null;
-        }
-        const wait = last.current ? nudgeGap() * (prefs.frequency === "rarely" ? 3 : 1) : list.current[0]?.id === "first_help" ? FIRST_HELP_MS : FIRST_MS;
-        if (busy || !prefs.glimpses || Date.now() - (last.current || since.current) < wait) return null;
-        // "questions off" keeps the chips that ask for input away, not the knowing about features
-        const n = nextNudge(list.current.filter((x) => (prefs.questions || !x.tags) && (x.id !== "names" || !!document.querySelector(".book button[data-name]"))));
-        if (!n) return null;
-        last.current = Date.now();
-        shown(n.id);
-        return n;
-      });
-    }, 1000);
-    const settled = (e: Event) => setCurrent((c) => (c?.id === (e as CustomEvent<string>).detail ? null : c));
+      const s = q.current;
+      const blocked = !!document.querySelector(BUSY) || !!getSelection()?.toString() || document.hidden;
+      setBusy(blocked);
+      if (blocked) return;
+      const c = now.current;
+      if (c) {
+        if (!onStage.current) return;
+        if (s.counted !== c.id) shown((s.counted = c.id));
+        if ((s.up += 500) < STAY_MS) return;
+        s.passed.add(c.id);
+        s.free = Date.now();
+        return setCurrent(null);
+      }
+      const wait = (s.first ? (list.current[0]?.id === "first_help" ? FIRST_HELP_MS : FIRST_MS) : NEXT_MS) * (prefs.frequency === "rarely" ? 3 : 1);
+      if (!prefs.glimpses || Date.now() - s.free < wait) return;
+      // "questions off" keeps the chips that ask for input away, not the knowing about features
+      const n = nextNudge(list.current.filter((x) => !s.passed.has(x.id) && (prefs.questions || !x.tags) && (x.id !== "names" || !!document.querySelector(".book button[data-name]"))));
+      if (!n) return;
+      s.first = false;
+      s.up = 0;
+      setCurrent(n);
+    }, 500);
+    const settled = (e: Event) => {
+      if (now.current?.id !== (e as CustomEvent<string>).detail) return;
+      q.current.free = Date.now();
+      setCurrent(null);
+    };
     // the voice button has no state to watch from outside
     const mic = (e: Event) => (e.target as Element).closest?.('[aria-label^="Hold to talk to Saathi"]') && settle("saathi");
     addEventListener("bb:nudge-settled", settled);
@@ -95,27 +119,27 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
   // the reading column is 44rem: below this there's no margin to sit in
   const docked = width < (where === "reader" ? 1180 : 768);
   useEffect(() => {
-    if (!current || !docked) return;
+    if (!turn || !docked) return;
     document.body.style.paddingBottom = "4rem";
     return () => void (document.body.style.paddingBottom = "");
-  }, [current, docked]);
+  }, [turn, docked]);
 
   const fill = (s: string) => (names ? s.replace("{a}", names[0]).replace("{b}", names[1]) : s);
   const say = (key: string, english: string) => fill(t(`nudge.${current!.id}.${key}`, english));
   const act = () => {
     const n = current!;
     settle(n.id);
-    setCurrent(null);
     onAct(n);
   };
 
   return (
     <div
+      data-nudge={turn ? current?.id : undefined}
       className={docked ? "pointer-events-none fixed inset-x-3 z-30 flex justify-center" : "pointer-events-none fixed right-3 z-30 flex justify-end"}
       style={{ bottom: docked ? Math.max(88, lift + 12) : 176, width: docked ? undefined : where === "reader" ? "clamp(180px, calc((100vw - 44rem) / 2 - 1.5rem), 290px)" : 290 }}
     >
       <AnimatePresence mode="wait">
-        {current && docked && opened !== current.id ? (
+        {turn && current && docked && opened !== current.id ? (
           // narrow screens: one line only, so the page stays readable; a tap opens it
           <motion.div
             key={`${current.id}:line`}
@@ -127,7 +151,7 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
             className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full border border-maroon-3/50 bg-room-2/95 pl-3.5 font-sans shadow-[0_0_18px_rgba(226,100,120,0.4)]"
           >
             <Sparkles size={13} className="shrink-0 text-maroon-3" />
-            <button type="button" onClick={() => ((last.current = Date.now()), setOpened(current.id))} className="min-w-0 truncate py-2 pl-1 text-left font-serif text-[14px] text-ivory">
+            <button type="button" onClick={() => ((q.current.up = 0), setOpened(current.id))} className="min-w-0 truncate py-2 pl-1 text-left font-serif text-[14px] text-ivory">
               {current.tags ? say(`tag${tag % current.tags.length}`, current.tags[tag % current.tags.length]) : say("title", current.title)}
             </button>
             <button type="button" onClick={act} className="min-h-10 shrink-0 px-2 text-xs font-medium text-maroon-3">{say("cta", current.cta)}</button>
@@ -135,7 +159,7 @@ export function Nudges({ where, page = 99, later = false, extra = [], names, onA
               <X size={13} />
             </button>
           </motion.div>
-        ) : current && (
+        ) : turn && current && (
           <motion.aside
             key={current.id}
             role="status"

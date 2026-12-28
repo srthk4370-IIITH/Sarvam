@@ -370,3 +370,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** on phones very few popups appeared and some features were missing
 - **Result:** partly works. `tsc -b` and `pnpm build` pass; checked in Playwright Chrome at 390x844 and 360x640 as guest and a local dev reader. Last TextedYou/Saathi CSS and the touch behaviour of ember, "lost?" and pins were not checked on screen; no real phone
 - **Next:** try on a real phone
+
+## 2026-12-29 IST | Saarthak | Popup queue
+- **Did:** one-at-a-time queue across nudges, moments, voice notes, character texts, friend lines and What's new (`moments/stage.ts`); nudges offered one after another, basics before chapter tools; page turn rebuilds the queue
+- **Why:** user request
+- **Result:** works. `tsc -b` and `pnpm build` pass; Playwright, desktop and 390x844, guest and a dev user (auth gate patched locally, social and moments replies mocked), fired each popup with no two on screen together. Not tried on a real phone or the live site.
+- **Next:** merge and deploy when asked

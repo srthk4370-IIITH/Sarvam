@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { social, type CharacterChat } from "@/lib/api-social";
 import { local } from "@/lib/local";
+import { RANK, useScreen, useTimeUp, useTurn } from "@/moments/stage";
 import { readMomentPrefs } from "@/moments/store";
 import { softSpring } from "@/ui/kit";
 
@@ -35,7 +36,11 @@ export function TextedYou() {
     };
   }, [pathname]);
 
-  if (!chat) return null;
+  const screen = useScreen();
+  const [aside, setAside] = useState(-1); // the screen it timed out on
+  const turn = useTurn("texted", RANK.friend, !!chat && aside !== screen);
+  useTimeUp(turn, 20000, () => setAside(screen));
+  if (!chat || !turn) return null;
   const seen = () => {
     local.set("texts-seen", [...local.get<string[]>("texts-seen", []), stamp(chat)].slice(-50));
     setChat(null);

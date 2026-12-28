@@ -7,6 +7,7 @@ import { AccountButton } from "@/social/AccountButton";
 import { demoSession } from "@/social/auth";
 const Nudges = lazy(() => import("@/moments/NudgePopup").then((m) => ({ default: m.Nudges })));
 import { settle } from "@/moments/nudges";
+import { newScreen } from "@/moments/stage";
 import { TextedYou } from "@/social/TextedYou";
 import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
@@ -178,6 +179,7 @@ export function Shell() {
   const { pathname } = useLocation();
   const go = useNavigate();
   const screen = pathname === "/" ? "today" : (["library", "community", "you"] as const).find((s) => pathname === `/${s}`);
+  useEffect(() => newScreen(), [pathname]);
   useEffect(() => {
     const met = { "/community": "community", "/chats": "chats", "/you/memory": "memory" }[pathname];
     if (met) settle(met);

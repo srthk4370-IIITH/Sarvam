@@ -78,9 +78,6 @@ export function nextNudge<T extends Nudge>(list: T[]): T | undefined {
   return list.filter((n) => !s.done[n.id] && (s.seen[n.id] ?? 0) < MOST).sort((a, b) => (s.seen[a.id] ?? 0) - (s.seen[b.id] ?? 0))[0];
 }
 
-/** Quiet time between two nudges: short for a newcomer, long once they know their way. */
-export const nudgeGap = () => (Object.values(nudgeState().done).filter((d) => d === "used").length < 5 ? 30_000 : 120_000);
-
 /** A random thing not yet tried, for loading screens. */
 export function randomTip(): Nudge | undefined {
   const s = nudgeState();

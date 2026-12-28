@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { RANK, useTimeUp, useTurn } from "@/moments/stage";
 import { ArrowRight, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { local } from "@/lib/local";
@@ -196,6 +197,8 @@ export function WhatsNew() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const turn = useTurn("whats-new", RANK.news, show && fresh.length > 0);
+  useTimeUp(turn, 20000, () => setShow(false)); // unread, it comes back next visit
   const close = () => {
     const all = WHATS_NEW.map((w) => w.id);
     local.set("seenNew", all);
@@ -204,7 +207,7 @@ export function WhatsNew() {
   };
   return (
     <AnimatePresence>
-      {show && fresh.length > 0 && (
+      {turn && (
         <motion.aside initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={softSpring} className="fixed bottom-6 left-6 z-[80] w-[min(360px,90vw)] rounded-2xl border border-maroon-3/40 bg-room-2/95 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,1)] backdrop-blur-xl">
           <div className="readout flex items-center justify-between text-maroon-3">
             <Scramble text={`NEW · ${fresh.length} THING${fresh.length > 1 ? "S" : ""} SINCE YOU WERE HERE`} />

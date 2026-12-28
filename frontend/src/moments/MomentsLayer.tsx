@@ -11,6 +11,7 @@ import { crack } from "@/lib/sound";
 import { byId, named } from "@/features/registry";
 import { Button, cx, softSpring } from "@/ui/kit";
 import { EnvelopeCard } from "./EnvelopeCard";
+import { RANK, useScreen, useTimeUp, useTurn } from "./stage";
 import { buzz, claimEnvelope, envelopeSpent, readMomentPrefs, runners, setCurrentChapter, syncMomentPrefs, writeMomentPrefs, type MomentRequest } from "./store";
 
 type PageMoments = { glimpses: MomentRequest[]; envelope: MomentRequest | null; interrupts: MomentRequest[] };
@@ -33,6 +34,7 @@ export type MomentsLayerProps = {
 /** Glimpses shown on one page, by frequency. "Rarely" also skips two pages in three. */
 const PER_PAGE = { rarely: 1, sometimes: 1, often: 3 };
 const SHOW_MS = 14000;
+const ASK_MS = 20000;
 
 function useWide() {
   const [wide, setWide] = useState(() => innerWidth >= 1024);
@@ -66,6 +68,9 @@ export function MomentsLayer(props: MomentsLayerProps) {
   const [queue, setQueue] = useState<MomentRequest[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
+  const [snoozed, setSnoozed] = useState<Set<string>>(() => new Set()); // timed out on this page
+  const screen = useScreen();
+  useEffect(() => setSnoozed(new Set()), [screen]);
   const seen = useRef(new Set<string>(local.get<string[]>(`moments-seen:${bookId}`, [])));
   const [wonder, setWonder] = useState(false); // the wonder card is on screen: nothing else talks
   const prevChapter = useRef(chapter);
@@ -153,7 +158,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
   };
   // the card the reader has open is never pushed aside by a glimpse
   const order = (m: MomentRequest) => (m.id === open ? 0.5 : rank(m));
-  const current = queue.filter((m) => allowed(m) && !(wonder && m.type !== "interrupt")).sort((a, b) => order(a) - order(b)).at(0) ?? null;
+  const current = queue.filter((m) => allowed(m) && !snoozed.has(m.id) && !(wonder && m.type !== "interrupt")).sort((a, b) => order(a) - order(b)).at(0) ?? null;
 
   const drop = useCallback(
     (m: MomentRequest, how: "offer_open" | "offer_ignore" = "offer_ignore") => {
@@ -173,13 +178,6 @@ export function MomentsLayer(props: MomentsLayerProps) {
   useEffect(() => {
     if (blocked && current) drop(current);
   }, [blocked, current, drop]);
-
-  // glimpses fade on their own; envelopes and interrupts wait
-  useEffect(() => {
-    if (!current || current.type !== "glimpse" || open) return;
-    const t = setTimeout(() => drop(current), SHOW_MS);
-    return () => clearTimeout(t);
-  }, [current, open, drop]);
 
   // leaving the book: offer a cliff bookmark and a line in the morning
   useEffect(() => {
@@ -221,15 +219,19 @@ export function MomentsLayer(props: MomentsLayerProps) {
   // asked before anything offers itself, so the choice never swaps in under a tap on the question pill
   const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && !!current && current.type !== "interrupt";
 
+  const opened = !!current && open === current.id;
+  const turn = useTurn("moment", opened ? RANK.held : current?.type === "interrupt" ? RANK.friend : RANK.moment, askFirst || !!current);
   // left unanswered, the first choice keeps the defaults: asking on every page would crowd out everything else
-  useEffect(() => {
-    if (!askFirst) return;
-    const t = setTimeout(() => writeMomentPrefs({ firstTipAnswered: true }), SHOW_MS);
-    return () => clearTimeout(t);
-  }, [askFirst]);
+  useTimeUp(turn && askFirst, SHOW_MS, () => writeMomentPrefs({ firstTipAnswered: true }));
+  // glimpses go for good; a question or a friend steps aside until the next page
+  useTimeUp(turn && !askFirst && !!current && !opened, current?.type === "glimpse" ? SHOW_MS : ASK_MS, () => {
+    if (!current) return;
+    if (current.type === "glimpse") drop(current);
+    else setSnoozed((x) => new Set(x).add(current.id));
+  }, current?.id);
 
   // narrow screens have no margin: the note sits above the bar, and the page gets room to scroll clear of it
-  const noteUp = !wide && (askFirst || !!current);
+  const noteUp = !wide && turn;
   useEffect(() => {
     if (!noteUp) return;
     document.body.style.paddingBottom = "9rem";
@@ -243,7 +245,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
         style={{ bottom: Math.max(wide ? 160 : 96, (wide ? 0 : lift) + 12, saathi + 12) }}
       >
         <AnimatePresence mode="wait">
-          {askFirst ? (
+          {!turn ? null : askFirst ? (
             <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?" onClose={() => writeMomentPrefs({ firstTipAnswered: true })}>
               <div className="mt-2 flex flex-wrap gap-2 max-sm:gap-1 max-sm:[&>button]:min-h-10 max-sm:[&>button]:px-3">
                 <Button tone="wax" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: true, questions: true })}>Notes and questions</Button>

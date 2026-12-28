@@ -1,5 +1,6 @@
 /** Friends and forums inside the book: send a line, friends' embers in the margin, paragraph comments. */
 import { AnimatePresence, motion } from "motion/react";
+import { RANK, useTimeUp, useTurn } from "@/moments/stage";
 import { Copy, Link2, MessageSquare, Send, Share2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -53,6 +54,12 @@ export function usePageSocial(bookId: string, chapter: number | undefined, page:
   return { lines, ahead, counts, reload };
 }
 
+const useFriendTurn = (key: string, want: boolean, end: () => void) => {
+  const turn = useTurn(key, RANK.friend, want);
+  useTimeUp(turn, 7000, end);
+  return turn;
+};
+
 const heard = new Set<string>(); // voice notes already announced this visit
 const told = new Set<string>(); // lines and hints already mentioned this visit
 
@@ -65,14 +72,10 @@ export function LinesAhead({ lines }: { lines: LineAhead[] }) {
     told.add(`ahead-${next.id}`);
     setShown(next);
   }, [lines]);
-  useEffect(() => {
-    if (!shown) return;
-    const t = setTimeout(() => setShown(null), 7000);
-    return () => clearTimeout(t);
-  }, [shown]);
+  const turn = useFriendTurn("line-ahead", !!shown, () => setShown(null));
   return createPortal(
     <AnimatePresence>
-      {shown && (
+      {shown && turn && (
         <motion.button type="button" role="status" initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={spring} onClick={() => setShown(null)} className="fixed inset-x-4 top-16 z-40 mx-auto flex w-fit max-w-sm items-center gap-2.5 rounded-full border border-maroon-3/40 bg-room-2 py-1.5 pr-4 pl-1.5 text-left">
           <Avatar user={shown.from} size={24} link={false} />
           <span className="text-[13px] text-ivory-2">
@@ -109,11 +112,7 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
     told.add(l.id);
     setReached(l);
   }, [lines]);
-  useEffect(() => {
-    if (!reached) return;
-    const t = setTimeout(() => setReached(null), 7000);
-    return () => clearTimeout(t);
-  }, [reached]);
+  const turn = useFriendTurn(`line-reached:${reached?.id}`, !!reached, () => setReached(null));
   if (!lines.length) return null;
   const found = lines.find((l) => l.id === open);
   const line = found && (unsealed[found.id] ?? found);
@@ -154,7 +153,7 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
       </Dialog>
       {createPortal(
         <AnimatePresence>
-          {reached && (
+          {reached && turn && (
             <motion.button
               type="button"
               role="status"
