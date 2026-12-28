@@ -196,7 +196,7 @@ export function GuidePanel({ bookId, need, language = "en-IN", open = false, pos
             <button type="button" onClick={leave} className="inline-flex items-center gap-1 text-sm text-ivory-3 hover:text-ivory"><X size={13} /> Leave this path</button>
           </div>
           <p className="text-sm text-ivory-3 italic">{path.need}</p>
-          {!path.covered && <p className="mt-2 text-sm text-ivory-2">This book does not really cover that. These chapters come closest.</p>}
+          {!path.covered && <p className="mt-2 text-sm text-ivory-2">This book does not really cover that.{path.items.length > 0 && " These chapters come closest."}</p>}
           <ol className="mt-3">
             {path.items.map((i) => (
               <Row key={i.chapter} title={i.title} minutes={i.minutes} tag={i.verdict} done={path.done?.includes(i.chapter)} onOpen={() => onOpen(i.start)}>

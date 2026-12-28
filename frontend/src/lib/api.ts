@@ -22,8 +22,13 @@ function friendly(status: number): string {
 // the sign-in token, and the failures that need the app's attention are announced.
 if (typeof window !== "undefined") {
   const plain = window.fetch.bind(window);
+  // without an account the server refuses these: don't make the round trip (the list that counts is the server's)
+  const guest = !!sessionStorage.getItem("bb-demo");
+  const refused = /^\/(social|forum|feed)\/|^\/books\/\w+\/(brain|fiction\/relations|fold|genre\/impressions|reader\/|score)/;
   window.fetch = async (input, init) => {
     if (!(typeof input === "string" && input.startsWith(`${API}/`))) return plain(input, init);
+    if (guest && refused.test(input.slice(API.length)))
+      return new Response('{"detail":"That needs an account. Sign in to use it."}', { status: 403, headers: { "Content-Type": "application/json" } });
     const res = await plain(input, { ...init, headers: await identityHeaders(init?.headers) });
     if (res.status === 402) dispatchEvent(new CustomEvent("bb:credits-out"));
     if (res.status === 403)

@@ -51,6 +51,8 @@ def web(tmp_path, monkeypatch):
                 "quote": 3 if n != 1 else 99}
 
     monkeypatch.setattr(sarvam, "chat_json", model)
+    monkeypatch.setattr(sarvam, "is_yes", lambda state, _q, threshold=0.5: (True, 0.9)
+                        if state["about"] == "Gives 2." and "sav" in state["reader_need"] else (False, 0.02))
     store.save_book(_book("self_help"))
     store.save_book(_book("fiction", "guidebook2"))
     return TestClient(app, headers=READER), calls
@@ -147,3 +149,36 @@ def test_find(web, monkeypatch):
     r = c.post("/guide/find", json={"need": "saving"}).json()
     assert r["shelf"][0]["book_id"] == "guidebook1" and r["catalogue"][0]["gutenberg_id"] == 5
     catalogue.entries(refresh=True)
+
+
+def test_a_book_without_a_kind_is_placed_first(web, monkeypatch):
+    from app import traits
+
+    b = store.get_book("guidebook1")
+    b.pop("genre", None)
+    store.save_book(b)
+    monkeypatch.setattr(traits, "genre_blend", lambda bid, refresh=False: store.update_key(bid, "genre", {"primary": "self_help"}))
+    assert not guide.guarded(guide.placed("guidebook1"))
+    b.pop("genre", None)
+    store.save_book(b)
+    monkeypatch.setattr(traits, "genre_blend", lambda bid, refresh=False: 1 / 0)
+    assert guide.guarded(guide.placed("guidebook1"))  # undecided: guarded, never a spoiler
+
+
+def test_an_unreadable_chapter_is_asked_again_in_other_words(web, monkeypatch):
+    asked = []
+
+    def reply(system, user, **_):
+        asked.append(system)
+        return {"gives": "It helps.", "topics": ["a"], "kind": "core"} if "every field" in system else {}
+
+    monkeypatch.setattr(guide, "llm_json", reply)
+    guide.build("guidebook1")
+    assert len(asked) == 2 * len(guide.chapters(guide.get_book("guidebook1")))
+    assert not guide.missing(guide.get_book("guidebook1"))
+
+
+def test_a_need_the_book_does_not_cover_is_said_plainly(web):
+    c, _ = web
+    r = _ready(c, need="baking bread")
+    assert r["ready"] and not r["covered"] and r["items"] == []

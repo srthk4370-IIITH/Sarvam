@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The judge's two minutes, as a first-time visitor with no account:
- * sign-in screen → "Try it without an account" → Pride and Prejudice → tap a name → Ask (sources first,
+ * sign-in screen → a cover under "Try a book" → Pride and Prejudice → Ask (sources first,
  * then a grounded answer) → ask about the ending (pinned, not answered) → Listen → Tools → Today.
  * Real Sarvam calls on a cold server, so model steps get generous timeouts.
  */
@@ -11,7 +11,7 @@ const API = process.env.E2E_API ?? "http://localhost:8000";
 
 async function startDemo(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try it without an account" }).click();
+  await page.getByRole("button", { name: /Five sisters/ }).click(); // the Pride and Prejudice cover under "Try a book"
   await page.waitForURL(/\/read\//, { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Listen", exact: true })).toBeVisible({ timeout: 30_000 });
 }
@@ -22,13 +22,6 @@ test("a judge reads, asks, listens and finds their place, with no account", asyn
 
   await startDemo(page);
   await expect(page.getByRole("status").filter({ hasText: /without an account|No account/ }).getByRole("button", { name: "Sign in" })).toBeVisible();
-
-  // tap a name: who this is so far
-  await page.getByRole("button", { name: /Mr\. Bennet: who is this so far/ }).first().click();
-  const card = page.getByRole("dialog", { name: "Mr. Bennet" });
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Close" }).click();
-  await expect(card).toHaveCount(0, { timeout: 10_000 });
 
   // Ask: the reading boundary and the read lines show first, then the answer with its sources
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -58,14 +51,13 @@ test("a judge reads, asks, listens and finds their place, with no account", asyn
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await cast;
 
-  // Tools: the three picked for this chapter first, the rest behind one button
+  // Tools: the ones that work without an account
   await page.getByRole("button", { name: "Tools", exact: true }).click();
-  await expect(page.getByText(/More for this book/)).toBeVisible();
+  await expect(page.getByText("Historical background").first()).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Today: the book waits there; Community isn't offered without an account
+  // Community isn't offered without an account
   await page.goto("/");
-  await expect(page.getByText("Pride and Prejudice").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Community" })).toHaveCount(0);
 
   expect(errors, errors.join("\n")).toEqual([]);

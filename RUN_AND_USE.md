@@ -10,7 +10,7 @@ Part 1 gets it running on your machine. Part 2 explains how to use each feature.
 - Python 3.11 and [uv](https://docs.astral.sh/uv/)
 - Node 20 or newer (pnpm comes through `npx`)
 - A Sarvam API key
-- Optional: a Firebase web app, for real sign-in. You can skip it and use "Try it without an account".
+- Optional: a Firebase web app, for real sign-in. You can skip it and use "Try a book".
 
 ### 1. Start the backend
 ```bash
@@ -39,7 +39,7 @@ Open http://localhost:3000.
 
 - `VITE_API_URL` defaults to `http://localhost:8000`.
 - For Google or email sign-in, fill the `VITE_FIREBASE_*` values in `frontend/.env.local`, and set `FIREBASE_PROJECT_ID` in `backend/.env`.
-- Without Firebase, the sign-in buttons stay off, but **Try it without an account** works.
+- Without Firebase, the sign-in buttons stay off, but **Try a book** works.
 
 ### 3. Add Pride and Prejudice (first run only)
 A new server has no books, and the no-account demo opens Pride and Prejudice. From the repo root:
@@ -75,7 +75,7 @@ npx -y pnpm@9 e2e
 ### Settings you may want (`backend/.env`)
 | Setting | What it does |
 | --- | --- |
-| `JUDGE_DEMO=0` | Turns off "Try it without an account" |
+| `JUDGE_DEMO=0` | Turns off "Try a book" |
 | `DEMO_PER_IP_HOURLY` | Demo sessions one address can start per hour (default 6). Raise it on shared Wi-Fi. |
 | `SARVAM_READER_HOURLY`, `SARVAM_READER_DAILY` | How much Sarvam use one reader gets. Over the limit, they see a clear message instead of an error. |
 | `SARVAM_DAILY_BUDGET` | A spending cap for the whole server per day |
@@ -86,7 +86,7 @@ npx -y pnpm@9 e2e
 ## Part 2: Use it
 
 ### Getting in
-- **Try it without an account:** on the sign-in screen, under Continue with Google.
+- **Try a book:** on the sign-in screen, under Continue with Google. Three books open without an account: Pride and Prejudice, Franklin's Autobiography and Gitanjali. You can read, listen, ask 10 questions, translate a page, and use Historical background, Old words and What to read. Nothing about the visitor is kept on the server; the place in the book moves to the account on sign-in.
   - It opens Pride and Prejudice for 6 hours. You can read, listen and ask.
   - You can't post, add books, or see other readers.
   - The **No account · Sign in** pill (top right on phones) takes you to sign-in.
@@ -108,7 +108,7 @@ The bar at the bottom of the reader:
 | **‹ ›** | Previous and next page. You can also tap the right or left edge, or press the arrow keys. |
 | **Listen** | Reads the page with the full cast: a narrator and a different voice for each character. The line being read lights up in the speaker's colour, and the page turns by itself. Press again to pause. |
 | **Ask** | Opens the ask box. Type a question, or type a tool's name to open it (for example "This sitting"). |
-| **Tools** | The three tools picked for this chapter, each with its reason. **More for this book** shows the rest. |
+| **Tools** | Up to five tools picked for this chapter, each with its reason. **More for this book** shows the rest. |
 | **Aa** | Theme (Night, Cream page, Sepia), text size, and which prompts you see |
 
 **Keyboard in the reader:**
@@ -159,7 +159,7 @@ Hold the round mic button at the bottom right, or hold **Space**, and say what y
 **Hands-free** keeps it listening, so you can say "next", "go back", "who's that", "slower", "faster" or "pause" without touching anything.
 
 ### Tools picked for the book
-Open **Tools** in the reader. The three tools for this chapter come first; the rest are under **More for this book**.
+Open **Tools** in the reader. Up to five tools for this chapter come first; the rest are under **More for this book**.
 
 | Kind of book | Tools you'll see |
 | --- | --- |
@@ -206,5 +206,5 @@ Every tool, these included, also opens by typing its name in the **Ask** box:
 | "You've used a lot of the book's voice and AI today…" | You hit the per-reader Sarvam limit. Wait an hour, or raise the `SARVAM_READER_*` settings. |
 | "The demo has used today's AI share…" | The demo's limit is used up. Sign in, or raise `SARVAM_DEMO_*`. |
 | "Sarvam credits have run out." | The API key is out of credits. Top up the Sarvam account. |
-| "The demo has ended." | Demo sessions last 6 hours. Press Try it without an account again. |
+| "The demo has ended." | Demo sessions last 6 hours. Open one under Try a book again. |
 | The demo opens on an empty Today | Pride and Prejudice isn't on this server yet. Do Part 1, step 3. |

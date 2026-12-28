@@ -151,6 +151,11 @@ function Loaded({ book, reload }: { book: BookPageData; reload: () => void }) {
             </div>
             {addError && <p role="alert" className="mt-2 text-sm text-maroon-3">{addError}</p>}
           </Rise>
+          {book.book_id && (
+            <section aria-label="What to read" className="mt-8 max-w-xl">
+              <GuidePanel bookId={book.book_id} onOpen={(start) => nav(`/read/${book.book_id}?at=${start}`)} />
+            </section>
+          )}
           {book.description && (
             <Rise>
               <div className="mt-9 border-t border-line pt-6">
@@ -161,12 +166,6 @@ function Loaded({ book, reload }: { book: BookPageData; reload: () => void }) {
           )}
         </motion.div>
       </section>
-
-      {book.book_id && (
-        <section aria-label="What to read" className="mt-12 max-w-2xl">
-          <GuidePanel bookId={book.book_id} onOpen={(start) => nav(`/read/${book.book_id}?at=${start}`)} />
-        </section>
-      )}
 
       <section aria-labelledby="reviews" className="mt-20">
         <div className="flex flex-wrap items-end justify-between gap-4">

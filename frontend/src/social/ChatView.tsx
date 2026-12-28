@@ -113,7 +113,7 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
 
   const isClub = chat?.kind === "club" || !!club;
   useEffect(() => {
-    if (chat?.kind === "dm") return;
+    if (chat?.kind === "dm" || chatId.startsWith("dm")) return;
     social
       .club(chatId)
       .then((c) => c.club && setClub(c))

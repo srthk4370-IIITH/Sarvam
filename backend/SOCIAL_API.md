@@ -181,3 +181,13 @@ See `backend/app/social/READ_JAM.md`, written by the social agent: architecture 
 - Friends, favourites, works, a community's posts and a post's comments come 20 at a time. The reply has `next`: an opaque string to send back as `cursor`, or null at the end. A page starts after the last item seen, so new arrivals never repeat one. Friend requests come with the first page only; a page of comments is 20 top-level comments with all their replies.
 - An item reported by two different readers is visible only to its author (`hidden`). Reports are kept.
 - Public text goes through the word lists and then one Sarvam judge (`app/social/moderation.py`). No answer in 4 s: the lists decide and the item is queued for a second look. Friends' direct messages are not blocked.
+
+## Added 28 December
+- Lists take `cursor` and return `next` (an opaque string, null at the end): chats' messages, posts, comments, works, friends, favourites.
+- `GET /social/users?q=` returns `{users, exact}`; an exact handle comes first.
+- `POST /forum/posts` and `/forum/posts/{id}/comments` take JSON or multipart: picture, audio, line, line_book_id, line_position, book_gid or book_id, gif_id, alt. Items may return line, book, gif, picture, checking, refused, untitled.
+- `GET /social/pictures/{id}`, `/social/gifs/on`, `/social/gifs`; `POST` and `DELETE /social/me/avatar`, `GET /social/avatars/{id}`.
+- Line links: `POST` and `GET /social/links`, `DELETE /social/links/{code}`, `POST /social/links/{code}/report`; without sign-in `GET /public/lines/{code}` with `/audio`, `/open` and `.png`.
+- `POST /social/messages/{id}/reaction`, `/social/lines/{id}/reaction`, `/social/wave`; `reply_to` on a message; `show_reading` on `/social/me`; socket events reading, together, reaction, line_reaction.
+- `/feed/reels` has a string cursor; `POST /feed/reels/seen`, `/feed/reels/later/{book_id}`.
+- An item reported by two readers is hidden from everyone but its author.

@@ -1369,7 +1369,8 @@ function ChapterOpening({
   onTool: (feature: string) => void;
 }) {
   const cast = active.some((a) => a.feature === "full_cast");
-  const notes = active.filter((a, i, all) => a.why && all.findIndex((b) => b.why === a.why) === i).slice(0, 3);
+  // a chip only for a tool this reader can open
+  const notes = active.filter((a, i, all) => a.why && (a.feature === "full_cast" || (!demoSession() && byId(a.feature))) && all.findIndex((b) => b.why === a.why) === i).slice(0, 3);
   const total = book?.toc.length ?? 0;
   return (
     <header className="mb-12 text-center">

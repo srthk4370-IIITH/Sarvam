@@ -1,9 +1,10 @@
 # Saarthak
 
 ## Working on now
-- Building all of `FIRST_RUN_PLAN.md` on `saarthak/ideas` with six parallel agents (accounts/security, reader shell, glimpses and envelopes, memory and language, shelf/Today/Community/You/Brain, tool rescues and bugs); then merge to main and deploy everywhere. Touches most of `frontend/src` and `backend/app`.
+- `saarthak/round28` is built and tested locally; waiting for the go to merge to main and deploy (`deploy.md`).
 
 ## Done
+- 2026-12-28: Reviewed Sid's `sid/ui` and took it in with changes (FIRST_RUN_PLAN Rounds 25 to 28): tools, What to read, Send and line links, Community, no-account reader, speed, moderation.
 - 2026-12-28: Round 24 (FIRST_RUN_PLAN): plainer names (Story map, Make a prediction, Hands-free, Today's reading, Cream page), people tiles without codes, icon phone tabs.
 - 2026-12-28: Chose what to take from `sid/ui` (FIRST_RUN_PLAN Round 23); ported with Claude: 3D book, cover engine, phone bar and tabs, calm start, speech fix for "Mrs.".
 - 2026-12-28: Stranger test (friend) and Checkpoint 3 form; 109 findings in `improvements.md`; merged `sid/ui`; decided the first-run redesign with Claude (`FIRST_RUN_PLAN.md`, PRD 6.0).

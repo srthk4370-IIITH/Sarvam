@@ -25,7 +25,7 @@ Most people don't stop reading because they dislike books. They stop because the
                                    break
 ```
 
-**The engine, in four steps.** It *understands* the book (the Brain). It *detects* what kind of book and chapter this is (Sarvam Prism traits: romance, mystery, biography, self-help…). It *decides* at most three tools for this chapter, each with the reason shown. It *protects* you: the spoiler wall applies to every answer, card and notification.
+**The engine, in four steps.** It *understands* the book (the Brain). It *detects* what kind of book and chapter this is (Sarvam Prism traits: romance, mystery, biography, self-help…). It *decides* up to five tools for this chapter, each with the reason shown. It *protects* you: the spoiler wall applies to every answer, card and notification.
 
 ## The features we kept, by part
 
@@ -72,12 +72,15 @@ Most people don't stop reading because they dislike books. They stop because the
 | Feature | What you do | Sarvam |
 |---|---|---|
 | **Community** | A room for every book; posts from further ahead stay sealed until you get there | 105B (moderation) |
+| **What to read** | Say why you opened a book; get the chapters to read or skim, with reasons and minutes. Stories show only mood and pace unless you confirm a spoiler | Prism (which chapters help), 105B (why) |
+| **Line links** | Send a line with your message or voice to anyone; they open it without an account | Prism (screening), Saaras |
+| **Reels** | Real openings of books you haven't opened, read aloud, to find the next one | Bulbul |
 | **Friends, chats, clubs** | Send a line, leave a voice note that friends hear when they reach that page, read at a club's pace | Saaras, Bulbul |
 | **Guess duel / Gift a sealed line** | Friends seal guesses on the same question; a gift opens when they reach the line | |
 | **Share card** | A line you've read, your take, and a clip in the cast voice | Bulbul |
 
 ### The tools the book picks
-Each kind of book shows **at most three tools for this chapter**, each with its reason, plus a short "More for this book" list:
+Each kind of book shows **up to five tools for this chapter**, each with its reason, plus a short "More for this book" list:
 
 | Kind of book | Its tools |
 |---|---|
@@ -98,14 +101,14 @@ We built over 90 features. For judging we cut each screen down to what a first-t
 
 | Left out | Why |
 |---|---|
-| Author's world, Then and your city, Then and now, Your contents | Historical background and Old words already give the context; four more classics tools crowded the Tools sheet |
-| Sound taps | The children's set reads better with three tools: read to me, read along, storyteller |
-| The world then, Where it happened, Letters across time, Who is telling this, The way I heard it | Their world covers the era, and Interview covers talking to the person; five more crowded biographies |
-| Shaky map, Argument map, Thinkers' table, The other voice, Exam mode, Many readings, The line that hit you | Each repeats a tool we kept (Study pack, Debate, Steelman, Mind shift, Sit with a line) |
-| Read it aloud yourself, Read it like… (tone dial), Code-switch dial, Languages on this page | "Read it in my language" plus Listen already cover reading across languages; four language controls confused testers |
-| Fold and filter, Your voice (cloning), Library story map | Fold and voice cloning are power settings; the library map needs several books in progress, which a judge won't have |
+| Author's world, Then and your city, Then and now | Historical background and Old words already give the context; more classics tools crowded the Tools sheet |
+| Your contents | Now one optional line at the end of a chapter ("What would you call this chapter?") instead of a tool |
+| The world then, Where it happened, Letters across time, Who is telling this | Their world covers the era, and Interview covers talking to the person |
+| Shaky map, Argument map, The other voice, Many readings, The line that hit you | Each repeats a tool we kept; Keep now feeds the Morning line |
+| Read it aloud yourself, Code-switch dial, Languages on this page | "Read it in my language", "Read it like..." and Listen cover reading across languages |
+| Fold and filter, Your voice (cloning) | Folding works against deep reading; voice cloning needs consent steps |
 
-The **Tools sheet** also opens on the three tools for this chapter. Everything else for the book waits behind one "More for this book" button.
+The **Tools sheet** opens on up to five tools for this chapter. Everything else for the book waits behind one "More for this book" button.
 
 ## Sarvam products used
 
@@ -126,14 +129,14 @@ The full model-by-feature map, with files, is in `README.md`.
 
 No account needed.
 
-1. Open the live link and press **Try it without an account**. *Pride and Prejudice* opens on Chapter I.
-2. Tap **Mr. Bennet** in the text to see who he is so far.
+1. Open the live link and tap *Pride and Prejudice* under **Try a book**. It opens on Chapter I.
+2. Open **Tools**, then **Contents and what to read**: the guide says which chapters are worth your time.
 3. Press **Listen**: the full cast reads, and the line being spoken lights up in that speaker's colour.
 4. Press **Ask**: *"Why does Mrs. Bennet care who rents Netherfield?"* It says first that it's reading only up to your page and shows which pages, then answers from them with the places marked.
 5. Ask in Hindi: *"मिसेज़ बेनेट नेदरफ़ील्ड को लेकर इतनी उत्साहित क्यों हैं?"* The answer comes back in Hindi, from the same English pages; press **Speak** to hear it.
 6. Ask *"Does Elizabeth marry Darcy?"* It won't say. The question is pinned, and the book answers it when you reach that page.
 7. Open **Tools**: the three picked for a romance, each with its reason.
-8. Go back to **Today**: the book waits there. Sign in to keep your place.
+8. Sign in to keep your place, talk to the characters, and see the Story map.
 
 ## How we know it holds
 

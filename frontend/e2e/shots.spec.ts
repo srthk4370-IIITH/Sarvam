@@ -7,9 +7,9 @@ test.skip(!DIR, "set E2E_SHOTS to a folder to take screenshots");
 test("sign-in, reader in each theme, Ask", async ({ page }, info) => {
   const at = (name: string) => page.screenshot({ path: `${DIR}/${info.project.name}-${name}.png` });
   await page.goto("/");
-  await page.getByRole("button", { name: "Try it without an account" }).waitFor();
+  await page.getByRole("button", { name: /Five sisters/ }).waitFor();
   await at("signin");
-  await page.getByRole("button", { name: "Try it without an account" }).click();
+  await page.getByRole("button", { name: /Five sisters/ }).click();
   await page.getByRole("button", { name: "Listen", exact: true }).waitFor({ timeout: 30_000 });
   for (const mode of ["dark", "light", "sepia"]) {
     await page.evaluate((m) => { localStorage.setItem("bb:mode", JSON.stringify(m)); dispatchEvent(new StorageEvent("storage")); }, mode);

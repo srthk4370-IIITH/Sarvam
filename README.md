@@ -8,7 +8,7 @@ Bring any book and read or listen to it in your language with a spoiler-free com
 
 **The idea.** A book you're halfway through should be able to answer your questions without ruining the rest. The Reading Room reads aloud with a full cast in your language, answers from only the pages you've read, and remembers the book with you.
 
-**Try it with no account:** on the sign-in screen press **Try it without an account**. It opens *Pride and Prejudice* as a read-only reader (6 hours; you can't post or upload). Tap a name, press Listen, press Ask, ask in Hindi, ask how it ends.
+**Try it with no account:** on the sign-in screen, tap a cover under **Try a book**. Three books open without an account: Pride and Prejudice, Franklin's Autobiography and Gitanjali. You can read, listen, ask 10 questions, translate a page, and use Historical background, Old words and What to read. Nothing about the visitor is kept on the server; the place in the book moves to the account on sign-in.
 
 **How the spoiler wall works.** A position is a sentence index. Everything the model sees is cut at the reader's position before it is sent: the passages (`search.passages_upto`), the Book Brain (people and events appear only after their chapter), and the tools the Ask agent can call. Prism then checks each answer, and a question about what's ahead becomes a pin that opens when the book gets there.
 
@@ -64,7 +64,7 @@ Every call goes through `backend/app/sarvam/client.py`; model IDs live in `backe
 | Saaras v4 (`saaras:v4`) | Speech to text: asking by voice, Saathi, character calls, voice notes; word timings for "read it myself" | `agent.py`, `reading_voice.py`, `talk_memory.py`, `read_myself.py` |
 | Dictate (`dictate-v1`) | Dictated notes while reading | `reading_voice.py` |
 | Bulbul v4 (`bulbul:v4-flash`) | The full cast (a voice per character), read-aloud, spoken answers, call replies, share clips | `cast.py`, `companion.py`, `reading_voice.py`, `feed_social.py` |
-| Bulbul voice cloning, beta | A reader's own voice, only after recorded consent | `your_voice.py` |
+| Bulbul voice cloning, beta | Built (only after recorded consent) but not offered on any screen at the moment | `your_voice.py` |
 | Sarvam Translate (`sarvam-translate:v1`) | Reading in 10 languages, answers in the reader's language, screen languages, translated export | `companion.py`, `cast.py`, `export.py`, `main.py` |
 | Mayura (`mayura:v1`) | Colloquial or romanised wording (register) | `register.py` |
 | Sarvam Vision (`sarvam-vision-v1`, Document AI) | Scanned PDFs and page photos; "snap my page" finds where you are | `ingest.py`, `reading_ingest.py`, `main.py` |
