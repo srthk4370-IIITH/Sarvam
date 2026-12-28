@@ -46,7 +46,7 @@ export function TextedYou() {
       initial={{ opacity: 0, y: -16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={softSpring}
-      className="fixed top-16 right-3 z-50 flex w-[min(340px,calc(100vw-1.5rem))] items-start gap-2 rounded-xl border border-maroon-3/60 bg-room-2/95 px-3.5 py-2.5 font-sans shadow-[0_0_24px_rgba(226,100,120,0.35)] backdrop-blur-xl"
+      className="texted-you fixed top-16 right-3 z-50 flex w-[min(340px,calc(100vw-1.5rem))] items-start gap-2 rounded-xl border border-maroon-3/60 bg-room-2/95 px-3.5 py-2.5 font-sans shadow-[0_0_24px_rgba(226,100,120,0.35)] backdrop-blur-xl"
     >
       <MessageCircle size={14} className="mt-1 shrink-0 text-maroon-3" />
       <Link to={`/chats/${encodeURIComponent(`char~${chat.book_id}~${chat.character}`)}`} onClick={seen} className="min-w-0 flex-1">

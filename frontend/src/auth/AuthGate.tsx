@@ -83,7 +83,7 @@ function DemoBar() {
     <div role="status" className="fixed bottom-4 left-4 z-40 flex items-center gap-2 whitespace-nowrap rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-3 text-xs text-ivory-2 shadow-lg backdrop-blur max-sm:top-2 max-sm:right-2 max-sm:bottom-auto max-sm:left-auto sm:gap-3 sm:pl-4">
       <span className="max-sm:hidden">Trying it without an account</span>
       <span className="sm:hidden">No account</span>
-      <button type="button" onClick={endDemo} className="rounded-full bg-maroon px-3 py-1 text-ivory hover:bg-maroon-2">
+      <button type="button" onClick={endDemo} className="rounded-full bg-maroon px-3 py-1 text-ivory hover:bg-maroon-2 max-sm:min-h-10">
         Sign in
       </button>
     </div>

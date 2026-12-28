@@ -141,11 +141,11 @@ function CatalogueSearch({ label, shelf = [], children }: { label: string; shelf
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {(Object.keys(CATEGORY_LABELS) as Category[]).map((c) => (
-          <button key={c} aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)} className={cx("rounded-full border px-3 py-1 text-xs", cat === c ? "border-maroon bg-maroon text-ivory" : "border-line text-ivory-3 hover:text-ivory")}>
+          <button key={c} aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)} className={cx("rounded-full border px-3 py-1 text-xs max-sm:min-h-10", cat === c ? "border-maroon bg-maroon text-ivory" : "border-line text-ivory-3 hover:text-ivory")}>
             {CATEGORY_LABELS[c]}
           </button>
         ))}
-        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language" className={cx("rounded-full border bg-room-2 px-3 py-1 text-xs", lang ? "border-maroon text-ivory" : "border-line text-ivory-3")}>
+        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language" className={cx("rounded-full border bg-room-2 px-3 py-1 text-xs max-sm:min-h-10", lang ? "border-maroon text-ivory" : "border-line text-ivory-3")}>
           <option value="">Any language</option>
           {Object.entries(LANGUAGE_LABELS).map(([code, name]) => (
             <option key={code} value={code}>{name}</option>

@@ -359,3 +359,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** features were not noticed; a sent line could not be found; Reels did not show.
 - **Result:** 276 tests and build pass. Live: health ok, signed-in Today page loads with no console errors. NOT checked in a browser: popups, word meanings, listening, sent lines, reels. Own voice notes still not fixed (cause not found).
 - **Next:** hand-check on live; get details of the voice note bug; DEMO.md.
+
+## 2026-12-29 IST | Saarthak | Phone: popups and small screens
+- **Did:** phone popups carry their action button; unanswered "notes or questions?" keeps defaults after 14s so it stops blocking nudges; "In the room" and page pins above the text below lg; ember and "lost?" mark work by touch; bigger tap targets; "texted you" and Saathi hint no longer sit over sheets and notes (moments/, reader/, index.css)
+- **Why:** on phones very few popups appeared and some features were missing
+- **Result:** partly works. `tsc -b` and `pnpm build` pass; checked in Playwright Chrome at 390x844 and 360x640 as guest and a local dev reader. Last TextedYou/Saathi CSS and the touch behaviour of ember, "lost?" and pins were not checked on screen; no real phone
+- **Next:** try on a real phone

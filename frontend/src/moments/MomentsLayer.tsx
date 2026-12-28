@@ -221,6 +221,21 @@ export function MomentsLayer(props: MomentsLayerProps) {
   // asked before anything offers itself, so the choice never swaps in under a tap on the question pill
   const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && !!current && current.type !== "interrupt";
 
+  // left unanswered, the first choice keeps the defaults: asking on every page would crowd out everything else
+  useEffect(() => {
+    if (!askFirst) return;
+    const t = setTimeout(() => writeMomentPrefs({ firstTipAnswered: true }), SHOW_MS);
+    return () => clearTimeout(t);
+  }, [askFirst]);
+
+  // narrow screens have no margin: the note sits above the bar, and the page gets room to scroll clear of it
+  const noteUp = !wide && (askFirst || !!current);
+  useEffect(() => {
+    if (!noteUp) return;
+    document.body.style.paddingBottom = "9rem";
+    return () => void (document.body.style.paddingBottom = "");
+  }, [noteUp]);
+
   return (
     <>
       <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-3 bottom-24 left-3 items-center")}
@@ -229,8 +244,8 @@ export function MomentsLayer(props: MomentsLayerProps) {
       >
         <AnimatePresence mode="wait">
           {askFirst ? (
-            <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?">
-              <div className="mt-2 flex flex-wrap gap-2">
+            <Note key="first" title="The room can leave notes and ask questions." why="Which would you like?" onClose={() => writeMomentPrefs({ firstTipAnswered: true })}>
+              <div className="mt-2 flex flex-wrap gap-2 max-sm:gap-1 max-sm:[&>button]:min-h-10 max-sm:[&>button]:px-3">
                 <Button tone="wax" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: true, questions: true })}>Notes and questions</Button>
                 <Button tone="ghost" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: true, questions: false })}>Notes only</Button>
                 <Button tone="quiet" onClick={() => writeMomentPrefs({ firstTipAnswered: true, glimpses: false, questions: false })}>Neither</Button>
@@ -254,7 +269,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
           ) : current ? (
             <Note key={current.id} title={current.title} why={current.body ?? current.why} onClose={() => drop(current)}>
               {current.line && wide && <p className="mt-1 line-clamp-3 font-serif text-[13px] text-ivory-2 italic">{current.line}</p>}
-              <button onClick={() => openIt(current)} className="mt-1.5 text-xs font-medium text-maroon-3 hover:text-ivory">
+              <button onClick={() => openIt(current)} className="mt-1.5 max-lg:min-h-10 max-lg:pr-4 text-xs font-medium text-maroon-3 hover:text-ivory">
                 {current.action?.label ?? "Show me"}
               </button>
             </Note>
@@ -299,7 +314,7 @@ function Note({ title, why, onClose, children }: { title: string; why: string; o
           {children}
         </div>
         {onClose && (
-          <button onClick={onClose} aria-label="Dismiss" className="text-ivory-3 hover:text-ivory">
+          <button onClick={onClose} aria-label="Dismiss" className="text-ivory-3 hover:text-ivory max-lg:-mt-2 max-lg:-mr-2.5 max-lg:grid max-lg:h-10 max-lg:w-10 max-lg:shrink-0 max-lg:place-items-center">
             <X size={12} />
           </button>
         )}

@@ -234,7 +234,7 @@ export function BrainPage() {
         </Link>
         <div className="scroll-thin flex max-w-[60vw] gap-1 overflow-x-auto rounded-full border border-maroon-3/20 bg-[rgba(30,8,13,0.6)] p-1 backdrop-blur-md">
           {scenes.map((s, i) => (
-            <button key={s.id} onClick={() => go(i)} className={cx("relative shrink-0 rounded-full px-3.5 py-1 text-xs transition-colors", idx === i ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+            <button key={s.id} onClick={() => go(i)} className={cx("relative shrink-0 rounded-full px-3.5 py-1 text-xs transition-colors max-sm:min-h-10", idx === i ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
               {idx === i && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_24px_-4px_rgba(var(--glow),0.8)]" transition={spring} />}
               <span className="relative">{actTitle(s)}</span>
             </button>
