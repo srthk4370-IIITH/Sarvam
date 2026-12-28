@@ -32,10 +32,13 @@ export default function LinePage({ code }: { code: string }) {
     try {
       const r = await fetch(`${base}/open`);
       if (!r.ok) throw new Error("This book can't be opened from here.");
-      const at = (await r.json()) as { book_id: string; position: number };
+      const at = (await r.json()) as { book_id: string; position: number; demo: boolean };
       const to = `/read/${encodeURIComponent(at.book_id)}?at=${at.position}`;
-      if (demoSession() || (await signedIn())) return location.assign(to);
-      setSaid((await startDemo(to)).error ?? "");
+      if (await signedIn()) return location.assign(to);
+      // the no-account reader opens three books; for any other, signing in comes first and then the page opens
+      if (at.demo) return setSaid((await startDemo("", to)).error ?? "");
+      if (demoSession()) endDemo();
+      location.assign(to);
     } catch (e) {
       setSaid(errorText(e));
     }

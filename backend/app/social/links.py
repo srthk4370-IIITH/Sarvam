@@ -206,7 +206,8 @@ def line_open(code: str) -> dict:
     link = _live(code)
     if not link["classic"]:
         raise HTTPException(404, "This book isn't open to everyone.")
-    return {"book_id": link["book_id"], "position": link["position"]}
+    book = store.get_meta(link["book_id"]) or {}
+    return {"book_id": link["book_id"], "position": link["position"], "demo": access._demo_can_read(book)}
 
 
 @router.get("/public/lines/{code}")

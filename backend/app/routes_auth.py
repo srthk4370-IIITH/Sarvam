@@ -20,7 +20,7 @@ def media_token(request: Request) -> dict:
 
 _demo_hits: dict[str, list[float]] = {}
 _demo_lock = threading.Lock()
-DEMO_PER_IP_HOURLY = int(os.getenv("DEMO_PER_IP_HOURLY", "6"))
+DEMO_PER_IP_HOURLY = int(os.getenv("DEMO_PER_IP_HOURLY", "40"))
 DEMO_ALL_HOURLY = 300  # across every address, so rotating addresses can't mint without end
 
 
@@ -57,7 +57,7 @@ def _is_ip(value: str) -> bool:
 
 @router.post("/auth/demo")
 def start_demo(request: Request) -> dict:
-    """Try the reading room without an account: a read-only reader for six hours (see you.demo_token).
+    """Try the reading room without an account: six hours of three classics, nothing stored (see you.demo_token).
     A few per address an hour, so demo readers can't be farmed for their Sarvam share."""
     if not you.demo_enabled():
         raise HTTPException(404, "Not found.")

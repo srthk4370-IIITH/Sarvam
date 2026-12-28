@@ -1,6 +1,7 @@
 /** One shared copy of the reader's favourites: fetched once, updated optimistically. */
 import { useEffect, useSyncExternalStore } from "react";
 import { forYouApi, loadError, type Favourite, type FavouriteInput, type Work } from "@/lib/api-foryou";
+import { studyApi } from "@/lib/api-study";
 
 type State = { items: Favourite[] | null; works: Record<string, Work>; error: string };
 let state: State = { items: null, works: {}, error: "" };
@@ -37,6 +38,12 @@ export function useFavourites() {
   return s;
 }
 
+/** A line kept from the page also sits in the book's Morning line list: un-keeping takes it out of both. */
+async function dropKeptLine(bookId: string, ref: string) {
+  const { lines } = await studyApi.anthology(bookId).catch(() => ({ lines: [] }));
+  await Promise.all(lines.filter((l) => `${bookId}:${l.position}` === ref).map((l) => studyApi.deleteLine(bookId, l.id).catch(() => {})));
+}
+
 /** Add or remove; the heart moves at once and moves back if the server says no. */
 export async function toggleFavourite(input: FavouriteInput): Promise<void> {
   const key = `${input.kind}:${input.ref}`;
@@ -50,6 +57,7 @@ export async function toggleFavourite(input: FavouriteInput): Promise<void> {
       set({ items: before.filter((f) => f !== had) });
       try {
         await forYouApi.removeFavourite(had.id);
+        if (had.kind === "line" && had.book_id) void dropKeptLine(had.book_id, had.ref);
       } catch (e) {
         set({ items: [had, ...(state.items ?? [])] });
         throw e;

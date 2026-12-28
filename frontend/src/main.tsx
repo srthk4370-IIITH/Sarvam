@@ -13,7 +13,8 @@ import { a11y, applyAccessibility } from "./features/you/a11y";
 import { youApi } from "@/lib/api-you";
 import { Shell } from "@/shell/Shell";
 import { AuthGate } from "@/auth/AuthGate";
-import { initAuth } from "@/social/auth";
+import { demoSession, initAuth } from "@/social/auth";
+import { DemoHome } from "@/auth/demo";
 import { HandleHost } from "@/social/HandleHost";
 import { I18nProvider } from "@/i18n";
 import { screens, warmOnIntent } from "@/lib/warm";
@@ -51,9 +52,12 @@ const NotFound = () => (
   </div>
 );
 
+// set by a full page load both ways, so it can be read once
+const demo = !!demoSession();
+
 const router = createBrowserRouter([
   {
-    element: <Shell />,
+    element: demo ? <DemoHome /> : <Shell />,
     errorElement: <Broken />,
     children: [
       // a screen that breaks keeps the header and menu
@@ -81,7 +85,7 @@ const router = createBrowserRouter([
     ],
   },
   { path: "/read/:id", element: wait(<ReaderPage />), errorElement: <Broken /> },
-  { path: "/read/:id/brain", element: wait(<BrainPage />), errorElement: <Broken /> },
+  { path: "/read/:id/brain", element: demo ? <DemoHome /> : wait(<BrainPage />), errorElement: <Broken /> },
 ]);
 
 // a line someone sent is read without signing in: no gate, no shell, nothing asked of the server but the line
@@ -120,7 +124,7 @@ createRoot(document.getElementById("root")!).render(
           <A11yRoot>
             <RouterProvider router={router} />
             <ErrorBoundary fallback={null}>
-              <HandleHost />
+              {!demo && <HandleHost />}
             </ErrorBoundary>
           </A11yRoot>
         </I18nProvider>

@@ -33,7 +33,7 @@ TITLES = {
 
 # Which tools may offer themselves, by the book's category ("*" = every book). Sub-genre gates are in SUBGENRE_ONLY.
 CATEGORY_TOOLS: dict[str, tuple[str, ...]] = {
-    "*": ("word_bank", "character_cards", "heartbeat", "tellers"),
+    "*": ("word_bank", "character_cards", "heartbeat"),
     "fiction": ("hot_seat", "clue_board", "book_club", "forecasts", "world_rules", "fair_play", "their_world"),
     "life_history": ("their_world", "interview_at_age", "letters_across_time"),
     "self_help": ("takeaways", "try_it", "my_rulebook"),

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { clearMediaToken, freshMediaToken } from "@/lib/api-you";
 import { errorText } from "@/lib/api";
 import { reconnect } from "@/lib/api-social";
-import { demoSession, endDemo, firebaseOn, watchAccount, type Account } from "@/social/auth";
+import { carryDemoPlaces, demoSession, endDemo, firebaseOn, watchAccount, type Account } from "@/social/auth";
+import { LockSheet } from "./demo";
 import { ErrorLine, Ink } from "@/ui/kit";
 import { FirstRun, loadFirstRun, type FirstRunState } from "./FirstRun";
 import { SignIn } from "./SignIn";
@@ -33,6 +34,7 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
   const load = useCallback(() => {
     setError("");
     if (account.demo) return setState("done"); // the demo opens straight into the book: no first run
+    void carryDemoPlaces().catch(() => {}); // kept for the next visit if it fails
     loadFirstRun(account.name)
       .then((s) => setState(s ?? "done"))
       .catch((e) => setError(errorText(e, "Can't reach the reading room. Try again in a moment.")));
@@ -62,7 +64,14 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
   return (
     <>
       {children}
-      {account.demo ? <DemoBar /> : <VerifyHost />}
+      {account.demo ? (
+        <>
+          <DemoBar />
+          <LockSheet />
+        </>
+      ) : (
+        <VerifyHost />
+      )}
     </>
   );
 }

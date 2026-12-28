@@ -44,6 +44,16 @@ def current() -> str:
     return uid_var.get() or "local"
 
 
+# A reader trying the room without an account. The server keeps nothing about them.
+DEMO_PREFIX = "demo_"
+
+
+def is_demo(uid: str | None = None) -> bool:
+    """`uid`, or whoever is asking now."""
+    uid = uid or uid_var.get()
+    return bool(uid) and uid.startswith(DEMO_PREFIX)
+
+
 @contextlib.contextmanager
 def as_user(uid: str):
     token = uid_var.set(uid)
@@ -78,7 +88,8 @@ def write(backend, book_id: str, kind: str, data, indent: int | None = None) -> 
         return
     keys = USER_KEYS[kind]
     mine = data if keys is ALL else {k: v for k, v in data.items() if k in keys}
-    if mine != (backend.read_sidecar(book_id, name(kind)) or {}):
+    # a demo reader's own part is never written; shared caches made from the book still are
+    if not is_demo() and mine != (backend.read_sidecar(book_id, name(kind)) or {}):
         backend.write_sidecar(book_id, name(kind), mine, indent)
     if keys is ALL:
         return

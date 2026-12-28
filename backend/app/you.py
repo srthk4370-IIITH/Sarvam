@@ -28,7 +28,7 @@ from typing import Any, Callable
 
 from fastapi import HTTPException, Request
 
-from app import store
+from app import store, user_state
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 USERS_DIR = DATA / "users"
@@ -153,12 +153,12 @@ def media_user(token: str) -> str | None:
 
 
 # ---------------------------------------------------------------- judge demo (proposal on sid/ui)
-# "Try it without an account": a short-lived, read-only reader for judges and first-time visitors.
+# "Try it without an account": a short-lived reader for first-time visitors; nothing about them is stored.
 # The token is an HMAC like the media token, in its own namespace, so neither can stand in for the other.
 # What a demo reader may do is decided in reader_model.demo_allowed; its Sarvam share in sarvam/budget.py.
 
 DEMO_TTL = 6 * 3600
-DEMO_PREFIX = "demo_"
+DEMO_PREFIX = user_state.DEMO_PREFIX
 
 
 def demo_enabled() -> bool:

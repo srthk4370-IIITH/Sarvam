@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
 import { Link } from "react-router";
-import { Brain, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
+import { Brain, Headphones, Lock, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Envelope, Pin } from "@/lib/api";
 import type { LooseThread } from "@/lib/threads";
 import { bouncy, cx, softSpring, spring } from "@/ui/kit";
 import { PinHead } from "./Pins";
+import { DEMO_TOOLS } from "@/auth/demo";
 import type { FeatureDef } from "@/features/types";
 
 export type DeskTool = { def: FeatureDef; why?: string; active?: boolean };
@@ -61,10 +62,11 @@ export type LineActions = {
   hear: (p: Picked) => void;
   hearHindi: (p: Picked) => void;
   seal: (p: Picked) => void;
-  share: (p: Picked) => void;
   pin: (q: string, position: number) => void;
   send: (p: Picked) => void;
 };
+
+const SAVES = new Set(["Keep", "Send", "Voice note", "Keep this word", "Comment", "I'm lost here", "Make a prediction here"]);
 
 /** Hold or select a line: one menu with everything you can do to it. */
 export function SelectionBar({
@@ -73,7 +75,10 @@ export function SelectionBar({
   actions,
   lineTools = [],
   onLineTool,
+  locked = false,
 }: {
+  /** no account: what needs saving shows a lock, and its action says so */
+  locked?: boolean;
   picked: Picked | null;
   onClose: () => void;
   actions: LineActions;
@@ -105,22 +110,43 @@ export function SelectionBar({
     onClose();
   };
   const oneWord = picked.text.split(/\s+/).length <= 3;
-  const items: [string, (p: Picked) => void][] = [
+  type Item = [string, (p: Picked) => void];
+  const first: Item[] = [
     ["Keep", actions.keep],
-    ["Keep this word", actions.keepWord],
-    ["Voice note", actions.voiceNote],
-    ["Comment", actions.comment],
+    ["Send", actions.send],
     ["Ask about this", actions.ask],
+    ["Voice note", actions.voiceNote],
+    ["Hear it read", actions.hear],
+  ];
+  const rest: Item[] = [
+    ["Keep this word", actions.keepWord],
+    ["Comment", actions.comment],
     ["I'm lost here", actions.lost],
     ["What's going on here", actions.goingOn],
-    ["Hear it read", actions.hear],
     ["Hear it in Hindi", actions.hearHindi],
     ["Make a prediction here", actions.seal],
-    ["Share card", actions.share],
-    ["Send", actions.send],
   ];
+  // Send covers the share card
+  const extra = lineTools.filter((d) => d.id !== "take_card");
   const words = [...new Set(picked.text.split(/\s+/).map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).filter(Boolean))];
   const cell = "min-h-11 rounded-xl px-2 py-2 text-[13px] leading-tight text-ivory-2 hover:bg-white/[0.06] hover:text-ivory disabled:opacity-35";
+  const button = ([label, run]: Item) => (
+    <button
+      key={label}
+      type="button"
+      role="menuitem"
+      className={cell}
+      onClick={() => {
+        // a longer selection: ask which word
+        if (run === actions.keepWord && !oneWord && !locked) return setChoosing(true);
+        run(picked);
+        done();
+      }}
+    >
+      {label}
+      {locked && SAVES.has(label) && <Lock size={10} aria-label="needs an account" className="ml-1 inline text-ivory-3" />}
+    </button>
+  );
   return (
     <motion.div
       role="menu"
@@ -166,50 +192,51 @@ export function SelectionBar({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4">
-          {items.map(([label, run]) => (
-            <button
-              key={label}
-              type="button"
-              role="menuitem"
-              className={cell}
-              onClick={() => {
-                // a longer selection: ask which word
-                if (run === actions.keepWord && !oneWord) return setChoosing(true);
-                run(picked);
-                done();
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          <button type="button" role="menuitem" className={cell} onClick={() => setPinning(true)}>
-            Pin a question
-          </button>
-          {lineTools.length > 0 && (
+        <>
+          <div className="grid grid-cols-3 gap-0.5">
+            {first.map(button)}
             <button type="button" role="menuitem" aria-expanded={more} className={cell} onClick={() => setMore((m) => !m)}>
               More ···
             </button>
+          </div>
+          {more && (
+            <div className="mt-1.5 border-t border-line pt-1.5">
+              <div className="grid grid-cols-3 gap-0.5">
+                {rest.map(button)}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cell}
+                  onClick={() => {
+                    if (!locked) return setPinning(true);
+                    actions.pin("", picked.position);
+                    done();
+                  }}
+                >
+                  Pin a question
+                  {locked && <Lock size={10} aria-label="needs an account" className="ml-1 inline text-ivory-3" />}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-0.5">
+                {extra.map((d) => (
+                  <button
+                    key={d.id}
+                    role="menuitem"
+                    onClick={() => {
+                      onLineTool?.(d, picked);
+                      done();
+                    }}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
+                  >
+                    <d.icon size={13} />
+                    {d.title}
+                    {locked && !DEMO_TOOLS.has(d.id) && <Lock size={10} aria-label="needs an account" className="shrink-0 text-ivory-3" />}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-        </div>
-      )}
-      {more && !pinning && (
-        <div className="mt-1.5 grid grid-cols-2 gap-0.5 border-t border-line pt-1.5">
-          {lineTools.map((d) => (
-            <button
-              key={d.id}
-              role="menuitem"
-              onClick={() => {
-                onLineTool?.(d, picked);
-                done();
-              }}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-ivory-2 hover:bg-white/[0.06] hover:text-ivory"
-            >
-              <d.icon size={13} />
-              {d.title}
-            </button>
-          ))}
-        </div>
+        </>
       )}
     </motion.div>
   );
@@ -299,7 +326,12 @@ export function Desk({
   onTool,
   quick = [],
   simple,
+  locked,
+  lockedQuick = [],
 }: {
+  /** no account: which tools and which top actions wear a lock */
+  locked?: (def: FeatureDef) => boolean;
+  lockedQuick?: string[];
   open: boolean;
   onClose: () => void;
   /** the three for this book and chapter, each with its reason */
@@ -351,7 +383,10 @@ export function Desk({
         <def.icon size={14} />
       </span>
       <span className="min-w-0">
-        <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">{def.title}</span>
+        <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">
+          {def.title}
+          {locked?.(def) && <Lock size={11} aria-label="needs an account" className="ml-1.5 inline text-ivory-3" />}
+        </span>
         <span className="block text-[12px] leading-snug text-ivory-3">{why}</span>
       </span>
     </button>
@@ -383,6 +418,7 @@ export function Desk({
                 className="rounded-full border border-line-2 px-3 py-1.5 text-[13px] text-ivory-2 hover:text-ivory"
               >
                 {a.label}
+                {lockedQuick.includes(a.label) && <Lock size={11} aria-label="needs an account" className="ml-1.5 inline text-ivory-3" />}
               </button>
             ))}
           </div>

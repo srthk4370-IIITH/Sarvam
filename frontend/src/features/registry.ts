@@ -27,13 +27,13 @@ export const groupOf = (def: FeatureDef): Group =>
  */
 export const HIDDEN = new Set([
   // fiction: the classics context lives in Historical background and Old words
-  "author_card", "then_vs_city", "then_and_now", "chapter_naming", "sound_taps",
+  "author_card", "then_vs_city", "then_and_now", "chapter_naming",
   // biography: Their world covers the era; one place to talk to them (Interview)
-  "era_card", "where_it_happened", "letters_across_time", "tellers", "heard_it",
+  "era_card", "where_it_happened", "letters_across_time", "tellers",
   // study and ideas: one tool per need (Study pack, Debate, Steelman, Mind shift, Sit with a line)
-  "shaky_map", "argument_map", "thinkers_table", "other_voice", "exam_mode", "many_readings", "anthology",
+  "shaky_map", "argument_map", "other_voice", "many_readings", "anthology",
   // reading: translation and Listen already cover these
-  "read_aloud_yourself", "register_dial", "code_switch", "language_mix", "fold_filter", "your_voice", "library_links",
+  "read_aloud_yourself", "code_switch", "language_mix", "fold_filter", "your_voice",
 ]);
 const showAll = (() => {
   try {
@@ -80,18 +80,20 @@ const LEADS: Record<string, [string, string][]> = {
   mystery_thriller: [["clue_board", "A mystery: pin what feels off"], ["suspects", "Who do you suspect?"], ["fair_play", "Were the clues there?"]],
   fantasy_scifi: [["lore_codex", "This world has its own words"], ["world_rules", "Note the rules of this world"]],
 };
+const SITTING: [string, string] = ["your_sitting", "See where to stop next"];
+const JOURNAL: [string, string] = ["book_journal", "Write down what stayed"];
 const DEFAULTS: Record<string, [string, string][]> = {
-  fiction: [["character_cards", "The people so far"], ["book_club", "Talk over what you just read"], ["your_sitting", "See where to stop next"]],
-  children: [["kids_corner", "Have it read to you"], ["read_along", "Read it aloud together"], ["storyteller", "Say what happens next"]],
-  life_history: [["their_world", "When and where this is"], ["decision_points", "Choose before they do"], ["interview_at_age", "Talk to them on your page"]],
-  self_help: [["try_it", "Try it for one day"], ["takeaways", "Keep the ideas"], ["my_rulebook", "Make your own edition"]],
-  academic: [["formula_sheet", "Your study pack"], ["guess_next_step", "Predict the next step"], ["teach_kid", "Explain it simply"]],
-  ideas: [["debate_author", "Argue back"], ["steelman", "Meet the strongest case"], ["mind_shift_meter", "Where do you stand now?"]],
-  poetry_plays: [["sit_with_line", "Stay with one line"], ["play_roles", "A voice for every part"], ["recital", "Hear it read slowly"]],
+  fiction: [["character_cards", "The people so far"], ["book_club", "Talk over what you just read"], SITTING, ["word_bank", "Words worth keeping"], JOURNAL, ["voice_notes", "Leave a spoken note here"], ["guess_duel", "Bet a friend on what comes next"]],
+  children: [["kids_corner", "Have it read to you"], ["read_along", "Read it aloud together"], ["storyteller", "Say what happens next"], ["sound_taps", "Tap to hear the sounds"]],
+  life_history: [["their_world", "When and where this is"], ["decision_points", "Choose before they do"], ["interview_at_age", "Talk to them on your page"], ["life_timeline", "Their life up to your page"], SITTING, JOURNAL],
+  self_help: [["try_it", "Try it for one day"], ["takeaways", "Keep the ideas"], ["my_rulebook", "Make your own edition"], SITTING, JOURNAL],
+  academic: [["formula_sheet", "Your study pack"], ["guess_next_step", "Predict the next step"], ["teach_kid", "Explain it simply"], ["exam_mode", "Plan back from your test"], SITTING, JOURNAL],
+  ideas: [["debate_author", "Argue back"], ["steelman", "Meet the strongest case"], ["mind_shift_meter", "Where do you stand now?"], ["thinkers_table", "Ask an author from your other books"], SITTING, JOURNAL],
+  poetry_plays: [["sit_with_line", "Stay with one line"], ["play_roles", "A voice for every part"], ["recital", "Hear it read slowly"], JOURNAL, ["voice_notes", "Leave a spoken note here"]],
 };
 
-/** At most three tools for this chapter, each with why. The subgenre leads. */
-export function deskPicks(traits: ChapterTraits | null, genre: string | null): { def: FeatureDef; why: string }[] {
+/** At most five tools for this chapter, each with why. The subgenre leads. `ok` is the reader's own gate for this book. */
+export function deskPicks(traits: ChapterTraits | null, genre: string | null, ok: (def: FeatureDef) => boolean = () => true): { def: FeatureDef; why: string }[] {
   const g = typeof traits?.genre === "object" ? traits.genre : null;
   const primary = g?.primary ?? (typeof traits?.genre === "string" ? traits.genre : null) ?? genre;
   const sub = g?.subgenre ?? (genre && genre in LEADS ? genre : null);
@@ -103,13 +105,16 @@ export function deskPicks(traits: ChapterTraits | null, genre: string | null): {
   const out: { def: FeatureDef; why: string }[] = [];
   for (const [id, why] of wanted) {
     const def = byId(id);
-    if (!def || def.surface === "line" || out.some((o) => o.def.id === id)) continue;
+    if (!def || def.surface === "line" || out.some((o) => o.def.id === id) || !ok(def)) continue;
     if (primary === "children" ? !def.genres.includes("children") : !fitsGenre(def, primary)) continue;
     out.push({ def, why: why || def.blurb });
-    if (out.length === 3) break;
+    if (out.length === 5) break;
   }
   return out;
 }
+
+/** The backend's trait names that differ from the tool's id here. */
+export const toolId = (feature: string) => (feature === "way_i_heard_it" ? "heard_it" : feature);
 
 /** Features for a surface and a book's genre (primary, secondary), "any" always included. */
 export function forSurface(surface: Surface, genres: (string | null | undefined)[]): FeatureDef[] {
