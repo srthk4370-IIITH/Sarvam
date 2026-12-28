@@ -61,7 +61,7 @@ export function EnvelopeCard({ m, bookId, position, onTool, onDone }: { m: Momen
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12 }}
       transition={softSpring}
-      className="w-[min(380px,calc(100vw-1.5rem))] rounded-2xl border border-maroon-3/40 bg-room-2/95 p-5 font-sans shadow-[0_30px_80px_-30px_rgba(0,0,0,1)] backdrop-blur-xl"
+      className="w-[min(380px,calc(100vw-1.5rem))] max-w-full rounded-2xl border border-maroon-3/40 bg-room-2/95 p-5 font-sans shadow-[0_30px_80px_-30px_rgba(0,0,0,1)] backdrop-blur-xl"
     >
       <div className="readout flex items-center justify-between text-maroon-3">
         <span className="flex items-center gap-1.5">
