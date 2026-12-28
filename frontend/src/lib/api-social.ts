@@ -226,6 +226,8 @@ export const social = {
   reportLink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}/report`, post()),
   reactMessage: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/messages/${e(id)}/reaction`, post({ reaction })),
   voice: (bookId?: string, position?: number) => req<{ items: VoiceWaiting[] }>(`/social/voice${q({ book_id: bookId, position })}`),
+  notices: () => req<{ items: Notice[] }>(`/social/notices`),
+  noticesRead: () => req<{ ok: boolean }>(`/social/notices/read`, post({})),
   voiceHeard: (id: string) => req<{ ok: boolean }>(`/social/voice/${e(id)}/heard`, post({})),
   reactLine: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/lines/${e(id)}/reaction`, post({ reaction })),
   wave: (handle: string, book_id: string) => req<{ ok: boolean }>("/social/wave", post({ handle, book_id })),
@@ -275,6 +277,7 @@ export const forum = {
 
 // ---------------------------------------------------------------- live
 
+export type Notice = { id: string; kind: "request" | "accepted" | "comment" | "reply" | "post" | "voice"; from: string; url: string | null; at: number; read: boolean; ready?: boolean };
 export type VoiceWaiting = { id: string; kind: "note" | "line" | "chat"; from: string; ready: boolean; title: string | null; chapter: number | null; book_id: string | null; chat_id: string | null; audio_url?: string };
 
 export type ServerEvent =
@@ -286,6 +289,7 @@ export type ServerEvent =
   | { type: "line_reaction"; line_id: string; reactions: Reaction[] }
   | { type: "together"; book_id: string; friends: UserCard[] }
   | { type: "voice" }
+  | { type: "notice" }
   | { type: "open" };
 
 const listeners = new Set<(ev: ServerEvent) => void>();

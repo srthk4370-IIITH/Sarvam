@@ -14,7 +14,7 @@ from app import store as books
 from app.forum import chapter_check
 from app.forum import store as forum
 from app.routes_reading import _run
-from app.social import gifs, images, links, moderation, profiles, spoilers, store_social, voice
+from app.social import gifs, images, links, moderation, notices, profiles, spoilers, store_social, voice
 
 router = APIRouter(prefix="/forum")
 Verified = [Depends(you.require_verified)]  # anything other readers will see
@@ -271,6 +271,7 @@ def _create_post(uid: str, data: PostIn, audio: tuple[bytes, str, str] | None, p
     post = forum.add_post(post)
     forum.join(data.work_id, uid)
     _after(verdict, "post", post)
+    notices.add(forum.members_of(data.work_id), uid, "post", f"/post/{post['id']}")
     return forum.View(uid).post(post)
 
 
@@ -376,6 +377,14 @@ def _create_comment(uid: str, work_id: str, data: CommentIn, floor: int, post_id
 
     comment = forum.add_comment(comment)
     _after(verdict, "comment", comment)
+    if post_id:
+        url = f"/post/{post_id}"
+        replied = parent["author_id"] if parent else None
+        if replied:
+            notices.add(replied, uid, "reply", url)
+        author = forum.get_post(post_id)["author_id"]
+        if author != replied:
+            notices.add(author, uid, "comment", url)
     return forum.View(uid).comment(comment)
 
 

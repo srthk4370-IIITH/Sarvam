@@ -607,6 +607,11 @@ export function ReaderPage() {
     jumpRef.current = jumpTo;
   }, [jumpTo]);
 
+  const at_ = params.get("at");
+  useEffect(() => {
+    if (at_) jumpRef.current(Number(at_));
+  }, [at_]);
+
   // ---------- listening ----------
   async function listen() {
     if (!page || !book) return;
@@ -1127,6 +1132,23 @@ export function ReaderPage() {
       />
 
       <div className="mx-auto w-full max-w-[44rem] px-3 pt-20 pb-44 sm:px-6">
+        {book && page && book.toc.length > 1 && (
+          <nav aria-label="Chapters" className="mb-3 flex items-center justify-center gap-2 text-sm text-ivory-3">
+            <button type="button" aria-label="Previous chapter" disabled={page.chapter <= 0} onClick={() => jumpTo(book.toc[page.chapter - 1].start)} className="rounded-full px-3 py-2 hover:text-ivory disabled:opacity-30">
+              ‹
+            </button>
+            <select aria-label="Go to chapter" value={page.chapter} onChange={(e) => jumpTo(book.toc[Number(e.target.value)].start)} className="min-w-0 max-w-[16rem] truncate rounded-full border border-line-2 bg-room-2 px-3 py-1.5 text-ivory-2">
+              {book.toc.map((c, i) => (
+                <option key={c.index} value={i}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+            <button type="button" aria-label="Next chapter" disabled={page.chapter >= book.toc.length - 1} onClick={() => jumpTo(book.toc[page.chapter + 1].start)} className="rounded-full px-3 py-2 hover:text-ivory disabled:opacity-30">
+              ›
+            </button>
+          </nav>
+        )}
         {pageErr ? (
           <ErrorLine onRetry={() => at && setAt({ ...at })}>{pageErr}</ErrorLine>
         ) : !page ? (

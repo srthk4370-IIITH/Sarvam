@@ -43,7 +43,7 @@ def waiting(uid: str, book_id: str | None = None, position: int = 0) -> list[dic
             ready = have >= r["position"]
         card = profiles.card(r["from"], uid)
         item = {"id": r["id"], "kind": r["kind"], "from": card["display_name"] or card["handle"] or "A friend",
-                "ready": ready, "title": r.get("title"), "chapter": r.get("chapter"), "book_id": r.get("book_id"),
+                "ready": ready, "at": r["at"], "position": r.get("position"), "title": r.get("title"), "chapter": r.get("chapter"), "book_id": r.get("book_id"),
                 "chat_id": r.get("chat_id")}
         if ready:
             item["audio_url"] = r["audio_url"]

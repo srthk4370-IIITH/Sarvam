@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile
 
 from app import you
-from app.social import (books, chats, clubs, favourites, friends, lines, mailbox, presence, profiles, reactions, spoilers,
+from app.social import (books, chats, clubs, favourites, friends, lines, mailbox, notices, presence, profiles, reactions, spoilers,
                         store_social as db, voice, ws)
 
 router = APIRouter()
@@ -271,6 +271,17 @@ def _may_hear(uid: str, audio_id: str) -> bool:
                 or _unsealed_by(uid, post["id"])):
             return True
     return False
+
+
+@router.get("/social/notices")
+def notice_list(uid: str = User) -> dict:
+    return {"items": notices.listing(uid)}
+
+
+@router.post("/social/notices/read")
+def notices_read(uid: str = User) -> dict:
+    notices.read_all(uid)
+    return {"ok": True}
 
 
 @router.get("/social/voice")

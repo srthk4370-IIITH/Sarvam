@@ -50,6 +50,10 @@ def status(uid: str, other: str) -> str:
 
 
 def _announce(to: str, event: str, who: str) -> None:
+    from app.social import notices  # it asks who is blocked, so it is loaded after this module
+
+    if event in ("request", "accepted"):
+        notices.add(to, who, event, "/community")
     ws.publish(to, {"type": "friend", "event": event, "user": profiles.card(who)})
 
 

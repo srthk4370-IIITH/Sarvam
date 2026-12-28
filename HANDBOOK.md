@@ -382,3 +382,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** friend not shown on the same page, voice notes not reaching friends, few popups on phone.
 - **Result:** 280 tests and build pass; popups and two-account voice flow tried in Playwright on laptop and phone sizes (social replies partly mocked). Live: health ok, site answers. NOT tried on a real phone or with two live accounts.
 - **Next:** Saarthak hand-checks; wrong transcription was never reproduced.
+
+## 2026-12-29 IST | Saarthak | Notification centre and chapter switcher (branch saarthak/notices)
+- **Did:** `social/notices.py`, `NoticeBell.tsx`, forum/friends hooks, chapter switcher in `ReaderPage.tsx`.
+- **Why:** user request; PRD change log 29 Dec.
+- **Result:** partly checked: typecheck, app import, a notices check and 49 social/forum tests pass. Not tried in a browser; not merged or deployed.
+- **Next:** click through with two accounts, then merge. Daily push exists but needs the reader to turn it on; the scheduler in production was not checked.
