@@ -48,19 +48,12 @@ def find_guests() -> tuple[set[str], dict[str, int]]:
         guests.update(owners)
     from app.forum import store as forum
 
-    posts = comments = 0
-    for work_id in forum.catalog(max_age=0):
-        if store.read_shared(forum.KIND, forum.code_of(work_id)) is None:
-            continue
-        doc = forum.read(work_id)
-        for kind in ("posts", "comments"):
-            found = [i["author_id"] for i in doc[kind].values() if i["author_id"].startswith(PREFIX)]
-            guests.update(found)
-            if kind == "posts":
-                posts += len(found)
-            else:
-                comments += len(found)
-    counts["forum: posts"], counts["forum: comments"] = posts, comments
+    forum.ensure_all()
+    for kind in ("posts", "comments"):
+        found = [i["author_id"] for i in db.find(f"forum_{kind}", fields=["author_id"])
+                 if i["author_id"].startswith(PREFIX)]
+        guests.update(found)
+        counts[f"forum: {kind}"] = len(found)
     return guests, counts
 
 

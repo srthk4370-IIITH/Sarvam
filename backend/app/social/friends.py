@@ -98,18 +98,28 @@ def remove(uid: str, handle: str) -> None:
     _announce(p["id"], "removed", uid)
 
 
-def listing(uid: str) -> dict:
+def listing(uid: str, cursor: str | None = None) -> dict:
+    """Friends 20 at a time, newest first; the requests either way come with the first page."""
     mine = books.shelf(uid)
     out: dict = {"friends": [], "incoming": [], "outgoing": []}
-    for row in db.find("friends", {"users": uid}, desc=True):
-        other = next(u for u in row["users"] if u != uid)
+    rows, out["next"] = db.page("friends", {"users": uid, "status": "friends"}, [("at", -1), ("id", -1)], cursor)
+    if not cursor:
+        rows += db.find("friends", {"users": uid, "status": "pending"}, desc=True)
+    others = {r["id"]: next(u for u in r["users"] if u != uid) for r in rows}
+    cards = profiles.cards(others.values(), uid)
+    for row in rows:
+        other = others[row["id"]]
         if row["status"] != "friends":
-            out["outgoing" if row["from"] == uid else "incoming"].append(profiles.card(other))
+            out["outgoing" if row["from"] == uid else "incoming"].append(cards[other])
             continue
         theirs = books.shelf(other)
         shared = [{"work_id": w, "title": mine[w]["work"]["title"], "their_chapter": theirs[w]["chapter"],
                    "your_chapter": mine[w]["chapter"]} for w in mine if w in theirs]
-        out["friends"].append({**profiles.card(other, uid, reading=True), "shared": shared})
+        card = cards[other]
+        if theirs:  # friends see what each other is reading
+            r = max(theirs.values(), key=lambda r: r["last_at"])
+            card["now_reading"] = {"work_id": r["work"]["work_id"], "title": r["work"]["title"], "chapter": r["chapter"]}
+        out["friends"].append({**card, "shared": shared})
     return out
 
 
@@ -158,3 +168,6 @@ def report(uid: str, target_kind: str, target_id: str, reason: str) -> None:
     moderation.rate_limit(uid, "report")
     db.put("reports", {"id": db.new_id(), "by": uid, "target_kind": target_kind[:30], "target_id": target_id[:80],
                        "reason": reason[:500], "at": time.time()})
+    reporters = {r["by"] for r in db.find("reports", {"target_id": target_id[:80]})}
+    if len(reporters) >= 2:  # hidden from everyone but its author until looked at; the reports stay
+        moderation.hide(target_kind, target_id[:80])

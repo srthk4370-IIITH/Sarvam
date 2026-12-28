@@ -37,20 +37,20 @@ def _clean_pace(pace: dict | None, chapters: int) -> dict | None:
         raise HTTPException(400, 'pace is {chapter, by: "YYYY-MM-DD"}.')
 
 
-def _clean_name(name: str | None) -> str:
+def _clean_name(name: str | None) -> tuple[str, dict]:
     name = (name or "").strip()[:60]
     if not name:
         raise HTTPException(400, "Give the club a name.")
-    moderation.require_ok(name)
-    return name
+    return name, moderation.require_ok(name)
 
 
 def club_block(uid: str, club: dict) -> dict:
     hidden = friends.hidden(uid)
     member = uid in club["members"]
+    shown = [m for m in club["members"] if m not in hidden]
+    cards = profiles.cards(shown, uid)
     out = {"pace": club.get("pace"), "members_progress": [
-        {"user": profiles.card(m), "chapter": spoilers.viewer_chapter(m, club["work_id"])}
-        for m in club["members"] if m not in hidden]}
+        {"user": cards[m], "chapter": spoilers.viewer_chapter(m, club["work_id"])} for m in shown]}
     cached = club.get("prompt")
     if member and cached and _upto(club) >= cached["upto"]:
         out["prompt"] = cached["text"]
@@ -63,11 +63,13 @@ def create(uid: str, work_id: str, name: str, pace: dict | None, invitees: list[
     moderation.require_sharing(uid)
     work = books.need_work(work_id, uid)
     moderation.rate_limit(uid, "post")
+    title, verdict = _clean_name(name)
     club = db.put("chats", {
-        "id": "club" + db.new_id()[:28], "kind": "club", "title": _clean_name(name), "work_id": work_id,
+        "id": "club" + db.new_id()[:28], "kind": "club", "title": title, "work_id": work_id, "unread": {uid: 0},
         "members": [uid], "invited": [], "pace": _clean_pace(pace, work["chapters"]), "created_by": uid,
         "at": time.time(), "reads": {},
     })
+    moderation.after(verdict, "club", club["id"])
     for handle in invitees[:MAX_MEMBERS]:
         try:
             invite(uid, club["id"], handle)
@@ -122,11 +124,15 @@ def patch(uid: str, club_id: str, pace: dict | None, name: str | None) -> dict:
     if club["created_by"] != uid and club["created_by"] in club["members"]:
         raise HTTPException(403, "Only the person who started the club can change it.")
     changes: dict = {}
+    verdict = None
     if name is not None:
-        changes["title"] = _clean_name(name)
+        changes["title"], verdict = _clean_name(name)
+        changes["hidden"] = False
     if pace is not None:
         changes["pace"] = _clean_pace(pace, books.need_work(club["work_id"], uid)["chapters"])
     db.update("chats", club_id, lambda c: c.update(changes))
+    if verdict:
+        moderation.after(verdict, "club", club_id)
     return chats.chat_view(uid, db.get("chats", club_id))
 
 

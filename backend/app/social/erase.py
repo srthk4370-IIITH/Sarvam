@@ -22,6 +22,8 @@ def erase(uid: str) -> None:
         chat["members"] = [m for m in chat["members"] if m != uid]
         chat["invited"] = [m for m in chat.get("invited", []) if m != uid]
         chat.get("reads", {}).pop(uid, None)
+        chat.get("unread", {}).pop(uid, None)
+        chat.pop("last", None)  # found again from the messages that remain
         if chat["kind"] == "dm" or not chat["members"]:  # a DM goes entirely, audio and all
             for m in db.find("messages", {"chat_id": chat["id"]}):
                 _drop_message(m)

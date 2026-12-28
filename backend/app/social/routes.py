@@ -50,7 +50,7 @@ def user_profile(handle: str, uid: str = User) -> dict:
 
 @router.get("/social/users")
 def search_users(q: str = "", uid: str = User) -> dict:
-    return {"users": profiles.search(uid, q)}
+    return profiles.search(uid, q)
 
 
 # ---------- friends ----------
@@ -86,8 +86,8 @@ def friend_remove(handle: str, uid: str = User) -> dict:
 
 
 @router.get("/social/friends")
-def friend_list(uid: str = User) -> dict:
-    return friends.listing(uid)
+def friend_list(cursor: str | None = None, uid: str = User) -> dict:
+    return friends.listing(uid, cursor)
 
 
 @router.post("/social/invite", dependencies=Verified)
@@ -143,7 +143,7 @@ def _unsealed(uid: str, kind: str, item_id: str) -> dict | None:
     """The full item, if this viewer could see it at all (spoiler seal aside)."""
     if kind == "message":
         m = db.get("messages", item_id)
-        if not m or friends.blocked(uid, m["author_id"]):
+        if not m or friends.blocked(uid, m["author_id"]) or (m.get("hidden") and m["author_id"] != uid):
             return None
         chats.need_chat(uid, m["chat_id"])
         return chats.out_message(m)
@@ -161,7 +161,8 @@ def _unsealed(uid: str, kind: str, item_id: str) -> dict | None:
             from app.forum import store as forum
 
             item = forum.get_item(item_id)
-            if not item or friends.blocked(uid, item["author_id"]) or ("title" in item) != (kind == "post"):
+            if not item or friends.blocked(uid, item["author_id"]) or ("title" in item) != (kind == "post") \
+                    or (item.get("hidden") and item["author_id"] != uid):
                 return None
             return forum.unsealed(uid, item_id)
         except (ImportError, AttributeError):
@@ -250,7 +251,8 @@ def _may_hear(uid: str, audio_id: str) -> bool:
     shared += [m for t in db.find("translations", {"audio_id": audio_id}) if (m := db.get("messages", t["message_id"]))]
     for m in shared:
         chat = db.get("chats", m["chat_id"])
-        if chat and uid in chat["members"] and not friends.blocked(uid, m["author_id"]):
+        if chat and uid in chat["members"] and not friends.blocked(uid, m["author_id"]) \
+                and (not m.get("hidden") or m["author_id"] == uid):
             return True
     for line in db.find("lines", {"audio_id": audio_id}):
         if lines.visible_to(uid, line) and (not spoilers.is_sealed(uid, line["work_id"], line["chapter"], line["author_id"])
@@ -261,7 +263,8 @@ def _may_hear(uid: str, audio_id: str) -> bool:
         from app.forum import store as forum
 
         post = forum.get_item(ref["post_id"])
-        if post and not friends.blocked(uid, post["author_id"]) and (
+        if post and not friends.blocked(uid, post["author_id"]) \
+                and (not post.get("hidden") or post["author_id"] == uid) and (
                 not spoilers.is_sealed(uid, post["work_id"], post["chapter"], post["author_id"])
                 or _unsealed_by(uid, post["id"])):
             return True
@@ -380,8 +383,8 @@ def unfavourite(fav_id: str, uid: str = User) -> dict:
 
 
 @router.get("/social/favourites")
-def favourite_list(kind: str | None = None, uid: str = User) -> dict:
-    return favourites.listing(uid, kind)
+def favourite_list(kind: str | None = None, cursor: str | None = None, uid: str = User) -> dict:
+    return favourites.listing(uid, kind, cursor)
 
 
 @router.get("/social/me/notes")

@@ -150,40 +150,31 @@ def seed() -> None:
                     "author_id": uid(who[j + 1]), "at": at + 600 * (j + 1), "body": body, "chapter": n,
                     "votes": {uid(who[0]): 1} if j == 0 else {}} for j, body in enumerate(p["replies"])]
 
-        def fn(doc: dict) -> bool:
-            if pid in doc["posts"]:
-                return False
-            doc["posts"][pid] = post
-            doc["comments"].update({r["id"]: r for r in replies})
-            return True
-
-        added += forum.mutate(work_id, fn)
+        forum.ensure_moved(code)
+        if store_social.get("forum_posts", pid):
+            continue
+        votes = {item["id"]: item.pop("votes") for item in [post, *replies]}
+        forum.add_post(post)
+        for r in replies:
+            forum.add_comment(r)
+        for item_id, cast in votes.items():
+            for voter, value in cast.items():
+                forum.vote(voter, "post" if item_id == pid else "comment", item_id, value)
+        added += 1
     print(f"{added} demo posts added ({len(drafts)} drafted).")
 
 
 def remove() -> None:
     demo_users = {uid(n) for n in PEOPLE}
-    posts = comments = 0
-    for work_id in forum.catalog(max_age=0):
-        if store.read_shared(forum.KIND, forum.code_of(work_id)) is None:
-            continue
-        code = forum.code_of(work_id)
-
-        def fn(doc: dict) -> None:
-            nonlocal posts, comments
-            gone = {k for k, p in doc["posts"].items() if k.startswith(f"{code}demo") or p["author_id"] in demo_users}
-            posts += len(gone)
-            keep = {k: c for k, c in doc["comments"].items()
-                    if c.get("post_id") not in gone and c["author_id"] not in demo_users}
-            comments += len(doc["comments"]) - len(keep)
-            doc["posts"] = {k: p for k, p in doc["posts"].items() if k not in gone}
-            doc["comments"] = keep
-            for item in [*doc["posts"].values(), *keep.values()]:
-                for u in demo_users:
-                    item.get("votes", {}).pop(u, None)
-            doc["members"] = [m for m in doc.get("members", []) if m not in demo_users]
-
-        forum.mutate(work_id, fn)
+    forum.ensure_all()
+    comments = sum(store_social.count("forum_comments", {"author_id": u}) for u in demo_users)
+    gone = [p for p in store_social.find("forum_posts")
+            if p["id"][16:].startswith("demo") or p["author_id"] in demo_users]
+    for post in gone:
+        forum.delete_post(post)
+    posts = len(gone)
+    for u in demo_users:
+        forum.erase(u)
     for u in demo_users:
         store_social.delete("profiles", u)
     print(f"Removed {posts} demo posts, {comments} replies and {len(demo_users)} demo accounts.")

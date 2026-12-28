@@ -40,13 +40,26 @@ def need_handle_of(handle: str, viewer: str) -> dict:
     return p
 
 
-def card(uid: str, viewer: str | None = None, reading: bool = False) -> dict:
-    """UserCard. `reading` adds now_reading for the reader themselves, friends, or public progress."""
-    p = get(uid) or {}
-    out = {"user_id": uid, "handle": p.get("handle"), "display_name": p.get("display_name") or p.get("handle"),
+def _card(uid: str, p: dict, viewer: str | None = None) -> dict:
+    shown = None if p.get("hidden") and viewer != uid else p.get("display_name")  # reported: the handle only
+    out = {"user_id": uid, "handle": p.get("handle"), "display_name": shown or p.get("handle"),
            "avatar_url": p.get("avatar_url")}
     if p.get("sample"):
         out["sample"] = True  # a seeded example reader, marked as one on every screen
+    return out
+
+
+def cards(ids, viewer: str | None = None) -> dict[str, dict]:
+    """{user_id: UserCard} for a whole list, reading the profiles in one query."""
+    ids = list(ids)
+    found = db.find_many("profiles", ids)
+    return {i: _card(i, found.get(i) or {}, viewer) for i in ids}
+
+
+def card(uid: str, viewer: str | None = None, reading: bool = False) -> dict:
+    """UserCard. `reading` adds now_reading for the reader themselves, friends, or public progress."""
+    p = get(uid) or {}
+    out = _card(uid, p, viewer)
     if reading and viewer:
         from app.social import friends
 
@@ -105,7 +118,8 @@ def patch(uid: str, body: dict) -> None:
         public = {k: bool(v) for k, v in body["public"].items() if k in PUBLIC_KEYS}
         if any(public.values()):
             moderation.require_can_post(uid)
-    moderation.require_ok(changes.get("handle"), changes.get("display_name"), changes.get("bio"))
+    verdict = moderation.require_ok((changes.get("handle") or "").replace("_", " "), changes.get("display_name"),
+                                    changes.get("bio"))
 
     with db.lock():  # handles are unique
         p = get(uid)
@@ -117,28 +131,55 @@ def patch(uid: str, body: dict) -> None:
                 raise HTTPException(409, "That handle is taken.")
         p = p or {"id": uid, "at": time.time(), "public": {}, "bio": "", "display_name": None, "avatar_url": None}
         p.update(changes)
+        p["name_keys"] = name_keys(p.get("display_name"))
+        if "display_name" in changes or "bio" in changes:
+            p.pop("hidden", None)  # new words, screened again
         if public is not None:
             p["public"] = {**(p.get("public") or {}), **public}
         db.put("profiles", p)
+    moderation.after(verdict, "user", uid)
 
 
-def search(uid: str, q: str) -> list[dict]:
+def name_keys(name: str | None) -> list[str]:
+    """The display name and each of its words, lowercased: what a name search matches the start of."""
+    name = " ".join((name or "").lower().split())
+    return list(dict.fromkeys([name, *name.split()])) if name else []
+
+
+def backfill_name_keys() -> int:
+    """For profiles saved before `name_keys`. Once; safe to run again."""
+    n = 0
+    for p in db.find("profiles", {"name_keys": {"$exists": False}}, fields=["display_name"]):
+        db.change("profiles", p["id"], set={"name_keys": name_keys(p.get("display_name"))})
+        n += 1
+    db.put("meta", {"id": "name_keys", "at": time.time()})
+    return n
+
+
+def search(uid: str, q: str) -> dict:
+    """An exact @handle first, then handles starting with the text, then names. -> {users, exact}."""
     from app.social import friends
 
-    q = q.strip().lstrip("@").lower()
+    q = " ".join(q.strip().lstrip("@").lower().split())
     if len(q) < 2:
-        return []
-    hidden = friends.hidden(uid)
-    out = []
-    for p in db.find("profiles"):
-        if p["id"] == uid or p["id"] in hidden:
-            continue
-        if q in p["handle"] or q in (p.get("display_name") or "").lower():
-            if you.sharing_allowed(you.load_user(p["id"])["profile"]):
-                out.append(card(p["id"]))
-        if len(out) >= 20:
-            break
-    return out
+        return {"users": [], "exact": False}
+    if not db.get("meta", "name_keys"):
+        backfill_name_keys()
+    skip = friends.hidden(uid) | {uid}
+    exact = by_handle(q)
+    found = [exact] if exact and exact["id"] not in skip else []
+    hit = bool(found)
+    seen = skip | {p["id"] for p in found}
+    start = "^" + re.escape(q)
+    for where, order in (({"handle": {"$regex": start}}, "handle"), ({"name_keys": {"$regex": start}}, "handle")):
+        for p in db.find("profiles", {**where, "hidden": {"$ne": True}}, sort=[(order, 1)], limit=60):
+            if len(found) >= 20:
+                break
+            # sharing turned off: findable only by the whole handle
+            if p["id"] not in seen and you.sharing_allowed(you.load_user(p["id"])["profile"]):
+                seen.add(p["id"])
+                found.append(p)
+    return {"users": [_card(p["id"], p, uid) for p in found], "exact": hit}
 
 
 def view(uid: str, handle: str) -> dict:
@@ -148,7 +189,7 @@ def view(uid: str, handle: str) -> dict:
     p = need_handle_of(handle, uid)
     other = p["id"]
     public = p.get("public") or {}
-    out = {"user": card(other, uid, reading=True), "bio": p.get("bio") or "", "friend": friends.status(uid, other),
+    out = {"user": card(other, uid, reading=True), "bio": "" if p.get("hidden") and other != uid else p.get("bio") or "", "friend": friends.status(uid, other),
            "posts": _posts(other, uid)}
     if public.get("shelf"):
         out["shelf"] = [

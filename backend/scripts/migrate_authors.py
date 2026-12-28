@@ -42,17 +42,19 @@ def renamed(value, old: str, new: str):
 
 
 def move(old: str, new: str, apply: bool) -> None:
-    doc = store.read_shared(forum.KIND, forum.code_of(old))
-    if doc and (doc["posts"] or doc["members"]):
-        print(f"    forum: {len(doc['posts'])} posts, {len(doc['members'])} members")
-        if apply:
-            moved, into = renamed(doc, old, new), forum.read(new)
-            into["members"] = list(dict.fromkeys([*into["members"], *moved["members"]]))
-            into["posts"].update(moved["posts"])
-            into["comments"].update(moved["comments"])
-            store.write_shared(forum.KIND, forum.code_of(new), into)
-            # the old document is emptied, not removed, so nothing points at stale posts
-            store.write_shared(forum.KIND, forum.code_of(old), {**doc, "members": [], "posts": {}, "comments": {}})
+    forum.ensure_moved(forum.code_of(old))
+    forum.ensure_moved(forum.code_of(new))
+    posts = db.find("forum_posts", {"work_id": old})
+    comments = db.find("forum_comments", {"work_id": old})
+    members = db.find("forum_members", {"work_id": old})
+    if posts or comments or members:
+        print(f"    forum: {len(posts)} posts, {len(members)} members")
+        votes = db.find("forum_votes", {"target": {"$in": [i["id"] for i in [*posts, *comments]]}}) if apply else []
+        for coll, rows in (("forum_posts", posts), ("forum_comments", comments), ("forum_votes", votes),
+                           ("forum_members", members)):
+            for row in rows if apply else []:
+                db.put(coll, renamed(row, old, new))
+                db.delete(coll, row["id"])
     for coll in COLLECTIONS:
         hits = [d for d in db.find(coll) if renamed(d, old, new) != d]
         if not hits:

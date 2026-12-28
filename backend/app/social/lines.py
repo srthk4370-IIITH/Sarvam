@@ -37,8 +37,9 @@ def share(uid: str, book_id: str, position: int, text: str, note: str | None, to
     moderation.rate_limit(uid, "post" if public else "message")
 
     stt = voice.transcribe(*audio, required=public) if audio else None
-    if public:
-        moderation.require_ok(quote, note, stt and stt["text"])
+    verdict = None
+    if public:  # the book's own words are not screened; anything else sent as a "quote" is
+        verdict = moderation.require_ok(None if _in_book(book_id, quote) else quote, note, stt and stt["text"])
     # The line itself sets the floor; the author's chapter or the check of their words can only raise it.
     floor = spoilers.chapter_of(book_id, position)
     claimed = max(floor, min(int(chapter if chapter is not None else floor), work["chapters"] - 1))
@@ -50,6 +51,8 @@ def share(uid: str, book_id: str, position: int, text: str, note: str | None, to
             "to": recipients, "at": time.time(), "transcript": stt["text"] if stt else None,
             "audio_id": db.put_audio(audio[0], audio[1], uid) if audio else None}
     db.put("lines", line)
+    if verdict:
+        moderation.after(verdict, "line", line["id"])
 
     sent = []
     for other in recipients:
@@ -62,12 +65,19 @@ def share(uid: str, book_id: str, position: int, text: str, note: str | None, to
     return {"line_id": line["id"], "messages": sent}
 
 
+def _in_book(book_id: str, quote: str) -> bool:
+    words = _flat(quote.rstrip(" …"))
+    book = store.get_book(book_id) or {"chapters": []}
+    return bool(words) and f" {words} " in \
+        f" {_flat(' '.join(s for c in book['chapters'] for p in c['passages'] for s in p['sentences']))} "
+
+
 def visible_to(uid: str, line: dict) -> bool:
     """Mine, sent to me, or posted publicly by a friend."""
     author = line["author_id"]
     if author == uid:
         return True
-    if friends.blocked(uid, author):
+    if line.get("hidden") or friends.blocked(uid, author):
         return False
     return uid in line["to"] or (line["public"] and friends.are_friends(uid, author))
 

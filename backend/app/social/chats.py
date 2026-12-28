@@ -44,7 +44,7 @@ def out_message(m: dict, cards: dict | None = None) -> dict:
 
 
 def sealed_for(uid: str, messages: list[dict]) -> list[dict]:
-    cards: dict = {}
+    cards: dict = profiles.cards({m["author_id"] for m in messages})
     return spoilers.seal_all([out_message(m, cards) for m in messages], uid)
 
 
@@ -69,8 +69,12 @@ def typing(uid: str, chat_id: str) -> None:
 
 def add(chat: dict, author: str, kind: str, **fields) -> dict:
     message = {"id": db.new_id(), "chat_id": chat["id"], "author_id": author, "at": time.time(), "kind": kind, **fields}
-    db.put("messages", message)
-    db.update("chats", chat["id"], lambda c: c.__setitem__("at", message["at"]))
+    with db.lock():  # so that a first count of unread messages can't also count this one twice
+        db.put("messages", message)
+        now = db.get("chats", chat["id"]) or {}
+        # members without a counter yet are counted from the messages when they next look
+        db.change("chats", chat["id"], set={"at": message["at"], "last": message["id"]},
+                  inc={f"unread.{m}": 1 for m in now.get("unread") or {} if m != author})
     deliver(chat, message)
     return message
 
@@ -86,7 +90,7 @@ def dm_between(a: str, b: str) -> dict:
         chat = db.get("chats", chat_id)
         if not chat:
             chat = db.put("chats", {"id": chat_id, "kind": "dm", "members": sorted((a, b)), "at": time.time(),
-                                    "reads": {}})
+                                    "reads": {}, "unread": {a: 0, b: 0}})
     return chat
 
 
@@ -99,33 +103,73 @@ def open_dm(uid: str, handle: str) -> dict:
     return chat_view(uid, dm_between(uid, other))
 
 
-def chat_view(uid: str, chat: dict) -> dict:
-    hidden = friends.hidden(uid)
-    members = [profiles.card(m, uid) for m in chat["members"] if m not in hidden]
-    if chat["kind"] == "dm":
-        other = next((m for m in chat["members"] if m != uid), uid)
-        title = profiles.card(other)["display_name"] or "Reader"
-    else:
-        title = chat["title"]
-    out = {"id": chat["id"], "kind": chat["kind"], "title": title, "members": members}
-    if chat.get("work_id"):
-        work = books.find_work(chat["work_id"], uid)
-        if work:
-            out["work"] = books.short(work)
-    if uid in chat["members"]:
-        recent = [m for m in db.find("messages", {"chat_id": chat["id"]}, desc=True, limit=100)
-                  if m["author_id"] not in hidden]
-        read = (chat.get("reads") or {}).get(uid, 0)
-        out["unread"] = sum(1 for m in recent if m["at"] > read and m["author_id"] != uid)
-        if recent:
-            out["last"] = sealed_for(uid, recent[:1])[0]
-    else:
-        out["unread"] = 0
-    if chat["kind"] == "club":
-        from app.social import clubs
+def _unread(uid: str, chat: dict, hidden: set[str]) -> int:
+    """The stored counter; counted from the messages when there is none yet, or when some of them
+    must not show (blocked people, reported messages)."""
+    stored = (chat.get("unread") or {}).get(uid)
+    careful = hidden or chat.get("flagged")
+    if stored is not None and not (careful and stored):
+        return min(stored, 100)
+    with db.lock():
+        where = {"chat_id": chat["id"], "at": {"$gt": (chat.get("reads") or {}).get(uid, 0)},
+                 "author_id": {"$nin": sorted(hidden | {uid})}}
+        n = db.count("messages", {**where, "hidden": {"$ne": True}})
+        if stored is None:
+            db.change("chats", chat["id"], set={f"unread.{uid}": n})
+    return min(n, 100)
 
-        out["club"] = clubs.club_block(uid, chat)
+
+def _lasts(uid: str, chats_: list[dict], hidden: set[str]) -> dict[str, dict]:
+    """{chat_id: the newest message this reader may see}, in one query for the usual case."""
+    found = db.find_many("messages", [c["last"] for c in chats_ if c.get("last")])
+    out = {}
+    for c in chats_:
+        m = found.get(c.get("last"))
+        if not m or m["author_id"] in hidden or (m.get("hidden") and m["author_id"] != uid):
+            rows = db.find("messages", {"chat_id": c["id"], "author_id": {"$nin": sorted(hidden)},
+                                        "$or": [{"hidden": {"$ne": True}}, {"author_id": uid}]}, desc=True, limit=1)
+            m = rows[0] if rows else None
+            if m and "last" not in c:  # a chat from before the reference was kept
+                if not hidden and not m.get("hidden"):
+                    db.change("chats", c["id"], set={"last": m["id"]})
+        if m:
+            out[c["id"]] = m
     return out
+
+
+def chat_views(uid: str, chats_: list[dict]) -> list[dict]:
+    """Chats in the contract's shape; profile cards and last messages are each read once for all of them."""
+    hidden = friends.hidden(uid)
+    mine = [c for c in chats_ if uid in c["members"]]
+    last = _lasts(uid, mine, hidden)
+    cards = profiles.cards({m for c in chats_ for m in c["members"]} | {m["author_id"] for m in last.values()}, uid)
+    sealed = dict(zip(last, spoilers.seal_all([out_message(m, cards) for m in last.values()], uid)))
+    out_all = []
+    for chat in chats_:
+        members = [cards[m] for m in chat["members"] if m not in hidden]
+        if chat["kind"] == "dm":
+            other = next((m for m in chat["members"] if m != uid), uid)
+            title = (cards.get(other) or cards.get(uid) or {}).get("display_name") or "Reader"
+        else:
+            title = chat["title"] if not chat.get("hidden") or chat.get("created_by") == uid else "Book club"
+        out = {"id": chat["id"], "kind": chat["kind"], "title": title, "members": members}
+        if chat.get("work_id"):
+            work = books.find_work(chat["work_id"], uid)
+            if work:
+                out["work"] = books.short(work)
+        out["unread"] = _unread(uid, chat, hidden) if uid in chat["members"] else 0
+        if chat["id"] in sealed:
+            out["last"] = sealed[chat["id"]]
+        if chat["kind"] == "club":
+            from app.social import clubs
+
+            out["club"] = clubs.club_block(uid, chat)
+        out_all.append(out)
+    return out_all
+
+
+def chat_view(uid: str, chat: dict) -> dict:
+    return chat_views(uid, [chat])[0]
 
 
 def listing(uid: str) -> dict:
@@ -136,8 +180,8 @@ def listing(uid: str) -> dict:
     from app import character_texts
 
     character_texts.kick(uid)  # a character may have something to say about the chapter just finished
-    return {"chats": [chat_view(uid, c) for c in mine], "invites": [chat_view(uid, c) for c in invites],
-            "characters": character_texts.talks(uid)}
+    views = chat_views(uid, mine + invites)
+    return {"chats": views[:len(mine)], "invites": views[len(mine):], "characters": character_texts.talks(uid)}
 
 
 def history(uid: str, chat_id: str, before: str | None, limit: int) -> list[dict]:
@@ -154,12 +198,14 @@ def history(uid: str, chat_id: str, before: str | None, limit: int) -> list[dict
                 raise HTTPException(400, "before must be a message id or a time.")
     rows = db.find("messages", {"chat_id": chat_id}, desc=True, limit=max(1, min(limit, 100)), before=cut)
     hidden = friends.hidden(uid)
-    return sealed_for(uid, [m for m in reversed(rows) if m["author_id"] not in hidden])
+    return sealed_for(uid, [m for m in reversed(rows) if m["author_id"] not in hidden
+                            and (not m.get("hidden") or m["author_id"] == uid)])
 
 
 def mark_read(uid: str, chat_id: str) -> None:
     need_chat(uid, chat_id)
-    db.update("chats", chat_id, lambda c: c.setdefault("reads", {}).__setitem__(uid, time.time()))
+    with db.lock():
+        db.change("chats", chat_id, set={f"reads.{uid}": time.time(), f"unread.{uid}": 0})
 
 
 def _may_send(uid: str, chat: dict) -> None:
@@ -200,13 +246,14 @@ def send(uid: str, chat_id: str, text: str | None, work_id: str | None, chapter:
         if not text:
             raise HTTPException(400, "Say something first.")
         said = fields["text"] = text
-    if public:
-        moderation.require_ok(said)
+    verdict = moderation.require_ok(said) if public else None  # friends' DMs are never blocked by the lists
     if work_id:
         fields["chapter"] = moderation.raise_chapter(work_id, said, chapter)
     if audio:
         fields["audio_id"] = db.put_audio(audio[0], audio[1], uid)
     message = add(chat, uid, "voice" if audio else "text", **fields)
+    if verdict:
+        moderation.after(verdict, "message", message["id"])
     return sealed_for(uid, [message])[0]
 
 
@@ -243,7 +290,7 @@ def translate(uid: str, message_id: str, language: str) -> dict:
     if not m:
         raise HTTPException(404, "Message not found.")
     need_chat(uid, m["chat_id"])
-    if friends.blocked(uid, m["author_id"]):
+    if friends.blocked(uid, m["author_id"]) or (m.get("hidden") and m["author_id"] != uid):
         raise HTTPException(404, "Message not found.")
     if sealed_for(uid, [m])[0]["sealed"]:
         raise HTTPException(403, "That message is still sealed for you.")

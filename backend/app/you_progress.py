@@ -88,6 +88,10 @@ def record(uid: str, book_id: str, position: int, seconds: float) -> dict:
         return {"position": position, "new_pages": new_pages}
 
     out = you.update_user(uid, apply)
+    if "book_started" in events:
+        from app.forum import store as forum  # who reads what, for the communities
+
+        forum.reader_opened(uid, book_id)
     st = streak(uid)
     if "goal_met" in events and st.get("opt_in") and st.get("freeze_earned_today"):
         events.append("freeze_earned")

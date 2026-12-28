@@ -47,10 +47,11 @@ def remove(uid: str, fav_id: str) -> None:
     db.delete("favourites", fav_id)
 
 
-def listing(uid: str, kind: str | None) -> dict:
+def listing(uid: str, kind: str | None, cursor: str | None = None) -> dict:
     where = {"owner": uid, **({"kind": kind} if kind else {})}
     # author_id = the owner, so their own saved items are never sealed against them.
-    rows = [_out(f) for f in db.find("favourites", where, desc=True)]
+    found, after = db.page("favourites", where, [("at", -1), ("id", -1)], cursor)
+    rows = [_out(f) for f in found]
     groups: dict[str, list] = {}
     for f in rows:
         if f["work_id"]:
@@ -60,7 +61,7 @@ def listing(uid: str, kind: str | None) -> dict:
         work = books.find_work(work_id, uid)
         by_work.append({"work": books.short(work) if work else
                         {"work_id": work_id, "title": items[0]["title"], "author": None}, "items": items})
-    return {"favourites": rows, "by_work": by_work}
+    return {"favourites": rows, "by_work": by_work, "next": after}
 
 
 # ---------- my notes: pins, guesses, journal (per book) and my voice notes ----------

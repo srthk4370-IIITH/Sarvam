@@ -182,7 +182,7 @@ def _finished(uid: str, work_id: str) -> bool:
 
 
 def summary(work_id: str) -> dict:
-    ratings = [d["rating"] for d in db.find("reviews", {"work_id": work_id})]
+    ratings = [d["rating"] for d in db.find("reviews", {"work_id": work_id, "hidden": {"$ne": True}})]
     return {"count": len(ratings), "average": round(sum(ratings) / len(ratings), 1) if ratings else None}
 
 
@@ -192,7 +192,8 @@ def listing(work_id: str, uid: str, sort: str = "newest") -> dict:
         docs.sort(key=lambda d: len(d.get("helpful") or []), reverse=True)
     hidden = friends.hidden(uid)
     mine = next((d for d in docs if d["uid"] == uid), None)
-    return {"reviews": [public(d, uid) for d in docs if d["uid"] not in hidden],
+    return {"reviews": [public(d, uid) for d in docs
+                        if d["uid"] not in hidden and (not d.get("hidden") or d["uid"] == uid)],
             "mine": public(mine, uid) if mine else None, **summary(work_id)}
 
 
@@ -203,7 +204,7 @@ def write(work_id: str, uid: str, rating: int, text: str) -> dict:
     info = find_book(work_id)
     moderation.rate_limit(uid, "review")
     text = moderation.cap_quotes(text.strip())
-    moderation.require_ok(text)
+    verdict = moderation.require_ok(text)
     require_spoiler_free(info, text)
     with db.lock():  # one per reader per work
         old = db.get("reviews", _id(work_id, uid))
@@ -212,6 +213,7 @@ def write(work_id: str, uid: str, rating: int, text: str) -> dict:
                "at": old["at"] if old else now, "edited_at": now if old else None,
                "helpful": (old or {}).get("helpful") or []}
         db.put("reviews", doc)
+    moderation.after(verdict, "review", doc["id"])
     return public(doc, uid)
 
 

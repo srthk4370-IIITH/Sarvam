@@ -14,7 +14,7 @@ from app import cast, feed, feed_reels, reader_model, search, state, store, you
 from app.forum import store as forum
 from app.sarvam import client as sarvam
 from app.sarvam import models
-from app.social import friends, lines, profiles, spoilers
+from app.social import friends, lines, profiles, spoilers, store_social as db
 
 log = logging.getLogger(__name__)
 
@@ -60,17 +60,18 @@ def _friend_progress(uid: str) -> list[dict]:
     return sorted(out, key=lambda x: -x["at"])[:4]
 
 
-def _forum_posts(view: forum.View) -> list[tuple[dict, dict, dict]]:
-    """(post, doc, work) at or below the viewer's chapter in the works they read, hottest first."""
+def _forum_posts(view: forum.View, limit: int = 4) -> list[dict]:
+    """Others' posts at or below the viewer's chapter in the works they read, hottest first."""
     view.sealer.chapter("")  # load the viewer's chapters
     found = []
     for work_id, have in view.sealer._have.items():
-        w = forum.catalog().get(work_id)
-        if not w:
+        if not forum.catalog().get(work_id):
             continue
-        doc = forum.read(work_id)
-        found += [(p, doc, w) for p in doc["posts"].values() if p["chapter"] <= have and "thread" not in p]
-    return sorted((x for x in found if x[0]["author_id"] not in view.hidden), key=lambda x: -forum.hot(x[0]))
+        forum.ensure_moved(forum.code_of(work_id))
+        found += db.find("forum_posts", {"work_id": work_id, "chapter": {"$lte": have}, "thread": {"$exists": False},
+                                         "author_id": {"$nin": sorted(view.hidden | {view.uid})},
+                                         "hidden": {"$ne": True}}, sort=[("rank", -1)], limit=limit)
+    return sorted(found, key=lambda p: -p["rank"])[:limit]
 
 
 def _discover(uid: str, public_only: bool = False) -> list[dict]:
@@ -138,8 +139,9 @@ def items(uid: str) -> list[dict]:
         return out
 
     def posts() -> list[dict]:
-        return [feed._item("forum_post", p["id"], None, p["at"], post=view.post(p, d), sealed=False)
-                for p, d, _ in [x for x in _forum_posts(view) if x[0]["author_id"] != uid][:4]]
+        found = _forum_posts(view)
+        view.prime(found)
+        return [feed._item("forum_post", p["id"], None, p["at"], post=view.post(p), sealed=False) for p in found]
 
     for make in (lambda: _friend_progress(uid), lambda: _friend_line_items(uid, view), posts, lambda: _discover(uid)):
         try:
