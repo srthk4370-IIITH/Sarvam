@@ -33,6 +33,9 @@ const NAV = [
   { to: "/you", label: "You" },
 ];
 
+// chats and posts are part of Community
+const isActive = (to: string, path: string) => (to === "/" ? path === "/" : path.startsWith(to) || (to === "/community" && /^\/(chats|post)\b/.test(path)));
+
 export type Mode = "dark" | "light" | "sepia";
 export const MODE_LABEL: Record<Mode, string> = { dark: "Night", light: "Paper", sepia: "Sepia" };
 const NEXT_MODE: Record<Mode, Mode> = { dark: "light", light: "sepia", sepia: "dark" };
@@ -239,7 +242,7 @@ export function Shell() {
 
           <nav aria-label="Main" className="relative order-last mx-auto hidden items-center md:flex gap-1 rounded-full border border-line bg-room-2/60 p-1 backdrop-blur-xl md:order-none">
             {NAV.map((n) => {
-              const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+              const active = isActive(n.to, pathname);
               return (
                 <NavLink key={n.to} to={n.to} className={cx("relative rounded-full px-2.5 py-1.5 sm:px-4 text-[13px] font-medium transition-colors", active ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
                   {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-white/[0.07] ring-1 ring-white/10" transition={spring} />}
@@ -284,7 +287,7 @@ export function Shell() {
         {/* phones: the places sit under the thumb, the ribbon marking where you are */}
         <nav data-bottom-bar aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-room/95 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
           {NAV.map((n) => {
-            const active = n.to === "/" ? pathname === "/" : pathname.startsWith(n.to);
+            const active = isActive(n.to, pathname);
             return (
               <NavLink key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cx("relative flex min-h-12 flex-col items-center justify-center gap-1 text-[12px] font-medium", active ? "text-ivory" : "text-ivory-3")}>
                 <span className="relative grid h-[18px] place-items-center">
