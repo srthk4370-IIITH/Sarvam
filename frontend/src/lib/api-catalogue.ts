@@ -13,6 +13,10 @@ export const CATEGORY_LABELS = {
   children: "Children",
 } as const;
 export type Category = keyof typeof CATEGORY_LABELS;
+export const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English", hi: "Hindi", bn: "Bengali", ta: "Tamil", te: "Telugu", kn: "Kannada", mr: "Marathi",
+  gu: "Gujarati", pa: "Punjabi", ml: "Malayalam", ur: "Urdu", sa: "Sanskrit", or: "Odia", as: "Assamese",
+};
 
 export type CatalogueBook = {
   gutenberg_id: number;
@@ -34,8 +38,10 @@ export type SuggestedReader = UserCard & { why: string; shared: string[] };
 
 export const catalogueApi = {
   recommend: (limit = 14) => call<{ books: CatalogueBook[]; personal: boolean; catalogue_size: number }>(`/catalogue/recommend?limit=${limit}`),
-  search: (q: string, category: Category | null) =>
-    call<{ books: CatalogueBook[]; total: number }>(`/catalogue/search?${new URLSearchParams({ q, ...(category ? { category } : {}) })}`),
+  search: (q: string, category: Category | null, language = "", cursor = "") =>
+    call<{ books: CatalogueBook[]; total: number; next_cursor: string | null }>(
+      `/catalogue/search?${new URLSearchParams({ q, ...(category ? { category } : {}), ...(language ? { language } : {}), ...(cursor ? { cursor } : {}) })}`,
+    ),
   add: (gid: number, keep = true) => call<{ id: string; title: string; already: boolean }>(`/catalogue/${gid}/add${keep ? "" : "?keep=false"}`, { method: "POST" }),
   readers: () => call<{ users: SuggestedReader[] }>("/social/suggest-readers"),
 };
