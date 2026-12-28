@@ -45,7 +45,7 @@ def out_message(m: dict, cards: dict | None = None) -> dict:
 
 def sealed_for(uid: str, messages: list[dict]) -> list[dict]:
     ids = {m["reply_to"] for m in messages if m.get("reply_to")}
-    found = {q["id"]: q for q in db.find_many("messages", ids)} if ids else {}
+    found = db.find_many("messages", ids)
     cards: dict = profiles.cards({m["author_id"] for m in [*messages, *found.values()]})
     out = spoilers.seal_all([out_message(m, cards) for m in messages], uid)
     # the message being answered rides above the reply, under its own seal

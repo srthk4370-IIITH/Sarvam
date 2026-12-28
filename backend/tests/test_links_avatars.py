@@ -65,7 +65,7 @@ def test_link_is_public_and_says_little(client):
     assert got.json()["from"] == "Asha" and got.json()["spoiler"] is False and got.json()["can_read"] is True
     assert anon.get(f"/public/lines/{code}.png").content[:4] == b"\x89PNG"
     assert anon.get(f"/public/lines/{code}/audio").status_code == 404
-    assert anon.get(f"/public/lines/{code}/open").json() == {"book_id": "classic1", "position": 0}
+    assert anon.get(f"/public/lines/{code}/open").json() == {"book_id": "classic1", "position": 0, "demo": False}
     assert anon.get("/social/links").status_code == 401
     assert client.delete(f"/social/links/{code}", headers={"X-User": "fb_other123"}).status_code == 404
     assert client.delete(f"/social/links/{code}", headers={"X-User": "fb_asha1234"}).status_code == 200

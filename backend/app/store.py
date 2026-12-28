@@ -233,8 +233,8 @@ def meta(b: dict) -> dict:
 
 
 def toc(chapters: list[dict]) -> list[dict]:
-    return [{"index": c["index"], "title": c["title"], "pages": len(c["pages"]), "start": c["start"], "end": c["end"]}
-            for c in chapters]
+    return [{"index": c["index"], "title": c["title"], "pages": len(c["pages"]), "start": c["start"],
+             "end": c.get("end", c["start"])} for c in chapters]
 
 
 def contents(b: dict) -> dict:

@@ -117,6 +117,7 @@ def test_a_failed_chapter_does_not_block_the_rest(web, monkeypatch):
 
 def test_demo_reads_saved_work_only(web, monkeypatch):
     c, calls = web
+    monkeypatch.setattr("app.access._demo_can_read", lambda book: True)  # stands in for one of the three books
     monkeypatch.setenv("DEMO_TRY", "1")
     monkeypatch.setattr(you, "demo_enabled", lambda: True)
     demo = {"Authorization": f"Demo {you.demo_token()['token']}", "X-User": ""}

@@ -230,8 +230,8 @@ def hide(kind: str, item_id: str) -> None:
         m = db.change("messages", item_id, set={"hidden": True})
         if m:  # unread counts in this chat are now counted from the messages
             db.change("chats", m["chat_id"], set={"flagged": True})
-    elif kind in ("line", "review", "club", "user", "profile"):
-        coll = {"line": "lines", "review": "reviews", "club": "chats"}.get(kind, "profiles")
+    elif kind in ("line", "link", "review", "club", "user", "profile"):
+        coll = {"line": "lines", "link": "links", "review": "reviews", "club": "chats"}.get(kind, "profiles")
         db.change(coll, item_id, set={"hidden": True})
 
 

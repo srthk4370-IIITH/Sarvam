@@ -88,7 +88,7 @@ def create(uid: str, book_id: str, position: int, text: str, message: str,
         raise HTTPException(413, "Voice notes on a link can be one minute at most.")
     moderation.rate_limit(uid, "link")
     said = voice.transcribe(*audio, required=True)["text"] if audio else None
-    moderation.require_ok(message, said)
+    verdict = moderation.require_ok(message, said)
 
     index = next((t.get("index", 0) for t in reversed(book.get("chapters") or []) if t.get("start", 0) <= position), 0)
     number = max(1, index - reading.story_start_chapter(book) + 1)
@@ -99,18 +99,19 @@ def create(uid: str, book_id: str, position: int, text: str, message: str,
             "author": book.get("author") or "", "reports": [],
             "audio_id": db.put_audio(audio[0], audio[1], uid) if audio else None}
     db.put("links", link)
+    moderation.after(verdict, "link", link["id"])  # judged later if the judge was away
     return _mine(link)
 
 
 def _mine(link: dict) -> dict:
     return {"code": link["id"], "url": f"/l/{link['id']}", "quote": link["text"], "title": link["title"],
             "message": link["message"], "voice": bool(link.get("audio_id")), "at": link["at"],
-            "hidden": len(link.get("reports") or []) >= HIDE_AFTER}
+            "hidden": bool(link.get("hidden")) or len(link.get("reports") or []) >= HIDE_AFTER}
 
 
 def _live(code: str) -> dict:
     link = db.get("links", code) if _CODE.match(code) else None
-    if not link or len(link.get("reports") or []) >= HIDE_AFTER:
+    if not link or link.get("hidden") or len(link.get("reports") or []) >= HIDE_AFTER:
         raise HTTPException(404, GONE, headers={"X-Robots-Tag": "noindex"})
     return link
 
@@ -232,7 +233,8 @@ def line_post(uid: str, book_id: str, position: int, line: str, words: str) -> t
         raise HTTPException(400, "Add a few words of your own.")
     work_id = books.need_book(book_id)["work_id"]
     day = time.time() - 86400
-    mine = [p for p in forum.read(work_id)["posts"].values() if p["author_id"] == uid and p.get("line") and p["at"] > day]
+    forum.ensure_moved(forum.code_of(work_id))
+    mine = [p for p in db.find("forum_posts", {"work_id": work_id, "author_id": uid, "line": True}) if p["at"] > day]
     if len(mine) >= LINE_POSTS_A_DAY:
         raise HTTPException(429, "That's five lines from this book today. Try again tomorrow.")
     return work_id, f"“{quote}”" + (f"\n\n{words}" if words else "")

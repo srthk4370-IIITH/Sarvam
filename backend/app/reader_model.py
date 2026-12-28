@@ -82,8 +82,8 @@ def _public(method: str, path: str) -> bool:
 _DEMO_GET = re.compile(
     r"^/(health|languages|books|i18n/[A-Za-z-]+|auth/media-token|you/(me|profile)|books/[A-Za-z0-9]+"
     r"(/(cover|guide|traits|contents|mood|pins|envelopes|codeswitch|old-words|word|background|cast|soundscape|scene-light"
-    r"|page/annotations|ask/sources|chapters/\d+/pages/\d+))?)$")
-_DEMO_POST = re.compile(r"^/(read-aloud|stt|i18n/[A-Za-z-]+|books/[A-Za-z0-9]+/(ask|cast-audio|cast-audio/stream|page/prefetch))$")
+    r"|page/annotations|ask/sources|pages|chapters/\d+/pages/\d+))?)$")
+_DEMO_POST = re.compile(r"^/(read-aloud|stt|i18n/[A-Za-z-]+|books/[A-Za-z0-9]+/(ask|cast-audio|cast-audio/stream|page/prefetch|guide/path))$")
 _ASK = re.compile(r"^/books/[A-Za-z0-9]+/ask$")
 DEMO_REFUSED = "That needs an account. Sign in to use it."
 DEMO_QUESTIONS = 10

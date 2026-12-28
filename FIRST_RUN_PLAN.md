@@ -268,3 +268,12 @@ Not built yet. `sid/ui` hides 24 tools (its docs say 25) through `HIDDEN` in `fr
 - All the "feels instant" work.
 - Communities get images and attachments. The GIPHY key comes later.
 - Social, For you, Friends and Reels: being discussed with him now.
+
+**Social, answered the same evening**
+- For you: leave as it is. Endless.
+- Reels: more separate from For you ("think a bit"). Direction taken: For you is about your books and your people; Reels is for finding the next book (openings and early lines of books you haven't opened, read aloud, plus what rooms are saying). Endless.
+- Community: two tabs, Rooms and Chats. New chat sits there; friends move into Chats.
+- Private chats: AI does not read them; report and block only.
+- Moderation: Sarvam only. Images in a light form: one per post, covered until tapped, reports hide it. Known gap: no Sarvam check for nudity.
+- Attachments: a line from the book, a voice note, a book. No PDFs. GIFs when the key comes.
+- Build: reactions on messages and lines, the "same page" moment, "read together now". Not picked: a question per chapter.
