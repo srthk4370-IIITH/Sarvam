@@ -260,7 +260,7 @@ export function ReaderPage() {
   // minutes, pages, streak and goal (G3, G7): what the reading counts for
   useReadingTracker(page ? id : null, position, (r) => {
     if (r.events.includes("goal_met")) moments.push({ id: `goal:${new Date().toDateString()}`, kicker: "TODAY'S GOAL · MET", line: `${r.today.minutes} minutes today. That counts.`, sound: "answer", ms: 5000 });
-    if (r.events.includes("freeze_earned")) moments.push({ id: `freeze:${Date.now()}`, kicker: "STREAK FREEZE · EARNED", line: "Reading earned you a day off when life gets in the way.", ms: 5000 });
+    if (r.events.includes("freeze_earned")) moments.push({ id: `freeze:${Date.now()}`, kicker: "SKIP DAY · EARNED", line: "Reading earned you a day off when life gets in the way.", ms: 5000 });
   });
   useEffect(() => {
     if (page) local.setSpot(id, { chapter: page.chapter, page: page.page, position, at: Date.now() });

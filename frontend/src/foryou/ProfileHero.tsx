@@ -5,12 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { forYouApi, loadError, nameOf, type SocialMe } from "@/lib/api-foryou";
 import { abs } from "@/lib/api-you";
+import { t, useT } from "@/i18n";
 import { Cameo } from "@/reader/People";
 import { Count } from "@/ui/fx";
 import { Button, ErrorLine, softSpring } from "@/ui/kit";
 
 /** Your public face: who readers see, what you're in the middle of. */
 export function ProfileHero() {
+  useT();
   const nav = useNavigate();
   const [me, setMe] = useState<SocialMe | null>(null);
   const [err, setErr] = useState("");
@@ -42,10 +44,10 @@ export function ProfileHero() {
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-maroon/30 blur-3xl" />
       {!u ? (
         <div className="relative">
-          <div className="readout text-maroon-3">NOT ON THE SHELF YET</div>
-          <p className="mt-3 max-w-xl font-serif text-3xl leading-tight text-ivory">Pick a handle, and friends can find the lines you keep.</p>
+          <div className="readout text-maroon-3">{t("you.no_handle", "NOT ON THE SHELF YET")}</div>
+          <p className="mt-3 max-w-xl font-serif text-3xl leading-tight text-ivory">{t("you.handle_pitch", "Pick a handle, and friends can find the lines you keep.")}</p>
           <Button tone="wax" className="mt-6" onClick={pickHandle}>
-            <AtSign size={14} /> Pick a handle
+            <AtSign size={14} /> {t("you.pick_handle", "Pick a handle")}
           </Button>
         </div>
       ) : (
@@ -65,17 +67,17 @@ export function ProfileHero() {
               <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-maroon-3/40 bg-maroon/15 px-4 py-1.5 text-sm text-ivory-2">
                 <BookOpen size={13} className="shrink-0 text-maroon-3" />
                 <span className="truncate">
-                  Now reading <span className="text-ivory">{u.now_reading.title}</span> · ch {u.now_reading.chapter}
+                  {t("you.now_reading", "Now reading")} <span className="text-ivory">{u.now_reading.title}</span> · ch {u.now_reading.chapter}
                 </span>
               </div>
             )}
             <div className="mt-5 flex flex-wrap items-center gap-5">
               <span className="inline-flex items-center gap-2 text-sm text-ivory-2">
                 <Users size={14} className="text-ivory-3" />
-                <Count value={me.friends_count ?? 0} className="font-mono text-lg text-ivory" /> {me.friends_count === 1 ? "friend" : "friends"}
+                <Count value={me.friends_count ?? 0} className="font-mono text-lg text-ivory" /> {me.friends_count === 1 ? t("you.friend", "friend") : t("you.friends", "friends")}
               </span>
               <Link to={`/u/${u.handle}`} state={{ edit: true }} className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-4 py-1.5 text-sm text-ivory-2 hover:border-ivory-3 hover:text-ivory">
-                <PenLine size={13} /> Edit profile <ArrowRight size={13} />
+                <PenLine size={13} /> {t("you.edit", "Edit profile")} <ArrowRight size={13} />
               </Link>
             </div>
           </div>

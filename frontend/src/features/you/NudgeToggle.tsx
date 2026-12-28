@@ -65,8 +65,8 @@ export function NudgeToggle() {
         hint={!supported ? "This browser can't send notifications." : profile?.policy.needs_guardian ? "Needs a parent or guardian to agree first." : minor ? "Off unless you turn it on." : "A spoiler-free reminder of something you were wondering."}
       />
       <div className="flex gap-2">
-        <Button tone="quiet" onClick={() => youApi.nudgePreview().then(setPreview).catch((e) => setError(errorText(e)))}>See an example</Button>
-        {on && <Button tone="quiet" onClick={() => youApi.nudgeSend().then((r) => setNote(r.sent ? "Sent." : (r.reason ?? "Nothing was sent."))).catch((e) => setError(errorText(e)))}>Send one now</Button>}
+        <Button onClick={() => youApi.nudgePreview().then(setPreview).catch((e) => setError(errorText(e)))}>See an example</Button>
+        {on && <Button onClick={() => youApi.nudgeSend().then((r) => setNote(r.sent ? "Sent." : (r.reason ?? "Nothing was sent."))).catch((e) => setError(errorText(e)))}>Send one now</Button>}
       </div>
       {preview && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3 rounded-xl border border-line-2 bg-white/[0.03] p-3">

@@ -129,7 +129,7 @@ export function Select({ label, value, onChange, options }: { label: string; val
   return (
     <label className="flex items-center justify-between gap-3 py-1 text-sm text-ivory">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="rounded-lg border border-line-2 bg-room-2 px-3 py-1.5 text-sm text-ivory focus:border-maroon-3/60 focus:outline-none">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[65%] min-w-0 truncate rounded-lg border border-line-2 bg-room-2 px-3 py-1.5 text-sm text-ivory focus:border-maroon-3/60 focus:outline-none">
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.label}</option>
         ))}

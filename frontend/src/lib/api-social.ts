@@ -139,6 +139,7 @@ export const social = {
   respond: (handle: string, accept: boolean) => req<{ status: string }>("/social/friends/respond", post({ handle, accept })),
   unfriend: (handle: string) => req<{ ok: boolean }>(`/social/friends/${e(handle)}`, { method: "DELETE" }),
   invite: () => req<{ code: string; url: string }>("/social/invite", post()),
+  checkInvite: (code: string) => req<{ ok: boolean }>(`/social/invite/${e(code)}`),
   acceptInvite: (code: string) => req<{ friend: UserCard }>(`/social/invite/${e(code)}/accept`, post()),
   block: (handle: string) => req<{ ok: boolean }>("/social/block", post({ handle })),
   report: (target_kind: string, target_id: string, reason: string) => req<{ ok: boolean }>("/social/report", post({ target_kind, target_id, reason })),

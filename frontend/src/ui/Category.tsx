@@ -28,7 +28,7 @@ export function CategoryChip({ genre, className = "" }: { genre: Genre; classNam
   const t = categoryText(genre);
   if (!t) return null;
   return (
-    <span title="The kind of book this is; its tools follow from it" className={`inline-flex items-center rounded-full border border-maroon-3/40 bg-maroon/15 px-2.5 py-0.5 text-[11px] tracking-wide text-maroon-3 uppercase ${className}`}>
+    <span title="The kind of book this is; its tools follow from it" className={`${/(^| )hidden( |$)/.test(className) ? "" : "inline-flex"} items-center rounded-full border border-maroon-3/40 bg-maroon/15 px-2.5 py-0.5 text-[11px] tracking-wide text-maroon-3 uppercase ${className}`}>
       {t}
     </span>
   );

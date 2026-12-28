@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Favourite, FavKind } from "@/lib/api-foryou";
+import { t, useT } from "@/i18n";
 import { ErrorLine, cx, spring } from "@/ui/kit";
 import { FavouriteButton } from "./FavouriteButton";
 import { loadFavourites, useFavourites } from "./favStore";
@@ -25,10 +26,11 @@ function door(f: Favourite): { to: string; label: string } | null {
 }
 
 export function Favourites() {
+  useT();
   const { items, works, error } = useFavourites();
   const [tab, setTab] = useState("lines");
-  const t = TABS.find((x) => x.id === tab)!;
-  const mine = items?.filter((f) => t.kinds.includes(f.kind)) ?? [];
+  const open = TABS.find((x) => x.id === tab)!;
+  const mine = items?.filter((f) => open.kinds.includes(f.kind)) ?? [];
   const groups = new Map<string, Favourite[]>();
   for (const f of mine) {
     const k = f.work_id || f.book_id || f.title || "";
@@ -37,14 +39,14 @@ export function Favourites() {
 
   return (
     <section className="mt-14">
-      <div className="readout text-maroon-3">WHAT YOU KEPT</div>
-      <h2 className="mt-2 font-serif text-4xl text-ivory">Favourites</h2>
+      <div className="readout text-maroon-3">{t("fav.kicker", "WHAT YOU KEPT")}</div>
+      <h2 className="mt-2 font-serif text-4xl text-ivory">{t("fav.title", "Favourites")}</h2>
       <div role="tablist" className="mt-5 flex flex-wrap gap-1">
         {TABS.map((x) => (
           <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cx("relative rounded-full px-4 py-1.5 text-sm", tab === x.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
             {tab === x.id && <motion.span layoutId="fav-tab" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
             <span className="relative">
-              {x.label}
+              {t(`fav.tab.${x.id}`, x.label)}
               {items && <span className="ml-1.5 font-mono text-[10px] opacity-60">{items.filter((f) => x.kinds.includes(f.kind)).length}</span>}
             </span>
           </button>
@@ -52,24 +54,24 @@ export function Favourites() {
       </div>
       {error && <div className="mt-6"><ErrorLine onRetry={() => void loadFavourites(true)}>{error}</ErrorLine></div>}
       {!items && !error && <div className="mt-6"><Loading /></div>}
-      {items && !mine.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t.empty}</p>}
+      {items && !mine.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t(`fav.empty.${open.id}`, open.empty)}</p>}
       <div key={tab} className="mt-6 space-y-8">
         {[...groups].map(([k, list]) => (
           <div key={k}>
-            <div className="readout mb-3 uppercase">{works[k]?.title ?? list[0].title ?? "From your reading"}</div>
+            <div className="readout mb-3 uppercase">{works[k]?.title ?? list[0].title ?? t("fav.from_reading", "From your reading")}</div>
             <div className="grid gap-4 md:grid-cols-2">
               <AnimatePresence mode="popLayout">
                 {list.map((f) => {
                   const d = door(f);
                   return (
                     <motion.article key={f.id} layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} transition={spring} className="flex flex-col rounded-2xl border border-line bg-room-2/70 p-5">
-                      <p className="flex-1 font-serif text-[19px] leading-snug text-ivory italic">{f.text ? `“${f.text.replace(/_/g, "")}”` : (f.title ?? "A page you kept")}</p>
+                      <p className="flex-1 font-serif text-[19px] leading-snug text-ivory italic">{f.text ? `“${f.text.replace(/_/g, "")}”` : (f.title ?? t("fav.page_kept", "A page you kept"))}</p>
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2">
                         <span className="readout text-[9px]">{f.chapter != null ? `CH ${f.chapter}` : ""}</span>
                         <span className="flex items-center gap-3">
                           {d && (
                             <Link to={d.to} className="inline-flex items-center gap-1 text-xs text-maroon-3 hover:underline">
-                              {d.label} <ArrowRight size={12} />
+                              {t(`fav.door.${d.label.replace(/ /g, "_")}`, d.label)} <ArrowRight size={12} />
                             </Link>
                           )}
                           <FavouriteButton kind={f.kind} refId={f.ref} bookId={f.book_id ?? undefined} workId={f.work_id ?? undefined} chapter={f.chapter ?? undefined} text={f.text ?? undefined} title={f.title ?? undefined} />

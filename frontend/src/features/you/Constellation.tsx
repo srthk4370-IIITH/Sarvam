@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { errorText } from "@/lib/api";
 import { youApi, type Constellation as Sky, type StarNode } from "@/lib/api-you";
 import { lastSpot } from "@/lib/local";
+import { t, useT } from "@/i18n";
 import { Count } from "@/ui/fx";
 import { Button, Empty, ErrorLine, Ink, Kicker, cx, spring } from "../kit";
 
@@ -44,6 +45,7 @@ function Shape({ kind, x, y, r }: { kind: Kind; x: number; y: number; r: number 
  * have read is drawn solid, and every star sits where you met it. Ideas shared between books cross the sky.
  */
 export default function Constellation() {
+  useT();
   const [sky, setSky] = useState<Sky | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,7 +96,24 @@ export default function Constellation() {
     }
     const byId = new Map<string, { x: number; y: number }>(stars.map((s) => [s.id, s]));
     homes.forEach((h) => byId.set(h.book.id, h));
-    return { homes, stars, byId, height: Math.max(CELL, rows * CELL + 20) };
+    // names that fit without covering another name, a dot or a book's centre; the rest show on hover
+    const taken = [...stars.map((s) => [s.x - 5, s.y - 5, s.x + 5, s.y + 5]), ...homes.map((h) => [h.x - 60, h.y - 8, h.x + 60, h.y + 40])];
+    const names = new Map<string, "start" | "end">();
+    if (stars.length < 40) {
+      for (const s of [...stars].filter((n) => n.type === "person" && n.weight >= 2).sort((a, b) => b.weight - a.weight)) {
+        const w = Math.min(s.label.length, 23) * 5.4;
+        const sides: ("start" | "end")[] = Math.sin(s.a) >= 0 ? ["start", "end"] : ["end", "start"];
+        for (const side of sides) {
+          const x = side === "start" ? s.x + 9 : s.x - 9 - w;
+          const box = [x, s.y - 7, x + w, s.y + 5];
+          if (x < 0 || x + w > width || taken.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+          taken.push(box);
+          names.set(s.id, side);
+          break;
+        }
+      }
+    }
+    return { homes, stars, byId, names, height: Math.max(CELL, rows * CELL + 20) };
   }, [sky, width]);
 
   const near = useMemo(() => {
@@ -115,10 +134,11 @@ export default function Constellation() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="readout">
-          <Count value={counts.book ?? 0} /> {counts.book === 1 ? "BOOK" : "BOOKS"} · <Count value={counts.person ?? 0} /> {counts.person === 1 ? "PERSON" : "PEOPLE"} · <Count value={counts.question ?? 0} /> OPEN {counts.question === 1 ? "QUESTION" : "QUESTIONS"}
+          <Count value={counts.book ?? 0} /> {counts.book === 1 ? t("you.book", "BOOK") : t("you.books", "BOOKS")} · <Count value={counts.person ?? 0} /> {counts.person === 1 ? t("brain.person", "PERSON") : t("brain.people", "PEOPLE")} · <Count value={counts.question ?? 0} /> {counts.question === 1 ? t("brain.open_question", "OPEN QUESTION") : t("brain.open_questions", "OPEN QUESTIONS")}
         </p>
-        <Button disabled={busy || (counts.book ?? 0) < 2} onClick={() => load(true)}>{busy ? <Ink label="listening across books…" /> : <><Sparkles size={13} /> Find echoes</>}</Button>
+        <Button disabled={busy || (counts.book ?? 0) < 2} onClick={() => load(true)}>{busy ? <Ink label={t("you.echoes_wait", "listening across books…")} /> : <><Sparkles size={13} /> {t("you.find_echoes", "Find echoes")}</>}</Button>
       </div>
+      {sky && (counts.book ?? 0) < 2 && <p className="text-right text-xs text-ivory-3">{t("you.echoes_need", "Echoes link two books. Read a second one to use this.")}</p>}
       <div
         ref={wrap}
         className="relative overflow-hidden rounded-2xl border border-line bg-[radial-gradient(120%_80%_at_50%_0%,rgba(255,247,240,0.06),transparent_70%)]"
@@ -171,8 +191,6 @@ export default function Constellation() {
             {layout.stars.map((s, i) => {
               if (hidden.includes(s.type as Kind)) return null;
               const on = focus === s.id;
-              const labelled = on || (s.type === "person" && s.weight >= 2 && layout.stars.length < 40);
-              const right = Math.sin(s.a) >= 0;
               return (
                 <motion.g
                   key={s.id}
@@ -189,9 +207,14 @@ export default function Constellation() {
                 >
                   <circle cx={s.x} cy={s.y} r={11} fill="#f2ebe3" opacity={on ? 0.12 : 0} />
                   <Shape kind={s.type as Kind} x={s.x} y={s.y} r={Math.min(5, 2.4 + s.weight * 0.4)} />
-                  {labelled && <text x={s.x + (right ? 9 : -9)} y={s.y + 3} textAnchor={right ? "start" : "end"} className="fill-ivory-2 text-[10px]">{s.label.length > 24 ? `${s.label.slice(0, 22)}…` : s.label}</text>}
                 </motion.g>
               );
+            })}
+            {layout.stars.map((s) => {
+              const on = focus === s.id;
+              const side = layout.names.get(s.id) ?? (on ? (Math.sin(s.a) >= 0 ? "start" : "end") : null);
+              if (!side || hidden.includes(s.type as Kind) || (near && !near.has(s.id))) return null;
+              return <text key={s.id} x={s.x + (side === "start" ? 9 : -9)} y={s.y + 3} textAnchor={side} stroke="var(--color-room, #14080b)" strokeWidth={3} paintOrder="stroke" className="pointer-events-none fill-ivory-2 text-[10px]">{s.label.length > 24 ? `${s.label.slice(0, 22)}…` : s.label}</text>;
             })}
           </motion.g>
         </svg>

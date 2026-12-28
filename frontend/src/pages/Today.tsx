@@ -342,7 +342,7 @@ export function Today() {
                   <AnimatePresence mode="wait">
                     {plan && (
                       <motion.span key={mins} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="font-serif text-[17px] text-ivory-3 italic">
-                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> {t("today.pages", "pages")}</span> · {plan.endsAtChapterEnd ? (plan.stop.chapter === last.spot.chapter ? t("today.finish_chapter", "just enough to finish the chapter") : t("today.finish_next", "just enough to finish chapter {n}").replace("{n}", String(plan.stop.chapter))) : t("today.stop_in", "you'll stop in chapter {n}").replace("{n}", String(plan.stop.chapter))}
+                        ≈ <span className="text-ivory not-italic"><Count value={plan.pages} /> {t("today.pages", "pages")}</span> · {plan.endsAtChapterEnd ? (plan.stop.chapter === last.spot.chapter ? t("today.finish_chapter", "just enough to finish the chapter") : t("today.finish_next_one", "just enough to finish the next chapter")) : t("today.stop_in", "you'll stop in chapter {n}").replace("{n}", String(plan.stop.chapter))}
                       </motion.span>
                     )}
                   </AnimatePresence>
@@ -372,6 +372,7 @@ export function Today() {
 
 /** The morning line: a sentence kept on an earlier day, back again today. */
 function KeptLine() {
+  useT();
   const [d, setD] = useState<MorningLine | null>(null);
   useEffect(() => {
     studyApi.morningLine().then(setD).catch(() => {}); // optional: Today stands without it
@@ -379,7 +380,7 @@ function KeptLine() {
   if (!d?.available || new Date(d.saved_at * 1000).toDateString() === new Date().toDateString()) return null;
   return (
     <figure className="mb-10 border-l-2 border-maroon-3/70 pl-4">
-      <span className="readout">Morning line</span>
+      <span className="readout">{t("today.morning_line", "Morning line")}</span>
       <blockquote className="mt-1 font-serif text-2xl leading-snug text-ivory">{d.line}</blockquote>
       <figcaption className="readout mt-2">{d.book_title} · {d.chapter_title}</figcaption>
     </figure>

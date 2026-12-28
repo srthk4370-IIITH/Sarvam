@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { social, type UserCard } from "@/lib/api-social";
 import { Button, spring } from "@/ui/kit";
@@ -10,6 +10,14 @@ export default function JoinPage() {
   const [friend, setFriend] = useState<UserCard | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // a dead link says so before offering Accept
+  const [dead, setDead] = useState("");
+  useEffect(() => {
+    social.checkInvite(code).catch((e) => {
+      const status = (e as { status?: number }).status;
+      if (status === 400 || status === 404) setDead(socialError(e));
+    });
+  }, [code]);
   async function accept() {
     setBusy(true);
     setError("");
@@ -30,6 +38,13 @@ export default function JoinPage() {
           <Avatar user={friend} size={56} />
           <Link to="/chats">
             <Button tone="wax">Go to chats</Button>
+          </Link>
+        </>
+      ) : dead ? (
+        <>
+          <h1 className="font-serif text-3xl text-ivory">{dead}</h1>
+          <Link to="/chats?tab=friends">
+            <Button tone="wax">Go to friends</Button>
           </Link>
         </>
       ) : (

@@ -1,12 +1,14 @@
 import { motion } from "motion/react";
 import { Lock } from "lucide-react";
 import { useState } from "react";
+import { social } from "@/lib/api-social";
+import { local } from "@/lib/local";
 import { errorText } from "@/lib/api";
 import { youApi, type Recommendation } from "@/lib/api-you";
 import type { FeatureProps } from "../types";
-import { Button, Empty, ErrorLine, Field, Ink, Kicker, Outside } from "../kit";
-import { target } from "./common";
-import { FromFriends, SendToFriends } from "./friends";
+import { Button, Empty, ErrorLine, Field, Ink, Kicker, Outside, useLoad } from "../kit";
+import { Select, target } from "./common";
+import { FromFriends, SendToFriends, shareApi } from "./friends";
 
 function Hook({ rec }: { rec: Recommendation }) {
   return (
@@ -29,7 +31,13 @@ function Hook({ rec }: { rec: Recommendation }) {
 
 /** SH4: gift a sealed line with a hook question; or open one a friend sent. */
 export default function Recommend(props: FeatureProps) {
-  const { bookId, position } = target(props.bookId, props.position);
+  const here = target(props.bookId, props.position);
+  const shelf = useLoad(() => youApi.stats().then((s) => s.books).catch(() => []), []);
+  const friends = useLoad(() => social.friends().then((d) => d.friends.map((f) => f.handle ?? "").filter(Boolean)).catch(() => [] as string[]), []);
+  const [picked, setPicked] = useState("");
+  const [to, setTo] = useState("");
+  const bookId = picked || here.bookId || shelf.data?.[0]?.book_id || "";
+  const position = bookId === here.bookId ? here.position : (local.spot(bookId)?.position ?? 0);
   const [message, setMessage] = useState("");
   const [sealed, setSealed] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,14 +61,23 @@ export default function Recommend(props: FeatureProps) {
         <Empty>Start a book, and you can gift a sealed line from it.</Empty>
       ) : !rec ? (
         <>
+          {shelf.data && shelf.data.length > 0 && <Select label="Which book" value={bookId} onChange={setPicked} options={shelf.data.map((b) => ({ id: b.book_id, label: b.title }))} />}
+          {friends.data && friends.data.length > 0 ? (
+            <Select label="Who it is for" value={to} onChange={setTo} options={[{ id: "", label: "Choose after sealing" }, ...friends.data.map((h) => ({ id: h, label: `@${h}` }))]} />
+          ) : (
+            friends.data && <p className="text-sm text-ivory-3">Add a friend in Community to pick who it is for.</p>
+          )}
           <Field value={message} onChange={setMessage} multiline placeholder="Why they should read it" />
           <Field value={sealed} onChange={setSealed} multiline placeholder="A line or note they open when they reach it (optional)" />
-          <Button tone="wax" disabled={busy || !message.trim()} onClick={() => void run(youApi.recommend({ book_id: bookId, position, message: message.trim(), sealed_note: sealed.trim() || undefined }), setRec)}>Seal the gift</Button>
+          <Button tone="wax" disabled={busy || !message.trim()} onClick={() => void run(youApi.recommend({ book_id: bookId, position, message: message.trim(), sealed_note: sealed.trim() || undefined }), (r) => {
+            setRec(r);
+            if (to) shareApi.share("gift", r.code, [to]).catch((e) => { setTo(""); setError(errorText(e)); });
+          })}>{to ? `Seal and send to @${to}` : "Seal the gift"}</Button>
         </>
       ) : (
         <>
           <Hook rec={rec} />
-          <SendToFriends kind="gift" code={rec.code} label="Give it to" />
+          {to ? <p className="text-sm text-ivory-2">Sent to @{to}.</p> : <SendToFriends kind="gift" code={rec.code} label="Give it to" />}
         </>
       )}
       <div className="space-y-3 border-t border-line pt-4">

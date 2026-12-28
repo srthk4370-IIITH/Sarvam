@@ -122,14 +122,25 @@ def invite(uid: str) -> dict:
     return {"code": code, "url": f"/join/{code}"}
 
 
-def accept_invite(uid: str, code: str) -> dict:
-    profiles.require_handle(uid)
-    moderation.require_sharing(uid)
+def _usable_invite(uid: str, code: str) -> dict:
     inv = db.get("invites", code)
     if not inv or time.time() - inv["at"] > INVITE_DAYS * 86400 or blocked(uid, inv["uid"]):
         raise HTTPException(404, "That invite link has expired.")
     if inv["uid"] == uid:
         raise HTTPException(400, "That's your own invite.")
+    return inv
+
+
+def check_invite(uid: str, code: str) -> dict:
+    """Is this link still good? Asked before the reader is offered Accept; writes nothing."""
+    _usable_invite(uid, code)
+    return {"ok": True}
+
+
+def accept_invite(uid: str, code: str) -> dict:
+    profiles.require_handle(uid)
+    moderation.require_sharing(uid)
+    inv = _usable_invite(uid, code)
     _befriend(inv["uid"], uid)
     _announce(inv["uid"], "accepted", uid)
     return profiles.card(inv["uid"], uid, reading=True)

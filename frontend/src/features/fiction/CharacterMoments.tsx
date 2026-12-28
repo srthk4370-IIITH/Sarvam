@@ -42,7 +42,7 @@ export function RevealMoment({ bookId, position, language }: FeatureProps) {
 export default function RevealReactions({ bookId, position, language }: FeatureProps) {
   const state = useLoad(() => fictionApi.revealReactions(bookId, position, language), [bookId, position, language]);
   return (
-    <Block kicker="REVEAL REACTIONS" title="They heard your guess">
+    <Block title="They heard your guess">
       <Loaded state={state} label="opening your envelopes…">
         {(d) =>
           d.reactions.length ? (

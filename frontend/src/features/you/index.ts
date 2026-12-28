@@ -30,7 +30,7 @@ const SettingsFeature = ({ bookId, onClose }: FeatureProps) => createElement(Set
 export const features: FeatureDef[] = [
   { id: "onboarding", prd: "PE1", title: "Set up by voice", blurb: "Say how you like to read", surface: "you", genres: any, keywords: ["language", "goal", "start over"], icon: Mic, component: OnboardingFeature },
   { id: "today", prd: "G1", title: "Today", blurb: "Your episode and what's due to remember", surface: "you", genres: any, keywords: ["episode", "recall", "review", "queue"], icon: Sunrise, component: TodayPanel },
-  { id: "streak", prd: "G3", title: "Reading streak", blurb: "Days you read, with freezes", surface: "you", genres: any, keywords: ["habit", "freeze"], icon: Flame, component: StreakPanel },
+  { id: "streak", prd: "G3", title: "Reading streak", blurb: "Days you read, with skip days", surface: "you", genres: any, keywords: ["habit", "freeze"], icon: Flame, component: StreakPanel },
   { id: "nudge", prd: "G4", title: "Daily nudge", blurb: "One spoiler-free question a day", surface: "settings", genres: any, keywords: ["notification", "reminder"], icon: Bell, component: NudgeToggle },
   { id: "constellation", prd: "G6", title: "Constellation", blurb: "The people and ideas across your books", surface: "you", genres: any, keywords: ["sky", "library", "links"], icon: Sparkles, component: Constellation },
   { id: "commute_pack", prd: "G8", title: "Offline tonight", blurb: "Take the next stretch offline", surface: "you", genres: any, keywords: ["offline", "download", "metro", "commute"], icon: TrainFront, component: CommutePack },

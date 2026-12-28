@@ -43,8 +43,10 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
     return () => clearTimeout(t);
   }, [id, delay, steps.length]);
   const step = i >= 0 ? steps[i] : null;
+  const [snap, setSnap] = useState(false); // while the page scrolls the ring must not trail behind
   const measure = useCallback(() => {
     if (!step) return;
+    setSnap(false);
     const el = step.target();
     if (!el) return setBox(null);
     const r = el.getBoundingClientRect();
@@ -56,15 +58,23 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
     const t = setTimeout(measure, 450);
     const t2 = setTimeout(measure, 900);
     // keep the ring on the target while the page scrolls it into view
+    let frame = 0;
     const onScroll = () => {
-      const el = step?.target();
-      if (el) setBox(el.getBoundingClientRect());
+      cancelAnimationFrame(frame);
+      // next frame: the target's own scroll-linked motion has settled by then
+      frame = requestAnimationFrame(() => {
+        const el = step?.target();
+        if (!el) return;
+        setSnap(true);
+        setBox(el.getBoundingClientRect());
+      });
     };
     addEventListener("resize", measure);
     addEventListener("scroll", onScroll, true);
     return () => {
       clearTimeout(t);
       clearTimeout(t2);
+      cancelAnimationFrame(frame);
       removeEventListener("resize", measure);
       removeEventListener("scroll", onScroll, true);
     };
@@ -110,12 +120,12 @@ export function Spotlight({ id, steps, delay = 1800, onDone }: { id: string; ste
         <defs>
           <mask id="tour-hole">
             <rect width="100%" height="100%" fill="white" />
-            {hole && <motion.rect animate={{ x: hole.x, y: hole.y, width: hole.w, height: hole.h }} transition={softSpring} rx={14} fill="black" />}
+            {hole && <motion.rect animate={{ x: hole.x, y: hole.y, width: hole.w, height: hole.h }} transition={snap ? { duration: 0 } : softSpring} rx={14} fill="black" />}
           </mask>
         </defs>
         <rect width="100%" height="100%" fill="rgba(4,2,3,0.78)" mask="url(#tour-hole)" />
         {hole && (
-          <motion.rect animate={{ x: hole.x, y: hole.y, width: hole.w, height: hole.h }} transition={softSpring} rx={14} fill="none" stroke="rgba(var(--glow),0.9)" strokeWidth={1.5} style={{ filter: "drop-shadow(0 0 12px rgba(var(--glow),0.8))" }} />
+          <motion.rect animate={{ x: hole.x, y: hole.y, width: hole.w, height: hole.h }} transition={snap ? { duration: 0 } : softSpring} rx={14} fill="none" stroke="rgba(var(--glow),0.9)" strokeWidth={1.5} style={{ filter: "drop-shadow(0 0 12px rgba(var(--glow),0.8))" }} />
         )}
       </svg>
       <AnimatePresence mode="wait">

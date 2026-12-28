@@ -200,7 +200,9 @@ def _summary(book: dict, e: dict, position: int) -> str:
     elif raw.get("description") and finished(raw["first_chapter"]):
         return raw["description"]
     rx, _ = _matcher([e])
-    for p in book["chapters"][raw["first_chapter"]]["passages"]:
+    # from the first story chapter: the Brain's first_chapter can be later than the first line naming them
+    start = min(raw["first_chapter"], brain_mod._first_story_chapter(book))
+    for p in (p for ch in book["chapters"][start:] for p in ch["passages"]):
         if p["start"] > position or rx is None:
             break
         text = " ".join(p["sentences"][: position - p["start"] + 1])

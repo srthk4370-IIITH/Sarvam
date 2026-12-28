@@ -30,8 +30,11 @@ export function planSitting(
   mode: "read" | "listen" = "read",
 ): SittingPlan {
   const wpm = mode === "listen" ? 150 : 230;
-  let ch = from.chapter;
-  let pg = from.page;
+  // resting on a chapter's last page means that chapter is done: plan from the next one
+  const done = from.page > 0 && from.page >= (book.toc[from.chapter]?.pages ?? 0) - 1 && from.chapter + 1 < book.toc.length;
+  const first = done ? from.chapter + 1 : from.chapter;
+  let ch = first;
+  let pg = done ? 0 : from.page;
   let used = 0;
   let pages = 0;
   let lastFit: { chapter: number; page: number; minutes: number; pages: number } | null = null;
@@ -61,7 +64,7 @@ export function planSitting(
   }
   // no chapter end fits: stop where the time runs out
   const stopPage = Math.max(pg - 1, 0);
-  const stop = pg === 0 && ch > from.chapter ? { chapter: ch - 1, page: book.toc[ch - 1].pages - 1 } : { chapter: ch, page: stopPage };
+  const stop = pg === 0 && ch > first ? { chapter: ch - 1, page: book.toc[ch - 1].pages - 1 } : { chapter: ch, page: stopPage };
   return {
     pages,
     minutes: Math.max(1, Math.round(used)),

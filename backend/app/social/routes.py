@@ -95,6 +95,11 @@ def invite(uid: str = User) -> dict:
     return friends.invite(uid)
 
 
+@router.get("/social/invite/{code}")
+def check_invite(code: str, uid: str = User) -> dict:
+    return friends.check_invite(uid, code)
+
+
 @router.post("/social/invite/{code}/accept", dependencies=Verified)
 def accept_invite(code: str, uid: str = User) -> dict:
     return {"friend": friends.accept_invite(uid, code)}

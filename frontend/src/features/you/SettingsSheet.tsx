@@ -120,7 +120,8 @@ function ReadingSettings() {
       <p className="text-sm text-ivory">{t("settings.theme", "Theme")}</p>
       <Choice id="theme" value={theme} onChange={(v) => { document.documentElement.dataset.mode = v; setTheme(v); }} options={[{ id: "dark", label: t("settings.night", "Night") }, { id: "light", label: t("settings.paper", "Paper") }, { id: "sepia", label: t("settings.sepia", "Sepia") }]} />
       <p className="text-sm text-ivory">{t("settings.font", "Font")}</p>
-      <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: t("settings.serif", "Serif") }, { id: "sans", label: t("settings.sans", "Sans") }, { id: "easier", label: t("settings.easier", "Easier letters") }]} />
+      {/* "Easier letters" lives under Accessibility; listed here only while the reader's page is already set to it */}
+      <Choice id="font" value={reading.font} onChange={(font) => setReading({ ...READING, ...reading, font })} options={[{ id: "serif", label: t("settings.serif", "Serif") }, { id: "sans", label: t("settings.sans", "Sans") }, ...(reading.font === "easier" ? [{ id: "easier" as const, label: t("settings.easier", "Easier letters") }] : [])]} />
       <Range label={t("settings.speed", "Narration speed")} value={speed} min={0.8} max={1.5} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={setSpeed} />
       <Switch checked={turn} onChange={setTurn} label={t("settings.autoTurn", "Auto-turn the page")} hint={t("settings.autoTurnHint", "Turns when read-aloud reaches the end of a page.")} />
     </Section>
@@ -146,13 +147,11 @@ function Reminder() {
   const [r, setR] = usePref("reminder", { on: false, time: "21:00" });
   return (
     <>
-      <Switch checked={r.on} onChange={(on) => setR({ ...r, on })} label="Reading reminder" hint="A nudge at this time while the app is open." />
-      {r.on && (
-        <label className="flex items-center justify-between text-sm text-ivory">
-          Remind me at
-          <input type="time" value={r.time} onChange={(e) => e.target.value && setR({ ...r, time: e.target.value })} className="rounded-lg border border-line-2 bg-room-2 px-3 py-1.5 text-ivory" />
-        </label>
-      )}
+      <Switch checked={r.on} onChange={(on) => setR({ ...r, on })} label="Reading reminder" hint="A nudge at the time below, while the app is open." />
+      <label className="flex items-center justify-between text-sm text-ivory">
+        Remind me at
+        <input type="time" value={r.time} onChange={(e) => e.target.value && setR({ ...r, time: e.target.value })} className="rounded-lg border border-line-2 bg-room-2 px-3 py-1.5 text-ivory" />
+      </label>
     </>
   );
 }
@@ -180,6 +179,7 @@ function AccountSettings() {
 
 /** Every setting in one sheet. `children` fills the narrator voice slot. */
 export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; onClose: () => void; children?: ReactNode }) {
+  const t = useT();
   const { profile: p, error, saving, patch, reload } = useProfile();
   const streak = useLoad(() => youApi.streak(), []);
   const [music, setMusic] = useState(() => local.get("atmosphere", true));
@@ -265,13 +265,14 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
       {children && <Section title="Narrator voice">{children}</Section>}
       <Section title="Sound and voice">
         <Switch checked={music} onChange={(v) => { setMusic(v); pref("atmosphere", v); }} label="Music and atmosphere" />
-        <Switch checked={magic} onChange={(v) => { setMagic(v); pref("magicWord", v); }} label="Magic word" hint="Listens for it only while this tab is in front." />
+        <Switch checked={magic} onChange={(v) => { setMagic(v); pref("magicWord", v); }} label="Magic word" hint={'Say "Saathi", then what you want, without pressing the mic. Listens only while this tab is in front.'} />
         <p className="pt-1 text-sm text-ivory">Word-by-word highlighting</p>
+        <p className="text-xs text-ivory-3">How closely the lit word follows the voice: Approximate guesses the timing, Exact measures it from the audio.</p>
         <Choice id="timing" value={timing} onChange={(v) => { setTiming(v); pref("wordTiming", v); }} options={[{ id: "approx", label: "Approximate" }, { id: "exact", label: "Exact" }]} />
       </Section>
       <Section title="Habit">
         <Range label="Daily goal" value={p.daily_goal_minutes} min={5} max={60} step={5} format={(v) => `${v} min`} onSave={(v) => void patch({ daily_goal_minutes: v })} />
-        <Switch checked={Boolean(streak.data?.opt_in)} disabled={!streak.data} onChange={(v) => youApi.setStreak(v).then(streak.setData).catch((e) => setFailed(errorText(e)))} label="Keep a streak" hint="Freezes are earned by reading." />
+        <Switch checked={Boolean(streak.data?.opt_in)} disabled={!streak.data} onChange={(v) => youApi.setStreak(v).then(streak.setData).catch((e) => setFailed(errorText(e)))} label={t("streak.keep", "Keep a streak")} hint="Reading earns skip days: a day off that doesn't break the streak." />
         <Reminder />
         <NudgeToggle />
       </Section>
@@ -282,8 +283,8 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
         <Draft label="Interests" value={p.interests.join(", ")} placeholder="Things you enjoy, with commas" onSave={(v) => void patch({ interests: v })} />
       </Section>
       <Section title="Accessibility">
-        {toggle("large_text", "Large text")}
-        <Range label="Text size" value={a.text_scale} min={0.85} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onSave={(v) => acc({ text_scale: v })} />
+        {/* one control for size: the old "Large text" switch is folded into the slider */}
+        <Range label="Text size" value={a.large_text ? Math.max(a.text_scale, 1.25) : a.text_scale} min={0.85} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onSave={(v) => acc({ text_scale: v, large_text: false })} />
         <Range label="Line spacing" value={a.line_spacing} min={1} max={2} step={0.1} format={(v) => `${v.toFixed(1)}x`} onSave={(v) => acc({ line_spacing: v })} />
         {toggle("high_contrast", "High contrast", "Brighter text and stronger edges.")}
         {toggle("reduce_motion", "Less motion")}
@@ -302,7 +303,7 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
       <Section title="Your data">
         <ReadingData show={showData} onLeave={onClose} />
         {!confirm ? (
-          <Button tone="quiet" onClick={() => setConfirm(true)}>Erase my data</Button>
+          <Button onClick={() => setConfirm(true)}>Erase my data</Button>
         ) : (
           <>
             <p className="font-serif text-ivory">Your profile, progress and notes go for good. There is no undo.</p>

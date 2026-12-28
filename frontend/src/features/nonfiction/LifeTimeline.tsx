@@ -29,11 +29,12 @@ function Thread({ t, onJump }: { t: Timeline; onJump: (p: number) => void }) {
   t.events.forEach((e) => byChapter.set(e.chapter, [...(byChapter.get(e.chapter) ?? []), e]));
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
+      {/* with no event from their own life yet, "0 passed" would contradict the list below */}
+      {life.length > 0 && <div className="grid grid-cols-3 gap-2">
         <Stat label="Events passed"><Count value={life.length} /></Stat>
         <Stat label="Year reached">{now ?? "—"}</Stat>
         <Stat label="Their age" yours>{t.birth_year && now ? <Count value={now - t.birth_year} /> : "—"}</Stat>
-      </div>
+      </div>}
       {t.birth_year && now ? <Ribbon birth={t.birth_year} now={now} years={dated.map((e) => e.year as number)} /> : null}
       <ol className="ml-2 space-y-5 border-l border-line-2 pl-4">
         {[...byChapter.entries()].map(([ch, events]) => {

@@ -270,3 +270,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** Saarthak asked to deploy now.
 - **Result:** Works: health 200, unsigned /books 401, CORS ok, site shows the handle screen. Live was down about 20 minutes: the settings change restarted the server mid-build, so packages never installed (`No module named uvicorn`). Next time set app settings first, wait for health 200, then deploy. A 504 from `az webapp deploy` does not mean the build failed; check `az webapp log deployment list`.
 - **Next:** Guest-data wipe and author migration not run. Breaker (46 claims) and fussy-reader (71 claims) reports not yet verified or fixed.
+
+## 2026-12-28 09:54 IST | Saarthak | Tester claims fixed (breaker and fussy reader)
+- **Did:** Commits 29051d1, 8712d86, 8e7a77e, e5c0ad0 and this one: grounded Brain names and quotes, friendly errors, Tamil/Hindi screen strings, reader bar and popups, Today, Community, chats, Settings, You, invite link checked before Accept (`GET /social/invite/{code}`), gift-a-line book and friend pickers, "freezes" now "skip days".
+- **Why:** Breaker and fussy-reader reports. Behaviour changes: the header "pages to chapter's end" is gone; the extra "Next chapter" button is gone; on phones the mic is in the bottom bar and Hands busy is under Tools; the You page gear is removed.
+- **Result:** `tsc -b`, `pnpm build`, 144 backend tests pass. This last batch is not tried in a browser.
+- **Next:** Check in the browser at desktop and phone width. Fussy 63 (You shows 0 open questions while the book shows 4) not fixed: cause not found in code. Not on `main`, not deployed.

@@ -263,7 +263,7 @@ export function Shell() {
             </span>
             <Link to="/library" className="hidden min-w-[8.5rem] items-center gap-2 text-xs text-ivory-3 hover:text-ivory xl:flex">
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
-              {online === false ? "can't reach the companion" : books ? (own ? `${own} on your shelf` : `${books.length} in the room`) : slow ? "Still thinking..." : "waking"}
+              {online === false ? t("shell.offline", "can't reach the companion") : books ? (own ? t("shell.on_shelf", "{n} on your shelf").replace("{n}", String(own)) : t("shell.in_room", "{n} in the room").replace("{n}", String(books.length))) : slow ? t("shell.thinking", "Still thinking...") : t("shell.waking", "waking")}
             </Link>
             <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <ModeIcon mode={mode} />

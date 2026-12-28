@@ -1,5 +1,7 @@
 """The moment queue: prefs, page 1, one envelope a chapter. No Sarvam calls."""
 
+import pytest
+
 from app import glimpses, offers, page_engine
 from tests.test_offers import library, make_book  # noqa: F401
 
@@ -38,3 +40,21 @@ def test_place_keeps_first_name():
     scene = {"place": "a sitting room", "place_kind": "indoor"}
     page_engine._keep_place(scene, {"place": "the Bennet sitting room", "place_kind": "indoor"})
     assert scene["place"] == "the Bennet sitting room"
+
+
+def test_first_seen_is_the_first_line_naming_them(library):  # noqa: F811
+    book = make_book("fiction", text="Bingley came to stay. Later Bingley danced twice.")
+    person = {"id": "person-bingley", "name": "Bingley", "kind": "person", "names": ["Bingley"],
+              "raw": {"first_chapter": len(book["chapters"]) - 1, "notes": []}}
+    assert page_engine._summary(book, person, 1) == "\u201cBingley came to stay.\u201d"
+
+
+def test_dead_invite_is_known_before_accept(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.social import friends
+
+    monkeypatch.setattr(friends.db, "get", lambda kind, key: None)
+    with pytest.raises(HTTPException) as err:
+        friends.check_invite("me", "bad")
+    assert err.value.status_code == 404

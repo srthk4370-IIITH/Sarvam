@@ -14,11 +14,22 @@ import { Mount } from "@/features/Host";
 import { Favourites } from "@/foryou/Favourites";
 import { Notes } from "@/foryou/Notes";
 import { ProfileHero } from "@/foryou/ProfileHero";
+import { t, useT } from "@/i18n";
 import { lastSpot, local } from "@/lib/local";
 import { spring } from "@/ui/kit";
 
+// the English of the sections on this page, spelled here so the translator knows the app ships it
+const FEATURE_TEXT = [
+  "Morning line", "A line you kept, back again today",
+  "Offline tonight", "Take the next stretch offline",
+  "Gift a sealed line", "Give a book with a line that opens when they reach it",
+  "Life thread", "See their life and people so far, and what age they are now.",
+];
+const featureText = (part: "title" | "blurb", id: string, english: string) => (FEATURE_TEXT.includes(english) ? t(`you.${part}.${id}`, english) : english);
+
 /** R17/R18: the numbers of your reading, and the doors to memory and settings. */
 function ReadingLife() {
+  useT();
   const [s, setS] = useState<Stats | null>(null);
   const [streak, setStreak] = useState<Streak | null>(null);
   useEffect(() => {
@@ -29,9 +40,9 @@ function ReadingLife() {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-serif text-4xl text-ivory">Your reading life</h1>
+        <h1 className="font-serif text-4xl text-ivory">{t("you.title", "Your reading life")}</h1>
         <span className="flex items-center gap-4">
-          <Link to="/you/memory" className="text-sm text-ivory-2 underline hover:text-ivory">What the room remembers</Link>
+          <Link to="/you/memory" className="text-sm text-ivory-2 underline hover:text-ivory">{t("you.memory", "What the room remembers")}</Link>
         </span>
       </div>
       {/* the hero: your sky of books, people and ideas */}
@@ -44,9 +55,9 @@ function ReadingLife() {
         <div className="mt-5 grid grid-cols-3 gap-4">
           {(
             [
-              [Math.round(s.minutes), s.minutes === 1 ? "MINUTE" : "MINUTES"],
-              [days, days === 0 ? "STREAK STARTS TODAY" : "DAY STREAK"],
-              [s.books_finished, s.books_finished === 1 ? "BOOK FINISHED" : "BOOKS FINISHED"],
+              [Math.round(s.minutes), s.minutes === 1 ? t("you.minute", "MINUTE") : t("you.minutes", "MINUTES")],
+              [days, days === 0 ? t("streak.chip_start", "STREAK STARTS TODAY") : t("you.day_streak", "DAY STREAK")],
+              [s.books_finished, s.books_finished === 1 ? t("you.book_finished", "BOOK FINISHED") : t("you.books_finished", "BOOKS FINISHED")],
             ] as const
           ).map(([n, label]) => (
             <div key={label} className="border-l border-maroon-3/40 pl-3">
@@ -62,6 +73,7 @@ function ReadingLife() {
 
 /** R17: in a biography, their life thread sits right under your sky. */
 function LifeThread() {
+  useT();
   const nav = useNavigate();
   const [last] = useState(() => lastSpot());
   const [isLife, setIsLife] = useState(false);
@@ -73,8 +85,8 @@ function LifeThread() {
   const { bookId, spot } = last;
   return (
     <section className="mt-14">
-      <div className="readout text-maroon-3">{def.blurb.toUpperCase()}</div>
-      <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{def.title}</h2>
+      <div className="readout text-maroon-3">{featureText("blurb", def.id, def.blurb).toUpperCase()}</div>
+      <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{featureText("title", def.id, def.title)}</h2>
       <Mount def={def} props={{ bookId, book: null, position: spot.position, chapter: spot.chapter, page: spot.page, language: "en-IN", onJump: (p) => nav(`/read/${bookId}?at=${p}`), onClose: () => {} }} />
     </section>
   );
@@ -84,6 +96,7 @@ type KeptBook = { id: string; title: string; why: string | null; rules: string[]
 
 /** Lines you wrote for later, your rulebook and the words you saved, book by book. */
 function Kept() {
+  useT();
   const [books, setBooks] = useState<KeptBook[] | null>(null);
   useEffect(() => {
     youApi
@@ -106,10 +119,10 @@ function Kept() {
   }, []);
   return (
     <section className="mt-14">
-      <div className="readout text-maroon-3">LINES, WORDS AND RULES</div>
-      <h2 className="mt-2 font-serif text-4xl text-ivory">Kept for later</h2>
+      <div className="readout text-maroon-3">{t("you.kept_kicker", "LINES, WORDS AND RULES")}</div>
+      <h2 className="mt-2 font-serif text-4xl text-ivory">{t("you.kept", "Kept for later")}</h2>
       {!books && <Skel className="mt-6" />}
-      {books && !books.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">A line for future you, a saved word or a rule of your own waits here.</p>}
+      {books && !books.length && <p className="mt-6 font-serif text-xl text-ivory-3 italic">{t("you.kept_empty", "A line for future you, a saved word or a rule of your own waits here.")}</p>}
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         {books?.map((b) => (
           <Link key={b.id} to={`/read/${b.id}`} className="rounded-2xl border border-line bg-room-2/70 p-5">
@@ -128,6 +141,7 @@ function Kept() {
 
 /** You (PRD 6.3, 7.14): your reading life first, then your public face, what you kept, and what you said. */
 export function You() {
+  useT();
   const nav = useNavigate();
   const { hash } = useLocation();
   // /you#reads-you (the "Adapted" chip) opens Settings at "Your data"
@@ -155,8 +169,8 @@ export function You() {
         .filter((d) => !["onboarding", "today", "streak", "add_book", "page_report", "export_book", "constellation"].includes(d.id))
         .map((d, i) => (
           <motion.section key={d.id} initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ ...spring, delay: i * 0.03 }} className="mt-16">
-            <div className="readout text-maroon-3">{d.blurb.toUpperCase()}</div>
-            <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{d.title}</h2>
+            <div className="readout text-maroon-3">{featureText("blurb", d.id, d.blurb).toUpperCase()}</div>
+            <h2 className="mt-2 mb-5 font-serif text-4xl text-ivory">{featureText("title", d.id, d.title)}</h2>
             <Mount def={d} props={{ bookId: last?.bookId ?? "", book: null, position: last?.spot.position ?? 0, chapter: last?.spot.chapter ?? 0, page: last?.spot.page ?? 0, language: "en-IN", onJump: (p) => { if (last) nav(`/read/${last.bookId}?at=${p}`); }, onClose: () => {} }} />
           </motion.section>
         ))}
