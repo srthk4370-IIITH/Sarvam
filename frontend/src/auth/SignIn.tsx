@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Choice } from "@/features/kit";
 import type { AgeBand } from "@/lib/api-you";
-import { resetPassword, signInEmail, signInGoogle, signUpEmail, startDemo, firebaseOn, type AuthResult } from "@/social/auth";
+import { resetPassword, signInEmail, signInGoogle, signUpEmail, firebaseOn, type AuthResult } from "@/social/auth";
 import { Button, ErrorLine, Ink, cx } from "@/ui/kit";
 import { LitCover } from "@/ui/LitCover";
+import { TryABook } from "./demo";
 
 export const inputCls = "w-full rounded-xl border border-line-2 bg-transparent px-4 py-2.5 text-base text-ivory outline-none focus:border-maroon-3";
 
@@ -81,12 +82,7 @@ export function SignIn() {
         <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => { carryAge(); void run(signInGoogle()); }} className="w-full">
           Continue with Google
         </Button>
-        <div>
-          <Button type="button" tone="ghost" disabled={busy} onClick={() => void run(startDemo())} className="w-full">
-            Try it without an account
-          </Button>
-          <p className="mt-2 text-center text-xs text-ivory-3">Opens Pride and Prejudice. Read, listen and ask; sign in to keep your place.</p>
-        </div>
+        <TryABook />
         <div className="kicker text-center">or with email</div>
         <form
           className="space-y-3"

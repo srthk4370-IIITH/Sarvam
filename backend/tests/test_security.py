@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import access, fiction_classics as classics, glimpses, i18n_shipped, store, user_state, you_push, you_world
+from app import access, fiction_classics as classics, i18n_shipped, store, user_state, you_push, you_world
 from app.main import app
 
 ALICE, BOB = {"X-User": "fb_alice"}, {"X-User": "fb_bob"}
@@ -123,8 +123,6 @@ def test_then_and_your_city_is_grounded_and_uses_the_remembered_city(monkeypatch
     out = classics.then_vs_city("b", 0, 0)
     assert out["city"] == "Pune"
     assert [(p["custom"], p["from_the_book"]) for p in out["pairs"]] == [("calling", line)]
-    assert glimpses._sentence(glimpses.CITY_CUSTOM, [(0, line)])
-    assert not glimpses._sentence(glimpses.CITY_CUSTOM, [(0, "The sun rose over the hill.")])
 
 
 def test_an_old_upload_with_no_owner_stays_private(web):

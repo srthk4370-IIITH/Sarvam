@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
 import { Link } from "react-router";
-import { Brain, Headphones, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
+import { Brain, Headphones, Lock, Mail, MessageCircleQuestion, MessagesSquare, Music2, Square, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Envelope, Pin } from "@/lib/api";
 import type { LooseThread } from "@/lib/threads";
 import { bouncy, cx, softSpring, spring } from "@/ui/kit";
 import { PinHead } from "./Pins";
+import { DEMO_TOOLS } from "@/auth/demo";
 import type { FeatureDef } from "@/features/types";
 
 export type DeskTool = { def: FeatureDef; why?: string; active?: boolean };
@@ -65,6 +66,8 @@ export type LineActions = {
   send: (p: Picked) => void;
 };
 
+const SAVES = new Set(["Keep", "Send", "Voice note", "Keep this word", "Comment", "I'm lost here", "Make a prediction here"]);
+
 /** Hold or select a line: one menu with everything you can do to it. */
 export function SelectionBar({
   picked,
@@ -72,7 +75,10 @@ export function SelectionBar({
   actions,
   lineTools = [],
   onLineTool,
+  locked = false,
 }: {
+  /** no account: what needs saving shows a lock, and its action says so */
+  locked?: boolean;
   picked: Picked | null;
   onClose: () => void;
   actions: LineActions;
@@ -132,12 +138,13 @@ export function SelectionBar({
       className={cell}
       onClick={() => {
         // a longer selection: ask which word
-        if (run === actions.keepWord && !oneWord) return setChoosing(true);
+        if (run === actions.keepWord && !oneWord && !locked) return setChoosing(true);
         run(picked);
         done();
       }}
     >
       {label}
+      {locked && SAVES.has(label) && <Lock size={10} aria-label="needs an account" className="ml-1 inline text-ivory-3" />}
     </button>
   );
   return (
@@ -196,8 +203,18 @@ export function SelectionBar({
             <div className="mt-1.5 border-t border-line pt-1.5">
               <div className="grid grid-cols-3 gap-0.5">
                 {rest.map(button)}
-                <button type="button" role="menuitem" className={cell} onClick={() => setPinning(true)}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cell}
+                  onClick={() => {
+                    if (!locked) return setPinning(true);
+                    actions.pin("", picked.position);
+                    done();
+                  }}
+                >
                   Pin a question
+                  {locked && <Lock size={10} aria-label="needs an account" className="ml-1 inline text-ivory-3" />}
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-0.5">
@@ -213,6 +230,7 @@ export function SelectionBar({
                   >
                     <d.icon size={13} />
                     {d.title}
+                    {locked && !DEMO_TOOLS.has(d.id) && <Lock size={10} aria-label="needs an account" className="shrink-0 text-ivory-3" />}
                   </button>
                 ))}
               </div>
@@ -308,7 +326,12 @@ export function Desk({
   onTool,
   quick = [],
   simple,
+  locked,
+  lockedQuick = [],
 }: {
+  /** no account: which tools and which top actions wear a lock */
+  locked?: (def: FeatureDef) => boolean;
+  lockedQuick?: string[];
   open: boolean;
   onClose: () => void;
   /** the three for this book and chapter, each with its reason */
@@ -360,7 +383,10 @@ export function Desk({
         <def.icon size={14} />
       </span>
       <span className="min-w-0">
-        <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">{def.title}</span>
+        <span className="block text-[14px] text-ivory-2 group-hover:text-ivory">
+          {def.title}
+          {locked?.(def) && <Lock size={11} aria-label="needs an account" className="ml-1.5 inline text-ivory-3" />}
+        </span>
         <span className="block text-[12px] leading-snug text-ivory-3">{why}</span>
       </span>
     </button>
@@ -392,6 +418,7 @@ export function Desk({
                 className="rounded-full border border-line-2 px-3 py-1.5 text-[13px] text-ivory-2 hover:text-ivory"
               >
                 {a.label}
+                {lockedQuick.includes(a.label) && <Lock size={11} aria-label="needs an account" className="ml-1.5 inline text-ivory-3" />}
               </button>
             ))}
           </div>

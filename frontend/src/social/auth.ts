@@ -1,7 +1,8 @@
 /** Firebase sign-in (Google, or email and password). Sign-in comes first, with one exception: the
- *  judge demo ("Try it without an account"), a read-only six-hour reader kept in sessionStorage. */
+ *  judge demo ("Try it without an account"), a six-hour reader kept in sessionStorage. */
 import { API } from "@/lib/api";
-import { clearMediaToken, setAuthTokenProvider } from "@/lib/api-you";
+import { local } from "@/lib/local";
+import { clearMediaToken, setAuthTokenProvider, youApi } from "@/lib/api-you";
 import { reconnect } from "@/lib/api-social";
 import type { Auth, User } from "firebase/auth";
 
@@ -37,31 +38,72 @@ setAuthTokenProvider(async () => {
   return d ? `Demo ${d.token}` : firebaseToken();
 });
 
-/** Start the demo, then open Pride and Prejudice (a full load, so the app starts as the demo reader). */
-export async function startDemo(): Promise<AuthResult> {
+// outside the "bb:" keys, so signing in from the demo can still find it
+const CARRY_KEY = "demo-places";
+const FRONT = /content|preface|copyright|dedicat|transcriber|illustration|note|introduction/i;
+
+type DemoBook = { id: string; title: string };
+type DemoContents = { toc: { index: number; title: string; pages: number; start: number }[] };
+
+/** Without an account: open one of the three books at its first real chapter, or where this tab left it.
+ *  A full load, so the app starts as the demo reader. */
+export async function startDemo(title: string): Promise<AuthResult> {
   try {
-    const r = await fetch(`${API}/auth/demo`, { method: "POST" });
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok) return { error: (body as { detail?: string }).detail || "The demo couldn't start. Try again in a moment." };
-    const { token, exp } = body as Demo;
-    sessionStorage.setItem(DEMO_KEY, JSON.stringify({ token, exp }));
-    const books = await fetch(`${API}/books`, { headers: { Authorization: `Demo ${token}` } })
-      .then((x) => (x.ok ? (x.json() as Promise<{ id: string; title: string }[]>) : []))
-      .catch(() => []);
-    const first = books.find((b) => /pride and prejudice/i.test(b.title)) ?? books[0];
-    location.assign(first ? `/read/${first.id}` : "/");
+    let demo = demoSession();
+    if (!demo) {
+      const r = await fetch(`${API}/auth/demo`, { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) return { error: (body as { detail?: string }).detail || "That didn't open. Try again in a moment." };
+      demo = body as Demo;
+      sessionStorage.setItem(DEMO_KEY, JSON.stringify({ token: demo.token, exp: demo.exp }));
+    }
+    localStorage.setItem(CARRY_KEY, "1");
+    const headers = { Authorization: `Demo ${demo.token}` };
+    const get = <T,>(path: string) => fetch(`${API}${path}`, { headers }).then((x) => (x.ok ? (x.json() as Promise<T>) : null));
+    const want = title.toLowerCase();
+    const book = (await get<DemoBook[]>("/books"))?.find((b) => b.title.toLowerCase().includes(want));
+    if (!book) return { error: "That book isn't on the shelf here yet." };
+    if (!local.spot(book.id)) {
+      const toc = (await get<DemoContents>(`/books/${book.id}`))?.toc ?? [];
+      const first = toc.find((c) => c.pages > 0 && !FRONT.test(c.title) && c.title.toLowerCase() !== book.title.toLowerCase());
+      if (first) local.setSpot(book.id, { chapter: first.index, page: 0, position: first.start, at: Date.now() });
+    }
+    location.assign(`/read/${book.id}`);
     return {};
   } catch {
     return { error: "Can't reach the reading room. Check your connection." };
   }
 }
 
-/** Leave the demo for the sign-in screen. Nothing the demo reader did stays on this device. */
+/** Leave the demo for the sign-in screen. Only the places reached stay, to move into the account. */
 export function endDemo() {
   sessionStorage.removeItem(DEMO_KEY);
   clearMediaToken();
+  const places = demoPlaces();
   forgetReader();
+  places.forEach(([k, v]) => localStorage.setItem(k, v));
   location.assign("/");
+}
+
+function demoPlaces(): [string, string][] {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith("bb:spot:"))
+      .map((k) => [k, localStorage.getItem(k) ?? ""]);
+  } catch {
+    return [];
+  }
+}
+
+/** Just signed in after trying without an account: the account learns where they had got to. */
+export async function carryDemoPlaces(): Promise<void> {
+  if (demoSession() || !localStorage.getItem(CARRY_KEY)) return;
+  const sent = demoPlaces().map(([k, v]) => {
+    const position = (JSON.parse(v || "null") as { position?: number } | null)?.position;
+    return position == null ? null : youApi.progress(k.slice("bb:spot:".length), position, 0);
+  });
+  await Promise.all(sent);
+  localStorage.removeItem(CARRY_KEY);
 }
 
 export function initAuth(): Promise<Auth> | null {
