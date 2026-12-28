@@ -114,7 +114,7 @@ def listing(uid: str, cursor: str | None = None) -> dict:
             continue
         theirs = books.shelf(other)
         shared = [{"work_id": w, "title": mine[w]["work"]["title"], "their_chapter": theirs[w]["chapter"],
-                   "your_chapter": mine[w]["chapter"]} for w in mine if w in theirs]
+                   "your_chapter": mine[w]["chapter"], "chapters": mine[w]["chapters"]} for w in mine if w in theirs]
         card = cards[other]
         if theirs:  # friends see what each other is reading
             r = max(theirs.values(), key=lambda r: r["last_at"])
@@ -143,8 +143,9 @@ def _usable_invite(uid: str, code: str) -> dict:
 
 def check_invite(uid: str, code: str) -> dict:
     """Is this link still good? Asked before the reader is offered Accept; writes nothing."""
-    _usable_invite(uid, code)
-    return {"ok": True}
+    inv = _usable_invite(uid, code)
+    card = profiles.card(inv["uid"], inv["uid"], reading=True)
+    return {"ok": True, "from": {k: card.get(k) for k in ("display_name", "handle", "avatar_url", "now_reading")}}
 
 
 def accept_invite(uid: str, code: str) -> dict:

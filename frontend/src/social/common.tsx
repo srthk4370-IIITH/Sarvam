@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { api, errorText, isComingSoon, type BookSummary } from "@/lib/api";
 import { fileUrl, youApi } from "@/lib/api-you";
+import { API } from "@/lib/api";
 import { NEEDS_HANDLE, social, subscribe, type LineRef, type Me, type SealKind, type UserCard } from "@/lib/api-social";
 import { toWavPieces, useRecorder } from "@/features/reading/wav";
 import { Button, ErrorLine, cx, spring, useNote } from "@/ui/kit";
@@ -79,6 +80,44 @@ export function useFetch<T>(fn: () => Promise<T>, deps: unknown[], key?: string)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return { data, setData, error, reload };
+}
+
+/** Call `more` as the reader nears the end of a list. Put the ref on a marker after the last row. */
+export function useNearEnd(more: () => void, on: boolean) {
+  const [el, setEl] = useState<Element | null>(null);
+  const fn = useRef(more);
+  fn.current = more;
+  useEffect(() => {
+    if (!el || !on) return;
+    const seen = new IntersectionObserver((rows) => rows.some((r) => r.isIntersecting) && fn.current(), { rootMargin: "800px" });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [el, on]);
+  return setEl;
+}
+
+/** Done on screen at once; if the server doesn't take it, it stays there with a way to try again. */
+export function useSend() {
+  const [state, setState] = useState<"idle" | "sent" | "failed">("idle");
+  const last = useRef<() => Promise<unknown>>(null);
+  const run = useCallback((fn: () => Promise<unknown>) => {
+    last.current = fn;
+    setState("sent");
+    fn().catch(() => setState("failed"));
+  }, []);
+  const retry = useCallback(() => last.current && run(last.current), [run]);
+  return { state, run, retry };
+}
+
+export function NotSent({ onRetry }: { onRetry: () => void }) {
+  return (
+    <span role="alert" className="text-xs text-maroon-3">
+      Not sent.{" "}
+      <button type="button" onClick={(e) => (e.stopPropagation(), onRetry())} className="underline">
+        Retry
+      </button>
+    </span>
+  );
 }
 
 /** An error line; if the server wants a handle first, the way to pick one. */
@@ -168,7 +207,7 @@ export function Avatar({ user, size = 36, link = true }: { user: UserCard; size?
       className="grid shrink-0 place-items-center overflow-hidden rounded-full font-serif text-[#f2ebe3]"
       style={{ width: size, height: size, fontSize: size * 0.44, background: "radial-gradient(circle at 35% 28%, rgba(212,96,111,0.55), rgba(124,29,42,0.55) 45%, rgba(20,8,10,0.95) 78%)", boxShadow: "0 0 0 1px rgba(255,240,232,0.12)" }}
     >
-      {user.avatar_url ? <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (user.display_name || user.handle || "?")[0].toUpperCase()}
+      {user.avatar_url ? <img src={user.avatar_url.startsWith("/social/") ? API + user.avatar_url : user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (user.display_name || user.handle || "?")[0].toUpperCase()}
     </span>
   );
   return link && user.handle ? (
@@ -299,9 +338,9 @@ export function Confirm({ open, title, body, yes, no = "Keep it closed", onYes, 
 }
 
 /** Report this, and (optionally) block the person. */
-export function SafetyMenu({ kind, id, user, onBlocked }: { kind: string; id: string; user?: UserCard; onBlocked?: () => void }) {
+export function SafetyMenu({ kind, id, user, onBlocked, onRemove }: { kind: string; id: string; user?: UserCard; onBlocked?: () => void; onRemove?: () => void }) {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"report" | "block" | null>(null);
+  const [mode, setMode] = useState<"report" | "block" | "remove" | null>(null);
   const [reason, setReason] = useState("");
   const act = useAct();
   const note = useNote();
@@ -313,6 +352,11 @@ export function SafetyMenu({ kind, id, user, onBlocked }: { kind: string; id: st
       </button>
       {open && (
         <span onMouseDown={(e) => e.preventDefault()} className="absolute top-6 right-0 z-30 block rounded-xl border border-line-2 bg-room-3 p-1 shadow-[0_20px_40px_-15px_rgba(0,0,0,1)]">
+          {onRemove && (
+            <button type="button" className={item} onClick={() => setMode("remove")}>
+              Remove friend
+            </button>
+          )}
           <button type="button" className={item} onClick={() => setMode("report")}>
             Report
           </button>
@@ -341,6 +385,15 @@ export function SafetyMenu({ kind, id, user, onBlocked }: { kind: string; id: st
           </Button>
         </div>
       </Dialog>
+      <Confirm
+        open={mode === "remove"}
+        onClose={() => setMode(null)}
+        title={`Remove @${user?.handle}?`}
+        body="You stop being friends. Your chat stays, but neither of you can write in it."
+        yes="Remove"
+        no="Keep"
+        onYes={() => onRemove?.()}
+      />
       <Confirm
         open={mode === "block"}
         onClose={() => setMode(null)}
@@ -402,7 +455,7 @@ export function QuoteCard({ line, books }: { line: LineRef; books: BookSummary[]
   const nav = useNavigate();
   const mine = books.find((b) => b.id === line.book_id) ?? books.find((b) => workIdFor(b) === line.work_id);
   return (
-    <figure className="rounded-xl border border-line-2 bg-leaf px-4 py-3 text-left">
+    <figure onClick={mine ? () => nav(`/read/${mine.id}?at=${line.position}`) : undefined} className={cx("rounded-xl border border-line-2 bg-leaf px-4 py-3 text-left", mine && "cursor-pointer hover:border-maroon-3/50")}>
       <blockquote className="font-serif text-[17px] leading-snug text-ivory italic">“{quote25(line.text)}”</blockquote>
       {line.note && <p className="mt-2 text-[13px] text-ivory-2">{line.note}</p>}
       <figcaption className="readout mt-2 flex items-center justify-between gap-4 text-[9.5px]">
@@ -516,18 +569,18 @@ export function VoiceBubble({ url, transcript, messageId, translated }: { url: s
 const MAX_NOTE = 119; // the server takes up to two minutes
 
 /** Hold to record, release to hand over a WAV. Enter or space toggles for keyboard users. */
-export function HoldToRecord({ onVoice, disabled }: { onVoice: (wav: Blob) => void; disabled?: boolean }) {
+export function HoldToRecord({ onVoice, disabled, max = MAX_NOTE }: { onVoice: (wav: Blob) => void; disabled?: boolean; max?: number }) {
   const held = useRef(false);
   const t0 = useRef(0);
   const note = useNote();
   const rec = useRecorder(async (blob) => {
     if (Date.now() - t0.current < 700) return note("Hold the mic while you speak.");
     try {
-      onVoice((await toWavPieces(blob, MAX_NOTE + 1))[0]);
+      onVoice((await toWavPieces(blob, max + 1))[0]);
     } catch {
       note("That recording couldn't be read. Try again.", "wax");
     }
-  }, MAX_NOTE);
+  }, max);
   const stopRef = useRef(rec.stop);
   stopRef.current = rec.stop;
   const down = async () => {

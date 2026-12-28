@@ -1,11 +1,12 @@
 import { Loading } from "@/ui/Slow";
-import { MessageCircle, Pencil, UserCheck, UserPlus } from "lucide-react";
+import { Copy, MessageCircle, Pencil, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { social, type Me, type MePatch, type ProfileView, type PublicLine } from "@/lib/api-social";
 import { Button, Ink, Panel, cx, useNote } from "@/ui/kit";
 import { firebaseOn, signOutNow } from "./auth";
-import { Avatar, Oops, PageHead, SafetyMenu, Sealed, inputCls, useAct, useFetch, useMe } from "./common";
+import { AvatarPicker } from "./AvatarPicker";
+import { Avatar, NotSent, Oops, PageHead, SafetyMenu, Sealed, inputCls, useAct, useFetch, useMe, useSend } from "./common";
 import { HandleForm } from "./HandleHost";
 import { PostCard } from "./posts";
 import { SpoilerSettings } from "./Spoilers";
@@ -20,6 +21,10 @@ export default function ProfilePage() {
   // "Edit profile" on You lands here with the form already open
   const [editing, setEditing] = useState(!!useLocation().state?.edit);
   const nav = useNavigate();
+  useEffect(() => {
+    addEventListener("bb:me", view.reload); // a new picture shows at once
+    return () => removeEventListener("bb:me", view.reload);
+  }, [view.reload]);
 
   if (handle === "me" && !me)
     return (
@@ -96,6 +101,7 @@ export default function ProfilePage() {
               </div>
             </Section>
           )}
+          {mine && <MyLinks />}
           <Section title="Posts">
             <div className="space-y-4">
               {v.posts?.map((p) => (
@@ -134,6 +140,48 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Lines you made a public link for. Delete one and the link stops working. */
+function MyLinks() {
+  const data = useFetch(() => social.links(), []);
+  const act = useAct();
+  const note = useNote();
+  if (data.error) return <Oops error={data.error} onRetry={data.reload} />;
+  if (!data.data?.links.length) return null;
+  return (
+    <Section title="Your links">
+      <div className="space-y-2">
+        {data.data.links.map((l) => (
+          <div key={l.code} className="flex items-center gap-2 rounded-xl border border-line bg-room-2/60 px-3 py-2">
+            <a href={l.url} className="min-w-0 flex-1">
+              <span className="block truncate font-serif text-ivory italic">“{l.quote}”</span>
+              <span className="readout text-[9px]">
+                {l.title.toUpperCase()}
+                {l.hidden ? " · HIDDEN AFTER REPORTS" : ""}
+              </span>
+            </a>
+            <button type="button" aria-label="Copy link" onClick={() => void navigator.clipboard?.writeText(location.origin + l.url).then(() => note("Copied."))} className="p-2 text-ivory-3 hover:text-ivory">
+              <Copy size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label="Delete link"
+              onClick={() =>
+                act(async () => {
+                  await social.unlink(l.code);
+                  data.reload();
+                })
+              }
+              className="p-2 text-ivory-3 hover:text-ivory"
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function KeptSealed({ line }: { line: PublicLine }) {
   const [open, setOpen] = useState<PublicLine | null>(null);
   return open ? <blockquote className="font-serif text-xl text-ivory italic">“{open.text}”</blockquote> : <Sealed<PublicLine> compact kind="favourite_line" id={line.id} chapter={line.chapter} onOpen={setOpen} />;
@@ -143,6 +191,7 @@ function FriendButtons({ view, onChange }: { view: ProfileView; onChange: () => 
   const act = useAct();
   const nav = useNavigate();
   const h = view.user.handle;
+  const ask = useSend();
   const run = (fn: () => Promise<unknown>) =>
     act(async () => {
       await fn();
@@ -155,9 +204,6 @@ function FriendButtons({ view, onChange }: { view: ProfileView; onChange: () => 
           <Button tone="wax" onClick={() => act(async () => nav(`/chats/${(await social.dm(h)).id}`))}>
             <MessageCircle size={14} /> Message
           </Button>
-          <Button onClick={() => void run(() => social.unfriend(h))}>
-            <UserCheck size={14} /> Friends · remove
-          </Button>
         </>
       ) : view.friend === "incoming" ? (
         <>
@@ -166,12 +212,14 @@ function FriendButtons({ view, onChange }: { view: ProfileView; onChange: () => 
           </Button>
           <Button onClick={() => void run(() => social.respond(h, false))}>Decline</Button>
         </>
+      ) : ask.state === "failed" ? (
+        <NotSent onRetry={ask.retry} />
       ) : (
-        <Button tone="wax" disabled={view.friend === "outgoing"} onClick={() => void run(() => social.befriend(h))}>
-          <UserPlus size={14} /> {view.friend === "outgoing" ? "Asked" : "Add friend"}
+        <Button tone="wax" disabled={view.friend === "outgoing" || ask.state === "sent"} onClick={() => ask.run(() => social.befriend(h).then(onChange))}>
+          <UserPlus size={14} /> {view.friend === "outgoing" || ask.state === "sent" ? "Asked" : "Add friend"}
         </Button>
       )}
-      <SafetyMenu kind="user" id={view.user.user_id} user={view.user} onBlocked={() => nav("/chats")} />
+      <SafetyMenu kind="user" id={view.user.user_id} user={view.user} onBlocked={() => nav("/chats")} onRemove={view.friend === "friends" ? () => void run(() => social.unfriend(h)) : undefined} />
     </div>
   );
 }
@@ -181,7 +229,6 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
   const [handle, setHandle] = useState(u.handle);
   const [name, setName] = useState(u.display_name ?? "");
   const [bio, setBio] = useState(me.bio ?? "");
-  const [avatar, setAvatar] = useState(u.avatar_url ?? "");
   const [pub, setPub] = useState({ shelf: !!me.public?.shelf, lines: !!me.public?.lines, progress: !!me.public?.progress });
   const [busy, setBusy] = useState(false);
   const act = useAct();
@@ -193,7 +240,7 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const patch: MePatch = { display_name: name.trim(), bio: bio.trim(), avatar_url: avatar.trim(), public: pub };
+        const patch: MePatch = { display_name: name.trim(), bio: bio.trim(), public: pub };
         if (handle !== u.handle) patch.handle = handle;
         const ok = await act(() => social.patchMe(patch));
         setBusy(false);
@@ -203,11 +250,11 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
         }
       }}
     >
+      <AvatarPicker user={u} />
       {(
         [
           ["Handle", handle, (s: string) => setHandle(s.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20))],
           ["Name", name, setName],
-          ["Picture link", avatar, setAvatar],
         ] as const
       ).map(([label, value, set]) => (
         <label key={label} className="block">

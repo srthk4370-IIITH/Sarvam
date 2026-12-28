@@ -38,6 +38,7 @@ const PostPage = lazy(() => import("@/social/PostPage"));
 const Chats = lazy(screens.chats);
 const Profile = lazy(() => import("@/social/Profile"));
 const Join = lazy(() => import("@/social/Join"));
+const LinePage = lazy(() => import("@/social/LinePage"));
 const RoomGuide = lazy(() => import("@/moments/RoomGuide"));
 const MemoryPage = lazy(() => import("@/memory/MemoryPage"));
 const wait = (el: React.ReactNode) => <Suspense fallback={<div className="grid min-h-dvh place-items-center"><span className="readout animate-pulse">OPENING…</span></div>}>{el}</Suspense>;
@@ -83,8 +84,11 @@ const router = createBrowserRouter([
   { path: "/read/:id/brain", element: wait(<BrainPage />), errorElement: <Broken /> },
 ]);
 
+// a line someone sent is read without signing in: no gate, no shell, nothing asked of the server but the line
+const sentLine = location.pathname.match(/^\/l\/([^/]+)\/?$/)?.[1];
+
 // sign-in first: set up before the first request so it carries the token
-void initAuth()?.catch(() => {});
+if (!sentLine) void initAuth()?.catch(() => {});
 
 // remember the reader's mode (dark first)
 {
@@ -107,6 +111,9 @@ function A11yRoot({ children }: { children: React.ReactNode }) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
+    {sentLine ? (
+      wait(<LinePage code={sentLine} />)
+    ) : (
     <NoteProvider>
       <AuthGate>
         <I18nProvider>
@@ -119,6 +126,7 @@ createRoot(document.getElementById("root")!).render(
         </I18nProvider>
       </AuthGate>
     </NoteProvider>
+    )}
     </ErrorBoundary>
   </StrictMode>,
 );

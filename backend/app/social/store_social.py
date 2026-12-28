@@ -347,6 +347,15 @@ def get_audio(audio_id: str) -> tuple[bytes, str] | None:
     return (path.read_bytes(), meta["mime"]) if meta and path.exists() else None
 
 
+def delete_audio(audio_id: str) -> None:
+    db = _db()
+    if db is not None:
+        db.social_audio.delete_one({"_id": audio_id})
+    elif audio_id.isalnum():
+        (DIR / "audio" / audio_id).unlink(missing_ok=True)
+        delete("audio_meta", audio_id)
+
+
 def move_audio(owner: str, to: str) -> None:
     db = _db()
     if db is not None:

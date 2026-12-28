@@ -32,7 +32,7 @@ def erase(uid: str) -> None:
             db.put("chats", chat)
     for m in db.find("messages", {"author_id": uid}):
         _drop_message(m)
-    for coll, field in (("lines", "author_id"), ("favourites", "owner"),
+    for coll, field in (("lines", "author_id"), ("links", "author_id"), ("favourites", "owner"),
                         ("friends", "users"), ("blocks", "by"), ("blocks", "target"), ("invites", "uid"),
                         ("unseals", "by")):
         for doc in db.find(coll, {field: uid}):

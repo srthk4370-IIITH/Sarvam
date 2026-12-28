@@ -243,6 +243,15 @@ def render_png(code: str) -> bytes:
     cache = you.shared_path("cards", code).with_suffix(".png")
     if cache.exists():
         return cache.read_bytes()
+    png = draw_card(card, code)
+    cache.write_bytes(png)
+    return png
+
+
+def draw_card(card: dict, code: str) -> bytes:
+    """Draws a card: share cards above, and public line links (app.social.links)."""
+    from PIL import Image, ImageDraw, ImageFilter
+
     img = Image.new("RGB", (W, H), INK)
     glow = Image.new("RGB", (W, H), INK)
     gd = ImageDraw.Draw(glow)
@@ -256,11 +265,11 @@ def render_png(code: str) -> bytes:
         pts = [(x, y0 + 40 * math.sin(x / 180 + i) + rnd.randint(-3, 3)) for x in range(0, W + 20, 20)]
         d.line(pts, fill=(30 + i * 2, 30 + i * 2, 34 + i * 2), width=1)
     m = 96
-    d.text((m, 110), KICKERS.get(card.get("kind"), KICKERS["take"]), font=_font("mono", 26), fill=TEXT3)
+    d.text((m, 110), card.get("kicker") or KICKERS.get(card.get("kind"), KICKERS["take"]), font=_font("mono", 26), fill=TEXT3)
     d.line((m, 160, m + 64, 160), fill=GLOW, width=2)
     qfont = _font("indic" if _non_latin(card["quote"]) else "serif_italic", 54)
     y = 220
-    lines = _wrap(d, f"“{card['quote']}”", qfont, W - 2 * m)
+    lines = _wrap(d, card["quote"] if card.get("plain") else f"“{card['quote']}”", qfont, W - 2 * m)
     for line in lines[:9]:
         d.text((m, y), line, font=qfont, fill=TEXT)
         y += 74
@@ -276,11 +285,11 @@ def render_png(code: str) -> bytes:
     by = f"{card['by']}"
     d.text((m, H - 150), by, font=_font("indic" if _non_latin(by) else "serif_italic", 36), fill=TEXT)
     foot = (f"listen: {card.get('speaker') or 'narrator'} · " if card.get("clip") else "") + f"card {code}"
+    foot = card.get("foot") or foot
     d.text((m, H - 96), foot, font=_font("mono", 22), fill=TEXT3)
     d.ellipse((W - m - 18, H - 140, W - m, H - 122), fill=GLOW)
     out = io.BytesIO()
     img.save(out, "PNG", optimize=True)
-    cache.write_bytes(out.getvalue())
     return out.getvalue()
 
 

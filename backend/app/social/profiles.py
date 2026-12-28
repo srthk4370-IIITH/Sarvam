@@ -11,6 +11,7 @@ from app import you
 from app.social import books, moderation, spoilers, store_social as db
 
 HANDLE = re.compile(r"^[a-z0-9_]{3,20}$")
+GOOGLE_PHOTO = re.compile(r"^https://lh[0-9]\.googleusercontent\.com/")
 PUBLIC_KEYS = ("shelf", "lines", "progress")
 
 
@@ -110,8 +111,9 @@ def patch(uid: str, body: dict) -> None:
         changes["bio"] = moderation.cap_quotes(str(body["bio"]).strip()[:300]) or ""
     if body.get("avatar_url") is not None:
         url = str(body["avatar_url"]).strip()[:500]
-        if url and not (url.startswith("https://") or (url.startswith("/") and not url.startswith("//"))):
-            raise HTTPException(400, "avatar_url must be https or a path on this site.")
+        # pictures are uploaded (app.social.avatars); the only outside address taken is Google's photo host
+        if url and url != (get(uid) or {}).get("avatar_url") and not GOOGLE_PHOTO.match(url):
+            raise HTTPException(400, "Choose a picture to upload.")
         changes["avatar_url"] = url or None
     public = None
     if isinstance(body.get("public"), dict):

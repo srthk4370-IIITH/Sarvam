@@ -25,8 +25,14 @@ export type FriendState = "none" | "friends" | "outgoing" | "incoming";
 export type ShelfItem = { work: Work; finished?: boolean; chapter?: number | null };
 export type PublicLine = Sealable & { id: string; text?: string; title?: string | null; chapter?: number | null; work_id?: string | null };
 export type ProfileView = { user: UserCard; bio?: string | null; friend: FriendState; shelf?: ShelfItem[]; favourite_lines?: PublicLine[]; posts?: Post[] };
-export type SharedRead = { work_id: string; title: string; their_chapter: number; your_chapter: number };
+export type SharedRead = { work_id: string; title: string; their_chapter: number; your_chapter: number; chapters?: number };
+/** A page of a list: `next` is opaque, and when it's missing there is no more. */
+export type Next = { next?: string | number | null };
 export type Friends = { friends: (UserCard & { shared?: SharedRead[] })[]; incoming: UserCard[]; outgoing: UserCard[] };
+/** My public line link. */
+export type LineLink = { code: string; url: string; quote: string; title: string; message: string; voice: boolean; at: number; hidden: boolean };
+/** What anyone sees behind a link, signed in or not. */
+export type PublicLineCard = { quote: string; title: string; author: string; chapter: number; from: string; message: string; voice: boolean; spoiler: boolean; can_read: boolean };
 
 /** Anything from further ahead arrives without its body. */
 export type Sealable = { sealed?: boolean; sealed_reason?: string };
@@ -48,6 +54,7 @@ export type Message = Sealable & {
   chapter?: number | null;
   /** a club invite, sent as a system message */
   club_id?: string | null;
+  reply_to?: Message | null;
 };
 export type Club = {
   pace?: { chapter: number; by: string } | null;
@@ -133,13 +140,22 @@ export const social = {
   patchMe: (patch: MePatch) => req<Me>("/social/me", send("PATCH", patch)),
   handleAvailable: (handle: string) => req<{ available: boolean }>(`/social/handle-available${q({ handle })}`),
   user: (handle: string) => req<ProfileView>(`/social/users/${e(handle)}`),
-  search: (text: string) => req<{ users: UserCard[] }>(`/social/users${q({ q: text })}`),
-  friends: () => req<Friends>("/social/friends"),
+  search: (text: string) => req<{ users: UserCard[]; exact?: boolean }>(`/social/users${q({ q: text })}`),
+  friends: async () => {
+    // a long list comes in pages: follow them to the end
+    const all = await req<Friends & Next>("/social/friends");
+    for (let next = all.next; next; ) {
+      const more = await req<Friends & Next>(`/social/friends${q({ cursor: next })}`);
+      all.friends.push(...more.friends);
+      next = more.next;
+    }
+    return all as Friends;
+  },
   befriend: (handle: string) => req<{ status: string }>("/social/friends/request", post({ handle })),
   respond: (handle: string, accept: boolean) => req<{ status: string }>("/social/friends/respond", post({ handle, accept })),
   unfriend: (handle: string) => req<{ ok: boolean }>(`/social/friends/${e(handle)}`, { method: "DELETE" }),
   invite: () => req<{ code: string; url: string }>("/social/invite", post()),
-  checkInvite: (code: string) => req<{ ok: boolean }>(`/social/invite/${e(code)}`),
+  checkInvite: (code: string) => req<{ ok: boolean; from?: Pick<UserCard, "display_name" | "handle" | "avatar_url" | "now_reading"> }>(`/social/invite/${e(code)}`),
   acceptInvite: (code: string) => req<{ friend: UserCard }>(`/social/invite/${e(code)}/accept`, post()),
   block: (handle: string) => req<{ ok: boolean }>("/social/block", post({ handle })),
   report: (target_kind: string, target_id: string, reason: string) => req<{ ok: boolean }>("/social/report", post({ target_kind, target_id, reason })),
@@ -147,17 +163,28 @@ export const social = {
   setSpoilers: (patch: Partial<Spoilers>) => req<Spoilers>("/social/spoilers", send("PATCH", patch)),
   unseal: <T>(kind: SealKind, id: string) => req<T>("/social/unseal", post({ kind, id })),
 
-  chats: () => req<{ chats: Chat[]; invites?: Chat[]; characters?: CharacterChat[] }>("/social/chats"),
+  chats: (cursor?: string | number) => req<{ chats: Chat[]; invites?: Chat[]; characters?: CharacterChat[] } & Next>(`/social/chats${q({ cursor })}`),
   leaveClub: (id: string) => req<{ ok: boolean }>(`/social/clubs/${e(id)}/leave`, post()),
   dm: (handle: string) => req<Chat>("/social/chats/dm", post({ handle })),
-  messages: (chatId: string, before?: string) => req<{ messages: Message[] }>(`/social/chats/${e(chatId)}/messages${q({ before, limit: 50 })}`),
-  sendText: (chatId: string, body: { text: string; work_id?: string; chapter?: number }) => req<Message>(`/social/chats/${e(chatId)}/messages`, post(body)),
-  sendVoice: (chatId: string, audio: Blob, work_id?: string, chapter?: number) => req<Message>(`/social/chats/${e(chatId)}/messages`, form({ audio, work_id, chapter })),
+  messages: (chatId: string, cursor?: string | number) => req<{ messages: Message[] } & Next>(`/social/chats/${e(chatId)}/messages${q({ cursor, limit: 50 })}`),
+  sendText: (chatId: string, body: { text: string; work_id?: string; chapter?: number; reply_to?: string }) => req<Message>(`/social/chats/${e(chatId)}/messages`, post(body)),
+  sendVoice: (chatId: string, audio: Blob, work_id?: string, chapter?: number, reply_to?: string) => req<Message>(`/social/chats/${e(chatId)}/messages`, form({ audio, work_id, chapter, reply_to })),
   read: (chatId: string) => req<{ ok: boolean }>(`/social/chats/${e(chatId)}/read`, post()),
   translate: (messageId: string, language: string) => req<{ language: string; text: string; audio_url?: string | null }>(`/social/messages/${e(messageId)}/translate`, post({ language })),
   sendLine: (line: NewLine, audio?: Blob | null) =>
     // multipart carries `to` as JSON text ("public" or ["handle", ...])
     req<{ line_id: string; messages: Message[] }>("/social/lines", audio ? form({ ...line, to: line.to === "public" ? "public" : JSON.stringify(line.to), audio }) : post(line)),
+  link: (body: { book_id: string; position: number; text: string; message: string }, audio?: Blob | null) =>
+    req<LineLink>("/social/links", audio ? form({ ...body, audio }) : post(body)),
+  links: () => req<{ links: LineLink[] }>("/social/links"),
+  unlink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}`, { method: "DELETE" }),
+  reportLink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}/report`, post()),
+  setAvatar: (file: Blob) => {
+    const f = new FormData();
+    f.append("file", file, "avatar");
+    return req<{ avatar_url: string }>("/social/me/avatar", { method: "POST", body: f });
+  },
+  removeAvatar: () => req<{ ok: boolean }>("/social/me/avatar", { method: "DELETE" }),
   lines: (bookId: string, chapter: number, page: number) => req<{ lines: MarginLine[] }>(`/social/lines${q({ book_id: bookId, chapter, page })}`),
   createClub: (body: { work_id: string; name: string; pace?: { chapter: number; by: string }; invite?: string[] }) => req<Chat>("/social/clubs", post(body)),
   club: (id: string) => req<Chat>(`/social/clubs/${e(id)}`),
@@ -167,12 +194,23 @@ export const social = {
 };
 
 export const forum = {
-  works: (text = "") => req<{ works: WorkRow[] }>(`/forum/works${q({ q: text })}`),
+  works: async (text = "") => {
+    const all = await req<{ works: WorkRow[] } & Next>(`/forum/works${q({ q: text })}`);
+    for (let next = all.next; next; ) {
+      const more = await req<{ works: WorkRow[] } & Next>(`/forum/works${q({ q: text, cursor: next })}`);
+      all.works.push(...more.works);
+      next = more.next;
+    }
+    return all;
+  },
   work: (workId: string) => req<Community>(`/forum/works/${e(workId)}`),
   join: (workId: string) => req<{ joined: boolean }>(`/forum/works/${e(workId)}/join`, post()),
-  posts: (workId: string, o: { sort: Sort; flair?: string | null; chapter?: number | null; cursor?: number | null }) =>
-    req<{ posts: Post[]; next?: number | null }>(`/forum/works/${e(workId)}/posts${q(o)}`),
+  posts: (workId: string, o: { sort: Sort; flair?: string | null; chapter?: number | null; cursor?: string | number | null }) =>
+    req<{ posts: Post[] } & Next>(`/forum/works/${e(workId)}/posts${q(o)}`),
   create: (body: { work_id: string; title: string; body: string; flair: Flair; chapter: number }) => req<Post>("/forum/posts", post(body)),
+  /** A post that quotes a line of a book; the server checks the line and finds the room. */
+  postLine: (body: { line: string; line_book_id: string; line_position: number; body: string; chapter: number }, audio?: Blob | null) =>
+    req<Post>("/forum/posts", audio ? form({ ...body, audio }) : post(body)),
   post: (id: string) => req<{ post: Post; comments: Comment[] }>(`/forum/posts/${e(id)}`),
   remove: (id: string) => req<{ ok: boolean }>(`/forum/posts/${e(id)}`, { method: "DELETE" }),
   comment: (postId: string, body: { body: string; parent_id?: string; chapter: number }) => req<Comment>(`/forum/posts/${e(postId)}/comments`, post(body)),

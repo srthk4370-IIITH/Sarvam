@@ -44,8 +44,17 @@ def out_message(m: dict, cards: dict | None = None) -> dict:
 
 
 def sealed_for(uid: str, messages: list[dict]) -> list[dict]:
-    cards: dict = profiles.cards({m["author_id"] for m in messages})
-    return spoilers.seal_all([out_message(m, cards) for m in messages], uid)
+    ids = {m["reply_to"] for m in messages if m.get("reply_to")}
+    found = {q["id"]: q for q in db.find_many("messages", ids)} if ids else {}
+    cards: dict = profiles.cards({m["author_id"] for m in [*messages, *found.values()]})
+    out = spoilers.seal_all([out_message(m, cards) for m in messages], uid)
+    # the message being answered rides above the reply, under its own seal
+    hidden = friends.hidden(uid)
+    quoted = {m["id"]: q for m in messages if m.get("reply_to") and (q := found.get(m["reply_to"]))
+              and q["author_id"] not in hidden}
+    shown = spoilers.seal_all([out_message(q, cards) for q in quoted.values()], uid)
+    quoted = dict(zip(quoted, shown))
+    return [{**o, "reply_to": quoted[o["id"]]} if o["id"] in quoted else o for o in out]
 
 
 def deliver(chat: dict, message: dict) -> None:
@@ -230,7 +239,7 @@ def place(uid: str, work_id: str | None, chapter: int | None) -> tuple[str | Non
 
 
 def send(uid: str, chat_id: str, text: str | None, work_id: str | None, chapter: int | None,
-         audio: tuple[bytes, str, str] | None = None) -> dict:
+         audio: tuple[bytes, str, str] | None = None, reply_to: str | None = None) -> dict:
     chat = need_chat(uid, chat_id)
     _may_send(uid, chat)
     public = chat["kind"] == "club"
@@ -238,6 +247,8 @@ def send(uid: str, chat_id: str, text: str | None, work_id: str | None, chapter:
     work_id, chapter = place(uid, work_id or chat.get("work_id"), chapter)
     text = moderation.cap_quotes((text or "").strip()[:TEXT_LIMIT])
     fields: dict = {"work_id": work_id, "chapter": chapter}
+    if reply_to and (db.get("messages", reply_to) or {}).get("chat_id") == chat_id:
+        fields["reply_to"] = reply_to
     if audio:
         stt = voice.transcribe(*audio, required=public)
         said = stt["text"]

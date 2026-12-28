@@ -61,7 +61,7 @@ def shelf(uid: str) -> dict[str, dict]:
             continue
         ch = spoilers.chapter_of(bid, max(int(rec.get("max_position") or 0), int(rec.get("position") or 0)))
         cur = out.get(w["work_id"])
-        row = {"work": short(w), "book_id": bid, "chapter": ch, "last_at": rec.get("last_at") or 0,
+        row = {"work": short(w), "book_id": bid, "chapter": ch, "chapters": w["chapters"], "last_at": rec.get("last_at") or 0,
                "finished": bool(rec.get("finished_at"))}
         if cur:
             row["chapter"] = max(ch, cur["chapter"])
