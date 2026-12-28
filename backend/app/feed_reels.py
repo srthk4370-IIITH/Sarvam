@@ -55,6 +55,8 @@ def _reply(view: forum.View, comments: list[dict]) -> tuple[list[dict], int]:
 def _open_reel(view: forum.View, post: dict, comments: list[dict], w: dict) -> dict:
     shaped = view.post(post)
     title, body = shaped.get("title") or "", shaped.get("body") or ""
+    if shaped.get("untitled") and (body or shaped.get("line")):
+        title = ""  # it is only the first words of what follows
     if quoted := (shaped.get("line") or {}).get("text"):
         body = f"“{quoted}”\n\n{body}".strip()
     replies, sealed_replies = _reply(view, comments)
