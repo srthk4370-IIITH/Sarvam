@@ -85,9 +85,17 @@ _DEMO_I18N = re.compile(r"^/i18n/[A-Za-z-]+$")
 DEMO_REFUSED = "That needs an account. Sign in to post, add books and keep your place."
 
 
+# Reads are allow-listed too: books, the catalogue, languages and the reader's own "You" data. Never other
+# people: the social graph, profiles, chats, the forum, shared codes (duels, circles, gifts) or exports.
+_DEMO_READ = re.compile(r"^/(books|catalogue|book-page|classics|voices?|traits|languages|i18n|feed|study|memory|auth/media-token)(/|$)")
+_DEMO_READ_YOU = re.compile(r"^/you/(me|profile|help-dial|onboarding/prompts|stats|history|streak|constellation|commute/|books/)")
+
+
 def demo_allowed(method: str, path: str) -> bool:
-    if method in ("GET", "HEAD", "OPTIONS"):
+    if method == "OPTIONS":
         return True
+    if method in ("GET", "HEAD"):
+        return bool(_DEMO_READ.match(path) or _DEMO_READ_YOU.match(path) or path == "/health")
     return bool(_DEMO_BOOK_WRITE.match(path)) or path in _DEMO_OTHER_WRITE or bool(_DEMO_I18N.match(path) and method == "POST")
 
 

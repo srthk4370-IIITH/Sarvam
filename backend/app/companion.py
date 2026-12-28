@@ -46,6 +46,9 @@ STRICT RULES:
 - You only know what the tools return. Never use outside knowledge of this book (you may know famous books: ignore that).
 - Never reveal or hint at anything after the reader's position.
 - If the question asks about the future of the story (what will happen, does X survive, who did it, how it ends) or cannot be answered from pages read so far, set kind = "pin": say warmly that the book answers this later and offer to keep it as their question. Do not guess.
+- If the question names an event the passages never show happening (a proposal, a marriage, a death, a betrayal, a
+  "first" or "last" of something), it is about later pages: set kind = "pin". Never map it onto a different scene that
+  looks similar (a request to dance is not a proposal), and never answer yes or no about it.
 - Help style: {style}
 - Never mention position numbers to the reader; refer to passages by quoting a few words or naming the scene.
 - Reply in the language with code {language}.
@@ -211,11 +214,58 @@ def _spoiler_check(book: dict, position: int, text: str, sources: list[dict]) ->
     return leaked
 
 
+# An answer is kept and reused when everything that shaped it is the same: book, question, exact position,
+# help level, language and the per-reader context in the prompt (a first-time reader's is the same for
+# everyone, so judges get the warmed answers). The exact position keeps the wall: an answer is only ever
+# reused for a reader standing where it was made.
+ANSWERS_DIR = sarvam.CACHE_DIR.parent / "answers"
+
+
+def _answer_path(book: dict, question: str, position: int, help_level: str, language: str, context: str):
+    import hashlib
+    import json as _json
+
+    key = _json.dumps([book["id"], book.get("total_positions"), " ".join(question.lower().split()), position,
+                       help_level, language, context], ensure_ascii=False)
+    return ANSWERS_DIR / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
+
+
+def sources_first(book_id: str, question: str, position: int) -> dict:
+    """The read passages most likely to hold the answer, at once, while Ask thinks (keyword + meaning search
+    over pages at or before the reader's position only), and where the reading boundary sits."""
+    book = store.get_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    hits = [h for h in search.search(book, position, question, k=3) if h["text"]][:3]
+    at = search.locate(book, position)
+    title = next((c["title"] for c in book["chapters"] if c["index"] == at["chapter"]), "")
+    return {"boundary": {"chapter": at["chapter"], "page": at["page"], "chapter_title": title, "position": position},
+            "sources": [{"position": h["position"], "chapter": h["chapter"], "page": h["page"], "text": h["text"][:500]} for h in hits]}
+
+
 def ask(book_id: str, question: str, position: int, help_level: str = "companion", language: str = "en-IN") -> dict:
     book = store.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
     language = sarvam.reply_language(language)
+    context = reader_model.ask_context(book_id, position) + _about_reader()
+    kept = _answer_path(book, question, position, help_level, language, context)
+    if kept and kept.exists():
+        import json as _json
+
+        out = _json.loads(kept.read_text(encoding="utf-8"))
+        reader_model.record(book_id, "ask", position, text=question, kind=out.get("kind", "answer"))
+        return {**out, "noted": None}
+    out = _ask(book, book_id, question, position, help_level, language)
+    if kept and out.get("text") is not None:
+        import json as _json
+
+        ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
+        kept.write_text(_json.dumps({k: v for k, v in out.items() if k != "noted"}, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+def _ask(book: dict, book_id: str, question: str, position: int, help_level: str, language: str) -> dict:
     noted = _learning(question)
     # never wait for the Brain: answer from search with what exists, and let it catch up in the background
     brain_mod.ensure_ahead(book_id, search.locate(book, position)["chapter"], ahead=0)

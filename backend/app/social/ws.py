@@ -44,7 +44,8 @@ def publish(uid: str, event: dict) -> None:
 
 def _identify(user: str | None, mt: str | None) -> str | None:
     if mt:
-        return you.media_user(mt)
+        uid = you.media_user(mt)
+        return None if you.is_demo(uid) else uid  # demo readers have no friends or chats to hear from
     if user and you.dev_users_allowed() and you._SAFE_ID.match(user):
         return user
     return None

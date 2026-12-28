@@ -308,8 +308,16 @@ def build_partial(book_id: str, position: int) -> None:
         store.update_key(book_id, "brain", brain)
 
 
+def _demo_request() -> bool:
+    from app import user_state, you
+
+    return you.is_demo(user_state.uid_var.get())
+
+
 def ensure_partial(book_id: str, position: int) -> bool:
     """Start build_partial in the background if this stretch isn't read yet. True while it's working."""
+    if _demo_request():  # demo readers use what's built; their background work isn't charged to them
+        return False
     t = _partial_threads.get(book_id)
     if t and t.is_alive():
         return True
@@ -399,6 +407,8 @@ def status(book_id: str) -> dict:
 
 def ensure_ahead(book_id: str, chapter: int, ahead: int = AHEAD) -> None:
     """Start (or extend) a background build up to chapter + ahead. Never blocks the request."""
+    if _demo_request():  # demo readers use what's built; their background work isn't charged to them
+        return None
     book = store.get_book(book_id)
     if book is None:
         return

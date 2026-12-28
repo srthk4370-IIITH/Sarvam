@@ -1,3 +1,4 @@
+import { demoSession } from "@/social/auth";
 import { AnimatePresence, motion } from "motion/react";
 import { Languages, Lock, Mic, MoreHorizontal, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -132,6 +133,7 @@ export function useUnread() {
     let t: ReturnType<typeof setTimeout>;
     const load = () => {
       clearTimeout(t);
+      if (demoSession()) return; // no chats without an account
       t = setTimeout(() => social.chats().then((r) => setN(r.chats.reduce((a, c) => a + (c.unread ?? 0), 0))).catch(() => {}), 300);
     };
     load();

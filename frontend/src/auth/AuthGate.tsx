@@ -70,7 +70,7 @@ function SignedIn({ account, children }: { account: NonNullable<Account>; childr
 /** While trying it without an account: one quiet line, and the way to sign in. */
 function DemoBar() {
   return (
-    <div role="status" className="fixed top-14 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-4 text-xs text-ivory-2 shadow-lg backdrop-blur">
+    <div role="status" className="fixed bottom-4 left-4 z-[60] flex items-center max-sm:top-2 max-sm:bottom-auto max-sm:left-1/2 max-sm:-translate-x-1/2 gap-3 rounded-full border border-line-2 bg-room-2/95 py-1 pr-1 pl-4 text-xs text-ivory-2 shadow-lg backdrop-blur">
       <span>Trying it without an account</span>
       <button type="button" onClick={endDemo} className="rounded-full bg-maroon px-3 py-1 text-ivory hover:bg-maroon-2">
         Sign in

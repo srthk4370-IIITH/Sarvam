@@ -63,3 +63,19 @@ def test_demo_tokens_are_rate_limited_per_address(web):
 def test_demo_can_be_switched_off(web, monkeypatch):
     monkeypatch.setenv("JUDGE_DEMO", "0")
     assert web.post("/auth/demo").status_code == 404
+
+
+def test_demo_reader_cannot_read_people_or_shared_codes(web):
+    h = _demo(web)
+    for path in ("/social/users", "/social/users/ann", "/social/me", "/social/friends", "/social/chats",
+                 "/forum/works/x", "/you/circles/ABC123/notes?position=0", "/you/duels/ABC123", "/you/inbox",
+                 "/you/recommend/ABC123", "/exports/x", "/digitise/x"):
+        r = web.get(path, headers=h)
+        assert r.status_code == 403, (path, r.status_code)
+    assert web.get("/you/profile", headers=h).status_code == 200  # their own
+
+
+def test_forged_forwarded_for_does_not_reset_the_limit(web):
+    for i in range(routes_auth.DEMO_PER_IP_HOURLY):
+        assert web.post("/auth/demo", headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.9"}).status_code == 200
+    assert web.post("/auth/demo", headers={"X-Forwarded-For": "10.9.9.9, 203.0.113.9"}).status_code == 429

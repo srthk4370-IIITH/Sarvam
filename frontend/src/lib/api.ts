@@ -216,7 +216,12 @@ export type Traits = {
 export type ExportJob = { status: string; progress?: number; error?: string; detail?: string };
 export type Mood = "calm" | "tense" | "sad" | "joyful" | "mysterious";
 
+export type AskSources = { boundary: { chapter: number; page: number; chapter_title: string; position: number }; sources: Source[] };
+
 export const companionApi = {
+  /** Sources first: the read passages Ask will draw on, back in about a second, while the answer is written. */
+  sources: (id: string, question: string, position: number) =>
+    request<AskSources>(`/books/${id}/ask/sources?q=${encodeURIComponent(question)}&position=${position}`),
   ask: (id: string, question: string, position: number, helpLevel: HelpLevel, language: string) =>
     request<AskResponse>(`/books/${id}/ask`, json({ question, position, help_level: helpLevel, language })).then(announceNoted),
   talk: (id: string, character: string, message: string, position: number, history: ChatTurn[], language: string) =>

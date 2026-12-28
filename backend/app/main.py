@@ -258,6 +258,13 @@ class AskRequest(BaseModel):
     language: str = "en-IN"
 
 
+@app.get("/books/{book_id}/ask/sources")
+def ask_sources(book_id: str, q: str, position: int) -> dict:
+    """Sources first: what Ask will read from, shown while it writes the answer."""
+    from app import companion
+    return companion.sources_first(book_id, q[:500], position)
+
+
 @app.post("/books/{book_id}/ask")
 def ask(book_id: str, req: AskRequest) -> dict:
     from app import companion

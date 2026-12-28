@@ -1,3 +1,4 @@
+import type { AskSources } from "@/lib/api";
 import { buzz, claimEnvelope, currentChapter, readMomentPrefs, writeMomentPrefs } from "@/moments/store";
 import { crack } from "@/lib/sound";
 import { AnimatePresence, motion } from "motion/react";
@@ -32,7 +33,7 @@ function Typed({ text }: { text: string }) {
 
 // ---------- Ask the book ----------
 
-type Turn = { q: string; a?: AskResponse; error?: string };
+type Turn = { q: string; a?: AskResponse; error?: string; looking?: AskSources };
 const LEVELS: { id: HelpLevel; label: string; hint: string }[] = [
   { id: "explorer", label: "Nudge", hint: "a hint, you find it" },
   { id: "companion", label: "Help", hint: "answer, no spoilers" },
@@ -107,6 +108,12 @@ export function AskPanel({
     void maybeAsk("talk_language", { bookId, position });
     setTurns((t) => [...t, { q: question }]);
     setBusy(true);
+    // sources first: show which read pages it's looking at, and where the wall stands, while it thinks
+    const idx = turns.length;
+    companionApi
+      .sources(bookId, question, position)
+      .then((looking) => setTurns((t) => t.map((x, i) => (i === idx && !x.a ? { ...x, looking } : x))))
+      .catch(() => {});
     try {
       const a = await companionApi.ask(bookId, question, position, level, language);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
@@ -166,6 +173,7 @@ export function AskPanel({
               <span className="max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.06] px-4 py-2 text-sm text-ivory">{t.q}</span>
             </div>
             {t.error && <ErrorLine onRetry={() => void ask(t.q)}>{t.error}</ErrorLine>}
+            {!t.a && !t.error && t.looking && <Looking looking={t.looking} />}
             {t.a && t.a.kind === "pin" && (
               <motion.div initial={{ opacity: 0, y: -30, rotate: -8 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ ...bouncy, damping: 13 }} className="flex items-start gap-3 rounded-xl bg-[#f4ece2] p-4 text-[#2b1d1c]">
                 <PinHead size={14} />
@@ -217,7 +225,7 @@ export function AskPanel({
           />
           </div>
         )}
-        {busy && <Ink label="reading back through your pages…" />}
+        {busy && !turns[turns.length - 1]?.looking && <Ink label="reading back through your pages…" />}
         <div ref={end} />
       </div>
     </>
@@ -705,6 +713,35 @@ export function PonderCard({ ponder, language, depth = "medium", bookId, onAnswe
           )}
         </div>
       </div>
+    </motion.div>
+  );
+}
+
+/** While Ask thinks: the wall it reads up to, and the read lines it is weighing. Never anything past the page. */
+function Looking({ looking }: { looking: AskSources }) {
+  const { boundary, sources } = looking;
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-2" aria-live="polite">
+      <p className="text-xs text-ivory-3">
+        Reading only up to {boundary.chapter_title || `chapter ${boundary.chapter}`}, page {boundary.page + 1}. Nothing past it.
+      </p>
+      {sources.length > 0 && (
+        <div className="space-y-1.5">
+          {sources.map((s, i) => (
+            <motion.div
+              key={s.position}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.12 * i }}
+              className="rounded-xl border border-line px-3 py-2 text-xs text-ivory-3"
+            >
+              <span className="kicker mr-1">ch {s.chapter} · p {s.page + 1}</span>
+              <span className="font-serif italic">“{s.text.slice(0, 90)}…”</span>
+            </motion.div>
+          ))}
+        </div>
+      )}
+      <Ink label="weighing these pages…" />
     </motion.div>
   );
 }
