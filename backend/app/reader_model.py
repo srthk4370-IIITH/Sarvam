@@ -75,28 +75,48 @@ def _public(method: str, path: str) -> bool:
         or path.startswith(("/i18n/", "/you/cards/"))))  # share cards are public by their code
 
 
-# A demo reader reads: inside a book they can ask, listen, pin, guess and use the book's tools (all kept
-# per reader); outside one, only listening, speech and their own progress. Nothing others can see, nothing
-# that adds or changes a book, nothing about an account. Anything not listed is refused.
-_DEMO_BOOK_WRITE = re.compile(r"^/books/[A-Za-z0-9_-]+/(?!meta$|genre$|export$|brain/build$|brain/wake$|position-from-photo$)[A-Za-z0-9_/{}.-]+$")
-_DEMO_OTHER_WRITE = frozenset({"/read-aloud", "/stt", "/agent/turn", "/agent/voice", "/you/progress", "/you/words",
-                               "/guess-first/offer", "/you/analogy", "/today", "/today/answer"})
-_DEMO_I18N = re.compile(r"^/i18n/[A-Za-z-]+$")
-DEMO_REFUSED = "That needs an account. Sign in to post, add books and keep your place."
-
-
-# Reads are allow-listed too: books, the catalogue, languages and the reader's own "You" data. Never other
-# people: the social graph, profiles, chats, the forum, shared codes (duels, circles, gifts) or exports.
-_DEMO_READ = re.compile(r"^/(books|catalogue|book-page|classics|voices?|traits|languages|i18n|feed|study|memory|auth/media-token)(/|$)")
-_DEMO_READ_YOU = re.compile(r"^/you/(me|profile|help-dial|onboarding/prompts|stats|history|streak|constellation|commute/|books/)")
+# Without an account: if it needs saving, it is out. Reading, listening, ten questions, translation, the
+# period's background, old words and the reading guide. Anything not listed is refused (and storage drops
+# a demo reader's writes anyway, see app.user_state).
+_DEMO_GET = re.compile(
+    r"^/(health|languages|books|i18n/[A-Za-z-]+|auth/media-token|you/(me|profile)|books/[A-Za-z0-9]+"
+    r"(/(cover|guide|traits|contents|mood|pins|envelopes|codeswitch|old-words|word|background|cast|soundscape|scene-light"
+    r"|page/annotations|ask/sources|chapters/\d+/pages/\d+))?)$")
+_DEMO_POST = re.compile(r"^/(read-aloud|stt|i18n/[A-Za-z-]+|books/[A-Za-z0-9]+/(ask|cast-audio|cast-audio/stream|page/prefetch))$")
+_ASK = re.compile(r"^/books/[A-Za-z0-9]+/ask$")
+DEMO_REFUSED = "That needs an account. Sign in to use it."
+DEMO_QUESTIONS = 10
+DEMO_ASKED_OUT = "That's ten questions. Sign in to keep asking."
+_demo_asked: dict[str, tuple[int, float]] = {}  # session id -> (questions, first asked). Memory only.
 
 
 def demo_allowed(method: str, path: str) -> bool:
     if method == "OPTIONS":
         return True
     if method in ("GET", "HEAD"):
-        return bool(_DEMO_READ.match(path) or _DEMO_READ_YOU.match(path) or path == "/health")
-    return bool(_DEMO_BOOK_WRITE.match(path)) or path in _DEMO_OTHER_WRITE or bool(_DEMO_I18N.match(path) and method == "POST")
+        return bool(_DEMO_GET.match(path))
+    return method == "POST" and bool(_DEMO_POST.match(path))
+
+
+def _demo_question(uid: str, give_back: bool = False) -> bool:
+    """Count one question for this session; False once all of them are used."""
+    now = time.time()
+    with _lock:
+        for k in [k for k, (_, at) in _demo_asked.items() if now - at > 86400]:  # long expired sessions
+            del _demo_asked[k]
+        used, at = _demo_asked.get(uid, (0, now))
+        if not give_back and used >= DEMO_QUESTIONS:
+            return False
+        _demo_asked[uid] = (max(0, used + (-1 if give_back else 1)), at)
+        return True
+
+
+def _refusal(request, status: int, detail: str) -> JSONResponse:
+    """This middleware sits outside CORS, so add its header by hand."""
+    origin = request.headers.get("origin", "")
+    allowed = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    headers = {"Access-Control-Allow-Origin": origin, "Vary": "Origin"} if origin and (origin in allowed or "*" in allowed) else None
+    return JSONResponse({"detail": detail}, status, headers)
 
 
 async def identify_reader(request, call_next):
@@ -108,21 +128,21 @@ async def identify_reader(request, call_next):
     if not _public(request.method, request.url.path):
         try:
             uid = you.identify(request)["user_id"]
-        except HTTPException as e:  # this middleware sits outside CORS, so add its header by hand
-            origin = request.headers.get("origin", "")
-            allowed = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-            headers = ({"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
-                       if origin and (origin in allowed or "*" in allowed) else None)
-            return JSONResponse({"detail": e.detail}, e.status_code, headers)
-    if you.is_demo(uid) and not demo_allowed(request.method, request.url.path):
-        origin = request.headers.get("origin", "")
-        allowed = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-        headers = ({"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
-                   if origin and (origin in allowed or "*" in allowed) else None)
-        return JSONResponse({"detail": DEMO_REFUSED}, 403, headers)
+        except HTTPException as e:
+            return _refusal(request, e.status_code, e.detail)
+    asking = False
+    if you.is_demo(uid):
+        if not demo_allowed(request.method, request.url.path):
+            return _refusal(request, 403, DEMO_REFUSED)
+        asking = request.method == "POST" and bool(_ASK.match(request.url.path))
+        if asking and not _demo_question(uid):
+            return _refusal(request, 429, DEMO_ASKED_OUT)
     token = _uid.set(uid)
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        if asking and response.status_code >= 400:  # a question that failed isn't one of the ten
+            _demo_question(uid, give_back=True)
+        return response
     finally:
         _uid.reset(token)
 

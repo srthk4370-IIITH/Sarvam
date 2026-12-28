@@ -43,6 +43,15 @@ def _known_classic(book: dict) -> bool:
         return False
 
 
+# the three books open without an account, matched by title so ids can differ between servers
+DEMO_TITLES = ("pride and prejudice", "autobiography of benjamin franklin", "gitanjali")
+
+
+def _demo_can_read(book: dict) -> bool:
+    title = (book.get("title") or "").strip().lower().removeprefix("the ")
+    return title.startswith(DEMO_TITLES) and (bool(book.get("public")) or (not book.get("owner") and _known_classic(book)))
+
+
 def can_read(book: dict, uid: str | None = None) -> bool:
     """`book` is a stored book. Outside a signed-in request (scripts, jobs) everything is open.
 
@@ -51,6 +60,8 @@ def can_read(book: dict, uid: str | None = None) -> bool:
     back by adding the same file again (the shelf check shares the stored copy with them).
     """
     uid = uid or user_state.uid_var.get()
+    if user_state.is_demo(uid):
+        return _demo_can_read(book)
     if uid is None or bool(book.get("public")) or uid in (book.get("readers") or ()):
         return True
     if book.get("owner"):

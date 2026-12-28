@@ -292,6 +292,8 @@ def read_user(uid: str) -> dict | None:
 
 
 def write_user(uid: str, data: dict) -> None:
+    if user_state.is_demo(uid) or user_state.is_demo():  # no account: nothing is kept
+        return
     backend.write_user(uid, data)
 
 
@@ -308,6 +310,8 @@ def read_shared(kind: str, code: str) -> dict | None:
 
 
 def write_shared(kind: str, code: str, data: dict) -> None:
+    if user_state.is_demo():
+        return
     backend.write_shared(kind, code, data)
 
 

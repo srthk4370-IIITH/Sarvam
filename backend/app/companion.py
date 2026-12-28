@@ -12,7 +12,7 @@ import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
-from app import brain as brain_mod
+from app import brain as brain_mod, user_state
 from app import define, memory
 from app import reader_model, search, state, store, user_state
 from app.sarvam import client as sarvam
@@ -284,7 +284,7 @@ def ask(book_id: str, question: str, position: int, help_level: str = "companion
         return {**out, "noted": None, "language": language}
     out = _ask(book, book_id, question, position, help_level, language)
     degraded = out.pop("_degraded", False)
-    if kept and out.get("text") is not None and not degraded:
+    if kept and out.get("text") is not None and not degraded and not user_state.is_demo():
         import json as _json
 
         ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
