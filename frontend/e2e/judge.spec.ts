@@ -11,7 +11,7 @@ const API = process.env.E2E_API ?? "http://localhost:8000";
 
 async function startDemo(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Five sisters/ }).click(); // the Pride and Prejudice cover under "Try a book"
+  await page.getByRole("button", { name: /Five sisters/ }).click({ force: true }); // force: it turns slowly, never "stable". The Pride and Prejudice cover under "Try a book"
   await page.waitForURL(/\/read\//, { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Listen", exact: true })).toBeVisible({ timeout: 30_000 });
 }
