@@ -283,6 +283,8 @@ export const LivingText = forwardRef<
               dimAfter && ponderAt >= 0 && i > ponderAt && "opacity-30",
               isPonder && "before:absolute before:top-[0.4em] before:bottom-[0.4em] before:-left-5 before:w-[2px] before:rounded before:bg-maroon-3 before:shadow-[0_0_14px_rgba(var(--glow),0.8)]",
               reading != null && (reading === p.start ? (hl ? "" : "text-ivory [text-shadow:0_0_22px_rgba(var(--glow),0.35)] ") + "before:absolute before:top-[0.35em] before:bottom-[0.35em] before:-left-4 before:w-[2px] before:rounded before:bg-ivory/80 before:shadow-[0_0_12px_rgba(255,236,236,0.9)]" : "opacity-55"),
+              // a page opening on a footnote marker "[3]" gets no giant drop cap
+              dropCap && /^\s*\[/.test(text) && "first-letter:float-none! first-letter:p-0! first-letter:text-[1em]! first-letter:leading-[inherit]! first-letter:text-inherit!",
               voice && "rounded-r-md bg-gradient-to-r from-white/[0.05] to-transparent pl-3 shadow-[inset_2px_0_0_rgba(255,250,248,0.55)]",
             )}
           >

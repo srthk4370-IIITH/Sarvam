@@ -105,6 +105,15 @@ export function ReaderPage() {
   const [people, setPeople] = useState<string[]>([]);
   const [brain, setBrain] = useState<{ people: PersonMeta[]; events: { summary: string; chapter: number }[]; places: number } | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  // one colour per person for good: names are numbered in the order first seen, and remembered
+  const keepWho = useCallback(
+    (names: string[]) => {
+      const all = [...new Set([...local.get<string[]>(`who:${id}`, []), ...names])];
+      local.set(`who:${id}`, all);
+      seedWho(all);
+    },
+    [id],
+  );
   const [aaOpen, setAaOpen] = useState(false);
   const [sealSeed, setSealSeed] = useState<string>();
   const [drifted, setDrifted] = useState<Drifted | null>(() => {
@@ -308,6 +317,7 @@ export function ReaderPage() {
       .annotations(id, page, position)
       .then((a) => {
         if (off) return;
+        keepWho(a.entities.filter((e) => e.kind !== "place").map((e) => e.name));
         setAnn(a);
         local.set(`lastRoom:${id}`, { scene: a.scene, present: a.present.map((p) => p.name).slice(0, 4), chapter: page.chapter_title });
       })
@@ -320,7 +330,7 @@ export function ReaderPage() {
       .then((v) => {
         if (off || !v) return;
         setPeople(v.people.map((p) => p.name));
-        seedWho(v.people.map((p) => p.name));
+        keepWho(v.people.map((p) => p.name));
         setBrain({ people: v.people.map((p, i) => ({ name: p.name, about: p.about, first_chapter: p.first_chapter, id: i })), events: v.events, places: v.places.length });
         setThreads(threadsFrom([], [], v.threads, book));
       })
@@ -497,10 +507,15 @@ export function ReaderPage() {
       if (!page || !book) return;
       setDir(d);
       clearPick();
-      const next = page.page + d;
-      if (next >= 0 && next < page.pages_in_chapter) setAt({ chapter: page.chapter, page: next });
-      else if (d > 0 && page.chapter + 1 < book.toc.length) setAt({ chapter: page.chapter + 1, page: 0 });
-      else if (d < 0 && page.chapter > 0) setAt({ chapter: page.chapter - 1, page: Math.max(book.toc[page.chapter - 1].pages - 1, 0) });
+      setAt((cur) => {
+        if (!cur) return cur;
+        const count = cur.chapter === page.chapter ? page.pages_in_chapter : book.toc[cur.chapter].pages;
+        const next = cur.page + d;
+        if (next >= 0 && next < count) return { chapter: cur.chapter, page: next };
+        if (d > 0 && cur.chapter + 1 < book.toc.length) return { chapter: cur.chapter + 1, page: 0 };
+        if (d < 0 && cur.chapter > 0) return { chapter: cur.chapter - 1, page: Math.max(book.toc[cur.chapter - 1].pages - 1, 0) };
+        return cur;
+      });
     },
     [page, book, clearPick],
   );
@@ -742,7 +757,7 @@ export function ReaderPage() {
 
   const commands: Command[] = [
     { id: "listen", label: speaking ? "Stop listening" : "Listen to this page", hint: "voices of the cast", icon: <Headphones size={16} />, keys: "L", run: () => void listen() },
-    { id: "talk", label: "Talk to someone you've met", hint: `${people.length} people`, icon: <MessagesSquare size={16} />, keys: "T", run: () => setTalk({ who: null }) },
+    { id: "talk", label: "Talk to someone you've met", hint: `${people.length} ${people.length === 1 ? "person" : "people"}`, icon: <MessagesSquare size={16} />, keys: "T", run: () => setTalk({ who: null }) },
     { id: "seal", label: "Seal a guess", hint: "opens when the story gets there", icon: <Mail size={16} />, keys: "E", run: () => setSealOpen(true) },
     { id: "brain", label: "Open the Book Brain", hint: "people · places · threads", icon: <Brain size={16} />, keys: "B", run: () => nav(`/read/${id}/brain`) },
     { id: "settings", label: "Settings", hint: "language · voices · help · sound", icon: <Settings2 size={16} />, run: () => setSettingsOpen(true) },
@@ -926,6 +941,8 @@ export function ReaderPage() {
     { label: "Book Brain", run: () => nav(`/read/${id}/brain`) },
     { label: atmosphere.on ? "Room sound off" : "Room sound on", run: atmosphere.toggle },
     { label: "Settings", run: () => setSettingsOpen(true) },
+    // phones keep the page clear: hands-busy mode starts from here (its button shows while it is on)
+    ...(innerWidth < 640 ? [{ label: "Hands busy", run: () => void setTimeout(() => document.querySelector<HTMLButtonElement>('button[title^="Say: next"]')?.click(), 100) }] : []),
   ];
 
   return (
@@ -933,22 +950,23 @@ export function ReaderPage() {
       <Room focus pulse={moments.pulse} light={ann ? { intensity: scene.light?.intensity, label: `${scene.light?.label ?? ""} ${scene.mood ?? ""}`, time: scene.time, weather: scene.weather } : undefined} />
 
       {/* top line */}
-      <motion.header animate={{ opacity: awake ? 1 : 0.25, y: awake ? 0 : -6 }} transition={softSpring} className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-4 bg-gradient-to-b from-room via-room/90 to-transparent px-5 py-3 sm:px-8">
+      <header className="fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-room from-80% to-transparent px-5 pt-3 pb-4 sm:px-8">
+        <motion.div animate={{ opacity: awake ? 1 : 0.75 }} transition={softSpring} className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link to="/library" className="rounded-full p-1.5 text-ivory-3 transition hover:bg-white/5 hover:text-ivory" aria-label="Back to the library">
             <ArrowLeft size={17} />
           </Link>
           <span className="truncate font-serif text-[17px] text-ivory-2 italic">{book?.title}</span>
           {page && <span className="hidden truncate text-xs text-ivory-3 sm:inline">· {cleanTitle(page.chapter_title)}</span>}
-          <CategoryChip genre={traits?.genre} className="hidden shrink-0 lg:inline-flex" />
+          <CategoryChip genre={traits?.genre} className="shrink-0 max-lg:hidden!" />
         </div>
         <div className="flex items-center gap-4">
           {ann && scene.place && <span className="hidden text-xs text-ivory-3 md:inline">{scene.place}</span>}
-          {page && <span className="hidden text-xs text-ivory-3 tabular-nums sm:inline">{page.pages_in_chapter - page.page - 1 > 0 ? `${page.pages_in_chapter - page.page - 1} pages to the chapter's end` : "last page of the chapter"}</span>}
         </div>
-      </motion.header>
+        </motion.div>
+      </header>
       {/* the silk ribbon: progress to the chapter's end */}
-      <div className="fixed top-0 left-1/2 z-30 h-[3px] w-[min(44rem,92vw)] -translate-x-1/2 overflow-hidden rounded-b-full bg-white/[0.05]">
+      <div className="fixed top-0 left-1/2 z-30 h-[3px] w-[min(41rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-b-full bg-white/[0.05]">
         <motion.div className="h-full bg-gradient-to-r from-maroon to-maroon-3" animate={{ width: `${chapterProgress * 100}%` }} transition={softSpring} />
       </div>
 
@@ -1063,7 +1081,7 @@ export function ReaderPage() {
             {bookEnd && !bookEndDone && <BookEndRitual bookId={id} onClose={() => setBookEndDone(true)} />}
             <StillThinking pending={preparing} />
             {OfflineTonightChip && lastPage && <OfflineTonightChip {...momentProps} />}
-            {canNext && (
+            {canNext && !(lastPage && !bookEnd) && (
               <button type="button" onClick={() => turn(1)} className="mx-auto mt-12 flex min-h-11 items-center gap-2 rounded-full border border-line-2 px-6 text-ivory-2 hover:text-ivory">
                 <span className="font-serif italic">{lastPage ? "Next chapter" : "Next page"}</span>
                 <ChevronRight size={15} />
@@ -1116,7 +1134,7 @@ export function ReaderPage() {
         <BrainReveal bookId={id} position={position} open={brainReveal} onClose={() => (setBrainReveal(false), turn(1))} />
       </ErrorBoundary>
 
-      {!askOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6" />}
+      {!askOpen && !cmdOpen && !talk && !calling && !sending && paraAt == null && <VoiceAgent className="bottom-24 right-6 max-sm:right-1! max-sm:bottom-2! max-sm:[&>button[aria-pressed=false]]:hidden" />}
       {/* PE7 screen readers hear where they are */}
       <div aria-live="polite" className="sr-only">
         {page && book ? `${book.title}, chapter ${page.chapter}, page ${page.page + 1} of ${page.pages_in_chapter}.${ann?.scene.place ? ` In ${ann.scene.place}.` : ""}` : ""}
@@ -1275,7 +1293,7 @@ function ChapterOpening({
   const total = book?.toc.length ?? 0;
   return (
     <header className="mb-12 text-center">
-      {total > 1 && <p className="mb-3 font-sans text-[13px] text-ivory-3 tabular-nums">{chapter} of {total - 1}</p>}
+      {total > 1 && chapter > 0 && <p className="mb-3 font-sans text-[13px] text-ivory-3 tabular-nums">Chapter {chapter} of {total - 1}</p>}
       <motion.h1
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1287,16 +1305,13 @@ function ChapterOpening({
       {(notes.length > 0 || cast) && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.8 }} className="mx-auto mt-6 max-w-[30rem] space-y-4">
           {notes.length > 0 && (
-            <ul className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 font-sans text-[13px] text-ivory-2">
-              <li aria-hidden className="text-maroon-3">
-                <Sparkles size={13} />
-              </li>
-              {notes.map((n, i) => (
-                <li key={n.feature} className="flex items-center gap-1.5">
-                  <button onClick={() => onTool(n.feature)} className="rounded-md underline decoration-line-2 underline-offset-4 transition hover:text-ivory hover:decoration-maroon-3" title={n.label}>
+            <ul className="flex flex-col items-center gap-2 font-sans text-[13px] text-ivory-2">
+              {notes.map((n) => (
+                <li key={n.feature}>
+                  <button onClick={() => onTool(n.feature)} className="inline-flex items-center gap-2 rounded-full border border-line-2 px-4 py-2 text-left transition hover:border-maroon-3 hover:text-ivory" title={n.label}>
+                    <Sparkles size={13} aria-hidden className="shrink-0 text-maroon-3" />
                     {n.why}
                   </button>
-                  {i < notes.length - 1 && <span aria-hidden className="text-ivory-3">·</span>}
                 </li>
               ))}
             </ul>

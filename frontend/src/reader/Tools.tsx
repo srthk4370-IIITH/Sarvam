@@ -366,7 +366,7 @@ export function Desk({
           CLOSE
         </button>
         {quick.length > 0 && (
-          <div className="clear-both mb-5 flex flex-wrap gap-1.5 pt-2">
+          <div className="clear-both mb-5 grid grid-cols-2 gap-1.5 pt-2">
             {quick.map((a) => (
               <button
                 key={a.label}
@@ -384,7 +384,7 @@ export function Desk({
         )}
         {picks.length > 0 && (
           <section className="mb-6">
-            <div className="kicker mb-2">for this chapter</div>
+            <div className="kicker mb-2">For this chapter</div>
             {picks.map((p) => row(p.def, p.why, true))}
           </section>
         )}
@@ -392,16 +392,16 @@ export function Desk({
           ([g, list]) =>
             list.length > 0 && (
               <section key={g} className="mb-5">
-                <div className="kicker mb-2">{simple ? "more to try" : GROUPS[g]}</div>
+                <div className="kicker mb-2">{simple ? "More to try" : GROUPS[g]}</div>
                 {list.map((d) => row(d, d.blurb, false))}
               </section>
             ),
         )}
-        <div className="kicker mb-1">your desk</div>
+        <div className="kicker mb-1">Your desk</div>
         <h3 className="font-serif text-2xl text-ivory">What you're waiting on</h3>
 
         <section className="mt-7">
-          <div className="kicker mb-3">pinned questions · {openPins.length}</div>
+          <div className="kicker mb-3">Pinned questions · {openPins.length}</div>
           {openPins.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Select a line and pin a question; the book will tell you when it answers.</p>}
           <div className="space-y-3">
             {pins.map((p, i) => (
@@ -423,7 +423,7 @@ export function Desk({
         </section>
 
         <section className="mt-8">
-          <div className="kicker mb-3">sealed guesses · {sealed.length}</div>
+          <div className="kicker mb-3">Sealed guesses · {sealed.length}</div>
           {envelopes.length === 0 && <p className="font-serif text-sm text-ivory-3 italic">Seal a guess from Tools; it opens itself when the story gets there.</p>}
           <div className="grid grid-cols-2 gap-3">
             {envelopes.map((e, i) => (
@@ -450,7 +450,7 @@ export function Desk({
 
         {bookThreads.length > 0 && (
           <section className="mt-8">
-            <div className="kicker mb-3">the book's open questions</div>
+            <div className="kicker mb-3">The book's open questions</div>
             <ul className="space-y-2.5">
               {bookThreads.map((t) => (
                 <li key={t.id}>

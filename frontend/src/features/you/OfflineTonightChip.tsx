@@ -10,10 +10,10 @@ export default function OfflineTonightChip(props: { bookId?: string; position?: 
   const { pack, done, state, error, download } = useOfflinePack(bookId, position, props.language ?? readingLanguage());
   if (!bookId) return null;
   return (
-    <div className="space-y-1">
-      <Button tone={state === "ready" ? "quiet" : "wax"} disabled={state !== "idle"} onClick={() => void download()}>
+    <div className="mt-4 flex flex-col items-center gap-1">
+      <Button tone="quiet" disabled={state !== "idle"} onClick={() => void download()}>
         {state === "ready" ? <WifiOff size={14} /> : <CloudDownload size={14} />}
-        {state === "idle" ? `Offline tonight: ${title}` : state === "ready" ? `${title} is ready offline` : pack ? `Saving ${title}: ${done} of ${pack.urls.length}` : `Preparing ${title}…`}
+        {state === "idle" ? `Save ${title} for offline tonight` : state === "ready" ? `${title} is ready offline` : pack ? `Saving ${title}: ${done} of ${pack.urls.length}` : `Preparing ${title}…`}
       </Button>
       {error && <ErrorLine onRetry={() => void download()}>{error}</ErrorLine>}
     </div>

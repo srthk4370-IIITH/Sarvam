@@ -134,6 +134,13 @@ export function SealComposer({
         .catch(() => {});
   }, [open, seed, bookId, chapter]);
 
+  useEffect(() => {
+    if (!open || phase !== "write") return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [open, phase, onClose]);
+
   async function seal() {
     if (!question.trim() || !guess.trim()) return;
     setFailed(false);
@@ -161,7 +168,7 @@ export function SealComposer({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.7)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "write" ? onClose : undefined}>
+        <motion.div role="dialog" aria-modal="true" aria-label="Seal a guess" className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.7)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "write" ? onClose : undefined}>
           <motion.div
             onClick={(e) => e.stopPropagation()}
             className="flex flex-col items-center gap-6"
@@ -178,12 +185,14 @@ export function SealComposer({
                 cracked={false}
                 card={
                   <div className="flex h-full flex-col">
-                    <input
+                    <textarea
+                      rows={3}
+                      aria-label="The question"
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
                       placeholder="What will happen…?"
                       disabled={phase !== "write"}
-                      className="w-full border-b border-[#2b1d1c]/15 bg-transparent pb-1.5 font-serif text-[17px] text-[#2b1d1c] placeholder:text-[#2b1d1c]/40 focus:outline-none"
+                      className="w-full shrink-0 resize-none border-b border-[#2b1d1c]/15 bg-transparent pb-1 font-serif text-[15px] leading-snug text-[#2b1d1c] placeholder:text-[#2b1d1c]/40 focus:outline-none"
                     />
                     <textarea
                       autoFocus
@@ -191,7 +200,7 @@ export function SealComposer({
                       onChange={(e) => setGuess(e.target.value)}
                       placeholder="My guess…"
                       disabled={phase !== "write"}
-                      className="mt-2 w-full flex-1 resize-none bg-transparent font-serif text-[16px] text-[#5a1520] italic placeholder:text-[#5a1520]/40 focus:outline-none"
+                      className="mt-2 min-h-0 w-full flex-1 resize-none bg-transparent font-serif text-[16px] text-[#5a1520] italic placeholder:text-[#5a1520]/40 focus:outline-none"
                     />
                     <div className="flex items-center gap-2 text-[11px] text-[#2b1d1c]/60">
                       <span>how sure</span>
@@ -241,10 +250,17 @@ export function EnvelopeReveal({ envelope, onClose }: { envelope: Envelope | nul
     return () => t.forEach(clearTimeout);
   }, [envelope, reduce]);
 
+  useEffect(() => {
+    if (!envelope) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [envelope, onClose]);
+
   return (
     <AnimatePresence>
       {envelope && (
-        <motion.div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.75)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "read" ? onClose : undefined}>
+        <motion.div role="dialog" aria-modal="true" aria-label="Your guess, opened" className="fixed inset-0 z-50 grid place-items-center bg-[rgba(8,2,3,0.75)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={phase === "read" ? onClose : undefined}>
           <motion.div initial={{ scale: 0.6, y: 60, rotate: -6 }} animate={{ scale: 1, y: 0, rotate: 0 }} transition={softSpring} className="flex flex-col items-center gap-6" onClick={(e) => e.stopPropagation()}>
             <div className="kicker text-maroon-3">the book just answered your sealed guess</div>
             <div style={{ paddingTop: phase === "read" ? H * 0.7 : 0, transition: "padding 0.7s cubic-bezier(.22,1,.36,1)" }}>

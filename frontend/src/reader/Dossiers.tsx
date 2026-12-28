@@ -66,6 +66,7 @@ export function Dossiers({
                 live ? "border-maroon-3/70 shadow-[0_0_30px_-8px_rgba(var(--glow),0.7)]" : "border-line hover:border-line-2",
               )}
               aria-label={`Talk to ${t.name}`}
+              title={`Talk to ${t.name}. First met in chapter ${t.first}.`}
             >
               {/* a scan line passes when the tile appears or the person is new */}
               {(fresh === t.name || live) && (

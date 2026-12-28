@@ -6,6 +6,7 @@ import { MapPin, MessageCircleQuestion, MessagesSquare, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Entity, Present } from "@/lib/api-living";
 import { revisitImpression, saveImpression, type Impression } from "@/lib/api-genre";
+import { useBrainCount } from "@/brain/useBrainCount";
 import { bouncy, cx, softSpring, spring } from "@/ui/kit";
 
 const TITLE = /^(mr|mrs|ms|miss|dr|sir|lady|lord|captain|colonel)\.?\s+/i;
@@ -115,6 +116,7 @@ export function PresenceCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number; up: boolean; ox: number } | null>(null);
+  const shown = !!pos;
   const [pin, setPin] = useState("");
 
   useLayoutEffect(() => {
@@ -123,17 +125,24 @@ export function PresenceCard({
       const r = anchor.getBoundingClientRect();
       const w = 330;
       const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
-      const up = r.bottom + 300 > innerHeight;
-      setPos({ x, y: up ? r.top - 12 : r.bottom + 12, up, ox: r.left + r.width / 2 - x });
+      // the card's real height decides the side, and it never leaves the screen
+      const h = Math.min(ref.current?.offsetHeight ?? 300, innerHeight - 24);
+      const below = innerHeight - r.bottom - 24;
+      const up = h > below && r.top - 24 > below;
+      const y = Math.max(12, Math.min(up ? r.top - 12 - h : r.bottom + 12, innerHeight - h - 12));
+      setPos({ x, y, up, ox: r.left + r.width / 2 - x });
     };
     place();
     addEventListener("scroll", place, { passive: true });
     addEventListener("resize", place);
+    const grown = new ResizeObserver(place); // relations and voices arrive after the card opens
+    if (ref.current) grown.observe(ref.current);
     return () => {
+      grown.disconnect();
       removeEventListener("scroll", place);
       removeEventListener("resize", place);
     };
-  }, [anchor, entity]);
+  }, [anchor, entity, shown]);
 
   useEffect(() => {
     if (!entity) return;
@@ -166,8 +175,8 @@ export function PresenceCard({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.18 } }}
           transition={spring}
-          className="fixed z-50 w-[330px] overflow-hidden rounded-2xl border border-line-2 bg-room-2/97 shadow-[0_40px_90px_-30px_rgba(0,0,0,1)] backdrop-blur-xl"
-          style={{ left: pos.x, top: pos.y, translate: pos.up ? "0 -100%" : undefined, transformOrigin: `${pos.ox}px ${pos.up ? "100%" : "0%"}` }}
+          className="scroll-thin fixed z-50 max-h-[calc(100dvh-1.5rem)] w-[min(330px,calc(100vw-1.5rem))] overflow-x-hidden overflow-y-auto rounded-2xl border border-line-2 bg-room-2/97 shadow-[0_40px_90px_-30px_rgba(0,0,0,1)] backdrop-blur-xl"
+          style={{ left: pos.x, top: pos.y, transformOrigin: `${pos.ox}px ${pos.up ? "100%" : "0%"}` }}
         >
           <div aria-hidden className="pointer-events-none absolute -top-20 -left-12 h-44 w-44 rounded-full bg-maroon/40 blur-3xl" />
           <div className="relative p-5">
@@ -261,6 +270,7 @@ function InTheBrain({ name, bookId, position }: { name: string; bookId: string; 
       off = true;
     };
   }, [bookId, position]);
+  const met = useBrainCount(bookId, position)?.people; // the same count the bar shows
   const mine = rel?.links.filter((l) => l.a === name || l.b === name).slice(0, 3) ?? [];
   return (
     <div className="mt-3 space-y-1">
@@ -271,7 +281,7 @@ function InTheBrain({ name, bookId, position }: { name: string; bookId: string; 
         </p>
       ))}
       <Link to={`/read/${bookId}/brain#web`} className="readout inline-block text-maroon-3 hover:text-ivory">
-        SEE ALL IN THE BRAIN{rel?.nodes.length ? ` · ${rel.nodes.length} PEOPLE YOU'VE MET` : ""} →
+        SEE ALL IN THE BRAIN{met ? ` · ${met} ${met === 1 ? "PERSON" : "PEOPLE"} YOU'VE MET` : ""} →
       </Link>
     </div>
   );

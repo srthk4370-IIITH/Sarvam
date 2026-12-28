@@ -37,7 +37,7 @@ const SHOW_MS = 14000;
 const TIPS: { id: string; text: string; when: (p: MomentsLayerProps) => boolean }[] = [
   { id: "names", text: "Tap an underlined name to see who they are so far.", when: (p) => p.pageIndex === 1 },
   { id: "hold", text: "Hold a line to ask about it, keep it or send it.", when: (p) => p.pageIndex === 2 },
-  { id: "desk", text: "Every tool for this book is on the right edge.", when: (p) => p.pageIndex === 3 },
+  { id: "desk", text: "Every tool for this book is under Tools, in the bar below.", when: (p) => p.pageIndex === 3 },
 ];
 
 function useWide() {
@@ -49,6 +49,20 @@ function useWide() {
     return () => m.removeEventListener("change", on);
   }, []);
   return wide;
+}
+
+/** How much of the bottom Saathi and the buttons above it take, so notes stack over them. */
+function useSaathiHeight() {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const r = document.querySelector('[aria-label^="Hold to talk to Saathi"]')?.parentElement?.getBoundingClientRect();
+      setH(r?.height ? Math.round(innerHeight - r.top) : 0);
+    };
+    const t = setInterval(measure, 500);
+    return () => clearInterval(t);
+  }, []);
+  return h;
 }
 
 /** The single moment queue (PRD 6.0): one thing at a time, in the margin, never over the words. */
@@ -65,6 +79,7 @@ export function MomentsLayer(props: MomentsLayerProps) {
   const [lastVisit] = useState(() => ({ at: local.get<number>(lastKey, 0), now: Date.now() }));
   const wide = useWide();
   const { lift } = useRoomFor(); // phone: how much the reader bar and now-playing take
+  const saathi = useSaathiHeight();
   const nav = useNavigate();
 
   useEffect(() => {
@@ -204,13 +219,14 @@ export function MomentsLayer(props: MomentsLayerProps) {
   };
 
   const tip = !current && !wonder && TIPS.find((t) => t.when(props) && !local.get<string[]>("tips-seen", []).includes(t.id));
-  const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && current?.type === "glimpse";
+  // asked before anything offers itself, so the choice never swaps in under a tap on the question pill
+  const askFirst = !prefs.firstTipAnswered && pageIndex > 0 && !!current && current.type !== "interrupt";
 
   return (
     <>
-      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-[5.75rem] bottom-24 left-3 items-center")}
-        // phone: sit above the bar and now-playing, and beside Saathi, never on them
-        style={!wide && lift ? { bottom: lift + 12 } : undefined}
+      <div className={cx("pointer-events-none fixed z-40 flex flex-col items-end gap-2 [&>*]:pointer-events-auto", wide ? "right-2 bottom-40 w-[clamp(140px,calc((100vw-44rem)/2-1rem),300px)]" : "right-3 bottom-24 left-3 items-center")}
+        // above the bar, now-playing and Saathi's stack, never on them
+        style={{ bottom: Math.max(wide ? 160 : 96, (wide ? 0 : lift) + 12, saathi + 12) }}
       >
         <AnimatePresence mode="wait">
           {askFirst ? (
