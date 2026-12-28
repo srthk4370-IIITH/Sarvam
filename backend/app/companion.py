@@ -58,6 +58,12 @@ Use tools to find evidence first. When done, reply ONLY with JSON:
 MAX_STEPS = 4
 
 _learner = ThreadPoolExecutor(max_workers=4)
+_side = ThreadPoolExecutor(max_workers=8)  # work that runs beside a model call
+
+
+def _beside(fn, *args, **kwargs):
+    """Start `fn` now, as the same reader (budget, age gate). Call .result() for what it returns."""
+    return _side.submit(contextvars.copy_context().run, fn, *args, **kwargs)
 
 
 def _learning(text: str):
@@ -137,12 +143,15 @@ def _agent(book: dict, position: int, system: str, user: str, model: str = model
             break
         messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": [
             {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}} for c in calls]})
+        running = []
         for c in calls:
             try:
                 args = json.loads(c.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
-            messages.append({"role": "tool", "tool_call_id": c.id, "content": _run_tool(book, position, c.function.name, args)})
+            running.append((c.id, _beside(_run_tool, book, position, c.function.name, args)))
+        for call_id, done in running:  # the order they were asked in
+            messages.append({"role": "tool", "tool_call_id": call_id, "content": done.result()})
     messages.append({"role": "user", "content": "Give your final JSON answer now."})
     msg = sarvam.chat(messages, model=model, max_tokens=3000, json_mode=True)
     return _final(msg.content)
@@ -311,6 +320,7 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
         defined["noted"] = noted()
         return defined
     style = HELP_STYLE.get(help_level, HELP_STYLE["companion"])
+    finding = _beside(search.search, book, position, question, k=6)  # the check's evidence, found meanwhile
     try:
         result = _agent(book, position, ASK_SYSTEM.format(position=position, title=book["title"], style=style, language=language)
                         + reader_model.ask_context(book_id, position) + _about_reader(), question)
@@ -319,8 +329,7 @@ def _ask(book: dict, book_id: str, question: str, position: int, help_level: str
     except sarvam.SarvamError:
         log.warning("ask agent failed", exc_info=True)
         result = None
-    hits = search.search(book, position, question, k=6)
-    hits = [h for h in hits if h["text"]]
+    hits = [h for h in finding.result() if h["text"]]
     degraded = not result  # the agent failed: a plainer answer is fine to show, not to keep for others
     if not result:
         result = _plain_answer(book, position, question, style, language, hits)

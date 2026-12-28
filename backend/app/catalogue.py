@@ -175,7 +175,7 @@ def public(row: dict, why: str = "") -> dict:
 def _library() -> list[dict]:
     """Every book already on the shelf, with the fields recommendations need."""
     out = []
-    for b in store.iter_books():
+    for b in store.list_summaries():
         if not access.can_read(b):
             continue
         genre = b.get("genre") if isinstance(b.get("genre"), dict) else {}
@@ -449,9 +449,10 @@ def shelf_books(uid: str, shelf: str | None = None) -> list[dict]:
     user = you.load_user(uid)
     mine = set(user.get("added") or []) | set(user.get("books") or {})
     out = []
-    for b in store.list_books():
-        if (shelf == "mine" and b["id"] not in mine) or not access.can_read(store.get_book(b["id"]) or b, uid):
+    for b in store.list_summaries():
+        if (shelf == "mine" and b["id"] not in mine) or not access.can_read(b, uid):
             continue
+        b = {k: v for k, v in b.items() if k not in store.ACCESS_KEYS}
         out.append({**b, "author": b.get("author") or author_for(b.get("title") or ""), "mine": b["id"] in mine})
     return out
 
@@ -459,14 +460,14 @@ def shelf_books(uid: str, shelf: str | None = None) -> list[dict]:
 def find_duplicate(book: dict) -> dict | None:
     """A stored book with the same file, or the same title by the same (or an unnamed) author."""
     key, author = title_key(book.get("title") or ""), _norm(book.get("author") or "").split()
-    for b in store.iter_books():
+    for b in store.list_summaries():
         if book.get("file_hash") and b.get("file_hash") == book["file_hash"]:
-            return b
+            return store.get_book(b["id"])
         if not access.can_read(b):
             continue
         theirs = _norm(b.get("author") or "").split()
         if key and title_key(b.get("title") or "") == key and (not author or not theirs or author[-1] == theirs[-1]):
-            return b
+            return store.get_book(b["id"])
     return None
 
 
@@ -504,7 +505,7 @@ def add_to_shelf(gid: int, uid: str | None = None) -> dict:
     if not row:
         raise HTTPException(404, "That book isn't in the catalogue.")
     with _add_locks[gid]:
-        for b in store.iter_books():
+        for b in store.list_summaries():
             if b.get("gutenberg_id") == gid:
                 if uid:
                     remember_added(uid, b["id"])
@@ -544,7 +545,7 @@ def suggest_readers(uid: str, limit: int = 8) -> list[dict]:
 
     def category_of(book_id: str) -> str | None:
         if book_id not in genres:
-            g = (store.get_book(book_id) or {}).get("genre")
+            g = (store.get_meta(book_id) or {}).get("genre")
             genres[book_id] = g.get("primary") if isinstance(g, dict) else None
         return genres[book_id]
 

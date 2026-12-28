@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, MailOpen, Mail, MessageCircle, Phone, Pin, Play, Quote, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { swr } from "@/lib/cache";
 import { Link, useNavigate } from "react-router";
 import { errorText, todayApi } from "@/lib/api";
 import { feedApi, type FeedItem } from "@/lib/api-feed";
@@ -59,10 +60,13 @@ export function Feed() {
   const [reels, setReels] = useState<false | { book?: string | null; character?: string }>(false);
   useEffect(() => {
     setErr("");
-    feedApi
-      .feed(positions())
-      .then((r) => setItems((r.items as AnyFeedItem[]).filter((i) => KNOWN.includes(i.kind))))
-      .catch((e) => setErr(errorText(e, t("feed.failed", "The feed didn't load."))));
+    const at = positions();
+    return swr(
+      "for-you",
+      () => feedApi.feed(at),
+      (r) => setItems((r.items as AnyFeedItem[]).filter((i) => KNOWN.includes(i.kind))),
+      (e) => setErr(errorText(e, t("feed.failed", "The feed didn't load."))),
+    );
   }, [tries]);
   const open = (b: string | null, q = "") => b && nav(`/read/${b}${q}`);
   const [started] = useState(() => Object.keys(positions()));

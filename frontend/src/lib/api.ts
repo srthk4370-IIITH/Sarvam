@@ -1,4 +1,5 @@
 import { announceNoted } from "@/lib/api-memory";
+import { cached } from "@/lib/cache";
 import { identityHeaders, mediaQuery } from "@/lib/api-you";
 
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -88,7 +89,7 @@ export function errorText(e: unknown, fallback = "Something went wrong."): strin
   return e instanceof Error && e.constructor === Error && e.message ? e.message : fallback;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API}${path}`, init);
@@ -114,7 +115,8 @@ export type ReadAloud = { text: string; language: string; voice: string; audios:
 export const api = {
   languages: () => request<Language[]>("/languages"),
   books: () => request<BookSummary[]>("/books"),
-  book: (id: string) => request<BookContents>(`/books/${id}`),
+  /** contents rarely change, so the kept copy opens the book at once and is refreshed behind it */
+  book: (id: string) => cached(`contents:${id}`, () => request<BookContents>(`/books/${id}`)),
   page: (id: string, chapter: number, page: number) =>
     request<Page>(`/books/${id}/chapters/${chapter}/pages/${page}`),
   upload: (file: File, language: string) => {

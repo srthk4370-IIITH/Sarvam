@@ -17,7 +17,7 @@ export default function CommunityPage() {
     const t = setTimeout(() => setAsked(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const works = useFetch(() => forum.works(asked), [asked]);
+  const works = useFetch(() => forum.works(asked), [asked], `works:${asked}`);
   const books = useBooks();
   const rows = works.data?.works ?? [];
   // "yours" is what you added or opened, as on the Library's shelf; the rest of the room's books are other rooms

@@ -350,7 +350,7 @@ def candidates(book_id: str, v: PageView, state: dict, allowed: set[str]) -> lis
 
 def _other_thinkers(book_id: str) -> bool:
     for row in store.list_books():
-        if row["id"] != book_id and ((store.get_book(row["id"]) or {}).get("genre") or {}).get("primary") in ("ideas", "self_help"):
+        if row["id"] != book_id and (row.get("genre") or {}).get("primary") in ("ideas", "self_help"):
             return True
     return False
 

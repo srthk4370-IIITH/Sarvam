@@ -53,6 +53,7 @@ class JsonBackend:
 
     def __init__(self) -> None:
         self._write_lock = threading.RLock()
+        self._heads: dict[Path, tuple] = {}
 
     # books
     def save_book(self, book: dict) -> None:
@@ -76,9 +77,38 @@ class JsonBackend:
     def _book_paths(self) -> list[Path]:
         return [p for p in DATA_DIR.glob("*.json") if p.name.count(".") == 1]
 
-    def list_books(self) -> list[dict]:
+    def _head(self, path: Path) -> dict:
+        """(meta, contents) of one book file, re-read only when the file changes."""
+        stat = path.stat()
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        hit = self._heads.get(path)
+        if hit and hit[0] == stamp:
+            return hit[1]
+        head = contents(json.loads(path.read_text(encoding="utf-8")))
+        self._heads[path] = (stamp, head)
+        return head
+
+    def list_summaries(self) -> list[dict]:
         paths = sorted(self._book_paths(), key=lambda p: p.stat().st_mtime, reverse=True)
-        return [summary(json.loads(p.read_text(encoding="utf-8"))) for p in paths]
+        return [{k: v for k, v in self._head(p).items() if k != "toc"} for p in paths]
+
+    def get_meta(self, book_id: str) -> dict | None:
+        head = self.get_contents(book_id)
+        if head is not None:
+            head.pop("toc")
+        return head
+
+    def get_contents(self, book_id: str) -> dict | None:
+        path = DATA_DIR / f"{book_id}.json"
+        if not book_id.isalnum() or not path.exists():
+            return None
+        return dict(self._head(path))
+
+    def get_chapter(self, book_id: str, chapter: int) -> dict | None:
+        book = self.get_book(book_id)
+        if book is None or not 0 <= chapter < len(book["chapters"]):
+            return None
+        return book["chapters"][chapter]
 
     def iter_books(self):
         for p in sorted(self._book_paths()):
@@ -192,6 +222,38 @@ def summary(b: dict) -> dict:
     }
 
 
+# kept beside the summary so access, duplicates and recommendations never need the book itself
+ACCESS_KEYS = ("public", "owner", "readers", "file_hash", "gutenberg_id", "subjects")
+_SUMMARY_KEYS = ("id", "title", "author", "format", "language", "chapters", "total_positions", "image_pages", "genre")
+
+
+def meta(b: dict) -> dict:
+    """The summary plus what access.can_read needs."""
+    return {**summary(b), **{k: b.get(k) for k in ACCESS_KEYS}}
+
+
+def toc(chapters: list[dict]) -> list[dict]:
+    return [{"index": c["index"], "title": c["title"], "pages": len(c["pages"]), "start": c["start"], "end": c["end"]}
+            for c in chapters]
+
+
+def contents(b: dict) -> dict:
+    return {**meta(b), "toc": toc(b["chapters"])}
+
+
+def meta_field(key: str, value):
+    """The summary's value for book[key], or None when the summary doesn't hold that key."""
+    if key == "chapters":
+        return len(value)
+    if key == "genre":
+        return summary({"id": 0, "title": 0, "chapters": [], "total_positions": 0, "genre": value})["genre"]
+    return value
+
+
+def is_meta_key(key: str) -> bool:
+    return key in _SUMMARY_KEYS or key in ACCESS_KEYS
+
+
 backend = _select_backend()
 
 # Bumped on writes a page's annotations depend on (pins, clues, words, first impressions, the book's Brain).
@@ -229,16 +291,46 @@ def update_key(book_id: str, key: str, value) -> None:
 def get_book(book_id: str) -> dict | None:
     book = backend.get_book(book_id)
     if book:  # books stored before headings were cleaned still carry "Chapter I.]"
-        from app.ingest import clean_title
-
-        for ch in book.get("chapters") or []:
-            if ch.get("title"):
-                ch["title"] = clean_title(ch["title"])
+        _clean(book.get("chapters") or [])
     return book
 
 
+def _clean(chapters: list[dict]) -> None:
+    from app.ingest import clean_title
+
+    for ch in chapters:
+        if ch.get("title"):
+            ch["title"] = clean_title(ch["title"])
+
+
+def list_summaries() -> list[dict]:
+    """Every book's summary and access fields, newest first. Never loads book text."""
+    return backend.list_summaries()
+
+
 def list_books() -> list[dict]:
-    return backend.list_books()
+    return [{k: b.get(k) for k in _SUMMARY_KEYS} for b in backend.list_summaries()]
+
+
+def get_meta(book_id: str) -> dict | None:
+    """One book's summary and access fields, without its text."""
+    return backend.get_meta(book_id)
+
+
+def get_contents(book_id: str) -> dict | None:
+    """get_meta plus the table of contents."""
+    head = backend.get_contents(book_id)
+    if head:
+        _clean(head["toc"])
+    return head
+
+
+def get_chapter(book_id: str, chapter: int) -> dict | None:
+    """One chapter, without copying the rest of the book."""
+    ch = backend.get_chapter(book_id, chapter)
+    if ch:
+        _clean([ch])
+    return ch
 
 
 def iter_books():

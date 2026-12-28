@@ -16,18 +16,26 @@ import { AuthGate } from "@/auth/AuthGate";
 import { initAuth } from "@/social/auth";
 import { HandleHost } from "@/social/HandleHost";
 import { I18nProvider } from "@/i18n";
+import { screens, warmOnIntent } from "@/lib/warm";
 import { Broken, ErrorBoundary } from "@/ui/ErrorBoundary";
-// B6: each screen loads when it's opened, so the first page is quick
-const Today = lazy(() => import("@/pages/Today").then((m) => ({ default: m.Today })));
-const Library = lazy(() => import("@/pages/Library").then((m) => ({ default: m.Library })));
-const You = lazy(() => import("@/pages/You").then((m) => ({ default: m.You })));
-const ReaderPage = lazy(() => import("@/reader/ReaderPage").then((m) => ({ default: m.ReaderPage })));
+// B6: each screen loads when it's opened, so the first page is quick (and starts loading on intent)
+warmOnIntent();
+// the app was opened from the kept shell and a newer deploy no longer has one of its files
+addEventListener("vite:preloadError", () => {
+  if (sessionStorage.getItem("bb-reloaded")) return;
+  sessionStorage.setItem("bb-reloaded", "1");
+  location.reload();
+});
+const Today = lazy(() => screens.today().then((m) => ({ default: m.Today })));
+const Library = lazy(() => screens.library().then((m) => ({ default: m.Library })));
+const You = lazy(() => screens.you().then((m) => ({ default: m.You })));
+const ReaderPage = lazy(() => screens.reader().then((m) => ({ default: m.ReaderPage })));
 const BrainPage = lazy(() => import("@/brain/BrainPage").then((m) => ({ default: m.BrainPage })));
-const BookPage = lazy(() => import("@/pages/BookPage").then((m) => ({ default: m.BookPage })));
-const Community = lazy(() => import("@/social/Community"));
+const BookPage = lazy(() => screens.book().then((m) => ({ default: m.BookPage })));
+const Community = lazy(screens.community);
 const CommunityWork = lazy(() => import("@/social/CommunityWork"));
 const PostPage = lazy(() => import("@/social/PostPage"));
-const Chats = lazy(() => import("@/social/Chats"));
+const Chats = lazy(screens.chats);
 const Profile = lazy(() => import("@/social/Profile"));
 const Join = lazy(() => import("@/social/Join"));
 const RoomGuide = lazy(() => import("@/moments/RoomGuide"));

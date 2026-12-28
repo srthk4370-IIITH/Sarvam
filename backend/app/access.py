@@ -111,7 +111,7 @@ async def _requested_ids(request: Request) -> set[str]:
 
 def _check(ids: set[str]) -> None:
     for book_id in ids:
-        book = store.get_book(book_id) if book_id.isalnum() else None
+        book = store.get_meta(book_id) if book_id.isalnum() else None
         if book is not None and not can_read(book):
             raise HTTPException(404, NOT_FOUND)
 
@@ -127,7 +127,7 @@ async def guard_books(request: Request = None) -> None:  # None on websocket rou
 
 def owner_only(book_id: str) -> None:
     """Route dependency for changes to the book itself."""
-    book = store.get_book(book_id)
+    book = store.get_meta(book_id)
     if book is None or not can_read(book):
         raise HTTPException(404, NOT_FOUND)
     if book.get("public") or book.get("owner") != user_state.current():

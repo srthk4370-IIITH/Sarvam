@@ -1,7 +1,7 @@
 import type { AskSources } from "@/lib/api";
 import { buzz, claimEnvelope, currentChapter, readMomentPrefs, writeMomentPrefs } from "@/moments/store";
 import { crack } from "@/lib/sound";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
 import { ArrowUp, Feather, Lock, Phone, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, companionApi, errorText, type AskResponse, type ChatTurn, type HelpLevel } from "@/lib/api";
@@ -19,11 +19,15 @@ import { Remembers } from "./Call";
 import { maybeAsk } from "@/memory/ask";
 
 /** The newest words arrive one by one, out of a soft blur. */
+/** A checked answer, shown in quick pieces: all of it within about half a second. At once if motion is reduced. */
 function Typed({ text }: { text: string }) {
+  if (useReducedMotionConfig()) return <>{text}</>;
+  const pieces = text.match(/(?:\S+\s*){1,4}/g) ?? [text];
+  const step = Math.min(0.05, 0.45 / pieces.length);
   return (
     <>
-      {text.split(/(\s+)/).map((w, i) => (
-        <motion.span key={i} initial={{ opacity: 0, filter: "blur(5px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ delay: i * 0.022, duration: 0.4 }}>
+      {pieces.map((w, i) => (
+        <motion.span key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * step, duration: 0.15 }}>
           {w}
         </motion.span>
       ))}
@@ -225,7 +229,7 @@ export function AskPanel({
           />
           </div>
         )}
-        {busy && !turns[turns.length - 1]?.looking && <Ink label="reading back through your pages…" />}
+        {busy && !turns[turns.length - 1]?.looking && <Ink label="reading pages…" />}
         <div ref={end} />
       </div>
     </>
@@ -460,7 +464,7 @@ export function TalkStage({
                 )}
               </motion.div>
             ))}
-            {busy && <Ink label={`${short} is thinking…`} />}
+            {busy && <Ink label="reading pages…" />}
             <div ref={end} />
           </div>
           <form
@@ -583,7 +587,7 @@ export function TalkStage({
                       )}
                     </motion.div>
                   ))}
-                  {busy && <Ink label={`${short} is thinking…`} />}
+                  {busy && <Ink label="reading pages…" />}
                   <div ref={end} />
                 </div>
                 <form

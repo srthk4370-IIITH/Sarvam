@@ -13,6 +13,8 @@ import { FeatureSheet } from "@/features/Host";
 import type { FeatureDef } from "@/features/types";
 import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
+import { swr } from "@/lib/cache";
+import { freshPage, heldPage, openPage, warmPages } from "@/lib/pages";
 import { youApi } from "@/lib/api-you";
 import { moment as playMoment } from "@/lib/sound";
 import { whoColor } from "@/ui/who";
@@ -137,15 +139,15 @@ export function ReaderPage() {
   const [bookEndDone, setBookEndDone] = useState(false);
   // pages shown in this visit; 0 only on the very first page of a book never opened before
   const [pageIndex, setPageIndex] = useState(0);
-  const pageKey = page ? `${page.chapter}:${page.page}` : "";
+  const shownKey = page ? `${page.chapter}:${page.page}` : "";
   const firstKey = useRef("");
   useEffect(() => {
-    if (!pageKey) return;
+    if (!shownKey) return;
     if (!firstKey.current) {
-      firstKey.current = pageKey;
+      firstKey.current = shownKey;
       setPageIndex(arrival.first ? 0 : 1);
-    } else if (pageKey !== firstKey.current) setPageIndex((i) => i + 1);
-  }, [pageKey, arrival.first]);
+    } else if (shownKey !== firstKey.current) setPageIndex((i) => i + 1);
+  }, [shownKey, arrival.first]);
   // calm start: nothing offers itself until the reader has turned a page this visit
   const turned = pageIndex > (arrival.first ? 0 : 1);
   useEffect(() => {
@@ -226,7 +228,8 @@ export function ReaderPage() {
       .catch((e) => setFatal(errorText(e, "Couldn't open this book.")));
   }, [id, params]);
 
-  useEffect(() => {
+  // a layout effect: a page already in memory is on screen in the same frame
+  useLayoutEffect(() => {
     if (!at) return;
     let off = false;
     // coming back to the page that is already being read aloud keeps it playing
@@ -235,9 +238,7 @@ export function ReaderPage() {
       streamAbort.current?.abort();
     }
     setPageErr("");
-    api
-      .page(id, at.chapter, at.page)
-      .then((p) => {
+    const show = (p: Page) => {
         if (off) return;
         // locate() estimates the page; step until the page really holds the target position
         const t = target.current;
@@ -255,8 +256,18 @@ export function ReaderPage() {
         target.current = null;
         hops.current = 0;
         setPage(p);
-      })
-      .catch((e) => !off && setPageErr(errorText(e)));
+      };
+    const held = heldPage(id, at.chapter, at.page);
+    if (held) {
+      show(held);
+      // and tell the server they are here (this is what counts as reading), taking any correction
+      freshPage(id, at.chapter, at.page)
+        .then((p) => !off && setPage((now) => (now?.chapter === p.chapter && now.page === p.page && JSON.stringify(now) !== JSON.stringify(p) ? p : now)))
+        .catch(() => {});
+    } else
+      openPage(id, at.chapter, at.page)
+        .then(show)
+        .catch((e) => !off && setPageErr(errorText(e)));
     return () => {
       off = true;
     };
@@ -323,6 +334,7 @@ export function ReaderPage() {
     if (!page) return;
     let off = false;
     setOpenEnt(null);
+    setAnn((a) => a && { ...a, wisp: null, ponder: null }); // the last page's offers don't belong to this one
     window.scrollTo(0, 0); // every new page starts at its top
     livingApi
       .annotations(id, page, position)
@@ -358,7 +370,8 @@ export function ReaderPage() {
     if (!page) return;
     readerApi.profile(id).then(setProfile).catch(() => {});
     fictionApi.relations(id, position).then(setRel).catch(() => {});
-    worldApi.traits(id, page.chapter).then(setTraits).catch(() => {});
+    const stop = swr(`traits:${id}:${page.chapter}`, () => worldApi.traits(id, page.chapter), setTraits);
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, page?.chapter]);
   const stagePeople = useMemo(
@@ -405,6 +418,11 @@ export function ReaderPage() {
   const scene = ann?.scene ?? NEUTRAL_SCENE;
   const deskPicks = (registry as unknown as { deskPicks?: Picks }).deskPicks;
   const picks = deskPicks?.(traits, genre).slice(0, 3) ?? deskTools.slice(0, 3).map((t) => ({ def: t.def, why: t.why ?? t.def.blurb }));
+
+  // the pages either side are in memory before they're asked for
+  useEffect(() => {
+    if (page && book && page.book_id === id) warmPages(id, book, page.chapter, page.page);
+  }, [id, page, book]);
 
   // ---------- R2: warm the next page while this one is read (annotations always; audio only while listening) ----------
   useEffect(() => {

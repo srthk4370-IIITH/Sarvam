@@ -9,6 +9,8 @@ import { errorText, type BookSummary } from "@/lib/api";
 import { youApi, type ClassicBook } from "@/lib/api-you";
 import { uploadToShelf } from "@/lib/api-catalogue";
 import { local } from "@/lib/local";
+import { swr } from "@/lib/cache";
+import { warmBook } from "@/lib/warm";
 import { useShell } from "@/shell/Shell";
 import { t, useT } from "@/i18n";
 import { Cover } from "@/ui/Cover";
@@ -59,7 +61,7 @@ export function Library() {
   const [already, setAlready] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
-    youApi.classics().then(setClassics).catch(() => {});
+    return swr("classics", youApi.classics, setClassics);
   }, []);
 
   async function upload(f: File) {
@@ -240,6 +242,13 @@ function Turntable({ items, onOpen, label }: { items: Item[]; onOpen: (id: strin
   useMotionValueEvent(pos, "change", (v) => setFocus(Math.max(0, Math.min(items.length - 1, Math.round(v)))));
   const go = (i: number) => animate(pos, Math.max(0, Math.min(items.length - 1, i)), { type: "spring", stiffness: 140, damping: 22 });
   const wheel = useRef(0);
+  // the book at the front is ready before it's opened
+  const front = items[focus]?.id;
+  useEffect(() => {
+    if (!front) return;
+    const t = setTimeout(() => void warmBook(front).catch(() => {}), 400);
+    return () => clearTimeout(t);
+  }, [front]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       // typing in the search box, or Enter on another control, is not for the turntable

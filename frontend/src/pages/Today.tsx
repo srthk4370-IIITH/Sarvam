@@ -9,6 +9,9 @@ import { named } from "@/features/registry";
 import { countParts, useBrainCount } from "@/brain/useBrainCount";
 import { Skel } from "@/brain/Skel";
 import { api, type BookContents } from "@/lib/api";
+import { swr } from "@/lib/cache";
+import { openPage, warmPages } from "@/lib/pages";
+import { screens } from "@/lib/warm";
 import { Cover } from "@/ui/Cover";
 import { Book3D } from "@/ui/Book3D";
 import { Feed } from "./Feed";
@@ -272,9 +275,10 @@ export function Today() {
   // how far they have really read (opening a book isn't reading it)
   const [read, setRead] = useState<number | null>(null);
   useEffect(() => {
-    youApi
-      .stats()
-      .then((s) => {
+    const stop = swr(
+      "stats",
+      youApi.stats,
+      (s) => {
         setRead(s.books.find((b) => b.book_id === last?.bookId)?.progress ?? 0);
         // signed in on a new device: nothing local yet, so pick up the latest book from the account
         const recent = !last && s.books.find((b) => (b.position ?? 0) > 0 && !b.finished);
@@ -286,11 +290,21 @@ export function Today() {
               setLast({ bookId: b.id, spot: { ...locate(b, recent.position!), position: recent.position!, at: (recent.last_at ?? 0) * 1000 } });
             })
             .catch(() => {});
-      })
-      .catch(() => {});
+      },
+    );
     const reminder = local.get<{ on: boolean; time: string } | null>("reminder", null);
     if (reminder?.on) call("/today/push/time", send("POST", { time: reminder.time })).catch(() => {});
+    return stop;
   }, [last]);
+
+  // the book they're in is ready before they press Continue
+  useEffect(() => {
+    if (!book || !last || book.id !== last.bookId) return;
+    void screens.reader();
+    void openPage(book.id, last.spot.chapter, last.spot.page)
+      .then(() => warmPages(book.id, book, last.spot.chapter, last.spot.page))
+      .catch(() => {});
+  }, [book, last]);
 
   const resume = last ? `/read/${last.bookId}${fromServer ? `?at=${last.spot.position}` : ""}` : "/library";
   // a new reader gets the first demo book to turn over and open, not a flat shelf
@@ -401,7 +415,7 @@ function KeptLine() {
   useT();
   const [d, setD] = useState<MorningLine | null>(null);
   useEffect(() => {
-    studyApi.morningLine().then(setD).catch(() => {}); // optional: Today stands without it
+    return swr("morning-line", studyApi.morningLine, setD); // optional: Today stands without it
   }, []);
   if (!d?.available || new Date(d.saved_at * 1000).toDateString() === new Date().toDateString()) return null;
   return (
