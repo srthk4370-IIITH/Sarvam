@@ -199,7 +199,7 @@ def _quotable(passage: dict, i: int, s: str) -> bool:
 # others made of them, and a few cards from the rooms of books they do read.
 
 def _unopened(uid: str) -> dict[str, dict]:
-    """{work_id: {book_id, work, gutenberg_id}} of public books this reader has neither opened nor added."""
+    """{work_id: {book_id, work}} of public books this reader has neither opened nor added."""
     record = you.load_user(uid)
     have = {w["work_id"] for bid in [*(record.get("books") or {}), *(record.get("added") or [])]
             if (w := spoilers.work_for_book(bid))}
@@ -209,7 +209,7 @@ def _unopened(uid: str) -> dict[str, dict]:
             continue
         w = spoilers.work_for_book(b["id"])
         if w and w["work_id"] not in have:
-            out.setdefault(w["work_id"], {"book_id": b["id"], "work": w, "gutenberg_id": b.get("gutenberg_id")})
+            out.setdefault(w["work_id"], {"book_id": b["id"], "work": w})
     return out
 
 

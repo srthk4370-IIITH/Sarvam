@@ -39,7 +39,10 @@ export type AnyFeedItem = FeedItem | NewFeedItem;
 
 export type Reel = {
   id: string;
-  kind: "line" | "character_post" | "theory" | "discussion" | "quote" | "friend_line";
+  kind: "opening" | "review" | "theory" | "discussion";
+  /** openings and reviews: the book they are about */
+  author?: string | null;
+  rating?: number;
   work?: Work;
   chapter: number;
   text?: string;
@@ -100,7 +103,9 @@ export type NotesBook = {
 export const forYouApi = {
   me: () => call<SocialMe>("/social/me"),
   notes: () => call<{ books: NotesBook[] }>("/social/me/notes"),
-  reels: (cursor?: number | string | null) => call<{ reels: Reel[]; next?: number | string | null }>(`/feed/reels${cursor != null ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  reels: (cursor?: string | null) => call<{ reels: Reel[]; next?: string | null }>(`/feed/reels${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  reelsSeen: (ids: string[]) => call<{ ok: boolean }>("/feed/reels/seen", send("POST", { ids })),
+  reelLater: (bookId: string) => call<{ ok: boolean }>(`/feed/reels/later/${encodeURIComponent(bookId)}`, send("POST", {})),
   favourites: () => call<{ favourites: Favourite[]; by_work?: { work: Work; items: Favourite[] }[] }>("/social/favourites"),
   addFavourite: ({ ref, kind, ...rest }: FavouriteInput) => call<Favourite>("/social/favourites", send("POST", { kind, ref, ...rest })),
   removeFavourite: (id: string) => call<{ ok: boolean }>(`/social/favourites/${encodeURIComponent(id)}`, { method: "DELETE" }),

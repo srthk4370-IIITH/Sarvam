@@ -1,6 +1,6 @@
 import { Loading } from "@/ui/Slow";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, Plus, Search, UserPlus, X } from "lucide-react";
+import { ArrowRight, Check, Play, Plus, Search, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorText } from "@/lib/api";
@@ -9,7 +9,9 @@ import { social } from "@/lib/api-social";
 import { Cameo } from "@/reader/People";
 import { LitCover } from "@/ui/LitCover";
 import { Rail } from "@/shelf/Rail";
-import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { Button, ErrorLine, Ink, cx, spring } from "@/ui/kit";
+import { Reels } from "@/foryou/Reels";
+import { demoSession } from "@/social/auth";
 
 // Adding a book takes a while; it carries on if the reader switches tabs or searches again.
 type Adding = { busy?: boolean; id?: string; error?: string };
@@ -306,6 +308,7 @@ function Featured({ books }: { books: CatalogueBook[] }) {
 
 /** FY3, in the Library: a featured pick, rows grouped by why they were picked, and readers like you. */
 export function BooksForYou() {
+  const [reels, setReels] = useState(false);
   const [data, setData] = useState<{ books: CatalogueBook[]; personal: boolean; catalogue_size: number } | null>(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => {
@@ -324,7 +327,15 @@ export function BooksForYou() {
   return (
     <section aria-labelledby="books-for-you" className="mt-24">
       <p className="readout text-maroon-3">{data?.personal ? "PICKED FROM WHAT YOU READ AND STAY WITH" : "POPULAR NOW · OPEN A BOOK AND THESE GET TO KNOW YOU"}</p>
-      <h2 id="books-for-you" className="chrome mt-2 font-serif text-5xl leading-none">Worth reading</h2>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+        <h2 id="books-for-you" className="chrome font-serif text-5xl leading-none">Worth reading</h2>
+        {!demoSession() && (
+          <Button onClick={() => setReels(true)}>
+            <Play size={13} /> Reels
+          </Button>
+        )}
+      </div>
+      <AnimatePresence>{reels && <Reels onClose={() => setReels(false)} />}</AnimatePresence>
       <CatalogueSearch label="Search worth reading">
       {err && <div className="mt-6"><ErrorLine onRetry={load}>{err}</ErrorLine></div>}
       {!data && !err && <div className="mt-8"><Loading /></div>}

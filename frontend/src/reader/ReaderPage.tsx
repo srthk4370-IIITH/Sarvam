@@ -59,7 +59,7 @@ import { CallScreen } from "./Call";
 import { CategoryChip } from "@/ui/Category";
 import { VoiceList } from "./VoiceSwap";
 import { a11y } from "@/features/you/a11y";
-import { FriendEmbers, ParagraphBubble, ParagraphPanel, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
+import { FriendEmbers, ParagraphBubble, ParagraphPanel, ReadingNow, SendLineSheet, usePageSocial, type LineToSend } from "@/social/reader";
 import { SpoilerSettings } from "@/social/Spoilers";
 import { workIdFor } from "@/social/common";
 
@@ -1036,6 +1036,7 @@ export function ReaderPage() {
           <CategoryChip genre={traits?.genre} className="shrink-0 max-lg:hidden!" />
         </div>
         <div className="flex items-center gap-4">
+          <ReadingNow bookId={id} />
           {ann && scene.place && <span className="hidden text-xs text-ivory-3 md:inline">{scene.place}</span>}
         </div>
         </motion.div>

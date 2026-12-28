@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { forum, type WorkRow } from "@/lib/api-social";
 import { Button, Panel, cx, spring } from "@/ui/kit";
+import { NewMenu } from "./NewMenu";
 import { PeopleSearch } from "./people";
 import { local } from "@/lib/local";
 import { CommunityTabs, Oops, PageHead, chapterLabel, inputCls, useBooks, useFetch, workIdFor } from "./common";
@@ -36,7 +37,10 @@ export default function CommunityPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-5 pt-8 pb-32 sm:px-8">
-      <CommunityTabs at="rooms" />
+      <div className="mb-4 flex items-center justify-between gap-3 [&>nav]:mb-0">
+        <CommunityTabs at="rooms" />
+        <NewMenu />
+      </div>
       <PageHead
         readout="COMMUNITY · NOTHING FROM PAGES YOU HAVEN'T REACHED"
         title="Who else is in your book"

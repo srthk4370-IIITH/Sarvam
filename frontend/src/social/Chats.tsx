@@ -1,5 +1,5 @@
 import { Loading } from "@/ui/Slow";
-import { BookOpen, Link2, MessageCircle, Plus, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { errorText, companionApi } from "@/lib/api";
@@ -7,10 +7,9 @@ import { social, subscribe, type CharacterChat, type Chat, type Message } from "
 import { Button, Ink, Panel, cx } from "@/ui/kit";
 import { prefetchChat } from "./chatCache";
 import { ChatView } from "./ChatView";
-import { NewClub } from "./Club";
 import { Avatar, CommunityTabs, Oops, ago, inputCls, useAct, useFetch, useMe, useNearEnd } from "./common";
-import { Friends, Invite } from "./Friends";
-import { PeopleSearch } from "./people";
+import { Friends, FriendsStrip } from "./Friends";
+import { NewMenu } from "./NewMenu";
 
 const preview = (m?: Message | null) => (!m ? "Say something" : m.sealed ? "A sealed envelope" : m.kind === "voice" ? "Voice note" : m.kind === "line" ? "Sent a line" : (m.text ?? ""));
 export const chatName = (c: Chat, myId?: string) => c.title || c.members.filter((m) => m.user_id !== myId).map((m) => m.display_name || `@${m.handle}`).join(", ") || "Chat";
@@ -21,8 +20,7 @@ export default function ChatsPage() {
   const { me } = useMe();
   const data = useFetch(() => social.chats(), [], "chats");
   const [params] = useSearchParams();
-  const tab = params.get("tab") === "friends" ? "friends" : "chats";
-  const [making, setMaking] = useState<"" | "new" | "message" | "club" | "invite">("");
+  const allFriends = params.get("tab") === "friends";
   const act = useAct();
   const [more, setMore] = useState<{ after: unknown; chats: Chat[]; next?: string | number | null }>({ after: null, chats: [] });
   useEffect(() => {
@@ -58,17 +56,11 @@ export default function ChatsPage() {
     <div className="mx-auto flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-5rem)] max-w-6xl gap-4 px-3 pb-4 sm:px-8">
       <aside className={cx("flex w-full flex-col md:w-80 md:shrink-0", id && "hidden md:flex")}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 [&>nav]:mb-0">
-          <CommunityTabs at={tab} />
-          <span className="flex items-center gap-2">
-            <Button onClick={() => setMaking("new")}>
-              <Plus size={13} /> New
-            </Button>
-          </span>
+          <CommunityTabs at="chats" />
+          <NewMenu onMade={data.reload} />
         </div>
         <div className="scroll-thin flex-1 overflow-y-auto">
-          {tab === "friends" ? (
-            <Friends />
-          ) : (
+          <FriendsStrip />
             <div className="space-y-1.5">
               <Oops error={data.error} onRetry={data.reload} />
               {!data.data && !data.error && <Loading lines={3} />}
@@ -126,7 +118,6 @@ export default function ChatsPage() {
               })}
               <div ref={end} />
             </div>
-          )}
         </div>
       </aside>
       <section className={cx("min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-room-2/50 backdrop-blur-xl", !id && "hidden md:block")}>
@@ -138,33 +129,8 @@ export default function ChatsPage() {
           <div className="grid h-full place-items-center p-8 text-center font-serif text-xl text-ivory-3 italic">Pick a conversation.</div>
         )}
       </section>
-      <Panel open={!!making} onClose={() => setMaking("")} title={making === "club" ? "Start a book club" : making === "message" ? "Message" : making === "invite" ? "Invite" : "New"}>
-        {making === "new" && (
-          <div className="flex flex-col gap-2">
-            {(
-              [
-                ["message", "Message", MessageCircle],
-                ["club", "Book club", BookOpen],
-                ["invite", "Invite", Link2],
-              ] as const
-            ).map(([k, label, Icon]) => (
-              <button key={k} type="button" onClick={() => setMaking(k)} className="flex items-center gap-3 rounded-xl border border-line bg-room-2/60 px-4 py-3 font-serif text-lg text-ivory hover:border-line-2">
-                <Icon size={16} className="text-maroon-3" /> {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {making === "message" && <PeopleSearch listFriends onOpened={() => setMaking("")} />}
-        {making === "invite" && <Invite />}
-        {making === "club" && (
-          <NewClub
-            onDone={(c) => {
-              setMaking("");
-              data.reload();
-              nav(`/chats/${c.id}`);
-            }}
-          />
-        )}
+      <Panel open={allFriends} onClose={() => nav(id ? `/chats/${id}` : "/chats", { replace: true })} title="Friends">
+        {allFriends && <Friends />}
       </Panel>
     </div>
   );

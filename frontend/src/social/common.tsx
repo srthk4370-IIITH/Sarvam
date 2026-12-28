@@ -1,14 +1,14 @@
 import { put, stored } from "@/lib/cache";
 import { demoSession } from "@/social/auth";
 import { AnimatePresence, motion } from "motion/react";
-import { Languages, Lock, Mic, MoreHorizontal, Pause, Play } from "lucide-react";
+import { Languages, Lock, Mic, MoreHorizontal, Pause, Play, SmilePlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { api, errorText, isComingSoon, type BookSummary } from "@/lib/api";
 import { fileUrl, youApi } from "@/lib/api-you";
 import { API } from "@/lib/api";
-import { NEEDS_HANDLE, social, subscribe, type LineRef, type Me, type SealKind, type UserCard } from "@/lib/api-social";
+import { NEEDS_HANDLE, social, subscribe, type LineRef, type Me, type Reaction, type ReactionKind, type SealKind, type UserCard } from "@/lib/api-social";
 import { toWavPieces, useRecorder } from "@/features/reading/wav";
 import { Button, ErrorLine, cx, spring, useNote } from "@/ui/kit";
 
@@ -221,11 +221,11 @@ export function Avatar({ user, size = 36, link = true }: { user: UserCard; size?
 
 const SampleTag = () => <span className="readout ml-1.5 text-[8.5px] text-ivory-3">SAMPLE READER</span>;
 
-/** Rooms · Chats · Friends: one Community (R10). */
-export function CommunityTabs({ at }: { at: "rooms" | "chats" | "friends" }) {
+/** Rooms and Chats: one Community (R10). Friends live inside Chats. */
+export function CommunityTabs({ at }: { at: "rooms" | "chats" }) {
   return (
     <nav aria-label="Community" className="mb-4 flex w-fit gap-1 rounded-full border border-line p-1">
-      {([["rooms", "/community"], ["chats", "/chats"], ["friends", "/chats?tab=friends"]] as const).map(([t, to]) => (
+      {([["rooms", "/community"], ["chats", "/chats"]] as const).map(([t, to]) => (
         <Link key={t} to={to} aria-current={at === t ? "page" : undefined} className={cx("rounded-full px-4 py-1 text-xs capitalize", at === t ? "bg-maroon text-ivory" : "text-ivory-3 hover:text-ivory")}>
           {t}
         </Link>
@@ -338,33 +338,42 @@ export function Confirm({ open, title, body, yes, no = "Keep it closed", onYes, 
 }
 
 /** Report this, and (optionally) block the person. */
-export function SafetyMenu({ kind, id, user, onBlocked, onRemove }: { kind: string; id: string; user?: UserCard; onBlocked?: () => void; onRemove?: () => void }) {
+export function SafetyMenu({ kind, id, user, onBlocked, onRemove, inline }: { kind: string; id: string; user?: UserCard; onBlocked?: () => void; onRemove?: () => void; inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"report" | "block" | "remove" | null>(null);
   const [reason, setReason] = useState("");
   const act = useAct();
   const note = useNote();
   const item = "block w-full rounded-lg px-3 py-1.5 text-left text-[13px] whitespace-nowrap text-ivory-2 hover:bg-white/[0.06] hover:text-ivory";
+  const items = (
+    <>
+      {onRemove && (
+        <button type="button" className={item} onClick={() => setMode("remove")}>
+          Remove friend
+        </button>
+      )}
+      <button type="button" className={item} onClick={() => setMode("report")}>
+        Report
+      </button>
+      {user?.handle && (
+        <button type="button" className={item} onClick={() => setMode("block")}>
+          Block @{user.handle}
+        </button>
+      )}
+    </>
+  );
   return (
-    <span className="relative inline-block" onClick={(e) => e.stopPropagation()}>
+    <span className={inline ? "block" : "relative inline-block"} onClick={(e) => e.stopPropagation()}>
+      {inline ? (
+        <span className="block border-t border-line pt-2">{items}</span>
+      ) : (
       <button type="button" aria-label="More options" aria-expanded={open} onClick={() => setOpen((o) => !o)} onBlur={() => setTimeout(() => setOpen(false), 180)} className="rounded-full p-1 text-ivory-3 hover:text-ivory">
         <MoreHorizontal size={14} />
       </button>
+      )}
       {open && (
         <span onMouseDown={(e) => e.preventDefault()} className="absolute top-6 right-0 z-30 block rounded-xl border border-line-2 bg-room-3 p-1 shadow-[0_20px_40px_-15px_rgba(0,0,0,1)]">
-          {onRemove && (
-            <button type="button" className={item} onClick={() => setMode("remove")}>
-              Remove friend
-            </button>
-          )}
-          <button type="button" className={item} onClick={() => setMode("report")}>
-            Report
-          </button>
-          {user?.handle && (
-            <button type="button" className={item} onClick={() => setMode("block")}>
-              Block @{user.handle}
-            </button>
-          )}
+          {items}
         </span>
       )}
       <Dialog open={mode === "report"} onClose={() => setMode(null)} title="Report this">
@@ -621,6 +630,106 @@ export function HoldToRecord({ onVoice, disabled, max = MAX_NOTE }: { onVoice: (
       >
         <Mic size={16} />
       </motion.button>
+    </span>
+  );
+}
+
+export const REACTIONS: readonly (readonly [ReactionKind, string, string])[] = [
+  ["heart", "\u2764\uFE0F", "Heart"],
+  ["laugh", "\u{1F602}", "Laugh"],
+  ["wow", "\u{1F62E}", "Wow"],
+  ["sad", "\u{1F622}", "Sad"],
+  ["fire", "\u{1F525}", "Fire"],
+  ["clap", "\u{1F44F}", "Clap"],
+];
+const face = (k: ReactionKind) => REACTIONS.find(([r]) => r === k)![1];
+
+/** Shown at once, then whatever the server says; put back if it refuses. */
+export function useReact(send: (reaction: ReactionKind | null) => Promise<{ reactions: Reaction[] }>, current: Reaction[] | undefined, set: (r: Reaction[]) => void) {
+  const act = useAct();
+  return (kind: ReactionKind) => {
+    const before = current ?? [];
+    const had = before.find((r) => r.mine)?.reaction;
+    const next = had === kind ? null : kind;
+    const without = before.map((r) => (r.mine ? { ...r, mine: false, count: r.count - 1, names: r.names.filter((n) => n !== "You") } : r));
+    if (next && !without.some((r) => r.reaction === next)) without.push({ reaction: next, count: 0, mine: false, names: [] });
+    set(without.map((r) => (r.reaction === next ? { ...r, mine: true, count: r.count + 1, names: [...r.names, "You"] } : r)).filter((r) => r.count > 0));
+    void act(async () => {
+      try {
+        set((await send(next)).reactions);
+      } catch (e) {
+        set(before);
+        throw e;
+      }
+    });
+  };
+}
+
+/** Press and hold, for touch. */
+export function useHold(onHold: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stop = () => clearTimeout(timer.current);
+  useEffect(() => stop, []);
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse") timer.current = setTimeout(onHold, 450);
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    onContextMenu: (e: React.MouseEvent) => (e.nativeEvent as PointerEvent).pointerType === "touch" && e.preventDefault(),
+  };
+}
+
+export function ReactButton({ open, setOpen, mine, onPick, right }: { open: boolean; setOpen: (o: boolean) => void; mine?: ReactionKind; onPick: (k: ReactionKind) => void; right?: boolean }) {
+  return (
+    <span
+      className="relative inline-block"
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))}
+    >
+      <button type="button" aria-label="React" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-full p-1 text-ivory-3 hover:text-ivory">
+        <SmilePlus size={13} />
+      </button>
+      {open && (
+        <span role="group" aria-label="Reactions" className={cx("absolute bottom-7 z-30 flex gap-0.5 rounded-full border border-line-2 bg-room-3 p-1 shadow-[0_20px_40px_-15px_rgba(0,0,0,1)]", right ? "right-0" : "left-0")}>
+          {REACTIONS.map(([k, glyph, label], i) => (
+            <button
+              key={k}
+              type="button"
+              autoFocus={i === 0}
+              aria-label={label}
+              aria-pressed={mine === k}
+              onClick={() => (onPick(k), setOpen(false))}
+              className={cx("grid h-9 w-9 place-items-center rounded-full text-lg hover:bg-white/10", mine === k && "bg-maroon/60")}
+            >
+              {glyph}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function ReactionPills({ reactions, onPick }: { reactions?: Reaction[]; onPick: (k: ReactionKind) => void }) {
+  if (!reactions?.length) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {reactions.map((r) => (
+        <button
+          key={r.reaction}
+          type="button"
+          onClick={() => onPick(r.reaction)}
+          aria-pressed={r.mine}
+          aria-label={`${REACTIONS.find(([k]) => k === r.reaction)![2]} from ${r.names.join(", ")}`}
+          title={r.names.join(", ")}
+          className={cx("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] leading-none text-ivory-2", r.mine ? "border-maroon-3/60 bg-maroon/30" : "border-line-2")}
+        >
+          {face(r.reaction)}
+          <span className="max-w-24 truncate">{r.count > 2 ? r.count : r.names.join(", ")}</span>
+        </button>
+      ))}
     </span>
   );
 }

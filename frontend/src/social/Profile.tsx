@@ -230,6 +230,7 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
   const [name, setName] = useState(u.display_name ?? "");
   const [bio, setBio] = useState(me.bio ?? "");
   const [pub, setPub] = useState({ shelf: !!me.public?.shelf, lines: !!me.public?.lines, progress: !!me.public?.progress });
+  const [showReading, setShowReading] = useState(!!me.show_reading);
   const [busy, setBusy] = useState(false);
   const act = useAct();
   const note = useNote();
@@ -241,6 +242,7 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
         e.preventDefault();
         setBusy(true);
         const patch: MePatch = { display_name: name.trim(), bio: bio.trim(), public: pub };
+        if (showReading !== !!me.show_reading) patch.show_reading = showReading;
         if (handle !== u.handle) patch.handle = handle;
         const ok = await act(() => social.patchMe(patch));
         setBusy(false);
@@ -276,6 +278,10 @@ function Edit({ me, onSaved }: { me: Me; onSaved: (handle: string) => void }) {
           </label>
         ))}
       </fieldset>
+      <label className="flex items-center gap-3 text-sm text-ivory">
+        <input type="checkbox" role="switch" checked={showReading} onChange={(e) => setShowReading(e.target.checked)} className="accent-[#b02a40]" />
+        Show friends when I'm reading
+      </label>
       <Button tone="wax" type="submit" disabled={busy || handle.length < 3}>
         Save
       </Button>

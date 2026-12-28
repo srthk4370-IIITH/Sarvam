@@ -14,12 +14,16 @@ export type UserCard = { sample?: boolean;
   display_name?: string | null;
   avatar_url?: string | null;
   now_reading?: { work_id: string; title: string; chapter: number } | null;
+  /** a book open at this moment (friends only) */
+  reading_now?: boolean;
 };
+export type ReactionKind = "heart" | "laugh" | "wow" | "sad" | "fire" | "clap";
+export type Reaction = { reaction: ReactionKind; count: number; names: string[]; mine: boolean };
 export type Work = { work_id: string; title: string; author: string | null };
 export type PublicFlags = { shelf: boolean; lines: boolean; progress: boolean };
 export type Spoilers = { global_off: boolean; works_off: string[] };
-export type Me = { user: UserCard | null; bio?: string | null; public?: Partial<PublicFlags>; spoilers?: Spoilers; friends_count?: number; signed_in?: boolean };
-export type MePatch = { handle?: string; display_name?: string; bio?: string; avatar_url?: string; public?: Partial<PublicFlags> };
+export type Me = { user: UserCard | null; bio?: string | null; public?: Partial<PublicFlags>; spoilers?: Spoilers; friends_count?: number; signed_in?: boolean; show_reading?: boolean };
+export type MePatch = { handle?: string; display_name?: string; bio?: string; avatar_url?: string; public?: Partial<PublicFlags>; show_reading?: boolean };
 
 export type FriendState = "none" | "friends" | "outgoing" | "incoming";
 export type ShelfItem = { work: Work; finished?: boolean; chapter?: number | null };
@@ -55,6 +59,7 @@ export type Message = Sealable & {
   /** a club invite, sent as a system message */
   club_id?: string | null;
   reply_to?: Message | null;
+  reactions?: Reaction[];
 };
 export type Club = {
   pace?: { chapter: number; by: string } | null;
@@ -63,7 +68,7 @@ export type Club = {
 };
 export type Chat = { id: string; kind: "dm" | "club"; title: string; members: UserCard[]; work?: Work | null; last?: Message | null; unread?: number; club?: Club };
 
-export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number };
+export type MarginLine = Sealable & { id: string; from: UserCard; position: number; text?: string; note?: string | null; audio_url?: string | null; transcript?: string | null; chapter: number; reactions?: Reaction[]; reached?: boolean };
 
 export type Flair = "theory" | "question" | "discussion" | "fan_take" | "meme" | "review";
 export type Post = Sealable & {
@@ -179,6 +184,9 @@ export const social = {
   links: () => req<{ links: LineLink[] }>("/social/links"),
   unlink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}`, { method: "DELETE" }),
   reportLink: (code: string) => req<{ ok: boolean }>(`/social/links/${e(code)}/report`, post()),
+  reactMessage: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/messages/${e(id)}/reaction`, post({ reaction })),
+  reactLine: (id: string, reaction: ReactionKind | null) => req<{ reactions: Reaction[] }>(`/social/lines/${e(id)}/reaction`, post({ reaction })),
+  wave: (handle: string, book_id: string) => req<{ ok: boolean }>("/social/wave", post({ handle, book_id })),
   setAvatar: (file: Blob) => {
     const f = new FormData();
     f.append("file", file, "avatar");
@@ -228,6 +236,9 @@ export type ServerEvent =
   | { type: "typing"; chat_id: string; user: UserCard | string }
   | { type: "friend"; event: string; user: UserCard }
   | { type: "notify"; text: string }
+  | { type: "reaction"; chat_id: string; message_id: string; reactions: Reaction[] }
+  | { type: "line_reaction"; line_id: string; reactions: Reaction[] }
+  | { type: "together"; book_id: string; friends: UserCard[] }
   | { type: "open" };
 
 const listeners = new Set<(ev: ServerEvent) => void>();
@@ -289,6 +300,11 @@ export function reconnect() {
   s?.close();
   tries = 0;
   void connect();
+}
+
+/** The reader page saying which book is open, or that it has closed (null). Nothing is stored. */
+export function sendReading(book_id: string | null) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "reading", book_id }));
 }
 
 export function sendTyping(chat_id: string) {

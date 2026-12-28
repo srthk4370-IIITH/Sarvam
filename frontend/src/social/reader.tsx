@@ -1,10 +1,12 @@
 /** Friends and forums inside the book: send a line, friends' embers in the margin, paragraph comments. */
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Copy, Link2, MessageSquare, Send, Share2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { forum, social, NEEDS_HANDLE, type Comment, type LineLink, type MarginLine } from "@/lib/api-social";
+import { createPortal } from "react-dom";
+import { demoSession } from "./auth";
+import { forum, social, sendReading, subscribe, NEEDS_HANDLE, type Comment, type LineLink, type MarginLine, type UserCard } from "@/lib/api-social";
 import { Button, Ink, Panel, bouncy, cx, spring, useNote } from "@/ui/kit";
-import { Avatar, Dialog, HoldToRecord, Oops, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch, useMe } from "./common";
+import { Avatar, Dialog, HoldToRecord, Oops, ReactButton, ReactionPills, Sealed, VoiceBubble, inputCls, quote25, useAct, useFetch, useMe, useReact } from "./common";
 import { HandleForm } from "./HandleHost";
 import { CommentLine } from "./PostPage";
 
@@ -20,6 +22,12 @@ export function usePageSocial(bookId: string, chapter: number | undefined, page:
     addEventListener("bb:spoilers", reload);
     return () => removeEventListener("bb:spoilers", reload);
   }, [reload]);
+  useEffect(() => {
+    if (demoSession()) return; // no socket without an account
+    return subscribe((ev) => {
+      if (ev.type === "line_reaction") setLines((l) => l.map((x) => (x.id === ev.line_id ? { ...x, reactions: ev.reactions } : x)));
+    });
+  }, []);
   useEffect(() => {
     setLines([]);
     setCounts({});
@@ -54,12 +62,23 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
   useEffect(() => {
     if (!myId) return;
     for (const l of lines) {
-      if (l.sealed || !l.audio_url || l.from.user_id === myId || heard.has(l.id)) continue;
+      if (l.sealed || l.reached || !l.audio_url || l.from.user_id === myId || heard.has(l.id)) continue;
       heard.add(l.id);
       const who = l.from.display_name || `@${l.from.handle}`;
       dispatchEvent(new CustomEvent("bb:moment", { detail: { id: `voice-${l.id}`, type: "interrupt", kind: "friend_voice", who, why: "left a voice note on a line you just reached", title: `${who} has something to say here`, line: l.text ?? undefined, body: "Tap their ember beside the line to hear it.", position: l.position } }));
     }
   }, [lines, myId]);
+  // same page: the first time you reach a line a friend sent you (the server says so once)
+  const [reached, setReached] = useState<MarginLine | null>(null);
+  useEffect(() => {
+    const l = lines.find((x) => x.reached && !x.sealed);
+    if (l) setReached(l);
+  }, [lines]);
+  useEffect(() => {
+    if (!reached) return;
+    const t = setTimeout(() => setReached(null), 7000);
+    return () => clearTimeout(t);
+  }, [reached]);
   if (!lines.length) return null;
   const found = lines.find((l) => l.id === open);
   const line = found && (unsealed[found.id] ?? found);
@@ -91,13 +110,105 @@ export function FriendEmbers({ lines }: { lines: MarginLine[] }) {
               {line.text && <blockquote className="border-l border-maroon-3/50 pl-3 font-serif text-lg text-ivory italic">“{quote25(line.text)}”</blockquote>}
               {line.note && <p className="font-serif text-[17px] text-ivory-2">{line.note}</p>}
               {line.audio_url && <VoiceBubble url={line.audio_url} transcript={line.transcript} />}
+              <LineReactions key={line.id} line={line} />
             </div>
           ))}
         <div className="flex justify-end">
           <Button onClick={() => setOpen(null)}>Close</Button>
         </div>
       </Dialog>
+      {createPortal(
+        <AnimatePresence>
+          {reached && (
+            <motion.button
+              type="button"
+              role="status"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={spring}
+              onClick={() => (setOpen(reached.id), setReached(null))}
+              className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-maroon-3/40 bg-room-2 px-4 py-3 text-left shadow-[0_30px_80px_-30px_rgba(0,0,0,1)]"
+            >
+              <Avatar user={reached.from} size={32} link={false} />
+              <span className="min-w-0">
+                <span className="block truncate font-serif text-[17px] text-ivory">{reached.from.display_name || `@${reached.from.handle}`} marked this for you</span>
+                {(reached.note || reached.audio_url) && <span className="block truncate text-[13px] text-ivory-3">{reached.note || "Voice note"}</span>}
+              </span>
+            </motion.button>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </span>
+  );
+}
+
+function LineReactions({ line }: { line: MarginLine }) {
+  const [reactions, setReactions] = useState(line.reactions);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => setReactions(line.reactions), [line.reactions]);
+  const react = useReact((r) => social.reactLine(line.id, r), reactions, setReactions);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ReactButton open={picking} setOpen={setPicking} mine={reactions?.find((r) => r.mine)?.reaction} onPick={react} />
+      <ReactionPills reactions={reactions} onPick={react} />
+    </div>
+  );
+}
+
+/** Friends with this same book open right now, small in the reader's top line. Never where they are. */
+export function ReadingNow({ bookId }: { bookId: string }) {
+  const [friends, setFriends] = useState<UserCard[]>([]);
+  const [open, setOpen] = useState<UserCard | null>(null);
+  const say = useNote();
+  const act = useAct();
+  useEffect(() => {
+    if (demoSession()) return;
+    setFriends([]);
+    const off = subscribe((ev) => {
+      if (ev.type === "together" && ev.book_id === bookId) setFriends(ev.friends);
+      else if (ev.type === "open") sendReading(bookId);
+      else if (ev.type === "notify") say(ev.text);
+    });
+    sendReading(bookId);
+    const beat = setInterval(() => sendReading(bookId), 30000);
+    return () => {
+      clearInterval(beat);
+      sendReading(null);
+      off();
+    };
+  }, [bookId, say]);
+  if (!friends.length) return null;
+  const name = (u: UserCard) => u.display_name || `@${u.handle}`;
+  return (
+    <div className="flex -space-x-1.5">
+      {friends.slice(0, 3).map((u) => (
+        <button key={u.user_id} type="button" onClick={() => setOpen(u)} aria-label={`${name(u)} is reading too`} className="rounded-full ring-2 ring-room">
+          <Avatar user={u} size={24} link={false} />
+        </button>
+      ))}
+      <Dialog open={!!open} onClose={() => setOpen(null)} title={open ? `${name(open)} is reading too` : ""}>
+        <div className="flex justify-end gap-2">
+          <Button tone="quiet" onClick={() => setOpen(null)}>
+            Close
+          </Button>
+          <Button
+            tone="wax"
+            onClick={() => {
+              const to = open!;
+              setOpen(null);
+              void act(async () => {
+                await social.wave(to.handle, bookId);
+                say(`You waved to ${name(to)}.`);
+              });
+            }}
+          >
+            Wave
+          </Button>
+        </div>
+      </Dialog>
+    </div>
   );
 }
 

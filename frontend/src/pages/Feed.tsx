@@ -17,7 +17,8 @@ import { Cameo } from "@/reader/People";
 import { Skel } from "@/brain/Skel";
 import { Cover } from "@/ui/Cover";
 import { Scramble } from "@/ui/fx";
-import { ErrorLine, cx, spring } from "@/ui/kit";
+import { Button, ErrorLine, cx, spring } from "@/ui/kit";
+import { demoSession } from "@/social/auth";
 
 function positions(): Record<string, number> {
   const out: Record<string, number> = {};
@@ -36,7 +37,6 @@ const clean = (t: string) => t.replace(/_/g, "");
 const TABS = [
   { id: "all", label: "For you" },
   { id: "friends", label: "Friends" },
-  { id: "reels", label: "Reels" },
 ] as const;
 
 const SOCIAL = ["friend_progress", "friend_line", "forum_post", "discover_book"];
@@ -57,7 +57,7 @@ export function Feed() {
   const [err, setErr] = useState("");
   const [tries, setTries] = useState(0);
   const [tab, setTab] = useState<"all" | "friends">("all");
-  const [reels, setReels] = useState<false | { book?: string | null; character?: string }>(false);
+  const [reels, setReels] = useState(false);
   useEffect(() => {
     setErr("");
     const at = positions();
@@ -74,16 +74,23 @@ export function Feed() {
 
   return (
     <section className="mt-6">
-      <div className="readout text-maroon-3">
-        <Scramble text={t("feed.kicker", "FOR YOU · ONLY AS FAR AS YOU'VE READ")} />
+      <div className="flex items-center justify-between gap-4">
+        <div className="readout min-w-0 text-maroon-3">
+          <Scramble text={t("feed.kicker", "FOR YOU · ONLY AS FAR AS YOU'VE READ")} />
+        </div>
+        {!demoSession() && (
+          <Button onClick={() => setReels(true)}>
+            <Play size={13} /> {t("feed.tab.reels", "Reels")}
+          </Button>
+        )}
       </div>
       <h2 className="chrome chrome-sweep mt-2 font-serif text-5xl leading-none" data-text={started.length ? t("feed.meanwhile", "Meanwhile, in your books") : t("feed.popular", "Popular in the room")}>
         {started.length ? t("feed.meanwhile", "Meanwhile, in your books") : t("feed.popular", "Popular in the room")}
       </h2>
-      {items && items.length > 0 && <Stories items={items.filter((i) => "book_id" in i && started.includes(i.book_id as string))} onOpen={setReels} />}
+      {items && items.length > 0 && <Stories items={items.filter((i) => "book_id" in i && started.includes(i.book_id as string))} onOpen={(key) => document.querySelector(`[data-ring="${CSS.escape(key)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })} />}
       <div role="tablist" className="mt-6 inline-flex gap-1 rounded-full border border-line bg-room-2/60 p-1">
         {TABS.map((x) => (
-          <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => (x.id === "reels" ? setReels({}) : setTab(x.id))} className={cx("relative rounded-full px-5 py-1.5 text-sm", tab === x.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
+          <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cx("relative rounded-full px-5 py-1.5 text-sm", tab === x.id ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
             {tab === x.id && <motion.span layoutId="feed-tab" className="absolute inset-0 rounded-full bg-maroon" transition={spring} />}
             <span className="relative">{t(`feed.tab.${x.id}`, x.label)}</span>
           </button>
@@ -101,9 +108,11 @@ export function Feed() {
         {shown?.map((it, i) => {
           const title = it.book_title ?? ("work" in it ? it.work?.title : undefined) ?? "";
           const who = it.kind === "character_post" ? it.character : isSocial(it) ? null : title;
+          const ring = it.kind === "character_post" ? `c:${it.character}` : `b:${title}`;
           return (
             <motion.article
               key={`${it.kind}:${it.id}`}
+              data-ring={ring}
               initial={{ opacity: 0, y: 40, scale: 0.97 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
               viewport={{ once: true, margin: "-40px" }}
@@ -146,9 +155,6 @@ export function Feed() {
                   <button onClick={() => open(it.book_id, `?call=${encodeURIComponent(it.character)}`)} className="readout inline-flex items-center gap-1.5 hover:text-ivory">
                     <Phone size={13} /> {t("feed.call", "CALL")}
                   </button>
-                  <button onClick={() => setReels({ book: it.book_id, character: it.character })} className="readout ml-auto inline-flex items-center gap-1.5 text-maroon-3 hover:text-ivory">
-                    <Play size={12} /> {t("feed.reels", "REELS")}
-                  </button>
                 </footer>
               )}
               {it.kind === "quote_of_day" && it.book_id && (
@@ -160,13 +166,13 @@ export function Feed() {
           );
         })}
       </div>
-      <AnimatePresence>{reels && <Reels focus={reels} onClose={() => setReels(false)} />}</AnimatePresence>
+      <AnimatePresence>{reels && <Reels onClose={() => setReels(false)} />}</AnimatePresence>
     </section>
   );
 }
 
-/** Story rings: each book and each character with something new; tap one and the reels open on them. */
-function Stories({ items, onOpen }: { items: AnyFeedItem[]; onOpen: (f: { book?: string | null; character?: string }) => void }) {
+/** Story rings: each book and each character with something new; tap one to go to it below. */
+function Stories({ items, onOpen }: { items: AnyFeedItem[]; onOpen: (key: string) => void }) {
   const seen = new Set<string>();
   const rings: { key: string; label: string; sub: string; book?: string | null; character?: string }[] = [];
   for (const it of items) {
@@ -189,7 +195,7 @@ function Stories({ items, onOpen }: { items: AnyFeedItem[]; onOpen: (f: { book?:
       {rings.slice(0, 14).map((r, i) => (
         <motion.button
           key={r.key}
-          onClick={() => onOpen({ book: r.book, character: r.character })}
+          onClick={() => onOpen(r.key)}
           initial={{ opacity: 0, scale: 0.6, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ ...spring, delay: 0.05 * i }}
