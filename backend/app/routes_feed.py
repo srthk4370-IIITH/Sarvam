@@ -5,8 +5,9 @@ from __future__ import annotations
 import base64
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 
-from app import brain, feed, feed_social, fiction_core, search, store, you
+from app import access, brain, catalogue, feed, feed_social, fiction_core, search, store, you
 from app.routes_reading import _run
 
 router = APIRouter()
@@ -23,8 +24,28 @@ def get_feed(limit: int = Query(20, ge=1, le=100), positions: str | None = None,
 
 
 @router.get("/feed/reels")
-def get_reels(cursor: int = Query(0, ge=0), language: str | None = None, uid: str = Depends(you.user_id)) -> dict:
+def get_reels(cursor: str | None = Query(None, max_length=60), language: str | None = None, uid: str = Depends(you.user_id)) -> dict:
     return _run(feed_social.reels, uid, cursor, language)
+
+
+class Seen(BaseModel):
+    ids: list[str] = Field(max_length=50)
+
+
+@router.post("/feed/reels/seen")
+def seen_reels(body: Seen, uid: str = Depends(you.user_id)) -> dict:
+    feed_social.mark_seen(uid, body.ids)
+    return {"ok": True}
+
+
+@router.post("/feed/reels/later/{book_id}")
+def later(book_id: str, uid: str = Depends(you.user_id)) -> dict:
+    """Onto the shelf, for the books that have no catalogue number to add them by."""
+    book = store.get_book(book_id)
+    if book is None or you.is_demo(uid) or not access.can_read(book, uid):
+        raise HTTPException(404, "Book not found.")
+    catalogue.remember_added(uid, book_id)
+    return {"ok": True}
 
 
 @router.get("/feed/reels/audio/{book_id}/{position}")

@@ -7,7 +7,7 @@ import { FavouriteButton } from "@/foryou/FavouriteButton";
 import { Button, Ink, cx, spring } from "@/ui/kit";
 import { cachedChat, keepChat } from "./chatCache";
 import { ClubHeader } from "./Club";
-import { Avatar, HoldToRecord, NotSent, Oops, QuoteCard, SafetyMenu, Sealed, VoiceBubble, ago, inputCls, socialError, useAct, useBooks, useSend } from "./common";
+import { Avatar, HoldToRecord, NotSent, Oops, QuoteCard, ReactButton, ReactionPills, SafetyMenu, Sealed, VoiceBubble, ago, inputCls, socialError, useAct, useBooks, useHold, useReact, useSend } from "./common";
 
 const merge = (list: Message[], more: Message[]) => [...new Map([...list, ...more].map((m) => [m.id, m])).values()].sort((a, b) => a.at - b.at);
 
@@ -94,6 +94,8 @@ export function ChatView({ chatId, chat, myId }: { chatId: string; chat?: Chat; 
         setPending((p) => p.filter((x) => !(x.text && x.text === ev.message.text)));
         setTyping("");
         markRead();
+      } else if (ev.type === "reaction" && ev.chat_id === chatId) {
+        setList((l) => l && l.map((x) => (x.id === ev.message_id ? { ...x, reactions: ev.reactions } : x)));
       } else if (ev.type === "typing" && ev.chat_id === chatId) {
         const who = typeof ev.user === "string" ? ev.user : ev.user?.handle;
         setTyping(who || "someone");
@@ -282,6 +284,9 @@ function Quoted({ m }: { m: Message }) {
 }
 
 function Bubble({ m, mine, club, books, first, last, onReply, onOpen }: { m: Message; mine: boolean; club: boolean; books: ReturnType<typeof useBooks>; first: boolean; last: boolean; onReply: () => void; onOpen: (m: Message) => void }) {
+  const [picking, setPicking] = useState(false);
+  const react = useReact((r) => social.reactMessage(m.id, r), m.reactions, (reactions) => onOpen({ ...m, reactions }));
+  const hold = useHold(() => !m.sealed && setPicking(true));
   if (m.kind === "system")
     return (
       <p className="readout mt-3 text-center text-[9.5px]">
@@ -299,6 +304,7 @@ function Bubble({ m, mine, club, books, first, last, onReply, onOpen }: { m: Mes
       <div className={cx("max-w-[80%] min-w-0 space-y-1 [overflow-wrap:anywhere]", mine && "items-end text-right")}>
         {!mine && club && first && <div className="readout text-[9px]">@{m.from.handle}</div>}
         {m.reply_to && <Quoted m={m.reply_to} />}
+        <div {...hold}>
         {m.sealed ? (
           <Sealed<Message> compact kind="message" id={m.id} chapter={m.chapter ?? m.line?.chapter} from={m.from} onOpen={onOpen} />
         ) : m.kind === "line" && m.line ? (
@@ -315,11 +321,18 @@ function Bubble({ m, mine, club, books, first, last, onReply, onOpen }: { m: Mes
             )}
           </div>
         )}
-        <div className={cx("items-center gap-2 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100", last ? "flex" : "hidden group-focus-within:flex group-hover:flex", mine && "justify-end")}>
+        </div>
+        {!m.sealed && !!m.reactions?.length && (
+          <div className={cx("flex", mine && "justify-end")}>
+            <ReactionPills reactions={m.reactions} onPick={react} />
+          </div>
+        )}
+        <div className={cx("items-center gap-2 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100", last || picking ? "flex" : "hidden group-focus-within:flex group-hover:flex", mine && "justify-end")}>
           <span className="readout text-[9px]">{ago(m.at)}</span>
           <button type="button" onClick={onReply} aria-label="Reply" className="rounded-full p-1 text-ivory-3 hover:text-ivory">
             <Reply size={13} />
           </button>
+          {!m.sealed && <ReactButton open={picking} setOpen={setPicking} mine={m.reactions?.find((r) => r.mine)?.reaction} onPick={react} right={mine} />}
           {!m.sealed && <FavouriteButton kind="message" refId={m.id} bookId={m.line?.book_id} workId={m.line?.work_id ?? m.work_id ?? undefined} chapter={m.line?.chapter ?? m.chapter ?? undefined} text={(m.line?.text ?? m.text ?? m.transcript ?? "").slice(0, 200)} />}
           {!mine && <SafetyMenu kind="message" id={m.id} user={m.from} />}
         </div>

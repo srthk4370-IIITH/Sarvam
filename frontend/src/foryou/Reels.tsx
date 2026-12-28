@@ -6,49 +6,18 @@ import { forYouApi, loadError, type Reel } from "@/lib/api-foryou";
 import { ErrorLine, Ink, cx, spring } from "@/ui/kit";
 import { playClip, stopClip, toggleClip } from "./audio";
 import { ReelCard, cardTone } from "./ReelCards";
+import { fileUrl } from "@/lib/api-you";
 
 const SOUND = "bb:reels-sound";
-const SEEN = "bb:reels-seen";
 const DOTS = 9;
 
-const seenIds = (): string[] => {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(SEEN) ?? "[]");
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-};
-const markSeen = (id: string) => {
-  const s = seenIds().filter((x) => x !== id);
-  localStorage.setItem(SEEN, JSON.stringify([...s, id].slice(-400)));
-};
-const shuffle = <T,>(a: T[]) => {
-  const b = [...a];
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
-  }
-  return b;
-};
-/** A fresh order every time: unseen first, shuffled, then the rest; never three of one kind in a row. */
-function freshOrder(batch: Reel[]): Reel[] {
-  const seen = new Set(seenIds());
-  const pool = [...shuffle(batch.filter((r) => !seen.has(r.id))), ...shuffle(batch.filter((r) => seen.has(r.id)))];
-  const out: Reel[] = [];
-  while (pool.length) {
-    const k = (r: Reel) => (r.sealed ? "sealed" : r.kind);
-    const run = out.length >= 2 && k(out[out.length - 1]) === k(out[out.length - 2]) ? k(out[out.length - 1]) : null;
-    const i = Math.max(0, pool.findIndex((r) => k(r) !== run));
-    out.push(pool.splice(i, 1)[0]);
-  }
-  return out;
-}
+/** `key` is the place in this sitting: reels are endless, so a card can come round again. */
+type Shown = Reel & { key: number };
 
 /** Full-screen, one card at a time: swipe, scroll or arrow keys; space plays and pauses. */
-export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?: string | null; character?: string } }) {
-  const [reels, setReels] = useState<Reel[]>([]);
-  const [next, setNext] = useState<number | string | null>(null);
+export function Reels({ onClose }: { onClose: () => void }) {
+  const [reels, setReels] = useState<Shown[]>([]);
+  const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [active, setActive] = useState(0);
@@ -61,7 +30,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
   const activeRef = useRef(0);
   activeRef.current = active;
 
-  const load = useCallback((cursor: number | string | null) => {
+  const load = useCallback((cursor: string | null) => {
     if (fetching.current) return;
     fetching.current = true;
     setLoading(true);
@@ -69,16 +38,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
     forYouApi
       .reels(cursor)
       .then((r) => {
-        setReels((old) => {
-          const batch = freshOrder((r.reels ?? []).filter((x) => !old.some((o) => o.id === x.id)));
-          // opened from a story ring: that character's or book's reels come first
-          const hit = (x: Reel) => (focus?.character ? x.by?.character === focus.character : focus?.book ? x.book_id === focus.book : false);
-          if (old.length) return [...old, ...batch];
-          const all = [...batch.filter(hit), ...batch.filter((x) => !hit(x))];
-          const open = all.findIndex((x) => !x.sealed); // never lead with a locked reel
-          if (open > 0) all.unshift(...all.splice(open, 1));
-          return all;
-        });
+        setReels((old) => [...old, ...(r.reels ?? []).map((x, i) => ({ ...x, key: old.length + i }))]);
         setNext(r.next ?? null);
       })
       .catch((e) => setErr(loadError(e, "The reels didn't load.")))
@@ -106,12 +66,14 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
   // its voice, only once the reader has touched the page (browsers insist, and so do we)
   const reel = reels[active];
   useEffect(() => {
-    if (reel) markSeen(reel.id);
-  }, [reel]);
-  const [hearts, setHearts] = useState<{ id: number; x: number; y: number }[]>([]);
-  const lastTap = useRef(0);
-  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clip = reel?.sealed ? null : reel?.audio || reel?.audio_url || null;
+    if (reel) void forYouApi.reelsSeen([reel.id]).catch(() => {});
+  }, [reel?.key]);
+  // with sound on, the next card's voice is fetched ahead (the browser keeps it); never otherwise
+  const ahead = muted ? null : reels[active + 1]?.audio_url;
+  useEffect(() => {
+    if (ahead) void fileUrl(ahead).then(URL.revokeObjectURL).catch(() => {});
+  }, [ahead]);
+  const clip = reel?.sealed ? null : reel?.audio_url || null;
   const play = useCallback(() => {
     if (!clip) return;
     setAudioNote("");
@@ -126,7 +88,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
     setAudioNote("");
     if (!muted && navigator.userActivation?.hasBeenActive !== false) play();
     return stopClip;
-  }, [reel?.id, muted, play]);
+  }, [reel?.key, muted, play]);
 
   const toggle = useCallback(() => {
     if (!clip) return;
@@ -175,9 +137,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
     <MotionConfig reducedMotion="user">
     <motion.div role="dialog" aria-label="Reels" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[35] bg-room">
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4">
-        <span className="readout">
-          REELS{reels.length ? ` · ${String(active + 1).padStart(2, "0")}/${String(reels.length).padStart(2, "0")}` : ""}
-        </span>
+        <span className="readout">REELS</span>
         <span className="flex gap-1">
           <button onClick={sound} aria-pressed={!muted} aria-label={muted ? "Turn sound on" : "Turn sound off"} className={cx("readout inline-flex items-center gap-2 rounded-full border px-3 py-1.5", muted ? "border-line-2 text-ivory-3 hover:text-ivory" : "border-maroon-3/60 text-maroon-3")}>
             {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? "SOUND OFF" : "SOUND ON"}
@@ -189,7 +149,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
       </div>
       <div ref={scroller} tabIndex={-1} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none [scrollbar-width:none]">
         {reels.map((r, i) => (
-          <section key={r.id} data-i={i} className="flex h-full snap-start snap-always items-center justify-center px-5 py-16">
+          <section key={r.key} data-i={i} className="flex h-full snap-start snap-always items-center justify-center px-5 py-16">
             <motion.article
               initial={{ opacity: 0, y: 40 }}
               animate={i === active ? { opacity: 1, y: 0, scale: 1, rotateX: 0 } : { opacity: 0.2, y: 0, scale: 0.9, rotateX: i < active ? -7 : 7 }}
@@ -199,22 +159,8 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
               inert={i !== active}
               className={cx("relative aspect-[9/16] max-h-full w-auto max-w-full overflow-hidden rounded-[28px] border p-6 shadow-[0_40px_120px_-30px_rgba(0,0,0,1)] sm:p-7", cardTone(r))}
               onClick={(e) => {
-                if (i !== active || (e.target as HTMLElement).closest("button, a, input, textarea, form")) return;
-                const now = performance.now();
-                const box = e.currentTarget.getBoundingClientRect();
-                if (now - lastTap.current < 280) {
-                  // double tap: a heart bursts where you tapped and the reel is kept
-                  if (tapTimer.current) clearTimeout(tapTimer.current);
-                  const h = { id: now, x: e.clientX - box.left, y: e.clientY - box.top };
-                  setHearts((x) => [...x, h]);
-                  setTimeout(() => setHearts((x) => x.filter((y) => y.id !== h.id)), 900);
-                  const fav = e.currentTarget.querySelector<HTMLButtonElement>('button[aria-label="Add to favourites"]');
-                  fav?.click();
-                } else {
-                  // single tap: pause or play, like a reel
-                  tapTimer.current = setTimeout(() => toggleRef.current(), 280);
-                }
-                lastTap.current = now;
+                // a tap on the card pauses or plays
+                if (i === active && !(e.target as HTMLElement).closest("button, a, input, textarea, form")) toggle();
               }}
             >
               {/* a slow living light behind each reel */}
@@ -223,17 +169,9 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
               {/* progress across the top, like a story */}
               {i === active && (
                 <div aria-hidden className="absolute inset-x-5 top-3 h-[2px] overflow-hidden rounded-full bg-white/10">
-                  <motion.div key={r.id} className="h-full bg-maroon-3" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: 12, ease: "linear" }} />
+                  <motion.div key={r.key} className="h-full bg-maroon-3" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: 12, ease: "linear" }} />
                 </div>
               )}
-              <AnimatePresence>
-                {i === active &&
-                  hearts.map((h) => (
-                    <motion.span key={h.id} aria-hidden className="pointer-events-none absolute z-20 text-7xl text-maroon-3 drop-shadow-[0_0_20px_rgba(226,100,120,0.9)]" style={{ left: h.x - 36, top: h.y - 44 }} initial={{ scale: 0, opacity: 0, rotate: -15 }} animate={{ scale: [0, 1.3, 1], opacity: [0, 1, 1], rotate: [-15, 8, 0], y: [0, -10, -40] }} exit={{ opacity: 0, scale: 0.6 }} transition={{ duration: 0.8 }}>
-                      ♥
-                    </motion.span>
-                  ))}
-              </AnimatePresence>
               <ReelCard
                 r={r}
                 active={i === active}
@@ -253,7 +191,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
             ) : err ? (
               <ErrorLine onRetry={() => load(reels.length ? next : null)}>{err}</ErrorLine>
             ) : (
-              <p className="max-w-sm font-serif text-xl text-ivory-3 italic">{reels.length ? "That is everything for now. Read a little further and more arrives." : "Read a few pages and reels from your books gather here."}</p>
+              <p className="max-w-sm font-serif text-xl text-ivory-3 italic">{reels.length ? "That is everything for now." : "No new books to show yet."}</p>
             )}
           </section>
         )}
@@ -261,7 +199,7 @@ export function Reels({ onClose, focus }: { onClose: () => void; focus?: { book?
       {reels.length > 1 && (
         <div aria-hidden className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 flex-col items-center gap-1.5">
           {reels.slice(first, first + DOTS).map((r, i) => (
-            <motion.span key={r.id} layout={!still} className={cx("w-1.5 rounded-full", first + i === active ? "h-5 bg-maroon-3" : r.sealed ? "h-1.5 bg-maroon" : "h-1.5 bg-white/20")} />
+            <motion.span key={r.key} layout={!still} className={cx("w-1.5 rounded-full", first + i === active ? "h-5 bg-maroon-3" : r.sealed ? "h-1.5 bg-maroon" : "h-1.5 bg-white/20")} />
           ))}
         </div>
       )}

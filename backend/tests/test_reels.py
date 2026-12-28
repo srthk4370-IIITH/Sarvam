@@ -1,26 +1,30 @@
-"""Reels: community posts are sealed per viewer and the mix never runs one kind three times. No Sarvam calls."""
+"""Reels: books the reader hasn't opened, what others made of them, and a few cards from their own rooms,
+sealed per viewer. No Sarvam calls."""
 
 import json
 import time
 
 import pytest
 
-from app import feed_reels, feed_social, store, you
+from app import feed_social, store, you
 from app.forum import store as forum
 from app.social import friends, spoilers, store_social
 
 SECRET = "SECRETWORD"
 
 
-def _book():
-    chapters = []
-    for n in range(12):
+def _book(book_id="abc123", title="T", chapters=12, **extra):
+    found = []
+    for n in range(chapters):
         start = n * 10
-        passages = [{"start": start + i, "sentences": [f"This is a plain and quite long enough sentence number {start + i} of the story."]}
-                    for i in range(10)]
-        chapters.append({"index": n, "title": f"Chapter {n}", "start": start, "end": start + 10, "passages": passages,
-                         "pages": [list(range(10))]})
-    return {"id": "abc123", "title": "T", "author": "A", "format": "txt", "total_positions": 120, "chapters": chapters}
+        passages = [{"start": start + i, "sentences": [
+            f"This is a plain and quite long enough sentence number {start + i} of the story called {title}."
+            if n == 0 else f"{SECRET} is said only after the first chapter, in sentence number {start + i} of it."]}
+            for i in range(10)]
+        found.append({"index": n, "title": f"Chapter {n}", "start": start, "end": start + 10, "passages": passages,
+                      "pages": [list(range(10))]})
+    return {"id": book_id, "title": title, "author": "A", "format": "txt", "total_positions": chapters * 10,
+            "chapters": found, **extra}
 
 
 @pytest.fixture
@@ -33,15 +37,20 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(forum, "_catalog", (0.0, {}))
     monkeypatch.setattr(forum, "_moved", set())
     monkeypatch.setattr(friends, "hidden", lambda uid: set())
+    monkeypatch.setattr(feed_social, "_openings", {})
     store.save_book(_book())
+    for n in range(1, 4):
+        store.save_book(_book(f"new{n}", f"New {n}", public=True))
+    store.save_book(_book("mine1", "Someone's upload", owner="someone"))
     at3 = 35  # a position inside chapter 3
     you.update_user("viewer", lambda u: u["books"].__setitem__(
         "abc123", {"position": at3, "max_position": at3, "last_at": time.time()}))
     work_id = spoilers.work_id_for("T", "A")
 
-    def post(pid, chapter, flair="discussion", body="Harmless thought?"):
+    def post(pid, chapter, flair="discussion"):
         return {"id": forum.code_of(work_id) + pid, "work_id": work_id, "author_id": "someone", "at": time.time(),
-                "title": f"{SECRET} title" if chapter > 3 else "Open title", "body": f"{SECRET} body" if chapter > 3 else body,
+                "title": f"{SECRET} title" if chapter > 3 else "Open title",
+                "body": f"{SECRET} body" if chapter > 3 else "Harmless thought?",
                 "flair": flair, "chapter": chapter, "votes": {"a": 1, "b": -1, "c": 1}}
 
     posts = [post("early", 1, "theory"), post("edge", 3), post("late", 10, "theory"), post("later", 11)]
@@ -50,57 +59,78 @@ def world(tmp_path, monkeypatch):
         return {"id": forum.code_of(work_id) + cid, "work_id": work_id, "post_id": post_id, "parent_id": None,
                 "author_id": "someone", "at": time.time(), "body": text, "chapter": chapter, "votes": {}}
 
-    comments = [comment("c1", posts[0]["id"], 2, "A fine reply."), comment("c2", posts[0]["id"], 10, f"{SECRET} reply"),
-                comment("c3", posts[2]["id"], 10, f"{SECRET} under a sealed post")]
-    # written the old way, one document per work: it is moved on first read
+    comments = [comment("c1", posts[0]["id"], 2, "A fine reply."), comment("c2", posts[0]["id"], 10, f"{SECRET} reply")]
     store.write_shared(forum.KIND, forum.code_of(work_id), {
         "work_id": work_id, "members": [], "posts": {p["id"]: p for p in posts},
         "comments": {c["id"]: c for c in comments}})
+    other = spoilers.work_id_for("New 1", "A")
+    for rid, uid in (("r1", "someone"), ("r2", "viewer")):
+        store_social.put("reviews", {"id": rid, "work_id": other, "uid": uid, "rating": 5, "at": time.time(),
+                                     "text": "Worth every page.", "helpful": []})
     return work_id
 
 
-def all_reels(uid):
-    found, cursor = [], 0
-    while cursor is not None:
+def one_round(uid):
+    """Every card of the first round."""
+    page = feed_social.reels(uid)
+    found, cursor = page["reels"], page["next"]
+    since = cursor.split(":")[0]
+    while cursor and cursor.split(":")[0] == since:
         page = feed_social.reels(uid, cursor)
-        found += page["reels"]
-        cursor = page["next"]
+        found, cursor = found + page["reels"], page["next"]
     return found
 
 
-def test_nothing_from_ahead_reaches_the_viewer(world):
-    reels = all_reels("viewer")
+def test_only_first_chapters_of_books_not_opened(world):
+    reels = one_round("viewer")
+    openings = [r for r in reels if r["kind"] == "opening"]
+    assert {r["book_id"] for r in openings} == {"new1", "new2", "new3"}  # not the one being read, nor a private one
+    assert len(openings) == 9 and all(r["chapter"] == 0 and r["position"] < 10 for r in openings)
+    assert openings[0]["position"] == 0
     assert SECRET not in json.dumps(reels)
-    sealed = [r for r in reels if r.get("sealed") and "post_id" in r]
-    assert [r["chapter"] for r in sealed] == [10, 11]
+    assert [r["id"] for r in reels if r["kind"] == "review"] == ["review:r1"]  # their own review is left out
+
+
+def test_one_card_in_four_is_from_a_room_and_sealed_ones_say_nothing(world):
+    reels = one_round("viewer")
+    rooms = [r for r in reels if r["kind"] in ("theory", "discussion")]
+    assert rooms and len(rooms) <= len(reels) // 4
+    assert all("post_id" not in r for r in reels[:3])
+    sealed = [r for r in rooms if r.get("sealed")]
     assert not any({"title", "text", "flair", "replies", "score"} & r.keys() for r in sealed)
 
 
-def test_open_posts_carry_readable_replies_and_a_poll(world):
-    early = next(r for r in all_reels("viewer") if r.get("post_id", "").endswith("early"))
-    assert early["kind"] == "theory" and early["poll"] == {"up": 2, "down": 1} and early["your_chapter"] == 3
-    assert [c["text"] for c in early["replies"]] == ["A fine reply."]
-    assert early["sealed_replies"] == 1 and early["comments"] == 2
+def test_seen_cards_stay_away_while_there_is_anything_else(world):
+    first = feed_social.reels("viewer")
+    seen = [r["id"] for r in first["reels"]]
+    feed_social.mark_seen("viewer", seen)
+    again = {r["id"] for r in one_round("viewer")}
+    assert again and not again & set(seen)
+    feed_social.mark_seen("viewer", list(again))
+    assert feed_social.reels("viewer")["reels"]  # all seen: they come round again
 
 
-def test_protection_off_opens_them(world):
-    spoilers.save_settings("viewer", works_off=[world])
-    reels = all_reels("viewer")
-    assert SECRET in json.dumps(reels) and not any(r.get("sealed") for r in reels)
+def test_marks_made_during_a_round_do_not_move_the_pages(world):
+    whole = [r["id"] for r in one_round("viewer")]
+    page = feed_social.reels("viewer")
+    since = page["next"].split(":")[0]
+    feed_social.mark_seen("viewer", [r["id"] for r in page["reels"]])
+    rest = feed_social.reels("viewer", page["next"])["reels"]
+    assert rest and len({r["id"] for r in page["reels"] + rest}) == len(page["reels"] + rest)
+    assert since and len(rest) <= len(whole) - len(page["reels"])
 
 
-def test_someone_without_the_book_sees_nothing_of_it(world):
-    assert all_reels("stranger") == []
+def test_demo_readers_get_no_reels(world):
+    assert feed_social.reels("demo_someone") == {"reels": [], "next": None}
 
 
-def test_never_three_of_a_kind_while_another_is_left(world):
-    reels = all_reels("viewer")
-    kinds = [feed_reels._family(r) for r in reels]
-    assert len(reels) >= feed_reels.MAX_RUN + 1 and {"quote", "theory", "discussion", "sealed"} <= set(kinds)
-    assert not any(len(set(kinds[i:i + 3])) == 1 for i in range(len(kinds) - 2))
-
-
-def test_mix_still_fills_a_page_from_one_kind():
-    lines = [{"id": str(i), "kind": "quote"} for i in range(12)]
-    assert len(feed_reels.mix({"own": lines}, 8)) == 8
-    assert len(feed_reels.mix({"own": lines[:3]}, 8)) == 3
+def test_opening_lines_may_be_heard_and_nothing_further(world, monkeypatch):
+    spoken = []
+    monkeypatch.setattr(feed_social.sarvam, "speak_one", lambda text, language, voice: spoken.append(text) or "")
+    monkeypatch.setattr(feed_social.cast, "narrator_voice", lambda *a: "narrator")
+    feed_social.reel_audio("viewer", "new1", 0)
+    assert "New 1" in spoken[0]
+    with pytest.raises(LookupError):
+        feed_social.reel_audio("viewer", "new1", 50)
+    with pytest.raises(KeyError):
+        feed_social.reel_audio("viewer", "mine1", 0)

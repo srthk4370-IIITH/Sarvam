@@ -8,7 +8,7 @@ import time
 from fastapi import HTTPException
 
 from app import store
-from app.social import books, chats, friends, moderation, profiles, spoilers, store_social as db, voice
+from app.social import books, chats, friends, moderation, presence, profiles, spoilers, store_social as db, voice, ws
 
 
 def share(uid: str, book_id: str, position: int, text: str, note: str | None, to: list[str] | str,
@@ -125,9 +125,36 @@ def for_page(uid: str, book_id: str, chapter: int, page: int) -> list[dict]:
         return len(quote) > 12 and quote in page_text
 
     cards: dict = {}
-    rows = [out_line(line, cards) for line in db.find("lines", {"work_id": work["work_id"]}, limit=500, desc=True)
-            if here(line) and visible_to(uid, line)]
-    return [public_line(line) for line in spoilers.seal_all(rows, uid)]
+    found = [line for line in db.find("lines", {"work_id": work["work_id"]}, limit=500, desc=True)
+             if here(line) and visible_to(uid, line)]
+    rows = spoilers.seal_all([out_line(line, cards) for line in found], uid)
+    from app.social import reactions
+
+    for line, row in zip(found, rows):
+        if row["sealed"]:
+            continue
+        if shown := reactions.shaped(uid, line, reactions.line_audience(uid, line), {}):
+            row["reactions"] = shown
+        if _reached(uid, line):
+            row["reached"] = True
+    return [public_line(line) for line in rows]
+
+
+def _reached(uid: str, line: dict) -> bool:
+    """Same page: the first time a reader gets to a line a friend sent them, both hear of it. Never for
+    public lines, nor when either of them does not show their reading."""
+    author = line["author_id"]
+    if author == uid or line.get("public") or uid not in line["to"] or not friends.are_friends(uid, author) \
+            or not (presence.shows(uid) and presence.shows(author)):
+        return False
+    if not db.insert_new("reached", {"id": f"{line['id']}:{uid}", "uid": uid, "line_id": line["id"],
+                                     "at": time.time()}):
+        return False
+    name = profiles.card(uid, author)["display_name"] or "Your friend"
+    text = f"{name} reached your line"
+    chats.add(chats.dm_between(uid, author), uid, "system", text=text, reached=True)
+    ws.publish(author, {"type": "notify", "text": text})
+    return True
 
 
 def friend_lines(uid: str, limit: int = 30) -> list[dict]:

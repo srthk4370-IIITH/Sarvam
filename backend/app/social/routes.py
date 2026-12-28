@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile
 
 from app import you
-from app.social import (books, chats, clubs, favourites, friends, lines, profiles, spoilers, store_social as db,
-                        voice, ws)
+from app.social import (books, chats, clubs, favourites, friends, lines, presence, profiles, reactions, spoilers,
+                        store_social as db, voice, ws)
 
 router = APIRouter()
 router.include_router(ws.router)
@@ -32,7 +32,7 @@ def get_me(request: Request) -> dict:
 
 @router.patch("/social/me")
 def patch_me(body: dict[str, Any], request: Request) -> dict:
-    if set(body) - {"handle"}:  # a handle is picked right after sign-in; anything published needs a verified email
+    if set(body) - {"handle", "show_reading"}:  # a handle is picked right after sign-in; anything published needs a verified email
         you.require_verified(request)
     profiles.patch(you.identify(request)["user_id"], body)
     return get_me(request)
@@ -287,6 +287,32 @@ def audio(audio_id: str, uid: str = User) -> Response:
 @router.post("/social/messages/{message_id}/translate")
 def translate(message_id: str, body: Translate, uid: str = User) -> dict:
     return chats.translate(uid, message_id, body.language)
+
+
+# ---------- reactions and waving ----------
+
+class Reaction(BaseModel):
+    reaction: str | None = Field(default=None, max_length=10)
+
+
+class Wave(Handle):
+    book_id: str = Field(max_length=64)
+
+
+@router.post("/social/messages/{message_id}/reaction", dependencies=Verified)
+def react_message(message_id: str, body: Reaction, uid: str = User) -> dict:
+    return {"reactions": reactions.on_message(uid, message_id, body.reaction)}
+
+
+@router.post("/social/lines/{line_id}/reaction", dependencies=Verified)
+def react_line(line_id: str, body: Reaction, uid: str = User) -> dict:
+    return {"reactions": reactions.on_line(uid, line_id, body.reaction)}
+
+
+@router.post("/social/wave", dependencies=Verified)
+def wave(body: Wave, uid: str = User) -> dict:
+    presence.wave(uid, body.handle, body.book_id)
+    return {"ok": True}
 
 
 # ---------- lines ----------

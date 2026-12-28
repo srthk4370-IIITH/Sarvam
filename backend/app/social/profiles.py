@@ -79,7 +79,7 @@ def user_card(uid: str) -> dict:
 
 
 def me(uid: str, signed_in: bool) -> dict:
-    from app.social import friends
+    from app.social import friends, presence
 
     p = get(uid)
     return {
@@ -87,6 +87,7 @@ def me(uid: str, signed_in: bool) -> dict:
         "bio": (p or {}).get("bio") or "",
         "public": {k: bool(((p or {}).get("public") or {}).get(k)) for k in PUBLIC_KEYS},
         "spoilers": spoilers.settings(uid),
+        "show_reading": presence.shows(uid),
         "friends_count": len(friends.friend_ids(uid)),
         "signed_in": signed_in,
     }
@@ -115,6 +116,8 @@ def patch(uid: str, body: dict) -> None:
         if url and url != (get(uid) or {}).get("avatar_url") and not GOOGLE_PHOTO.match(url):
             raise HTTPException(400, "Choose a picture to upload.")
         changes["avatar_url"] = url or None
+    if body.get("show_reading") is not None:
+        changes["show_reading"] = bool(body["show_reading"])
     public = None
     if isinstance(body.get("public"), dict):
         public = {k: bool(v) for k, v in body["public"].items() if k in PUBLIC_KEYS}
