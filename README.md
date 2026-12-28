@@ -2,6 +2,8 @@
 
 Bring any book and read or listen to it in your language with a spoiler-free companion. Built on Sarvam AI. What we're building: [`PRD.md`](PRD.md).
 
+**New here?** [`RUN_AND_USE.md`](RUN_AND_USE.md) has step-by-step setup and how to use every feature.
+
 ## For judges
 
 **The idea.** A book you're halfway through should be able to answer your questions without ruining the rest. The Reading Room reads aloud with a full cast in your language, answers from only the pages you've read, and remembers the book with you.

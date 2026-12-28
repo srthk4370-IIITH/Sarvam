@@ -327,3 +327,12 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
   - running `check_book_access.py` on prod;
   - setting `MEDIA_TOKEN_SECRET` on Azure;
   - running `warm_demo.py` on the server.
+
+## 2026-12-28 18:45 IST | Sid | RUN_AND_USE.md: run and use guide
+- **Did:** Added `RUN_AND_USE.md`.
+  - Part 1, setup: backend, frontend, first book, warming, tests and key settings.
+  - Part 2, use: every kept feature, its button and screen, with the real labels from the code.
+  - Also a "what this message means" table, and a link from the README.
+- **Why:** Sid asked for clear, simple run and use instructions.
+- **Result:** I ran the first-book recipe (upload Pride and Prejudice as a dev user, then `check_book_access.py --make-public`) on a fresh checkout and port. The demo sees no books before, and Pride and Prejudice after. Button names were checked against the source. Not re-run on the fresh checkout: `warm_demo.py`, which spends credits; it has already been run on the main local copy.
+- **Next:** nothing.
