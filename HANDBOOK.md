@@ -353,3 +353,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** PRD change log 2026-12-28; Saarthak: features are not felt
 - **Result:** partly checked. tsc, build and 270 backend tests pass; Chrome at phone and desktop width on a local backend with no Sarvam key, so name links, word meanings and signed-in nudges are unchecked.
 - **Next:** check with a key and a signed-in account; merge needs a yes; then add the helpers to DEMO.md
+
+## 2026-12-29 00:00 IST | Saarthak | Nudges, quiet first-page help, sent lines, reels: merged and deployed
+- **Did:** Merged `saarthak/fix-social` and `saarthak/nudges` (via `saarthak/round29`) into main 67a1e1f; deployed server and site. No settings changes. Live data backed up first (`backend/data/backup-20261228-234842`).
+- **Why:** features were not noticed; a sent line could not be found; Reels did not show.
+- **Result:** 276 tests and build pass. Live: health ok, signed-in Today page loads with no console errors. NOT checked in a browser: popups, word meanings, listening, sent lines, reels. Own voice notes still not fixed (cause not found).
+- **Next:** hand-check on live; get details of the voice note bug; DEMO.md.
