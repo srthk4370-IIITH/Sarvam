@@ -1,10 +1,11 @@
 /** Without an account: three books, what is locked, and the one sheet that says so.
  *  If it needs saving, it is out; the server refuses the same things (reader_model.demo_allowed). */
 import { Lock } from "lucide-react";
+import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { demoSession, endDemo, startDemo } from "@/social/auth";
 import { Button, ErrorLine, Ink, Panel } from "@/ui/kit";
-import { Cover } from "@/ui/Cover";
+import { Book3D } from "@/ui/Book3D";
 
 /** The tools that need nothing saved. */
 export const DEMO_TOOLS = new Set(["translation", "background", "old_words"]);
@@ -95,29 +96,40 @@ const BOOKS = [
   { title: "Gitanjali", author: "Rabindranath Tagore", line: "Songs offered, one at a time." },
 ];
 
-/** The three covers. Tapping one starts (or continues) without an account and opens it. */
-export function TryABook() {
+/** Three books to pick up and turn. Tapping one opens it (or continues it) without an account. */
+export function TryABook({ hero = false }: { hero?: boolean }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [tries, setTries] = useState(0); // a book that could not open closes again
+  const [wide] = useState(() => matchMedia("(min-width: 640px)").matches);
+  const width = hero && wide ? 148 : 88;
   async function open(match: string) {
+    if (busy) return;
     setBusy(match);
     setError("");
     const r = await startDemo(match);
-    if (r.error) (setError(r.error), setBusy(""));
+    if (r.error) (setError(r.error), setBusy(""), setTries((n) => n + 1));
   }
   return (
-    <section aria-label="Try a book">
-      <h2 className="kicker mb-3 text-center">{demoSession() ? "Pick a book" : "Try a book"}</h2>
-      <ul className="grid grid-cols-3 gap-3">
-        {BOOKS.map((b) => (
-          <li key={b.title}>
-            <button type="button" disabled={!!busy} onClick={() => void open(b.match ?? b.title)} className="group flex w-full flex-col items-center gap-2 text-center disabled:opacity-60">
-              <Cover title={b.title} author={b.author} small className="aspect-[2/3] w-full max-w-24 transition group-hover:-translate-y-1" />
-              <span className="text-xs leading-snug text-ivory-3 group-hover:text-ivory">{busy === (b.match ?? b.title) ? <Ink label="opening…" /> : b.line}</span>
-            </button>
-          </li>
+    <section aria-label="Try a book" className={hero ? "mt-10 lg:mt-14" : ""}>
+      {!hero && <h2 className="kicker mb-6 text-center">{demoSession() ? "Pick a book" : "Try a book"}</h2>}
+      <ul className="flex items-start justify-center gap-5 sm:gap-12">
+        {BOOKS.map((b, i) => (
+          <motion.li
+            key={b.title}
+            initial={{ opacity: 0, y: 36 }}
+            animate={{ opacity: 1, y: hero && i === 1 ? -14 : 0 }}
+            transition={{ duration: 0.8, delay: 0.12 * i, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center"
+          >
+            <Book3D key={tries} title={b.title} author={b.author} width={width} depth={width / 6} onOpen={() => void open(b.match ?? b.title)} label={`${b.title}. ${b.line}`} inside={b.line} />
+            <span className="mt-6 text-center text-xs leading-snug text-ivory-3 sm:text-sm" style={{ width: width + 12 }}>
+              {busy === (b.match ?? b.title) ? <Ink label="opening…" /> : b.line}
+            </span>
+          </motion.li>
         ))}
       </ul>
+      {hero && <p className="mt-6 text-center text-sm text-ivory-2">Pick one up. No account needed.</p>}
       {error && <ErrorLine>{error}</ErrorLine>}
     </section>
   );

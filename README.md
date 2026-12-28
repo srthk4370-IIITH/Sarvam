@@ -64,7 +64,7 @@ Every call goes through `backend/app/sarvam/client.py`; model IDs live in `backe
 | Saaras v4 (`saaras:v4`) | Speech to text: asking by voice, Saathi, character calls, voice notes; word timings for "read it myself" | `agent.py`, `reading_voice.py`, `talk_memory.py`, `read_myself.py` |
 | Dictate (`dictate-v1`) | Dictated notes while reading | `reading_voice.py` |
 | Bulbul v4 (`bulbul:v4-flash`) | The full cast (a voice per character), read-aloud, spoken answers, call replies, share clips | `cast.py`, `companion.py`, `reading_voice.py`, `feed_social.py` |
-| Bulbul voice cloning, beta | Built (only after recorded consent) but not offered on any screen at the moment | `your_voice.py` |
+| Bulbul voice cloning, beta | In Settings, for adults, only after recorded consent | `your_voice.py` |
 | Sarvam Translate (`sarvam-translate:v1`) | Reading in 10 languages, answers in the reader's language, screen languages, translated export | `companion.py`, `cast.py`, `export.py`, `main.py` |
 | Mayura (`mayura:v1`) | Colloquial or romanised wording (register) | `register.py` |
 | Sarvam Vision (`sarvam-vision-v1`, Document AI) | Scanned PDFs and page photos; "snap my page" finds where you are | `ingest.py`, `reading_ingest.py`, `main.py` |

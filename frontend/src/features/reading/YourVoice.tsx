@@ -24,7 +24,7 @@ const SCRIPT =
   "I like to read when the house is quiet. Some pages go quickly, and some I stay with for a long while. When a story is good, I hear the people in it speaking, and I want to know what they will do next. Tonight I will read a little more, slowly, in my own voice.";
 
 /** VC1: record a short sample, with consent, and have pages read to you in your own voice. */
-export default function YourVoice({ bookId, book, chapter, page, language }: FeatureProps) {
+export default function YourVoice({ bookId, book, chapter, page, language }: Partial<FeatureProps>) {
   const lang = language || book?.language || "en-IN";
   const status = useLoad(() => call<Status>("/voice"), []);
   const [consent, setConsent] = useState(false);

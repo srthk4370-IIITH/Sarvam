@@ -18,7 +18,7 @@ from fastapi.responses import Response
 
 from app import you
 from app.sarvam import client as sarvam
-from app.social import friends, moderation, spoilers, store_social as db
+from app.social import decent, friends, moderation, spoilers, store_social as db
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -59,6 +59,7 @@ def prepare(data: bytes) -> tuple[bytes, int, int]:
         raise HTTPException(400, "Choose a JPEG, PNG or WebP picture.")
     img.info = {}
     img.thumbnail((SIDE, SIDE))
+    decent.require(img)
     quality = 82
     while True:
         out = io.BytesIO()

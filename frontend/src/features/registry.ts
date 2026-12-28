@@ -33,7 +33,7 @@ export const HIDDEN = new Set([
   // study and ideas: one tool per need (Study pack, Debate, Steelman, Mind shift, Sit with a line)
   "shaky_map", "argument_map", "other_voice", "many_readings", "anthology",
   // reading: translation and Listen already cover these
-  "read_aloud_yourself", "code_switch", "language_mix", "fold_filter", "your_voice",
+  "read_aloud_yourself", "code_switch", "language_mix", "fold_filter",
 ]);
 const showAll = (() => {
   try {

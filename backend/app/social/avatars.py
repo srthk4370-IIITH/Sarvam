@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from app import you
-from app.social import moderation, profiles, store_social as db
+from app.social import decent, moderation, profiles, store_social as db
 
 router = APIRouter()
 User = Depends(you.user_id)
@@ -39,6 +39,7 @@ def square(data: bytes) -> bytes:
         raise HTTPException(413, "That picture is too large.")
     except (OSError, ValueError, SyntaxError):
         raise bad
+    decent.require(img)
     img.info = {}  # exif, colour profile, comments: none of it is written
     out = io.BytesIO()
     img.save(out, "WEBP", quality=85)

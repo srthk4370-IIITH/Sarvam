@@ -16,6 +16,7 @@ export function Book3D({
   depth = 30,
   onOpen,
   label,
+  inside = "Back to your page",
 }: {
   title: string;
   author?: string | null;
@@ -24,6 +25,8 @@ export function Book3D({
   depth?: number;
   onOpen: () => void;
   label?: string;
+  /** what the first page says as the board lifts */
+  inside?: string;
 }) {
   const reduce = useReducedMotionConfig();
   const W = width;
@@ -113,17 +116,17 @@ export function Book3D({
           // keyboard Enter/Space; pointer taps are handled in up()
           if (e.detail === 0) open();
         }}
-        className="absolute inset-0 cursor-grab touch-none rounded-[4px] outline-offset-8 active:cursor-grabbing"
+        className="absolute inset-0 cursor-grab touch-pan-y rounded-[4px] outline-offset-8 active:cursor-grabbing"
         style={{ transformStyle: "preserve-3d", transform }}
         animate={opening ? { scale: 1.12, y: -10 } : { scale: 1, y: 0 }}
         transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
       >
         {/* inside: the first page, seen when the board lifts */}
         <div className={face} style={{ width: W - 4, height: H - 6, top: 3, left: 2, transform: `translateZ(${D / 2 - 2}px)`, background: "#f3ebdc", borderRadius: 2 }}>
-          <div className="flex h-full flex-col items-center justify-center px-6 text-center" style={{ color: "#3a2a24" }}>
-            <div className="font-serif text-[15px] italic">{title}</div>
+          <div className="flex h-full flex-col items-center justify-center overflow-hidden px-2 text-center" style={{ color: "#3a2a24" }}>
+            <div className="font-serif italic" style={{ fontSize: Math.min(15, W / 9) }}>{title}</div>
             <div className="mt-3 h-px w-10 bg-[#3a2a24]/30" />
-            <div className="mt-3 font-sans text-[11px] text-[#3a2a24]/70">Back to your page</div>
+            <div className="mt-3 font-sans text-[11px] text-[#3a2a24]/70">{inside}</div>
           </div>
         </div>
         {/* front board on its hinge (the spine edge) */}

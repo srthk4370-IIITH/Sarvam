@@ -106,7 +106,7 @@ We built over 90 features. For judging we cut each screen down to what a first-t
 | The world then, Where it happened, Letters across time, Who is telling this | Their world covers the era, and Interview covers talking to the person |
 | Shaky map, Argument map, The other voice, Many readings, The line that hit you | Each repeats a tool we kept; Keep now feeds the Morning line |
 | Read it aloud yourself, Code-switch dial, Languages on this page | "Read it in my language", "Read it like..." and Listen cover reading across languages |
-| Fold and filter, Your voice (cloning) | Folding works against deep reading; voice cloning needs consent steps |
+| Fold and filter | Folding works against deep reading |
 
 The **Tools sheet** opens on up to five tools for this chapter. Everything else for the book waits behind one "More for this book" button.
 

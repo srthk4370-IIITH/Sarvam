@@ -3,7 +3,6 @@ import { Choice } from "@/features/kit";
 import type { AgeBand } from "@/lib/api-you";
 import { resetPassword, signInEmail, signInGoogle, signUpEmail, firebaseOn, type AuthResult } from "@/social/auth";
 import { Button, ErrorLine, Ink, cx } from "@/ui/kit";
-import { LitCover } from "@/ui/LitCover";
 import { TryABook } from "./demo";
 
 export const inputCls = "w-full rounded-xl border border-line-2 bg-transparent px-4 py-2.5 text-base text-ivory outline-none focus:border-maroon-3";
@@ -22,7 +21,7 @@ export const signUpVoice = { value: false };
 
 const PROMISES = ["Hear any page read aloud, in your language.", "Ask anything. Nothing ahead of your page is given away.", "Remember what you read, long after the last page."];
 
-/** The first screen: a living cover, three promises, and the two ways in. */
+/** The first screen: three books to pick up, what the place does, and the two ways in. */
 export function SignIn() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
@@ -51,17 +50,17 @@ export function SignIn() {
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-4xl items-center gap-10 p-6 md:grid-cols-2">
-      <div className="space-y-6">
-        <LitCover title="Pride and Prejudice" author="Jane Austen" className="mx-auto h-56 w-40 md:h-72 md:w-48" />
-        <ul className="space-y-2 font-serif text-lg text-ivory-2">
+    <main className="mx-auto grid min-h-dvh w-full max-w-6xl items-center gap-12 px-6 py-10 md:gap-16 lg:grid-cols-[1.45fr_1fr]">
+      <div>
+        <h1 className="text-center font-serif text-[40px] leading-[1.05] text-ivory italic sm:text-6xl lg:text-7xl">The Reading Room</h1>
+        <TryABook hero />
+        <ul className="mx-auto mt-10 w-fit space-y-2 font-serif text-lg text-ivory-2">
           {PROMISES.map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ul>
       </div>
-      <div className="space-y-4">
-        <h1 className="font-serif text-4xl text-ivory italic">The Reading Room</h1>
+      <div className="mx-auto w-full max-w-md space-y-4">
         {!firebaseOn && <ErrorLine>Sign-in isn't set up on this server yet.</ErrorLine>}
         {mode === "up" && (
           <div className="space-y-2">
@@ -82,7 +81,6 @@ export function SignIn() {
         <Button tone="wax" type="button" disabled={busy || !firebaseOn} onClick={() => { carryAge(); void run(signInGoogle()); }} className="w-full">
           Continue with Google
         </Button>
-        <TryABook />
         <div className="kicker text-center">or with email</div>
         <form
           className="space-y-3"

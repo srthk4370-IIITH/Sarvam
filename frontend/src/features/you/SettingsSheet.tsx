@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { syncMomentPrefs } from "@/moments/store";
 import { Link } from "react-router";
 import { errorText } from "@/lib/api";
@@ -12,6 +12,8 @@ import { ReadingData } from "@/foryou/ReadingData";
 import { Button, Choice, ErrorLine, Field, Ink, Kicker, useLoad } from "../kit";
 import { LANG_OPTIONS, Select, Switch, useProfile } from "./common";
 import { NudgeToggle } from "./NudgeToggle";
+
+const YourVoice = lazy(() => import("../reading/YourVoice"));
 
 const HELP: { id: HelpLevel; label: string; hint: string }[] = [
   { id: "explorer", label: "Explorer", hint: "I stay out of the way unless you ask." },
@@ -263,6 +265,11 @@ export function SettingsSheet({ bookId, onClose, children }: { bookId?: string; 
         )}
       </Section>
       {children && <Section title="Narrator voice">{children}</Section>}
+      <Section title={t("settings.yourVoice", "Your voice")}>
+        <Suspense fallback={null}>
+          <YourVoice />
+        </Suspense>
+      </Section>
       <Section title="Sound and voice">
         <Switch checked={music} onChange={(v) => { setMusic(v); pref("atmosphere", v); }} label="Music and atmosphere" />
         <Switch checked={magic} onChange={(v) => { setMagic(v); pref("magicWord", v); }} label="Magic word" hint={'Say "Saathi", then what you want, without pressing the mic. Listens only while this tab is in front.'} />
