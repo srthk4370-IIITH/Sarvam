@@ -168,6 +168,7 @@ def _thread_sources(book_id: str, position: int, view: dict) -> None:
     """Ground each open thread in the book: the sentences (at or before the reader's position) that
     raised it, found by shared distinctive words. Exact text only; nothing is generated."""
     from app import search
+    from app.feed import ABBREVIATION
 
     book = store.get_book(book_id)
     if not book:
@@ -188,11 +189,14 @@ def _thread_sources(book_id: str, position: int, view: dict) -> None:
             if psg["start"] > position:
                 break
             at = psg["start"]
+            previous = ""
             for sent in psg.get("sentences", []):
+                half = bool(ABBREVIATION.search(sent.strip()) or ABBREVIATION.search(previous.strip()))
+                previous = sent
                 toks = set(search._tokens(sent))
                 hit = terms & toks
                 score = len(hit) + len(hit - names)  # non-name words count double
-                if len(hit) >= 2 and len(sent.strip()) >= 40:
+                if not half and len(hit) >= 2 and len(sent.strip()) >= 40:
                     found.append((score, at, sent.strip()))
                 at += len(sent) + 1
         found.sort(key=lambda x: -x[0])
@@ -205,8 +209,15 @@ import logging
 
 from fastapi import Request
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid(_: Request, exc: RequestValidationError):
+    logging.info("Invalid request: %s", exc.errors())
+    return JSONResponse(status_code=422, content={"detail": "That didn't look right. Check what you entered and try again."})
 
 
 @app.exception_handler(KeyError)

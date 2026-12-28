@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app import reviews, you
@@ -31,8 +31,10 @@ def shelf_book_page(book_id: str, uid: str = User) -> dict:
 
 
 @router.get("/book-page/{gutenberg_id}")
-def catalogue_book_page(gutenberg_id: int, uid: str = User) -> dict:
-    return reviews.page_for_catalogue(gutenberg_id)
+def catalogue_book_page(gutenberg_id: str, uid: str = User) -> dict:
+    if not (gutenberg_id.isdigit() and len(gutenberg_id) < 10):
+        raise HTTPException(404, "Book not found.")
+    return reviews.page_for_catalogue(int(gutenberg_id))
 
 
 @router.get("/works/{work_id}/reviews")

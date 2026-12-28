@@ -8,6 +8,7 @@ the reader's position.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 
 from app import graph, store
@@ -35,9 +36,41 @@ Return JSON with these keys:
 "events": [{"summary": str (1 sentence, what happened)}],
 "threads": [{"question": str (an open question or mystery a reader would wonder about after this chapter)}],
 "resolved": [str (questions from the earlier open threads that this chapter answers, copied exactly)]
+A name in a date line or heading (such as "TWYFORD, 1771. Dear son:") is where something was written, never who wrote it.
+In first-person text the one saying "I" is the narrator: name them only if the chapter does, otherwise write "the narrator".
 Keep it short: at most 8 people, 5 places, 6 events, 4 threads."""
 
 MAX_CHAPTER_CHARS = 24000
+
+
+# ---------- Grounding: nothing the chapter doesn't say ----------
+_DATELINE = re.compile(r"\b([A-Z]{3,}),[^!?\n]{0,60}?\b1[5-9]\d\d\b")  # "TWYFORD, _at the Bishop's_, 1771"
+_PERSON_VERBS = ("writes|wrote|says|said|tells|told|asks|asked|recounts|recalls|describes|explains|decides|"
+                 "addresses|begins|reflects|visits|meets|marries|dies")
+
+
+def _place_acting(summary: str, places: set[str]) -> bool:
+    """"Twyford writes a letter": a place doing what only a person can."""
+    return any(re.match(rf"{re.escape(p)}\s+(?:{_PERSON_VERBS})\b", summary.strip(), re.IGNORECASE) for p in places if p)
+
+
+def _ground(data: dict, text: str, known_places: set[str], english: bool) -> dict:
+    """Drop what the model made up: names the text never says, and places treated as people."""
+    places = {p["name"].strip().lower() for p in _items(data, "places", "name") if p.get("name")}
+    places |= known_places | {m.lower() for m in _DATELINE.findall(text)}
+    low = text.lower()
+
+    def said(name: str) -> bool:
+        words = [w for w in re.findall(r"\w+", name.lower()) if len(w) > 2 and w not in _TITLES and w != "the"]
+        return not english or not words or "narrator" in words or any(w in low for w in words)
+
+    return {
+        **data,
+        "people": [p for p in _items(data, "people", "name")
+                   if said(p.get("name") or "") and (p.get("name") or "").strip().lower() not in places],
+        "places": [p for p in _items(data, "places", "name") if said(p.get("name") or "")],
+        "events": [e for e in _items(data, "events", "summary") if not _place_acting(e.get("summary") or "", places)],
+    }
 
 
 # ---------- Entity resolution: one person, one entry ----------
@@ -170,7 +203,8 @@ def _build(book_id: str, upto_chapter: int) -> dict:
             continue
         open_threads = [t["question"] for t in brain["threads"] if t.get("resolved_pos") is None]
         user = f"Chapter title: {ch['title']}\n\nEarlier open threads: {open_threads}\n\nChapter text:\n{_chapter_text(ch)}"
-        data = sarvam.chat_json(SYSTEM, user)
+        data = _ground(sarvam.chat_json(SYSTEM, user), _chapter_text(ch), set(brain["places"]),
+                       str(book.get("language", "en-IN")).startswith("en"))
         end_pos = max(ch["end"] - 1, ch["start"])
         for p in _items(data, "people", "name"):
             name = (p.get("name") or "").strip()
@@ -234,6 +268,7 @@ def _build(book_id: str, upto_chapter: int) -> dict:
 
 # ---------- the chapter being read, up to the reader's line ----------
 PARTIAL_STEP = 15  # sentences: one extra read per step, kept
+PARTIAL_VERSION = 2  # bump when the prompt or grounding changes: older partial reads are ignored
 _partial_threads: dict[str, threading.Thread] = {}
 
 
@@ -256,13 +291,14 @@ def build_partial(book_id: str, position: int) -> None:
     if cut is None:
         return
     ch, upto = cut
-    key = f"{ch['index']}:{upto}"
+    key = f"{ch['index']}:{upto}:v{PARTIAL_VERSION}"
     if key in book.get("brain", {}).get("partial", {}):
         return
     text = " ".join(s for p in ch["passages"] for i, s in enumerate(p["sentences"]) if p["start"] + i <= upto)
-    data = sarvam.chat_json(SYSTEM, f"Chapter title: {ch['title']}\n\nThe chapter so far (unfinished):\n{text[-MAX_CHAPTER_CHARS:]}")
+    data = _ground(sarvam.chat_json(SYSTEM, f"Chapter title: {ch['title']}\n\nThe chapter so far (unfinished):\n{text[-MAX_CHAPTER_CHARS:]}"),
+                   text, set(book.get("brain", {}).get("places", {})), str(book.get("language", "en-IN")).startswith("en"))
     found = {
-        "chapter": ch["index"], "upto": upto, "end": ch["end"] - 1,
+        "v": PARTIAL_VERSION, "chapter": ch["index"], "upto": upto, "end": ch["end"] - 1,
         "events": [e["summary"] for e in _items(data, "events", "summary") if e.get("summary")][:6],
         "threads": [t["question"] for t in _items(data, "threads", "question") if t.get("question")][:4],
     }
@@ -279,7 +315,7 @@ def ensure_partial(book_id: str, position: int) -> bool:
         return True
     book = store.get_book(book_id)
     cut = book and _partial_cut(book, position)
-    if not cut or f"{cut[0]['index']}:{cut[1]}" in book.get("brain", {}).get("partial", {}):
+    if not cut or f"{cut[0]['index']}:{cut[1]}:v{PARTIAL_VERSION}" in book.get("brain", {}).get("partial", {}):
         return False
 
     def run() -> None:
@@ -299,7 +335,7 @@ def _partials(brain: dict, position: int) -> list[dict]:
     """The furthest safe partial read of each chapter the reader hasn't finished."""
     best: dict[int, dict] = {}
     for p in (brain.get("partial") or {}).values():
-        if p["upto"] <= position and (position < p["end"] or p["chapter"] not in brain["chapters_done"]) and p["upto"] >= best.get(p["chapter"], p)["upto"]:
+        if p.get("v") == PARTIAL_VERSION and p["upto"] <= position and (position < p["end"] or p["chapter"] not in brain["chapters_done"]) and p["upto"] >= best.get(p["chapter"], p)["upto"]:
             best[p["chapter"]] = p
     return list(best.values())
 
@@ -324,7 +360,7 @@ def view(book_id: str, position: int) -> dict:
         "people": people,
         "places": [pl for pl in brain["places"].values() if pl["first_pos"] <= position],
         # partial items go last, so the indexes of finished-chapter events stay put
-        "events": [e for e in brain["events"] if e["pos"] <= position]
+        "events": [e for e in brain["events"] if e["pos"] <= position and not _place_acting(e["summary"], set(brain["places"]))]
         + [{"summary": s, "pos": p["upto"], "chapter": p["chapter"], "partial": True} for p in now for s in p["events"]],
         "threads": [
             {"question": t["question"], "chapter": t["chapter"], "position": t["pos"], "resolved": t["resolved_pos"] is not None and t["resolved_pos"] <= position}

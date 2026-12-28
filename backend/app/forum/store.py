@@ -85,7 +85,11 @@ def work(work_id: str) -> dict:
 
 
 def work_card(w: dict) -> dict:
-    return {"work_id": w["work_id"], "title": w["title"], "author": w["author"]}
+    from app import catalogue
+
+    # shown only: work_id stays made from what the stored copy says
+    return {"work_id": w["work_id"], "title": w["title"],
+            "author": w["author"] or catalogue.author_for(w["title"] or "")}
 
 
 # ---------- documents ----------

@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from app import brain as brain_mod
@@ -67,6 +68,12 @@ def _state_items(book: dict, position: int, st: dict, at: float) -> list[dict]:
     return out
 
 
+def is_prose(s: str) -> bool:
+    """A real sentence, not a table row or a column of figures (letters and vowel signs of any script)."""
+    words = sum(1 for c in s if c.isspace() or unicodedata.category(c)[0] in "LM")
+    return "|" not in s and "   " not in s and words >= 0.85 * len(s)
+
+
 def _quote(book: dict, position: int, at: float) -> dict | None:
     start = search._story_start(book)
     lines = []
@@ -79,7 +86,7 @@ def _quote(book: dict, position: int, at: float) -> dict | None:
                 # the splitter cuts at "Mr." and friends: skip either half of such a sentence
                 if ABBREVIATION.search(s) or (i and ABBREVIATION.search(p["sentences"][i - 1].strip())):
                     continue
-                if 60 <= len(s) <= 220 and s[-1] in ".!?”\"'।" and s[0] not in "[(_" and s.count("“") == s.count("”"):
+                if is_prose(s) and 60 <= len(s) <= 220 and s[-1] in ".!?”\"'।" and s[0] not in "[(_" and s.count("“") == s.count("”"):
                     lines.append((p["start"] + i, ch["title"], ch["index"], s))
     if not lines:
         return None

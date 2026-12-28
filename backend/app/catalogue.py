@@ -419,7 +419,7 @@ KNOWN_AUTHORS = {
     "macbeth": "William Shakespeare", "meditations": "Marcus Aurelius", "elements of arithmetic": "Augustus De Morgan",
     "gitanjali": "Rabindranath Tagore", "stray birds": "Rabindranath Tagore", "as a man thinketh": "James Allen",
     "frankenstein": "Mary Shelley", "the autobiography of benjamin franklin": "Benjamin Franklin",
-    "autobiography of benjamin franklin": "Benjamin Franklin",
+    "autobiography of benjamin franklin": "Benjamin Franklin", "franklin autobiography": "Benjamin Franklin",
 }
 
 

@@ -3,6 +3,7 @@ import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, f
 import { useMemo, useState } from "react";
 import type { BrainView, Envelope, Pin } from "@/lib/api";
 import type { WorldMap } from "@/lib/api-fiction";
+import { t, useT } from "@/i18n";
 import { Count } from "@/ui/fx";
 import { cx, softSpring, spring } from "@/ui/kit";
 
@@ -27,6 +28,7 @@ type P = SimulationNodeDatum & { id: string; kind: string; description: string; 
 export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
   // a wide stage so places breathe: the frame follows the screen's shape
   const W = 1800, H = typeof window !== "undefined" ? Math.round(Math.max(700, Math.min(1100, (1800 * (innerHeight - 300)) / Math.max(innerWidth - 120, 600)))) : 820;
+  useT();
   const [picked, setPicked] = useState<string | null>(null);
   const [who, setWho] = useState<string | null>(map.journeys[0]?.who ?? null);
   const places = useMemo(() => {
@@ -47,8 +49,9 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
     const xs = ps.map((p) => p.x!), ys = ps.map((p) => p.y!);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     for (const p of ps) {
-      p.x = 170 + ((p.x! - x0) / Math.max(x1 - x0, 1)) * (W - 340);
-      p.y = 70 + ((p.y! - y0) / Math.max(y1 - y0, 1)) * (H - 150);
+      // one place (or a straight line of them) has no spread to stretch: it sits in the middle
+      p.x = x1 - x0 < 1 ? W / 2 : 170 + ((p.x! - x0) / (x1 - x0)) * (W - 340);
+      p.y = y1 - y0 < 1 ? H / 2 : 70 + ((p.y! - y0) / (y1 - y0)) * (H - 150);
     }
     return ps;
   }, [map, H]);
@@ -107,14 +110,14 @@ export function InkMap({ map, chapter }: { map: WorldMap; chapter: number }) {
       </svg>
       <div className="pointer-events-none absolute top-2 left-6">
         <Count value={map.places.length} className="block font-mono text-2xl text-ivory" />
-        <span className="readout text-[9px]">PLACES SO FAR</span>
+        <span className="readout text-[9px]">{map.places.length === 1 ? t("brain.place_so_far", "PLACE SO FAR") : t("brain.places_so_far", "PLACES SO FAR")}</span>
         <div className="readout mt-2 flex items-center gap-2 text-[9.5px]">
-          <span className="h-1.5 w-1.5 rounded-full bg-maroon-3" /> NEW THIS CHAPTER
+          <span className="h-1.5 w-1.5 rounded-full bg-maroon-3" /> {t("brain.new_chapter", "NEW THIS CHAPTER")}
         </div>
       </div>
       {map.journeys.length > 0 && (
         <div className="mx-auto mt-1 flex max-w-3xl flex-wrap items-center justify-center gap-2">
-          <span className="readout mr-1">FOLLOW A JOURNEY</span>
+          <span className="readout mr-1">{t("brain.journey", "FOLLOW A JOURNEY")}</span>
           {map.journeys.map((j) => (
             <button key={j.who} onClick={() => setWho(j.who)} className={cx("rounded-full border px-3 py-1 text-xs transition", who === j.who ? "border-maroon-3 bg-maroon/30 text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory")}>
               {j.who}
@@ -167,6 +170,7 @@ function tilt(k: string) {
  * note for how we got here. Answered questions hang from a cut thread. The reader's pins sit in maroon.
  */
 export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pins: Pin[]; envs: Envelope[]; onGo: (p: number) => void }) {
+  useT();
   const [tab, setTab] = useState<"open" | "yours" | "done">("open");
   const book = view?.threads ?? [];
   const notes: Record<typeof tab, Note[]> = {
@@ -183,9 +187,9 @@ export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pi
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {(
           [
-            ["open", "The book is asking", notes.open.length],
-            ["yours", "You're waiting on", notes.yours.length],
-            ["done", "Answered so far", notes.done.length],
+            ["open", t("brain.tab_open", "The book is asking"), notes.open.length],
+            ["yours", t("brain.tab_yours", "You're waiting on"), notes.yours.length],
+            ["done", t("brain.tab_done", "Answered so far"), notes.done.length],
           ] as const
         ).map(([id, label, n]) => (
           <button key={id} onClick={() => setTab(id)} className={cx("relative rounded-full border px-4 py-1.5 text-xs transition", tab === id ? "border-maroon-3 text-ivory" : "border-line-2 text-ivory-3 hover:text-ivory-2")}>
@@ -195,11 +199,11 @@ export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pi
             </span>
           </button>
         ))}
-        <span className="readout ml-auto hidden text-[9.5px] md:inline">EACH RED THREAD RUNS TO THE LINE THAT RAISED IT · HOVER FOR HOW WE GOT HERE</span>
+        <span className="readout ml-auto hidden text-[9.5px] md:inline">{t("brain.thread_help", "EACH RED THREAD RUNS TO THE LINE THAT RAISED IT · HOVER FOR HOW WE GOT HERE")}</span>
       </div>
       {shown.length === 0 ? (
         <p className="mt-16 text-center font-serif text-xl text-ivory-3 italic">
-          {tab === "yours" ? "Pin a question or seal a guess while you read; it hangs here until the book answers." : tab === "done" ? "Nothing answered yet. Keep reading." : "The book hasn't left anything open yet."}
+          {tab === "yours" ? t("brain.empty_yours", "Pin a question or seal a guess while you read; it hangs here until the book answers.") : tab === "done" ? t("brain.empty_done", "Nothing answered yet. Keep reading.") : t("brain.empty_open", "The book hasn't left anything open yet.")}
         </p>
       ) : (
         <div className="columns-1 gap-10 md:columns-2 xl:columns-3">
@@ -212,6 +216,12 @@ export function Threads({ view, pins, envs, onGo }: { view: BrainView | null; pi
       )}
     </div>
   );
+}
+
+/** The book's line in quotes, unless it brings its own: never "Lizzy.””". */
+function quoted(text: string) {
+  const s = text.replace(/_/g, "");
+  return /["“”]/.test(s) ? s : `“${s}”`;
 }
 
 function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => void }) {
@@ -271,7 +281,7 @@ function NoteCard({ n, i, onGo }: { n: Note; i: number; onGo: (p: number) => voi
                 className="block w-full border-l-2 border-[var(--maroon-3)]/70 bg-white/[0.035] px-4 py-2.5 text-left hover:bg-white/[0.07]"
               >
                 <span className="readout block text-[9px]">{j === 0 ? "WHERE IT BEGAN" : "THEN"} · TAP TO GO THERE</span>
-                <span className="mt-1 block font-serif text-[14.5px] leading-snug text-ivory-2">{/^[“"]/.test(src.text) ? src.text.replace(/_/g, "") : `“${src.text.replace(/_/g, "")}”`}</span>
+                <span className="mt-1 block font-serif text-[14.5px] leading-snug text-ivory-2">{quoted(src.text)}</span>
               </motion.button>
             ))}
             {!hover && n.sources.length > 1 && <span className="readout block text-center text-[9px]">+{n.sources.length - 1} MORE · HOVER</span>}

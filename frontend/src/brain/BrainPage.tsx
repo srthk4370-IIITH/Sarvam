@@ -6,6 +6,7 @@ import { api, brainApi, companionApi, errorText, type BookContents, type BrainVi
 import { fictionApi, type Relations, type WorldMap } from "@/lib/api-fiction";
 import { readerApi, type ReaderProfile } from "@/lib/api-living";
 import { local } from "@/lib/local";
+import { t, useT } from "@/i18n";
 import { Count, Scramble } from "@/ui/fx";
 import { ErrorLine, cx, spring } from "@/ui/kit";
 import { InkMap, Threads } from "./Panels";
@@ -43,11 +44,14 @@ export function BrainPage() {
   const [envs, setEnvs] = useState<Envelope[]>([]);
   const [profile, setProfile] = useState<ReaderProfile | null>(null);
   const [err, setErr] = useState("");
+  const [gone, setGone] = useState("");
+  useT(); // re-render when the screen language changes
   const [traits, setTraits] = useState<ChapterTraits | null>(null);
   const [position] = useState(() => local.spot(id)?.position ?? 0);
 
   useEffect(() => {
-    api.book(id).then(setBook).catch(() => {});
+    setGone("");
+    api.book(id).then(setBook).catch((e) => setGone(errorText(e, t("brain.no_book", "This book couldn't be opened."))));
     fictionApi.relations(id, position).then(setRel).catch((e) => setErr(errorText(e, "The Brain couldn't load the people.")));
     fictionApi.map(id, position).then(setMap).catch(() => {});
     brainApi.view(id, position).then(setView).catch(() => {});
@@ -193,19 +197,29 @@ export function BrainPage() {
     content = (
       <Prologue bookId={id} position={position} count={count} view={view} book={book} profile={profile} favs={regulars} talk={talk} next={() => go(1)} />
     );
-  else if (scene.id === "web") content = rel ? rel.nodes.length ? <Web3D rel={rel} favourites={favs} onTalk={talk} bookId={id} /> : <Nothing>The people you meet, and what ties them, will appear here as you read.</Nothing> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
-  else if (scene.id === "map") content = map ? map.places.length ? <InkMap map={map} chapter={chapter} /> : <Nothing>The first place the book takes you will be drawn here.</Nothing> : <Loading label="drawing the places…" />;
+  else if (scene.id === "web") content = rel ? rel.nodes.length ? <Web3D rel={rel} favourites={favs} onTalk={talk} bookId={id} /> : <Nothing>{t("brain.nothing_web", "The people you meet, and what ties them, will appear here as you read.")}</Nothing> : err ? <ErrorLine>{err}</ErrorLine> : <Loading label="gathering everyone you've met…" />;
+  else if (scene.id === "map") content = map ? map.places.length ? <InkMap map={map} chapter={chapter} /> : <Nothing>{t("brain.nothing_map", "The first place the book takes you will be drawn here.")}</Nothing> : <Loading label="drawing the places…" />;
   else if (scene.id === "threads")
     content = (
       <div data-scroll className="scroll-thin h-full overflow-y-auto pr-2">
         <Threads view={view} pins={pins} envs={envs} onGo={(p) => nav(`/read/${id}?at=${p}`)} />
       </div>
     );
-  else if (scene.id === "timeline") content = view ? view.events.length ? <Timeline view={view} chapters={rel?.chapters ?? []} /> : <Nothing>Your first chapter will appear here when you finish it.</Nothing> : <Loading label="remembering what happened…" />;
+  else if (scene.id === "timeline") content = view ? view.events.length ? <Timeline view={view} chapters={rel?.chapters ?? []} /> : <Nothing>{t("brain.nothing_time", "Your first chapter will appear here when you finish it.")}</Nothing> : <Loading label="remembering what happened…" />;
   else if (extraDef)
     content = (
       <div data-scroll className="scroll-thin mx-auto h-full max-w-5xl overflow-y-auto pr-2">
         <Mount def={extraDef} props={{ bookId: id, book, position, chapter, page: 0, language: book?.language ?? "en-IN", onJump: (p) => nav(`/read/${id}?at=${p}`), onClose: () => {} }} />
+      </div>
+    );
+
+  if (gone)
+    return (
+      <div className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-[#070204] px-6 text-ivory">
+        <ErrorLine>{gone}</ErrorLine>
+        <Link to="/" className="readout inline-flex items-center gap-2 hover:text-ivory">
+          <ArrowLeft size={12} /> {t("brain.to_library", "BACK TO LIBRARY")}
+        </Link>
       </div>
     );
 
@@ -216,23 +230,23 @@ export function BrainPage() {
 
       <nav className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-6 py-4 sm:px-10">
         <Link to={`/read/${id}`} className="readout inline-flex items-center gap-2 hover:text-ivory">
-          <ArrowLeft size={12} /> BACK TO THE PAGE
+          <ArrowLeft size={12} /> {t("brain.back", "BACK TO THE PAGE")}
         </Link>
         <div className="scroll-thin flex max-w-[60vw] gap-1 overflow-x-auto rounded-full border border-maroon-3/20 bg-[rgba(30,8,13,0.6)] p-1 backdrop-blur-md">
           {scenes.map((s, i) => (
             <button key={s.id} onClick={() => go(i)} className={cx("relative shrink-0 rounded-full px-3.5 py-1 text-xs transition-colors", idx === i ? "text-ivory" : "text-ivory-3 hover:text-ivory-2")}>
               {idx === i && <motion.span layoutId="brain-spy" className="absolute inset-0 rounded-full bg-maroon shadow-[0_0_24px_-4px_rgba(var(--glow),0.8)]" transition={spring} />}
-              <span className="relative">{s.title}</span>
+              <span className="relative">{actTitle(s)}</span>
             </button>
           ))}
         </div>
-        <span className="readout hidden text-maroon-3 md:inline">{chapter ? `CH ${chapter} · ` : ""}NOTHING AHEAD</span>
+        <span className="readout hidden text-maroon-3 md:inline">{chapter ? `CH ${chapter} · ` : ""}{t("brain.nothing_ahead", "NOTHING AHEAD")}</span>
       </nav>
 
       {/* act rail */}
       <div className="absolute top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 lg:flex">
         {scenes.map((s, i) => (
-          <button key={s.id} onClick={() => go(i)} className="group flex items-center gap-3" aria-label={s.title}>
+          <button key={s.id} onClick={() => go(i)} className="group flex items-center gap-3" aria-label={actTitle(s)}>
             <span className={cx("readout text-[9px] opacity-0 transition-opacity group-hover:opacity-100", idx === i && "text-maroon-3 opacity-100")}>{s.n}</span>
             <motion.span animate={{ height: idx === i ? 26 : 6, backgroundColor: idx === i ? "var(--maroon-3)" : "rgba(255,248,246,0.25)" }} transition={spring} className="w-[3px] rounded-full" />
           </button>
@@ -276,19 +290,23 @@ export function BrainPage() {
       <div className="readout absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 text-[9.5px]">
         {idx > 0 && (
           <button onClick={() => go(idx - 1)} className="inline-flex items-center gap-1 hover:text-ivory">
-            <ArrowUp size={11} /> {scenes[idx - 1].title.toUpperCase()}
+            <ArrowUp size={11} /> {actTitle(scenes[idx - 1]).toUpperCase()}
           </button>
         )}
         {idx > 0 && idx < scenes.length - 1 && <span className="text-ivory-3">·</span>}
         {idx < scenes.length - 1 && (
           <motion.button animate={{ y: [0, 3, 0] }} transition={{ duration: 2, repeat: Infinity }} onClick={() => go(idx + 1)} className="inline-flex items-center gap-1 text-ivory-2 hover:text-ivory">
-            NEXT · {scenes[idx + 1].title.toUpperCase()} <ArrowDown size={11} />
+            {t("brain.next", "NEXT")} · {actTitle(scenes[idx + 1]).toUpperCase()} <ArrowDown size={11} />
           </motion.button>
         )}
       </div>
     </div>
   );
 }
+
+// only the four fixed acts have keys; genre sections keep the registry's own wording
+const actTitle = (s: Sec) => (SECTIONS.some((x) => x.id === s.id) ? t(`brain.title.${s.id}`, s.title) : s.title);
+const actKicker = (s: Sec) => (SECTIONS.some((x) => x.id === s.id) ? t(`brain.kicker.${s.id}`, s.kicker) : s.kicker);
 
 /** The house: deep maroon, a stage light from above that drifts as the acts change, and a floor. */
 function Stage({ idx }: { idx: number }) {
@@ -323,16 +341,16 @@ function ActCard({ s }: { s: Sec }) {
       </motion.span>
       <div className="pb-1">
         <div className="readout text-maroon-3">
-          ACT {s.n} · <Scramble text={s.kicker} delay={250} />
+          {t("brain.act", "ACT")} {s.n} · <Scramble text={actKicker(s)} delay={250} />
         </div>
         <motion.h2
           initial={{ opacity: 0, y: 24, clipPath: "inset(0 0 100% 0)" }}
           animate={{ opacity: 1, y: 0, clipPath: "inset(0 0 0% 0)" }}
           transition={{ delay: 0.2, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="chrome chrome-sweep mt-1 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-none"
-          data-text={s.title}
+          className="chrome chrome-sweep mt-1 pb-[0.12em] font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-[1.1]"
+          data-text={actTitle(s)}
         >
-          {s.title}
+          {actTitle(s)}
         </motion.h2>
       </div>
       <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.5, duration: 1.2, ease: [0.22, 1, 0.36, 1] }} className="mb-3 h-px flex-1 origin-left bg-gradient-to-r from-maroon-3/70 to-transparent" />
@@ -341,33 +359,35 @@ function ActCard({ s }: { s: Sec }) {
 }
 
 function Prologue({ bookId, position, count, book, view, profile, favs, talk, next }: { bookId: string; position: number; count: BrainCount | null; book: BookContents | null; view: BrainView | null; profile: ReaderProfile | null; favs: string[]; talk: (n: string) => void; next: () => void }) {
+  useT();
+  const heading = t("brain.everything", "Everything so far.");
   const open = (view?.threads ?? []).filter((t) => !t.resolved);
   const last = view?.events[view.events.length - 1];
   return (
     <div data-scroll className="scroll-thin flex h-full flex-col overflow-y-auto">
       <div className="readout mt-auto flex items-center gap-2 text-maroon-3">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-maroon-3" />
-        <Scramble text={`THE STORY OF YOUR READING · ${book?.title.toUpperCase() ?? ""}`} />
+        <Scramble text={`${t("brain.story", "THE STORY OF YOUR READING")} · ${book?.title.toUpperCase() ?? ""}`} />
       </div>
       <motion.h1
         initial={{ opacity: 0, y: 40, filter: "blur(12px)" }}
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-        className="chrome chrome-sweep mt-4 font-serif text-[clamp(3rem,7vw,6rem)] leading-[0.9] tracking-tight"
-        data-text="Everything so far."
+        className="chrome chrome-sweep mt-4 shrink-0 pb-[0.12em] font-serif text-[clamp(3rem,7vw,6rem)] leading-[1.1] tracking-tight"
+        data-text={heading}
       >
-        Everything so far.
+        {heading}
       </motion.h1>
-      {last && <p className="mt-4 max-w-2xl shrink-0 font-serif text-lg text-ivory-3">Last you saw: {last.summary}</p>}
+      {last && <p className="mt-4 max-w-2xl shrink-0 font-serif text-lg text-ivory-3">{t("brain.last_saw", "Last you saw:")} {last.summary}</p>}
       {!count ? (
         <Skel className="mt-8 max-w-xl" />
       ) : (
         <div className="mt-8 grid max-w-4xl shrink-0 grid-cols-2 gap-8 sm:grid-cols-4">
           {[
-            ["PEOPLE", count.people],
-            ["BONDS", count.bonds],
-            ["PLACES", count.places],
-            ["OPEN QUESTIONS", count.threads],
+            [count.people === 1 ? t("brain.person", "PERSON") : t("brain.people", "PEOPLE"), count.people],
+            [count.bonds === 1 ? t("brain.bond", "BOND") : t("brain.bonds", "BONDS"), count.bonds],
+            [count.places === 1 ? t("brain.place", "PLACE") : t("brain.places", "PLACES"), count.places],
+            [count.threads === 1 ? t("brain.open_question", "OPEN QUESTION") : t("brain.open_questions", "OPEN QUESTIONS"), count.threads],
           ].map(([k, v], i) => (
             <motion.div key={k as string} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.5 + i * 0.12 }} className="border-l border-maroon-3/40 pl-4">
               <Count value={v as number} className="block font-mono text-5xl text-ivory" />
@@ -378,10 +398,10 @@ function Prologue({ bookId, position, count, book, view, profile, favs, talk, ne
       )}
       {open.length > 0 && (
         <ul className="mt-8 max-w-2xl shrink-0 space-y-2">
-          {open.slice(-2).map((t) => (
-            <li key={t.question}>
+          {open.slice(-2).map((q) => (
+            <li key={q.question}>
               <Link to={`/read/${bookId}`} className="block border-l-2 border-maroon-3/70 pl-3 font-serif text-lg text-ivory italic hover:text-maroon-3">
-                {t.question} <span className="readout not-italic">READ ON →</span>
+                {q.question} <span className="readout block not-italic">{t("brain.read_on", "READ ON")} →</span>
               </Link>
             </li>
           ))}
@@ -392,23 +412,23 @@ function Prologue({ bookId, position, count, book, view, profile, favs, talk, ne
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mt-8 max-w-3xl shrink-0 font-serif text-2xl leading-snug text-ivory-2">
           {favs.length > 0 && (
             <>
-              You keep coming back to{" "}
+              {t("brain.keep_coming", "You keep coming back to")}{" "}
               {favs.map((f, i) => (
                 <span key={f}>
                   <button onClick={() => talk(f)} className="text-ivory underline decoration-maroon-3/60 decoration-1 underline-offset-4 hover:text-maroon-3">
                     {f}
                   </button>
-                  {i < favs.length - 2 ? ", " : i === favs.length - 2 ? " and " : ""}
+                  {i < favs.length - 2 ? ", " : i === favs.length - 2 ? ` ${t("common.and", "and")} ` : ""}
                 </span>
               ))}
               .{" "}
             </>
           )}
-          {profile?.open_curiosities[0] && <span className="text-ivory-3 italic">Still wondering: “{profile.open_curiosities[0]}”</span>}
+          {profile?.open_curiosities[0] && <span className="text-ivory-3 italic">{t("brain.wondering", "Still wondering:")} “{profile.open_curiosities[0]}”</span>}
         </motion.div>
       )}
       <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} onClick={next} className="readout mt-8 inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-maroon-3/40 px-5 py-2.5 text-ivory-2 hover:border-maroon-3 hover:text-ivory">
-        RAISE THE CURTAIN <ArrowDown size={12} />
+        {t("brain.raise", "RAISE THE CURTAIN")} <ArrowDown size={12} />
       </motion.button>
       <span className="mb-auto" />
     </div>
@@ -421,6 +441,7 @@ function Nothing({ children }: { children: ReactNode }) {
 
 /** Ask what you've read; the answer never goes past your page. */
 function AskBrain({ bookId, position, language }: { bookId: string; position: number; language: string }) {
+  useT();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState("");
@@ -444,8 +465,8 @@ function AskBrain({ bookId, position, language }: { bookId: string; position: nu
       }}
     >
       <div className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Ask the Brain" placeholder="Ask the Brain: who was that, and why?" className="min-w-0 flex-1 rounded-full border border-maroon-3/40 bg-transparent px-4 py-2.5 text-ivory placeholder:text-ivory-3 focus:outline-none" />
-        <button disabled={busy || !q.trim()} className="rounded-full bg-maroon px-5 text-sm text-ivory disabled:opacity-30">Ask</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("brain.ask_label", "Ask the Brain")} placeholder={t("brain.ask_hint", "Ask the Brain: who was that, and why?")} className="min-w-0 flex-1 rounded-full border border-maroon-3/40 bg-transparent px-4 py-2.5 text-ivory placeholder:text-ivory-3 focus:outline-none" />
+        <button disabled={busy || !q.trim()} className="rounded-full bg-maroon px-5 text-sm text-ivory disabled:opacity-30">{t("brain.ask", "Ask")}</button>
       </div>
       {busy && <Skel lines={2} className="mt-3" />}
       {answer && <p className="mt-3 font-serif text-lg text-ivory">{answer}</p>}
@@ -468,15 +489,15 @@ function Timeline({ view, chapters }: { view: BrainView; chapters: { index: numb
   for (const e of view.events) by.set(e.chapter, [...(by.get(e.chapter) ?? []), e.summary]);
   const chs = [...by.keys()].sort((a, b) => a - b);
   return (
-    <div data-scroll-x className="scroll-thin flex h-full items-start gap-8 overflow-x-auto overflow-y-hidden pb-6">
+    <div data-scroll-x className="scroll-thin flex h-full items-stretch gap-8 overflow-x-auto overflow-y-hidden pb-6">
       {chs.map((c, i) => (
-        <motion.section key={c} initial={{ opacity: 0, y: 40, rotateY: -20 }} animate={{ opacity: 1, y: 0, rotateY: 0 }} transition={{ delay: 0.5 + Math.min(i, 6) * 0.1, duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="w-[330px] shrink-0 rounded-2xl border border-maroon-3/15 bg-[rgba(25,6,11,0.55)] p-5 backdrop-blur-md">
+        <motion.section key={c} initial={{ opacity: 0, y: 40, rotateY: -20 }} animate={{ opacity: 1, y: 0, rotateY: 0 }} transition={{ delay: 0.5 + Math.min(i, 6) * 0.1, duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="flex w-[min(440px,82vw)] shrink-0 flex-col self-start max-h-full rounded-2xl first:ml-auto last:mr-auto border border-maroon-3/15 bg-[rgba(25,6,11,0.55)] p-5 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <span className="font-mono text-4xl text-ivory">{String(c).padStart(2, "0")}</span>
             <span className="h-px flex-1 bg-gradient-to-r from-maroon-3 to-transparent" />
           </div>
           <div className="readout mt-1 truncate">{chapters.find((x) => x.index === c)?.title.toUpperCase()}</div>
-          <ol data-scroll className="scroll-thin mt-4 max-h-[46vh] space-y-3 overflow-y-auto border-l border-line pl-4">
+          <ol data-scroll className="scroll-thin mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto border-l border-line pl-4">
             {by.get(c)!.map((t, j) => (
               <li key={j} className="relative font-serif text-[15px] leading-snug text-ivory-2">
                 <span className="absolute top-2 -left-[19.5px] h-1.5 w-1.5 rounded-full bg-maroon-3" />

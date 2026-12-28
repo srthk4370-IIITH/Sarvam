@@ -75,8 +75,8 @@
 "fallback": false
 },
 "common.loading": {
-"src": "A moment…",
-"out": "एक पल...",
+"src": "Loading",
+"out": "लोड हो रहा है",
 "fallback": false
 },
 "common.coming_soon": {
@@ -180,8 +180,8 @@
 "fallback": false
 },
 "library.title": {
-"src": "Library",
-"out": "पुस्तकालय",
+"src": "Your library",
+"out": "आपका पुस्तकालय",
 "fallback": false
 },
 "library.add_book": {
@@ -355,12 +355,12 @@
 "fallback": false
 },
 "brain.people": {
-"src": "People",
+"src": "PEOPLE",
 "out": "लोग",
 "fallback": false
 },
 "brain.places": {
-"src": "Places",
+"src": "PLACES",
 "out": "स्थान",
 "fallback": false
 },
@@ -1362,6 +1362,689 @@
 "analogy.your_world": {
 "src": "In your world",
 "out": "आपकी दुनिया में",
+"fallback": false
+},
+"brain.act": {
+"src": "ACT",
+"out": "एसीटी",
+"fallback": false
+},
+"brain.ask": {
+"src": "Ask",
+"out": "पूछो",
+"fallback": false
+},
+"brain.ask_hint": {
+"src": "Ask the Brain: who was that, and why?",
+"out": "दिमाग से पूछो: वह कौन थी, और क्यों?",
+"fallback": false
+},
+"brain.ask_label": {
+"src": "Ask the Brain",
+"out": "दिमाग से पूछो",
+"fallback": false
+},
+"brain.asking_about": {
+"src": "WHO YOU KEEP ASKING ABOUT",
+"out": "आप किसके बारे में पूछते रहते हैं",
+"fallback": false
+},
+"brain.back": {
+"src": "BACK TO THE PAGE",
+"out": "पृष्ठ पर वापस जाएँ",
+"fallback": false
+},
+"brain.bond": {
+"src": "BOND",
+"out": "बॉन्ड",
+"fallback": false
+},
+"brain.bonds": {
+"src": "BONDS",
+"out": "बॉन्ड",
+"fallback": false
+},
+"brain.carry": {
+"src": "This is what you carry so far.",
+"out": "यह वह है जो आप अब तक ले जाते हैं।",
+"fallback": false
+},
+"brain.empty_done": {
+"src": "Nothing answered yet. Keep reading.",
+"out": "अभी तक कुछ भी उत्तर नहीं मिला। पढ़ते रहें।",
+"fallback": false
+},
+"brain.empty_open": {
+"src": "The book hasn't left anything open yet.",
+"out": "किताब ने अभी तक कुछ भी खुला नहीं छोड़ा है।",
+"fallback": false
+},
+"brain.empty_yours": {
+"src": "Pin a question or seal a guess while you read; it hangs here until the book answers.",
+"out": "पढ़ते समय एक प्रश्न पिन करें या एक अनुमान सील करें; यह तब तक यहाँ लटका रहता है जब तक कि किताब उत्तर नहीं देती।",
+"fallback": false
+},
+"brain.everything": {
+"src": "Everything so far.",
+"out": "अब तक सब कुछ।",
+"fallback": false
+},
+"brain.first_meeting": {
+"src": "FIRST MEETING",
+"out": "पहली मुलाकात",
+"fallback": false
+},
+"brain.journey": {
+"src": "FOLLOW A JOURNEY",
+"out": "एक यात्रा का अनुसरण करें",
+"fallback": false
+},
+"brain.keep_coming": {
+"src": "You keep coming back to",
+"out": "आप वापस आते रहते हैं",
+"fallback": false
+},
+"brain.keep_reading": {
+"src": "Keep reading",
+"out": "पढ़ते रहें",
+"fallback": false
+},
+"brain.last_saw": {
+"src": "Last you saw:",
+"out": "पिछली बार आपने देखा:",
+"fallback": false
+},
+"brain.new_chapter": {
+"src": "NEW THIS CHAPTER",
+"out": "इस अध्याय में नया",
+"fallback": false
+},
+"brain.next": {
+"src": "NEXT",
+"out": "अगला",
+"fallback": false
+},
+"brain.no_book": {
+"src": "This book couldn't be opened.",
+"out": "यह किताब नहीं खुल सकी।",
+"fallback": false
+},
+"brain.nothing_ahead": {
+"src": "NOTHING AHEAD",
+"out": "आगे कुछ नहीं",
+"fallback": false
+},
+"brain.nothing_map": {
+"src": "The first place the book takes you will be drawn here.",
+"out": "पहली जगह जहाँ किताब आपको ले जाएगी, वह यहाँ खींची जाएगी।",
+"fallback": false
+},
+"brain.nothing_time": {
+"src": "Your first chapter will appear here when you finish it.",
+"out": "आपका पहला अध्याय यहाँ दिखाई देगा जब आप इसे समाप्त कर लेंगे।",
+"fallback": false
+},
+"brain.nothing_web": {
+"src": "The people you meet, and what ties them, will appear here as you read.",
+"out": "जिन लोगों से आप मिलते हैं, और जो उन्हें जोड़ता है, वह यहाँ दिखाई देगा जब आप पढ़ेंगे।",
+"fallback": false
+},
+"brain.open": {
+"src": "Open the Brain",
+"out": "दिमाग खोलें",
+"fallback": false
+},
+"brain.open_question": {
+"src": "OPEN QUESTION",
+"out": "खुला प्रश्न",
+"fallback": false
+},
+"brain.open_questions": {
+"src": "OPEN QUESTIONS",
+"out": "खुले प्रश्न",
+"fallback": false
+},
+"brain.people_linked": {
+"src": "PEOPLE WITH A BOND",
+"out": "बॉन्ड वाले लोग",
+"fallback": false
+},
+"brain.person": {
+"src": "PERSON",
+"out": "व्यक्ति",
+"fallback": false
+},
+"brain.person_linked": {
+"src": "PERSON WITH A BOND",
+"out": "बॉन्ड वाला व्यक्ति",
+"fallback": false
+},
+"brain.place": {
+"src": "PLACE",
+"out": "स्थान",
+"fallback": false
+},
+"brain.place_so_far": {
+"src": "PLACE SO FAR",
+"out": "अब तक का स्थान",
+"fallback": false
+},
+"brain.places_so_far": {
+"src": "PLACES SO FAR",
+"out": "अब तक के स्थान",
+"fallback": false
+},
+"brain.raise": {
+"src": "RAISE THE CURTAIN",
+"out": "पर्दा उठाओ",
+"fallback": false
+},
+"brain.read_on": {
+"src": "READ ON",
+"out": "आगे पढ़ें",
+"fallback": false
+},
+"brain.story": {
+"src": "THE STORY OF YOUR READING",
+"out": "अपनी पढ़ने की कहानी",
+"fallback": false
+},
+"brain.tab_done": {
+"src": "Answered so far",
+"out": "अब तक उत्तर दिया गया",
+"fallback": false
+},
+"brain.tab_open": {
+"src": "The book is asking",
+"out": "किताब पूछ रही है",
+"fallback": false
+},
+"brain.tab_yours": {
+"src": "You're waiting on",
+"out": "आप इंतजार कर रहे हैं",
+"fallback": false
+},
+"brain.tense": {
+"src": "TENSE RIGHT NOW",
+"out": "अभी तनाव",
+"fallback": false
+},
+"brain.thread_help": {
+"src": "EACH RED THREAD RUNS TO THE LINE THAT RAISED IT · HOVER FOR HOW WE GOT HERE",
+"out": "प्रत्येक लाल धागा उस रेखा तक जाता है जिसने इसे उठाया · हम यहाँ कैसे पहुँचे, इसके लिए होवर करें",
+"fallback": false
+},
+"brain.to_library": {
+"src": "BACK TO LIBRARY",
+"out": "पुस्तकालय पर वापस जाएँ",
+"fallback": false
+},
+"brain.web_help": {
+"src": "HOVER A PERSON OR A BOND · DRAG TO TURN · TAP SOMEONE",
+"out": "एक व्यक्ति या एक बॉन्ड पर होवर करें · घुमाने के लिए खींचें · किसी को टैप करें",
+"fallback": false
+},
+"brain.where_you_are": {
+"src": "WHERE YOU ARE",
+"out": "आप कहाँ हैं",
+"fallback": false
+},
+"brain.woke": {
+"src": "YOUR BRAIN JUST WOKE UP",
+"out": "आपका दिमाग अभी-अभी जागा है",
+"fallback": false
+},
+"brain.wondering": {
+"src": "Still wondering:",
+"out": "अभी भी सोच रहे हैं:",
+"fallback": false
+},
+"brain.yours": {
+"src": "Your Brain",
+"out": "आपका दिमाग",
+"fallback": false
+},
+"common.and": {
+"src": "and",
+"out": "और",
+"fallback": false
+},
+"common.delete": {
+"src": "Delete",
+"out": "हटाएँ",
+"fallback": false
+},
+"common.edit": {
+"src": "Edit",
+"out": "संपादित करें",
+"fallback": false
+},
+"common.step_back_in": {
+"src": "Step back in",
+"out": "पढ़ना जारी रखें",
+"fallback": false,
+"via": "Continue reading"
+},
+"common.undo": {
+"src": "Undo",
+"out": "पूर्ववत करें",
+"fallback": false
+},
+"library.add": {
+"src": "Add a book",
+"out": "एक किताब जोड़ें",
+"fallback": false
+},
+"library.add_kicker": {
+"src": "add a book · file, scan or a classic",
+"out": "एक किताब जोड़ें · फ़ाइल, स्कैन या एक क्लासिक",
+"fallback": false
+},
+"library.add_title": {
+"src": "Bring a book in",
+"out": "एक किताब लाओ",
+"fallback": false
+},
+"library.already": {
+"src": "is already on your shelf.",
+"out": "पहले से ही आपकी शेल्फ पर है।",
+"fallback": false
+},
+"library.book": {
+"src": "book",
+"out": "किताब",
+"fallback": false
+},
+"library.books": {
+"src": "books",
+"out": "किताबें",
+"fallback": false
+},
+"library.brain_ready": {
+"src": "Brain ready",
+"out": "दिमाग तैयार",
+"fallback": false
+},
+"library.classics": {
+"src": "Classics · Ready to read",
+"out": "क्लासिक · पढ़ने के लिए तैयार",
+"fallback": false
+},
+"library.drop": {
+"src": "Let go to add it to the shelf",
+"out": "इसे शेल्फ में जोड़ने के लिए जाने दो",
+"fallback": false
+},
+"library.empty_mine": {
+"src": "Nothing here yet. Drop a book, or open one from the room's shelf.",
+"out": "यहाँ अभी तक कुछ नहीं। एक किताब गिराओ, या कमरे की शेल्फ से एक खोलें।",
+"fallback": false
+},
+"library.empty_room": {
+"src": "The shelf is empty. Drop a book here, or search above.",
+"out": "शेल्फ खाली है। यहाँ एक किताब गिराओ, या ऊपर खोजो।",
+"fallback": false
+},
+"library.left_in": {
+"src": "You left it in {place}.",
+"out": "आपने इसे {place} में छोड़ दिया।",
+"fallback": false
+},
+"library.left_with": {
+"src": "You left it in {place} with {people}.",
+"out": "आपने इसे {place} के साथ {people} में छोड़ दिया।",
+"fallback": false
+},
+"library.next": {
+"src": "Next book",
+"out": "अगली किताब",
+"fallback": false
+},
+"library.open": {
+"src": "Open it",
+"out": "इसे खोलें",
+"fallback": false
+},
+"library.percent_in": {
+"src": "{n}% in.",
+"out": "{n}% में।",
+"fallback": false
+},
+"library.previous": {
+"src": "Previous book",
+"out": "पिछली किताब",
+"fallback": false
+},
+"library.read_failed": {
+"src": "Couldn't read that file.",
+"out": "उस फ़ाइल को नहीं पढ़ सका।",
+"fallback": false
+},
+"library.reading": {
+"src": "READING THE BOOK…",
+"out": "किताब पढ़ रहा है...",
+"fallback": false
+},
+"library.room_shelf": {
+"src": "The room's shelf",
+"out": "कमरे की शेल्फ",
+"fallback": false
+},
+"library.rooms": {
+"src": "THE ROOM'S",
+"out": "कमरे की",
+"fallback": false
+},
+"library.sending": {
+"src": "SENDING",
+"out": "भेज रहा है",
+"fallback": false
+},
+"library.unopened": {
+"src": "Unopened.",
+"out": "अनखुला।",
+"fallback": false
+},
+"library.waiting.other": {
+"src": "Its first page is waiting.",
+"out": "इसका पहला पृष्ठ प्रतीक्षा कर रहा है।",
+"fallback": false
+},
+"library.waiting_title": {
+"src": "Waiting for you",
+"out": "आपकी प्रतीक्षा कर रहा है",
+"fallback": false
+},
+"library.which_shelf": {
+"src": "Which shelf",
+"out": "कौन सी शेल्फ",
+"fallback": false
+},
+"library.your_shelf": {
+"src": "Your shelf",
+"out": "तुम्हारी शेल्फ",
+"fallback": false
+},
+"library.yours": {
+"src": "YOURS",
+"out": "तुम्हारी",
+"fallback": false
+},
+"memory.about": {
+"src": "Noted from what you say, so answers feel like yours. Change or delete anything. Health, religion, caste, politics, money and relationships are never kept.",
+"out": "तुम्हारी कहने से नोट किया, इसलिए जवाब तुम्हारे जैसे लगते हैं। कुछ भी बदलें या मिटा दें। स्वास्थ्य, धर्म, जाति, राजनीति, पैसा और रिश्ते कभी नहीं रखे जाते।",
+"fallback": false
+},
+"memory.answer": {
+"src": "Answer",
+"out": "उत्तर",
+"fallback": false
+},
+"memory.empty": {
+"src": "Nothing yet. Mention your city or what you enjoy while asking about a book, and it will show up here.",
+"out": "अभी कुछ नहीं। किसी किताब के बारे में पूछते समय अपने शहर या जो पसंद है उसका उल्लेख करें, और यह यहाँ दिखाई देगा।",
+"fallback": false
+},
+"memory.noted": {
+"src": "Noted",
+"out": "नोट किया",
+"fallback": false
+},
+"memory.payoff": {
+"src": "You can change or delete it any time.",
+"out": "आप इसे कभी भी बदल या मिटा सकते हैं।",
+"fallback": false
+},
+"memory.title": {
+"src": "What we remember",
+"out": "हमें क्या याद है",
+"fallback": false
+},
+"memory.undo_failed": {
+"src": "Couldn't undo. Try again.",
+"out": "अनडू नहीं कर सका। फिर से प्रयास करें।",
+"fallback": false
+},
+"memory.who": {
+"src": "Your reading room",
+"out": "आपका रीडिंग रूम",
+"fallback": false
+},
+"settings.autoTurn": {
+"src": "Auto-turn the page",
+"out": "पृष्ठ को ऑटो-टर्न करें",
+"fallback": false
+},
+"settings.autoTurnHint": {
+"src": "Turns when read-aloud reaches the end of a page.",
+"out": "जब पढ़ी जाने वाली आवाज़ एक पृष्ठ के अंत तक पहुँचती है तो मुड़ जाती है।",
+"fallback": false
+},
+"settings.easier": {
+"src": "Easier letters",
+"out": "आसान अक्षर",
+"fallback": false
+},
+"settings.font": {
+"src": "Font",
+"out": "फ़ॉन्ट",
+"fallback": false
+},
+"settings.glimpses": {
+"src": "Glimpses",
+"out": "झलकियाँ",
+"fallback": false
+},
+"settings.glimpsesHint": {
+"src": "Small notes about the world of the page.",
+"out": "पृष्ठ की दुनिया के बारे में छोटे नोट्स।",
+"fallback": false
+},
+"settings.howOften": {
+"src": "How often",
+"out": "कितनी बार",
+"fallback": false
+},
+"settings.night": {
+"src": "Night",
+"out": "रात",
+"fallback": false
+},
+"settings.often": {
+"src": "Often",
+"out": "अक्सर",
+"fallback": false
+},
+"settings.paper": {
+"src": "Paper",
+"out": "कागज",
+"fallback": false
+},
+"settings.questions": {
+"src": "Questions",
+"out": "प्रश्न",
+"fallback": false
+},
+"settings.questionsHint": {
+"src": "A question now and then, to help it stick.",
+"out": "कभी-कभी एक प्रश्न, इसे चिपकाने में मदद करने के लिए।",
+"fallback": false
+},
+"settings.rarely": {
+"src": "Rarely",
+"out": "कभी-कभी नहीं",
+"fallback": false
+},
+"settings.reading": {
+"src": "Reading",
+"out": "पढ़ने की प्राथमिकताएँ",
+"fallback": false,
+"via": "Reading preferences"
+},
+"settings.roomGuide": {
+"src": "What can this room do?",
+"out": "यह कमरा क्या कर सकता है?",
+"fallback": false
+},
+"settings.sans": {
+"src": "Sans",
+"out": "सांस",
+"fallback": false
+},
+"settings.sepia": {
+"src": "Sepia",
+"out": "सेपिया",
+"fallback": false
+},
+"settings.serif": {
+"src": "Serif",
+"out": "सेरिफ़",
+"fallback": false
+},
+"settings.sometimes": {
+"src": "Sometimes",
+"out": "कभी-कभी",
+"fallback": false
+},
+"settings.speed": {
+"src": "Narration speed",
+"out": "कथन गति",
+"fallback": false
+},
+"settings.theme": {
+"src": "Theme",
+"out": "विषय",
+"fallback": false
+},
+"settings.whileRead": {
+"src": "While you read",
+"out": "पढ़ते समय",
+"fallback": false
+},
+"today.afternoon": {
+"src": "Good afternoon.",
+"out": "शुभ दोपहर।",
+"fallback": false
+},
+"today.books_waiting": {
+"src": "BOOKS WAITING",
+"out": "इंतज़ार कर रहे किताबें",
+"fallback": false
+},
+"today.brain": {
+"src": "YOUR BRAIN SO FAR",
+"out": "आपका दिमाग अभी तक",
+"fallback": false
+},
+"today.evening": {
+"src": "Good evening.",
+"out": "शुभ संध्या।",
+"fallback": false
+},
+"today.finish_chapter": {
+"src": "just enough to finish the chapter",
+"out": "अध्याय समाप्त करने के लिए बस पर्याप्त",
+"fallback": false
+},
+"today.finish_next": {
+"src": "just enough to finish chapter {n}",
+"out": "अध्याय {n} समाप्त करने के लिए बस पर्याप्त",
+"fallback": false
+},
+"today.knew": {
+"src": "I knew it",
+"out": "मुझे पता था",
+"fallback": false
+},
+"today.late": {
+"src": "Still up?",
+"out": "अभी भी ऊपर?",
+"fallback": false
+},
+"today.left": {
+"src": "You left {title}.",
+"out": "आपने {title} छोड़ दिया।",
+"fallback": false
+},
+"today.left_people": {
+"src": "You left {title}, with {people}.",
+"out": "आपने {title} छोड़ दिया, {people} के साथ।",
+"fallback": false
+},
+"today.left_place": {
+"src": "You left {title} in {place}.",
+"out": "आपने {title} को {place} में छोड़ दिया।",
+"fallback": false
+},
+"today.left_place_people": {
+"src": "You left {title} in {place}, with {people}.",
+"out": "आपने {title} को {place} में छोड़ दिया, {people} के साथ।",
+"fallback": false
+},
+"today.meanwhile": {
+"src": "MEANWHILE",
+"out": "इस बीच",
+"fallback": false
+},
+"today.min": {
+"src": "min",
+"out": "मिन",
+"fallback": false
+},
+"today.morning": {
+"src": "Good morning.",
+"out": "शुभ प्रभात।",
+"fallback": false
+},
+"today.night": {
+"src": "A quiet night.",
+"out": "एक शांत रात।",
+"fallback": false
+},
+"today.not_yet": {
+"src": "Not yet",
+"out": "अभी नहीं",
+"fallback": false
+},
+"today.pages": {
+"src": "pages",
+"out": "पृष्ठ",
+"fallback": false
+},
+"today.pick_first": {
+"src": "Pick your first book",
+"out": "अपनी पहली किताब चुनें",
+"fallback": false
+},
+"today.read": {
+"src": "READ",
+"out": "पूरा हुआ",
+"fallback": false,
+"via": "completed"
+},
+"today.remember": {
+"src": "The room will remember where you stopped, who was there, and what you were wondering.",
+"out": "कमरा याद रखेगा कि आपने कहाँ छोड़ा था, कौन था, और आप क्या सोच रहे थे।",
+"fallback": false
+},
+"today.show_meaning": {
+"src": "Show meaning",
+"out": "अर्थ दिखाओ",
+"fallback": false
+},
+"today.stop_in": {
+"src": "you'll stop in chapter {n}",
+"out": "आप अध्याय {n} में रुकेंगे",
+"fallback": false
+},
+"today.words": {
+"src": "WORDS TO REVIEW",
+"out": "समीक्षा करने के लिए शब्द",
+"fallback": false
+},
+"today.your_book": {
+"src": "your book",
+"out": "आपकी किताब",
 "fallback": false
 }
 }

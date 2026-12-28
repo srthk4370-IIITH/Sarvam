@@ -6,6 +6,7 @@ import type { RelKind, RelLink, Relations } from "@/lib/api-fiction";
 import { Count, Scramble } from "@/ui/fx";
 import { softSpring, spring } from "@/ui/kit";
 import { Adapted } from "@/ui/Adapted";
+import { t, useT } from "@/i18n";
 
 /**
  * The relationship web in depth (PRD 6.3: calm, no bloom). People are laid out by force, given
@@ -89,6 +90,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
   const [mouse, setMouse] = useState({ x: 0, y: 0, w: 1200, h: 600, cy: 300 });
   // RM4: the web opens on the person this reader asks about most, already lit, dossier ready
   const openOn = favourites.find((f) => rel.nodes.some((n) => n.name === f)) ?? null;
+  useT();
   const [picked, setPicked] = useState<string | null>(openOn);
   const maxPos = rel.position;
   const minPos = Math.min(...rel.nodes.map((n) => n.first_pos), maxPos);
@@ -330,7 +332,6 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
                 animate={{ opacity: shown ? (dim ? 0.14 : 1 - p.d * 0.45) : 0, scale: shown ? 1 : 0.2 }}
                 transition={shown ? { ...spring, damping: 14 } : { duration: 0.3 }}
                 style={{ transformOrigin: `${p.x}px ${p.y}px`, cursor: "pointer", pointerEvents: shown ? "auto" : "none" }}
-                filter={blur ? `url(#dof${blur})` : undefined}
                 onMouseEnter={() => setHover(n.id)}
                 onMouseLeave={() => setHover(null)}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -339,6 +340,7 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
                   setPicked((x) => (x === n.id ? null : n.id));
                 }}
               >
+                <g filter={blur ? `url(#dof${blur})` : undefined}>
                 {(isFocus || fav) && <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke={isFocus ? "rgba(var(--glow),0.9)" : "rgba(var(--glow),0.45)"} strokeWidth={1} strokeDasharray={fav && !isFocus ? "2 4" : undefined} />}
                 <ellipse cx={p.x} cy={p.y + r * 1.25} rx={r * 0.75} ry={r * 0.16} fill="rgba(0,0,0,0.55)" />
                 <circle cx={p.x} cy={p.y} r={r} fill={fav ? "url(#sphereFav)" : "url(#sphere)"} />
@@ -347,8 +349,9 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
                 <text x={p.x} y={p.y + 4.5 * p.s} textAnchor="middle" className="fill-ivory font-serif" style={{ fontSize: 14 * p.s }}>
                   {initials(n.id)}
                 </text>
-                {(p.s > 0.92 || isFocus || near?.has(n.id)) && (
-                  <text x={p.x} y={p.y + r + 17} textAnchor="middle" className="fill-ivory-2 font-serif" style={{ fontSize: 13 * Math.max(p.s, 0.9), paintOrder: "stroke", stroke: "#060405", strokeWidth: 5 }}>
+                </g>
+                {(p.s > 0.92 || isFocus || near?.has(n.id) || nodes.length <= 8) && (
+                  <text x={p.x} y={p.y + r + 17} textAnchor="middle" className="fill-ivory-2 font-serif" style={{ fontSize: 19 * Math.max(p.s, 0.9), paintOrder: "stroke", stroke: "#060405", strokeWidth: 5 }}>
                     {n.id}
                   </text>
                 )}
@@ -362,11 +365,11 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
           <div className="flex gap-6">
             <span>
               <Count value={visible.length} className="block font-mono text-3xl text-ivory" />
-              <span className="readout text-[9px]">PEOPLE MET</span>
+              <span className="readout text-[9px]">{visible.length === 1 ? t("brain.person_linked", "PERSON WITH A BOND") : t("brain.people_linked", "PEOPLE WITH A BOND")}</span>
             </span>
             <span>
               <Count value={rel.links.filter((l) => linkState(l)).length} className="block font-mono text-3xl text-ivory" />
-              <span className="readout text-[9px]">BONDS</span>
+              <span className="readout text-[9px]">{rel.links.filter((l) => linkState(l)).length === 1 ? t("brain.bond", "BOND") : t("brain.bonds", "BONDS")}</span>
             </span>
           </div>
           <div className="space-y-1">
@@ -379,16 +382,16 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
               </div>
             ))}
             <div className="readout flex items-center gap-2 text-[9.5px]">
-              <span className="mx-2 h-1.5 w-1.5 rounded-full bg-maroon-3" /> TENSE RIGHT NOW
+              <span className="mx-2 h-1.5 w-1.5 rounded-full bg-maroon-3" /> {t("brain.tense", "TENSE RIGHT NOW")}
             </div>
             {favourites.length > 0 && (
               <div className="readout flex items-center gap-2 text-[9.5px] text-maroon-3">
-                <span className="mx-1.5 h-2.5 w-2.5 rounded-full border border-dashed border-maroon-3" /> WHO YOU KEEP ASKING ABOUT
+                <span className="mx-1.5 h-2.5 w-2.5 rounded-full border border-dashed border-maroon-3" /> {t("brain.asking_about", "WHO YOU KEEP ASKING ABOUT")}
               </div>
             )}
           </div>
         </div>
-        <div className="readout pointer-events-none absolute right-3 bottom-3 text-[9.5px]">HOVER A PERSON OR A BOND · DRAG TO TURN · TAP SOMEONE</div>
+        <div className="readout pointer-events-none absolute right-3 bottom-3 text-[9.5px]">{t("brain.web_help", "HOVER A PERSON OR A BOND · DRAG TO TURN · TAP SOMEONE")}</div>
 
         {/* hover: the whole story of a bond, or everyone a person is bound to, with the key */}
         <AnimatePresence>
@@ -472,9 +475,9 @@ export function Web3D({ rel, favourites, onTalk, bookId }: { rel: Relations; fav
             <input type="range" min={minPos} max={maxPos} value={at} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} className="absolute inset-0 w-full accent-[var(--maroon-3)]" aria-label="Move through the story" />
           </div>
           <div className="readout mt-1 flex justify-between text-[10px]">
-            <span>FIRST MEETING</span>
+            <span>{t("brain.first_meeting", "FIRST MEETING")}</span>
             <span className="text-ivory-2">CH {atChapter?.index} · {atChapter?.title.toUpperCase()}</span>
-            <span>WHERE YOU ARE</span>
+            <span>{t("brain.where_you_are", "WHERE YOU ARE")}</span>
           </div>
         </div>
       </div>

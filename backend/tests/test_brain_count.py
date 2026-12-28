@@ -64,3 +64,12 @@ def test_open_chapter_people_and_places_stop_at_the_line(tmp_path, monkeypatch):
     v = brain.view("abc123", 20)
     assert [p["name"] for p in v["people"]] == ["Cara"]
     assert [p["name"] for p in v["places"]] == ["Delhi"]
+
+
+def test_a_dateline_place_is_never_a_person():
+    text = "TWYFORD, _at the Bishop of St. Asaph's_, 1771. Dear son: I have ever had a pleasure in anecdotes."
+    data = {"people": [{"name": "Twyford"}, {"name": "Zorro"}, {"name": "the narrator"}], "places": [],
+            "events": [{"summary": "Twyford writes a letter to his son."}, {"summary": "The narrator writes from Twyford."}]}
+    out = brain._ground(data, text, set(), True)
+    assert [p["name"] for p in out["people"]] == ["the narrator"]
+    assert [e["summary"] for e in out["events"]] == ["The narrator writes from Twyford."]

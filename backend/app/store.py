@@ -227,7 +227,14 @@ def update_key(book_id: str, key: str, value) -> None:
 
 
 def get_book(book_id: str) -> dict | None:
-    return backend.get_book(book_id)
+    book = backend.get_book(book_id)
+    if book:  # books stored before headings were cleaned still carry "Chapter I.]"
+        from app.ingest import clean_title
+
+        for ch in book.get("chapters") or []:
+            if ch.get("title"):
+                ch["title"] = clean_title(ch["title"])
+    return book
 
 
 def list_books() -> list[dict]:

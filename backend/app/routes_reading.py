@@ -145,8 +145,9 @@ async def smart_upload(file: UploadFile = File(...), language: str = Form("en-IN
         return _run(ing.smart_upload, file.filename or "book.txt", data, language)
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(400, f"Couldn't read this file: {e}")
+    except Exception:
+        logging.warning("upload could not be read", exc_info=True)
+        raise HTTPException(400, "Couldn't read this file. Try a PDF, EPUB or TXT that opens on your device.")
 
 
 # ---------- Sessions (1.12, 1.14, 2.3, 2.21-2.23, D4) ----------

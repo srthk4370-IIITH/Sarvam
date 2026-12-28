@@ -1,0 +1,745 @@
+{
+"nav.today": {
+"src": "Today",
+"out": "இன்று",
+"fallback": false
+},
+"nav.library": {
+"src": "Library",
+"out": "நூலகம்",
+"fallback": false
+},
+"nav.community": {
+"src": "Community",
+"out": "சமூகம்",
+"fallback": false
+},
+"nav.you": {
+"src": "You",
+"out": "நீ",
+"fallback": false
+},
+"today.afternoon": {
+"src": "Good afternoon.",
+"out": "வணக்கம்.",
+"fallback": false
+},
+"today.left_place": {
+"src": "You left {title} in {place}.",
+"out": "நீ {title} ஐ {place} இல் விட்டுவிட்டாய்.",
+"fallback": false
+},
+"today.read": {
+"src": "READ",
+"out": "முடிக்கப்பட்டது",
+"fallback": false,
+"via": "completed"
+},
+"common.step_back_in": {
+"src": "Step back in",
+"out": "தொடர்ந்து படியுங்கள்",
+"fallback": false,
+"via": "Continue reading"
+},
+"today.min": {
+"src": "min",
+"out": "நிமிடம்",
+"fallback": false
+},
+"today.pages": {
+"src": "pages",
+"out": "பக்கங்கள்",
+"fallback": false
+},
+"today.finish_chapter": {
+"src": "just enough to finish the chapter",
+"out": "அத்தியாயத்தை முடிக்க போதுமானதாக",
+"fallback": false
+},
+"today.meanwhile": {
+"src": "MEANWHILE",
+"out": "இதற்கிடையில்",
+"fallback": false
+},
+"today.brain": {
+"src": "YOUR BRAIN SO FAR",
+"out": "உன் மூளை எவ்வளவு தூரம்",
+"fallback": false
+},
+"settings.reading": {
+"src": "Reading",
+"out": "வாசிப்பு விருப்பங்கள்",
+"fallback": false,
+"via": "Reading preferences"
+},
+"settings.theme": {
+"src": "Theme",
+"out": "கருப்பொருள்",
+"fallback": false
+},
+"settings.night": {
+"src": "Night",
+"out": "இரவு",
+"fallback": false
+},
+"settings.paper": {
+"src": "Paper",
+"out": "தாள்",
+"fallback": false
+},
+"settings.sepia": {
+"src": "Sepia",
+"out": "செபியா",
+"fallback": false
+},
+"settings.font": {
+"src": "Font",
+"out": "எழுத்துரு",
+"fallback": false
+},
+"settings.serif": {
+"src": "Serif",
+"out": "செரிஃப்",
+"fallback": false
+},
+"settings.sans": {
+"src": "Sans",
+"out": "சான்ஸ்",
+"fallback": false
+},
+"settings.easier": {
+"src": "Easier letters",
+"out": "எளிதான எழுத்துக்கள்",
+"fallback": false
+},
+"settings.speed": {
+"src": "Narration speed",
+"out": "விளக்க வேகம்",
+"fallback": false
+},
+"settings.autoTurn": {
+"src": "Auto-turn the page",
+"out": "பக்கத்தை தானாக திருப்பு",
+"fallback": false
+},
+"settings.autoTurnHint": {
+"src": "Turns when read-aloud reaches the end of a page.",
+"out": "சத்தமாக படிக்கும்போது ஒரு பக்கத்தின் முடிவை அடையும்போது திருப்புகிறது.",
+"fallback": false
+},
+"settings.whileRead": {
+"src": "While you read",
+"out": "நீ படிக்கும்போது",
+"fallback": false
+},
+"settings.glimpses": {
+"src": "Glimpses",
+"out": "கிளிம்ப்ச்கள்",
+"fallback": false
+},
+"settings.glimpsesHint": {
+"src": "Small notes about the world of the page.",
+"out": "பக்கத்தின் உலகத்தைப் பற்றிய சிறிய குறிப்புகள்.",
+"fallback": false
+},
+"settings.questions": {
+"src": "Questions",
+"out": "கேள்விகள்",
+"fallback": false
+},
+"settings.questionsHint": {
+"src": "A question now and then, to help it stick.",
+"out": "அதை ஒட்டிக்கொள்ள உதவும் வகையில் அவ்வப்போது ஒரு கேள்வி.",
+"fallback": false
+},
+"settings.howOften": {
+"src": "How often",
+"out": "எவ்வளவு அடிக்கடி",
+"fallback": false
+},
+"settings.rarely": {
+"src": "Rarely",
+"out": "அரிதாக",
+"fallback": false
+},
+"settings.sometimes": {
+"src": "Sometimes",
+"out": "சில நேரங்களில்",
+"fallback": false
+},
+"settings.often": {
+"src": "Often",
+"out": "அடிக்கடி",
+"fallback": false
+},
+"settings.roomGuide": {
+"src": "What can this room do?",
+"out": "இந்த அறை என்ன செய்ய முடியும்?",
+"fallback": false
+},
+"today.your_book": {
+"src": "your book",
+"out": "உன் புத்தகம்",
+"fallback": false
+},
+"brain.act": {
+"src": "ACT",
+"out": "ACT",
+"fallback": false
+},
+"brain.ask": {
+"src": "Ask",
+"out": "கேளுங்கள்",
+"fallback": false
+},
+"brain.ask_hint": {
+"src": "Ask the Brain: who was that, and why?",
+"out": "மூளையைக் கேளுங்கள்: யார் அது, ஏன்?",
+"fallback": false
+},
+"brain.ask_label": {
+"src": "Ask the Brain",
+"out": "மூளையைக் கேளுங்கள்",
+"fallback": false
+},
+"brain.asking_about": {
+"src": "WHO YOU KEEP ASKING ABOUT",
+"out": "யாரைப் பற்றி நீங்கள் தொடர்ந்து கேட்கிறீர்கள்",
+"fallback": false
+},
+"brain.back": {
+"src": "BACK TO THE PAGE",
+"out": "பக்கத்திற்குத் திரும்பு",
+"fallback": false
+},
+"brain.bond": {
+"src": "BOND",
+"out": "பத்திரம்",
+"fallback": false
+},
+"brain.bonds": {
+"src": "BONDS",
+"out": "பத்திரங்கள்",
+"fallback": false
+},
+"brain.carry": {
+"src": "This is what you carry so far.",
+"out": "இதுவரை நீங்கள் சுமந்து செல்வது இதுதான்.",
+"fallback": false
+},
+"brain.empty_done": {
+"src": "Nothing answered yet. Keep reading.",
+"out": "எதுவும் இன்னும் பதிலளிக்கப்படவில்லை. தொடர்ந்து படியுங்கள்.",
+"fallback": false
+},
+"brain.empty_open": {
+"src": "The book hasn't left anything open yet.",
+"out": "புத்தகம் இன்னும் எதையும் திறக்கவில்லை.",
+"fallback": false
+},
+"brain.empty_yours": {
+"src": "Pin a question or seal a guess while you read; it hangs here until the book answers.",
+"out": "நீங்கள் படிக்கும்போது ஒரு கேள்வியைப் பொருத்தவும் அல்லது யூகத்தை முத்திரையிடவும்; புத்தகம் பதிலளிக்கும் வரை அது இங்கே தொங்குகிறது.",
+"fallback": false
+},
+"brain.everything": {
+"src": "Everything so far.",
+"out": "இதுவரை எல்லாம்.",
+"fallback": false
+},
+"brain.first_meeting": {
+"src": "FIRST MEETING",
+"out": "முதல் சந்திப்பு",
+"fallback": false
+},
+"brain.journey": {
+"src": "FOLLOW A JOURNEY",
+"out": "ஒரு பயணத்தைப் பின்தொடருங்கள்",
+"fallback": false
+},
+"brain.keep_coming": {
+"src": "You keep coming back to",
+"out": "நீங்கள் திரும்பத் திரும்ப வருகிறீர்கள்",
+"fallback": false
+},
+"brain.keep_reading": {
+"src": "Keep reading",
+"out": "தொடர்ந்து படியுங்கள்",
+"fallback": false
+},
+"brain.last_saw": {
+"src": "Last you saw:",
+"out": "கடைசியாக நீங்கள் பார்த்தது:",
+"fallback": false
+},
+"brain.new_chapter": {
+"src": "NEW THIS CHAPTER",
+"out": "இந்த அத்தியாயத்தில் புதியது",
+"fallback": false
+},
+"brain.next": {
+"src": "NEXT",
+"out": "அடுத்து",
+"fallback": false
+},
+"brain.no_book": {
+"src": "This book couldn't be opened.",
+"out": "இந்த புத்தகத்தைத் திறக்க முடியவில்லை.",
+"fallback": false
+},
+"brain.nothing_ahead": {
+"src": "NOTHING AHEAD",
+"out": "முன்னே எதுவும் இல்லை",
+"fallback": false
+},
+"brain.nothing_map": {
+"src": "The first place the book takes you will be drawn here.",
+"out": "புத்தகம் உங்களை அழைத்துச் செல்லும் முதல் இடம் இங்கே வரையப்படும்.",
+"fallback": false
+},
+"brain.nothing_time": {
+"src": "Your first chapter will appear here when you finish it.",
+"out": "நீங்கள் அதை முடிக்கும்போது உங்கள் முதல் அத்தியாயம் இங்கே தோன்றும்.",
+"fallback": false
+},
+"brain.nothing_web": {
+"src": "The people you meet, and what ties them, will appear here as you read.",
+"out": "நீங்கள் சந்திக்கும் நபர்கள், அவர்களை இணைப்பது என்ன, நீங்கள் படிக்கும்போது இங்கே தோன்றும்.",
+"fallback": false
+},
+"brain.open": {
+"src": "Open the Brain",
+"out": "மூளையைத் திறக்கவும்",
+"fallback": false
+},
+"brain.open_question": {
+"src": "OPEN QUESTION",
+"out": "திறந்த கேள்வி",
+"fallback": false
+},
+"brain.open_questions": {
+"src": "OPEN QUESTIONS",
+"out": "திறந்த கேள்விகள்",
+"fallback": false
+},
+"brain.people": {
+"src": "PEOPLE",
+"out": "மக்கள்",
+"fallback": false
+},
+"brain.people_linked": {
+"src": "PEOPLE WITH A BOND",
+"out": "பத்திரத்துடன் கூடிய மக்கள்",
+"fallback": false
+},
+"brain.person": {
+"src": "PERSON",
+"out": "நபர்",
+"fallback": false
+},
+"brain.person_linked": {
+"src": "PERSON WITH A BOND",
+"out": "பத்திரத்துடன் கூடிய நபர்",
+"fallback": false
+},
+"brain.place": {
+"src": "PLACE",
+"out": "இடம்",
+"fallback": false
+},
+"brain.place_so_far": {
+"src": "PLACE SO FAR",
+"out": "இதுவரை இடம்",
+"fallback": false
+},
+"brain.places": {
+"src": "PLACES",
+"out": "இடங்கள்",
+"fallback": false
+},
+"brain.places_so_far": {
+"src": "PLACES SO FAR",
+"out": "இதுவரை இடங்கள்",
+"fallback": false
+},
+"brain.raise": {
+"src": "RAISE THE CURTAIN",
+"out": "திரையை உயர்த்தவும்",
+"fallback": false
+},
+"brain.read_on": {
+"src": "READ ON",
+"out": "தொடர்ந்து படியுங்கள்",
+"fallback": false
+},
+"brain.story": {
+"src": "THE STORY OF YOUR READING",
+"out": "உங்கள் வாசிப்பின் கதை",
+"fallback": false
+},
+"brain.tab_done": {
+"src": "Answered so far",
+"out": "இதுவரை பதிலளித்தது",
+"fallback": false
+},
+"brain.tab_open": {
+"src": "The book is asking",
+"out": "புத்தகம் கேட்கிறது",
+"fallback": false
+},
+"brain.tab_yours": {
+"src": "You're waiting on",
+"out": "நீங்கள் காத்திருக்கிறீர்கள்",
+"fallback": false
+},
+"brain.tense": {
+"src": "TENSE RIGHT NOW",
+"out": "இப்போது பதற்றம்",
+"fallback": false
+},
+"brain.thread_help": {
+"src": "EACH RED THREAD RUNS TO THE LINE THAT RAISED IT · HOVER FOR HOW WE GOT HERE",
+"out": "ஒவ்வொரு சிவப்பு நூலும் அதை உயர்த்திய கோட்டிற்கு செல்கிறது · நாங்கள் இங்கே எப்படி வந்தோம் என்பதற்கான ஹோவர்",
+"fallback": false
+},
+"brain.to_library": {
+"src": "BACK TO LIBRARY",
+"out": "திரும்ப நூலகத்திற்கு",
+"fallback": false
+},
+"brain.web_help": {
+"src": "HOVER A PERSON OR A BOND · DRAG TO TURN · TAP SOMEONE",
+"out": "ஒரு நபர் அல்லது ஒரு பத்திரம் மீது ஹோவர் · திருப்புவதற்கு இழுக்கவும் · யாரையாவது தட்டவும்",
+"fallback": false
+},
+"brain.where_you_are": {
+"src": "WHERE YOU ARE",
+"out": "நீங்கள் எங்கே இருக்கிறீர்கள்",
+"fallback": false
+},
+"brain.woke": {
+"src": "YOUR BRAIN JUST WOKE UP",
+"out": "உங்கள் மூளை இப்போதுதான் விழித்தது",
+"fallback": false
+},
+"brain.wondering": {
+"src": "Still wondering:",
+"out": "இன்னும் யோசிக்கிறீர்களா:",
+"fallback": false
+},
+"brain.yours": {
+"src": "Your Brain",
+"out": "உங்கள் மூளை",
+"fallback": false
+},
+"common.and": {
+"src": "and",
+"out": "மற்றும்",
+"fallback": false
+},
+"common.back": {
+"src": "Back",
+"out": "பின்",
+"fallback": false
+},
+"common.cancel": {
+"src": "Cancel",
+"out": "ரத்து",
+"fallback": false
+},
+"common.delete": {
+"src": "Delete",
+"out": "நீக்கு",
+"fallback": false
+},
+"common.edit": {
+"src": "Edit",
+"out": "திருத்து",
+"fallback": false
+},
+"common.loading": {
+"src": "Loading",
+"out": "ஏற்றுகிறது",
+"fallback": false
+},
+"common.save": {
+"src": "Save",
+"out": "சேமி",
+"fallback": false
+},
+"common.try_again": {
+"src": "Try again",
+"out": "மீண்டும் முயற்சிக்கவும்",
+"fallback": false
+},
+"common.undo": {
+"src": "Undo",
+"out": "செயல்படாதது",
+"fallback": false
+},
+"library.add": {
+"src": "Add a book",
+"out": "ஒரு புத்தகத்தைச் சேர்க்கவும்",
+"fallback": false
+},
+"library.add_kicker": {
+"src": "add a book · file, scan or a classic",
+"out": "ஒரு புத்தகத்தைச் சேர்க்கவும் · கோப்பு, ஸ்கேன் அல்லது ஒரு கிளாசிக்",
+"fallback": false
+},
+"library.add_title": {
+"src": "Bring a book in",
+"out": "ஒரு புத்தகத்தை கொண்டு வாருங்கள்",
+"fallback": false
+},
+"library.already": {
+"src": "is already on your shelf.",
+"out": "ஏற்கனவே உங்கள் அலமாரியில் உள்ளது.",
+"fallback": false
+},
+"library.book": {
+"src": "book",
+"out": "புத்தகம்",
+"fallback": false
+},
+"library.books": {
+"src": "books",
+"out": "புத்தகங்கள்",
+"fallback": false
+},
+"library.brain_ready": {
+"src": "Brain ready",
+"out": "மூளை தயாராக உள்ளது",
+"fallback": false
+},
+"library.classics": {
+"src": "Classics · Ready to read",
+"out": "கிளாசிக்ஸ் · படிக்க தயாராக உள்ளது",
+"fallback": false
+},
+"library.drop": {
+"src": "Let go to add it to the shelf",
+"out": "அலமாரியில் சேர்க்க விடுங்கள்",
+"fallback": false
+},
+"library.empty_mine": {
+"src": "Nothing here yet. Drop a book, or open one from the room's shelf.",
+"out": "இன்னும் எதுவும் இல்லை. ஒரு புத்தகத்தை விடுங்கள், அல்லது அறையின் அலமாரியில் இருந்து ஒன்றை திறக்கவும்.",
+"fallback": false
+},
+"library.empty_room": {
+"src": "The shelf is empty. Drop a book here, or search above.",
+"out": "அலமாரி காலியாக உள்ளது. இங்கே ஒரு புத்தகத்தை விடுங்கள், அல்லது மேலே தேடுங்கள்.",
+"fallback": false
+},
+"library.left_in": {
+"src": "You left it in {place}.",
+"out": "நீங்கள் அதை {place} இல் விட்டுவிட்டீர்கள்.",
+"fallback": false
+},
+"library.left_with": {
+"src": "You left it in {place} with {people}.",
+"out": "நீங்கள் அதை {place} உடன் {people} இல் விட்டுவிட்டீர்கள்.",
+"fallback": false
+},
+"library.next": {
+"src": "Next book",
+"out": "அடுத்த புத்தகம்",
+"fallback": false
+},
+"library.open": {
+"src": "Open it",
+"out": "அதைத் திறக்கவும்",
+"fallback": false
+},
+"library.percent_in": {
+"src": "{n}% in.",
+"out": "{n}% உள்ளே.",
+"fallback": false
+},
+"library.previous": {
+"src": "Previous book",
+"out": "முந்தைய புத்தகம்",
+"fallback": false
+},
+"library.read_failed": {
+"src": "Couldn't read that file.",
+"out": "அந்தக் கோப்பைப் படிக்க முடியவில்லை.",
+"fallback": false
+},
+"library.reading": {
+"src": "READING THE BOOK…",
+"out": "புத்தகத்தைப் படித்தல்...",
+"fallback": false
+},
+"library.room_shelf": {
+"src": "The room's shelf",
+"out": "அறையின் அலமாரி",
+"fallback": false
+},
+"library.rooms": {
+"src": "THE ROOM'S",
+"out": "அறையின்",
+"fallback": false
+},
+"library.sending": {
+"src": "SENDING",
+"out": "அனுப்புதல்",
+"fallback": false
+},
+"library.title": {
+"src": "Your library",
+"out": "உங்கள் நூலகம்",
+"fallback": false
+},
+"library.unopened": {
+"src": "Unopened.",
+"out": "திறக்கப்படவில்லை.",
+"fallback": false
+},
+"library.waiting.other": {
+"src": "Its first page is waiting.",
+"out": "அதன் முதல் பக்கம் காத்திருக்கிறது.",
+"fallback": false
+},
+"library.waiting_title": {
+"src": "Waiting for you",
+"out": "உனக்காக காத்திருக்கிறேன்",
+"fallback": false
+},
+"library.which_shelf": {
+"src": "Which shelf",
+"out": "எந்த அலமாரி",
+"fallback": false
+},
+"library.your_shelf": {
+"src": "Your shelf",
+"out": "உனது அலமாரி",
+"fallback": false
+},
+"library.yours": {
+"src": "YOURS",
+"out": "உன்னுடையது",
+"fallback": false
+},
+"memory.about": {
+"src": "Noted from what you say, so answers feel like yours. Change or delete anything. Health, religion, caste, politics, money and relationships are never kept.",
+"out": "நீ சொல்வதிலிருந்து கவனித்ததால் பதில்கள் உன்னுடையதாகவே தோன்றுகின்றன. எதையும் மாற்று அல்லது நீக்கு. உடல்நலம், மதம், சாதி, அரசியல், பணம் மற்றும் உறவுகள் ஒருபோதும் வைக்கப்படுவதில்லை.",
+"fallback": false
+},
+"memory.answer": {
+"src": "Answer",
+"out": "பதில்",
+"fallback": false
+},
+"memory.empty": {
+"src": "Nothing yet. Mention your city or what you enjoy while asking about a book, and it will show up here.",
+"out": "இன்னும் இல்லை. ஒரு புத்தகத்தைப் பற்றி கேட்கும்போது உங்கள் நகரம் அல்லது நீங்கள் எதை விரும்புகிறீர்கள் என்று குறிப்பிடுங்கள், அது இங்கே தோன்றும்.",
+"fallback": false
+},
+"memory.noted": {
+"src": "Noted",
+"out": "கவனித்தேன்",
+"fallback": false
+},
+"memory.payoff": {
+"src": "You can change or delete it any time.",
+"out": "எந்த நேரத்திலும் மாற்றலாம் அல்லது நீக்கலாம்.",
+"fallback": false
+},
+"memory.title": {
+"src": "What we remember",
+"out": "நாம் நினைவில் வைத்தது",
+"fallback": false
+},
+"memory.undo_failed": {
+"src": "Couldn't undo. Try again.",
+"out": "செயல்பட முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+"fallback": false
+},
+"memory.who": {
+"src": "Your reading room",
+"out": "உன் வாசிப்பு அறை",
+"fallback": false
+},
+"today.books_waiting": {
+"src": "BOOKS WAITING",
+"out": "காத்திருக்கும் புத்தகங்கள்",
+"fallback": false
+},
+"today.evening": {
+"src": "Good evening.",
+"out": "குட் ஈவினிங்.",
+"fallback": false
+},
+"today.finish_next": {
+"src": "just enough to finish chapter {n}",
+"out": "அத்தியாயம் {n} முடிப்பதற்கு மட்டும் போதுமானது",
+"fallback": false
+},
+"today.knew": {
+"src": "I knew it",
+"out": "எனக்கு தெரியும்",
+"fallback": false
+},
+"today.late": {
+"src": "Still up?",
+"out": "இன்னும் இருக்கிறதா?",
+"fallback": false
+},
+"today.left": {
+"src": "You left {title}.",
+"out": "நீ {title} விட்டுவிட்டாய்.",
+"fallback": false
+},
+"today.left_people": {
+"src": "You left {title}, with {people}.",
+"out": "நீ {title} விட்டுவிட்டாய், {people} உடன்.",
+"fallback": false
+},
+"today.left_place_people": {
+"src": "You left {title} in {place}, with {people}.",
+"out": "நீ {title} ஐ {place} இல் விட்டுவிட்டாய், {people} உடன்.",
+"fallback": false
+},
+"today.morning": {
+"src": "Good morning.",
+"out": "குட் மார்னிங்.",
+"fallback": false
+},
+"today.night": {
+"src": "A quiet night.",
+"out": "அமைதியான இரவு.",
+"fallback": false
+},
+"today.not_yet": {
+"src": "Not yet",
+"out": "இன்னும் இல்லை",
+"fallback": false
+},
+"today.pick_first": {
+"src": "Pick your first book",
+"out": "உன் முதல் புத்தகத்தைத் தேர்ந்தெடு",
+"fallback": false
+},
+"today.remember": {
+"src": "The room will remember where you stopped, who was there, and what you were wondering.",
+"out": "நீ நிறுத்திய இடம், யார் இருந்தார்கள், என்ன யோசித்துக் கொண்டிருந்தாய் என்பதை அறை நினைவில் வைத்திருக்கும்.",
+"fallback": false
+},
+"today.show_meaning": {
+"src": "Show meaning",
+"out": "பொருள் காட்டு",
+"fallback": false
+},
+"today.stop_in": {
+"src": "you'll stop in chapter {n}",
+"out": "அத்தியாயம் {n} இல் நிறுத்துவாய்",
+"fallback": false
+},
+"today.words": {
+"src": "WORDS TO REVIEW",
+"out": "மதிப்பாய்வு செய்ய வேண்டிய சொற்கள்",
+"fallback": false
+}
+}

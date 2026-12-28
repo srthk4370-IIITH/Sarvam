@@ -161,6 +161,16 @@ PLACEHOLDER = re.compile(r"\{[a-zA-Z_]+\}")
 MAX_KEYS = 800
 
 
+# What the translator is given where the screen's English is ambiguous on its own: "Step back in" came back as
+# "retreat", "READ" and "Reading" as the command "read!". The screen's English is unchanged.
+TRANSLATE_AS = {
+    "common.step_back_in": "Continue reading",
+    "today.read": "completed",
+    "settings.reading": "Reading preferences",
+    "nav.you": "Your profile",
+}
+
+
 def _flatten(d: dict, prefix: str = "") -> dict[str, str]:
     out = {}
     for k, v in d.items():
@@ -192,12 +202,12 @@ def translate_catalogue(language: str, strings: dict) -> dict:
     path = I18N_DIR / f"{language}.json"
     with _i18n_lock:
         cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    todo = [k for k, v in flat.items() if cache.get(k, {}).get("src") != v]
+    todo = [k for k, v in flat.items() if cache.get(k, {}).get("src") != v or cache[k].get("via") != TRANSLATE_AS.get(k)]
     if todo:
         # Placeholders like {count} are swapped for digits-free tokens the translator leaves alone.
         prepared = []
         for k in todo:
-            src = flat[k]
+            src = TRANSLATE_AS.get(k, flat[k])
             names = PLACEHOLDER.findall(src)
             for i, n in enumerate(names):
                 src = src.replace(n, f"X{i}X", 1)
@@ -211,6 +221,8 @@ def translate_catalogue(language: str, strings: dict) -> dict:
                 else:
                     ok = False
             cache[k] = {"src": flat[k], "out": out if ok and out.strip() else flat[k], "fallback": not ok}
+            if k in TRANSLATE_AS:
+                cache[k]["via"] = TRANSLATE_AS[k]
         with _i18n_lock:
             fresh = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             cache = {**fresh, **cache}  # another request may have added strings meanwhile
@@ -225,7 +237,8 @@ def cached_catalogue(language: str) -> dict:
     if language not in you.UI_LANGUAGES:
         raise HTTPException(400, f"The interface isn't offered in {language}.")
     cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    cache = {k: v for k, v in cache.items() if i18n_shipped.is_shipped(k, v["src"])}
+    cache = {k: v for k, v in cache.items()
+             if i18n_shipped.is_shipped(k, v["src"]) and v.get("via") == TRANSLATE_AS.get(k)}
     return {"language": language, "strings": {k: v["out"] for k, v in cache.items()},
             "sources": {k: v["src"] for k, v in cache.items()}}
 

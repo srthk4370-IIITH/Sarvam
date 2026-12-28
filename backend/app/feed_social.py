@@ -175,7 +175,7 @@ def _quotable(passage: dict, i: int, s: str) -> bool:
     previous = passage["sentences"][i - 1].strip() if i else ""
     if feed.ABBREVIATION.search(s) or feed.ABBREVIATION.search(previous):
         return False
-    if "|" in s or "   " in s:  # a table row or a contents entry, not a sentence
+    if not feed.is_prose(s):  # a table row or a contents entry, not a sentence
         return False
     return 60 <= len(s) and len(s.split()) <= forum.QUOTE_WORDS and s[-1] in ".!?”\"'।" and s[0] not in "[(_" \
         and s.count("“") == s.count("”")
