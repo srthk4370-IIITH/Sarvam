@@ -16,6 +16,7 @@ from __future__ import annotations
 import html
 import io
 import json
+import logging
 import re
 import threading
 import time
@@ -26,6 +27,8 @@ from typing import Callable
 from . import store, user_state
 from .sarvam import client as sarvam
 from .sarvam import models
+
+log = logging.getLogger(__name__)
 
 EXPORT_DIR = Path(__file__).resolve().parents[1] / "data" / "exports"
 EXPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -272,10 +275,12 @@ def start_export(book_id: str, language: str, fmt: str = "epub", chapters: range
         except sarvam.CreditsExhausted:
             _update(job_id, status="failed", error="Sarvam credits have run out.", error_status=402)
         except sarvam.SarvamError as e:
-            _update(job_id, status="failed", error=f"Sarvam Translate failed: {e}", error_status=502)
+            log.warning("export %s: translate failed: %r", job_id, e)
+            _update(job_id, status="failed", error="Translation didn't go through. Try again in a minute.", error_status=502)
         except Exception as e:  # writer failures (e.g. PDF font shaping)
+            log.warning("export %s: %s writer failed: %r", job_id, fmt, e)
             hint = " Try EPUB instead." if fmt == "pdf" else ""
-            _update(job_id, status="failed", error=f"Couldn't build the {fmt.upper()}: {e}.{hint}",
+            _update(job_id, status="failed", error=f"Couldn't build the {fmt.upper()}.{hint}",
                     error_status=500)
 
     threading.Thread(target=run, name=f"export-{job_id}", daemon=True).start()

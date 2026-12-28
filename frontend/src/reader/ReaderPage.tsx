@@ -13,6 +13,7 @@ import { FeatureSheet } from "@/features/Host";
 import type { FeatureDef } from "@/features/types";
 import { Settings2 } from "lucide-react";
 import { local } from "@/lib/local";
+import { youApi } from "@/lib/api-you";
 import { moment as playMoment } from "@/lib/sound";
 import { whoColor } from "@/ui/who";
 import { NowPlayingBar, player, usePlayer, type Drifted } from "@/player";
@@ -206,7 +207,17 @@ export function ReaderPage() {
           setAt(locate(b, Number(go)));
         }
         else if (spot && spot.chapter < b.toc.length) setAt({ chapter: spot.chapter, page: Math.min(spot.page, Math.max(b.toc[spot.chapter].pages - 1, 0)) });
-        else setAt({ chapter: b.toc.length > 1 ? 1 : 0, page: 0 });
+        else {
+          // nothing saved on this device: the account may know where they stopped (another phone or laptop)
+          const start = { chapter: b.toc.length > 1 ? 1 : 0, page: 0 };
+          youApi
+            .stats()
+            .then((s) => {
+              const pos = s.books.find((x) => x.book_id === id)?.position ?? 0;
+              setAt(pos > 0 ? locate(b, pos) : start);
+            })
+            .catch(() => setAt(start));
+        }
         const t = params.get("talk");
         if (t) setTalk({ who: t });
         const c = params.get("call");

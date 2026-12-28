@@ -98,11 +98,19 @@ export async function checkVerified(): Promise<boolean> {
   return user.emailVerified;
 }
 
+/** What belongs to the reader, not the device: places, who's in the room, agent history, adaptations. */
+const READER_KEYS = /^bb:(spot:|lastRoom:|who:|left:|envelope:|brain-revealed:|moments-seen:|agentHistory|adaptations|onboarded|lang:|talkedOnce|taught:)/;
+export function forgetReader() {
+  try {
+    Object.keys(localStorage).filter((k) => READER_KEYS.test(k)).forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+
 export async function signOutNow() {
   const auth = await initAuth();
   await auth?.signOut();
   clearMediaToken();
-  localStorage.removeItem("bb:onboarded");
+  forgetReader();
   reconnect();
   dispatchEvent(new CustomEvent("bb:account-changed"));
 }

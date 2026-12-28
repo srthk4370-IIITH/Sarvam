@@ -3,6 +3,7 @@
 > **Rough ideas, not final.** A first pass at how we could build this. I'll keep exploring, adding and changing things as we go.
 
 ## Working on now
+- `sid/ui` is now main + my changes (3D Today for everyone, cross-device resume, survey fixes). Saarthak: keep off main until you've checked it.
 - `sid/ui`: the "Living Book" UI pass on top of Saarthak's reader (see `frontend/LIVING_BOOK_UI.md`). Waiting for Saarthak's review.
 - Proposal for the PRD: the system that builds every genre's features from a few shared parts.
 - `UX_PLAN.md`: every UX issue + fix (phone, onboarding, trust, navigation), 6 new features, the simplest interface. Next: build P0 (items 1–17) on `sid/ui`.
@@ -70,6 +71,8 @@ Each model has one clear job inside the system:
 A fiction book lights up drama mode and the character reminder. Flip to a self-help book: the same system switches to "just the ideas" and shows why. Public-domain books only.
 
 ## To discuss
+- [ ] Survey holes in the backend, before judges hammer it: (1) blocking Sarvam calls in `async def` routes freeze the one uvicorn worker, make them `def` or use a threadpool; (2) no per-user daily quota on costly calls (read-aloud, export, brain wake, uploads, STT); (3) old uploads with no owner are readable by every signed-in user (`access.py:24`). (for: Saarthak)
+- [ ] Review `sid/ui` (now based on main) and tell me if it can go to main. (for: Saarthak)
 - [ ] Build the system (traits + building blocks) instead of separate genre features (for: Saarthak)
 - [ ] Demo shows two genres to prove the system, not every genre (for: Saarthak, Suhaan)
 - [ ] Test on one real chapter first: 105B speaker labels and the cost of labelling paragraphs (for: everyone)

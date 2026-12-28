@@ -23,6 +23,9 @@ export async function loadFirstRun(name?: string | null): Promise<FirstRunState 
   if (!profile.age_band && signUpAge.value) profile = await youApi.patchProfile({ ...signUpAge.value, ...(name ? { name } : {}) });
   signUpAge.value = null;
   if (profile.onboarded) local.set("onboarded", true);
+  // a new device: the account's languages, not English by default
+  if (profile.reading_language && !local.get<string | null>("lang:reading", null)) local.set("lang:reading", profile.reading_language);
+  if (profile.talk_language && !local.get<string | null>("lang:talk", null)) local.set("lang:talk", profile.talk_language);
   const need = { handle: !me.user, age: !profile.age_band, language: !profile.onboarded };
   return need.handle || need.age || need.language ? need : null;
 }
@@ -80,7 +83,6 @@ export function FirstRun({ account, state, onDone }: { account: NonNullable<Acco
       <Kicker>Before the first page</Kicker>
       {picking ? (
         <>
-          <h1 className="font-serif text-3xl text-ivory italic">Pick your first book</h1>
           <FirstPick onPicked={(bookId) => location.assign(`/read/${bookId}`)} />
           <button type="button" onClick={onDone} className="justify-self-start text-sm text-ivory-3 underline hover:text-ivory">I'll look around first</button>
         </>

@@ -258,7 +258,14 @@ export function Today() {
 
   useEffect(() => {
     if (last) {
-      api.book(last.bookId).then(setBook).catch(() => {});
+      api
+        .book(last.bookId)
+        .then(setBook)
+        .catch(() => {
+          // deleted, private to another account, or gone: forget it rather than spin
+          localStorage.removeItem(`bb:spot:${last.bookId}`);
+          setLast(null);
+        });
     }
   }, [last]);
 
