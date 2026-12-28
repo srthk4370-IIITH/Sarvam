@@ -32,9 +32,10 @@ def api(tmp_path, monkeypatch):
         if system == reviews._CHECK:
             bad = "marry" in user.split("Review:")[1]
             return {"spoiler": bad, "kind": "relationship" if bad else "none", "reason": "Leave out who marries." if bad else ""}
-        return {"category": "harassment" if "idiot" in user else "none", "reason": "Be kind."}
+        return {}
 
     monkeypatch.setattr(sarvam, "chat_json", fake)
+    monkeypatch.setattr(moderation, "judge", lambda text: "idiot" not in text)
     for uid, handle in (("reader-aaaa", "ann"), ("reader-bbbb", "bob")):
         db.put("profiles", {"id": uid, "handle": handle, "public": {}})
     client = TestClient(app)
@@ -79,7 +80,7 @@ def test_a_refused_edit_keeps_the_old_review(api):
 
 def test_harm_is_refused(api):
     r = post(api, api.ann, "Anyone who likes this is an idiot, truly.")
-    assert r.status_code == 422 and r.json()["detail"] == "Be kind."
+    assert r.status_code == 422 and r.json()["detail"] == moderation.REFUSED
     assert not db.find("reviews")
 
 

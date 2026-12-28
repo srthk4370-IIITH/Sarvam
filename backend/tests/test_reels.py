@@ -31,6 +31,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(store_social, "DIR", tmp_path / "social")
     monkeypatch.setattr(you, "USERS_DIR", tmp_path / "users")
     monkeypatch.setattr(forum, "_catalog", (0.0, {}))
+    monkeypatch.setattr(forum, "_moved", set())
     monkeypatch.setattr(friends, "hidden", lambda uid: set())
     store.save_book(_book())
     at3 = 35  # a position inside chapter 3
@@ -51,7 +52,10 @@ def world(tmp_path, monkeypatch):
 
     comments = [comment("c1", posts[0]["id"], 2, "A fine reply."), comment("c2", posts[0]["id"], 10, f"{SECRET} reply"),
                 comment("c3", posts[2]["id"], 10, f"{SECRET} under a sealed post")]
-    forum.mutate(work_id, lambda d: d.update(posts={p["id"]: p for p in posts}, comments={c["id"]: c for c in comments}))
+    # written the old way, one document per work: it is moved on first read
+    store.write_shared(forum.KIND, forum.code_of(work_id), {
+        "work_id": work_id, "members": [], "posts": {p["id"]: p for p in posts},
+        "comments": {c["id"]: c for c in comments}})
     return work_id
 
 

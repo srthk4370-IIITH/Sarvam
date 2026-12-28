@@ -32,11 +32,11 @@ If a shape has to change, change it **here first**, in the same commit.
 | PATCH | `/social/me` | `{handle?, display_name?, bio?, avatar_url?, public?: {...}}` | same as GET. Handle: 3-20 chars `[a-z0-9_]`, unique (409 if taken) |
 | GET | `/social/handle-available?handle=` | | `{available}` |
 | GET | `/social/users/{handle}` | | `{user, bio, friend: "none"\|"friends"\|"outgoing"\|"incoming", shelf?, favourite_lines?, posts: [...]}` (only what they made public, sealed for the viewer) |
-| GET | `/social/users?q=` | | `{users: [UserCard]}` (search) |
+| GET | `/social/users?q=` | | `{users: [UserCard], exact}`: exact @handle first, then handles starting with `q`, then names |
 | POST | `/social/friends/request` | `{handle}` | `{status}` |
 | POST | `/social/friends/respond` | `{handle, accept}` | `{status}` |
 | DELETE | `/social/friends/{handle}` | | `{ok}` |
-| GET | `/social/friends` | | `{friends: [UserCard & {shared: [{work_id,title,their_chapter,your_chapter}]}], incoming: [UserCard], outgoing: [UserCard]}` |
+| GET | `/social/friends` | `?cursor=` | `{friends: [UserCard & {shared: [{work_id,title,their_chapter,your_chapter}]}], incoming: [UserCard], outgoing: [UserCard]}` |
 | POST | `/social/invite` | | `{code, url}` (`url` = `/join/{code}` on the frontend) |
 | POST | `/social/invite/{code}/accept` | | `{friend: UserCard}` |
 | POST | `/social/block` | `{handle}` | `{ok}` (also unfriends; hides each from the other everywhere) |
@@ -84,7 +84,7 @@ Details:
 | --- | --- | --- | --- |
 | POST | `/social/favourites` | `{kind: "line"\|"page"\|"post"\|"comment"\|"message", ref, book_id?, work_id?, chapter?, text?, title?}` | `Favourite = {id, kind, ref, book_id, work_id, title, chapter, text, at}` |
 | DELETE | `/social/favourites/{id}` | | `{ok}` |
-| GET | `/social/favourites` | `?kind=` | `{favourites: [Favourite], by_work: [{work: Work, items: [Favourite]}]}` |
+| GET | `/social/favourites` | `?kind=&cursor=` | `{favourites: [Favourite], by_work: [{work: Work, items: [Favourite]}]}` |
 | GET | `/social/me/notes` | | `{books: [{work, book_id, pins: [...], guesses: [...], journal: [...], voice_notes: [Message]}]}`. Gathered from existing state (pins/envelopes/journal) plus the user's voice notes |
 
 ## Forums (backend agent: forum)
@@ -99,12 +99,12 @@ Details:
 
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |
-| GET | `/forum/works` | `?q=` | `{works: [{work, members, posts, your_chapter}]}` (communities: works anyone has read) |
+| GET | `/forum/works` | `?q=&cursor=` | `{works: [{work, members, posts, your_chapter}]}` (communities: works anyone has read) |
 | GET | `/forum/works/{work_id}` | | `{work, members, posts, flairs, joined, your_chapter, chapter_threads: [{chapter, title, comments}]}` |
 | POST | `/forum/works/{work_id}/join` | | `{joined}` |
 | GET | `/forum/works/{work_id}/posts` | `?sort=hot\|new\|top&flair=&chapter=&cursor=` | `{posts: [Post], next}`. Sealed posts are included as sealed cards so readers see that discussion exists ahead |
 | POST | `/forum/posts` | `{work_id, title, body, flair, chapter}` (or multipart with `audio`: a voice post with transcript; two minutes at most; `title` may be left out) | `Post` (422 moderation; `chapter_raised_from` set if the AI raised the chapter). A voice post has `transcript` and `audio_url` = `/social/audio/{id}` |
-| GET | `/forum/posts/{id}` | | `{post: Post, comments: [Comment]}` (tree; sealed per viewer) |
+| GET | `/forum/posts/{id}` | `?cursor=` | `{post: Post, comments: [Comment]}` (tree; sealed per viewer) |
 | DELETE | `/forum/posts/{id}` | | `{ok}` (author only) |
 | POST | `/forum/posts/{id}/comments` | `{body, parent_id?, chapter}` | `Comment` |
 | POST | `/forum/vote` | `{target_kind: "post"\|"comment", target_id, value: -1\|0\|1}` | `{score, my_vote}` |
@@ -175,3 +175,9 @@ See `backend/app/social/READ_JAM.md`, written by the social agent: architecture 
 - **Social:** posts, comments, votes, lines, messages, chats, clubs, blocks, favourites, reviews, cards, duels, voice notes and recordings move. The account's review of a book and its copy of a favourite win over the guest's.
 - **Handle, friends, invite links:** move only if the account has no handle. Otherwise the guest's are dropped.
 - The server needs only `FIREBASE_PROJECT_ID`; no service account.
+
+## Pages, hiding, screening
+
+- Friends, favourites, works, a community's posts and a post's comments come 20 at a time. The reply has `next`: an opaque string to send back as `cursor`, or null at the end. A page starts after the last item seen, so new arrivals never repeat one. Friend requests come with the first page only; a page of comments is 20 top-level comments with all their replies.
+- An item reported by two different readers is visible only to its author (`hidden`). Reports are kept.
+- Public text goes through the word lists and then one Sarvam judge (`app/social/moderation.py`). No answer in 4 s: the lists decide and the item is queued for a second look. Friends' direct messages are not blocked.
