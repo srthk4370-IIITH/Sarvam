@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { BookOpen, Coffee, House, Moon, Settings2, Sun, User, Users } from "lucide-react";
 import { NowPlayingBar } from "@/player";
 import { NotedChip } from "@/memory/NotedChip";
-import { Onboarding, SettingsSheet, StreakChip } from "@/features/you";
+import { StreakChip } from "@/features/you/StreakChip";
 import { AccountButton } from "@/social/AccountButton";
 import { demoSession } from "@/social/auth";
 import { TextedYou } from "@/social/TextedYou";
@@ -10,11 +10,11 @@ import { HOME_TOUR, Spotlight, WhatsNew, resetGuidance } from "@/tour/Tour";
 import { youApi } from "@/lib/api-you";
 import { AnimatePresence } from "motion/react";
 import { Panel } from "@/ui/kit";
-import { VoiceAgent } from "@/ui/VoiceAgent";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { API, api, type BookSummary } from "@/lib/api";
 import { local } from "@/lib/local";
+import { fresh, swr } from "@/lib/cache";
 import { Room } from "@/ui/Room";
 import { rememberCategories } from "@/ui/coverEngine";
 import { Ribbon } from "@/ui/Ribbon";
@@ -22,6 +22,11 @@ import { cx, spring, useNote } from "@/ui/kit";
 import { useUnread } from "@/social/common";
 import { t, useT } from "@/i18n";
 import { useSlow } from "@/ui/Slow";
+
+// opened now and then, or only listening in the background: none of it is needed for the first screen
+const Onboarding = lazy(() => import("@/features/you/Onboarding").then((m) => ({ default: m.Onboarding })));
+const SettingsSheet = lazy(() => import("@/features/you/SettingsSheet").then((m) => ({ default: m.SettingsSheet })));
+const VoiceAgent = lazy(() => import("@/ui/VoiceAgent").then((m) => ({ default: m.VoiceAgent })));
 
 type ShellState = { books: BookSummary[] | null; online: boolean | null; refresh: () => void };
 const Ctx = createContext<ShellState>({ books: null, online: null, refresh: () => {} });
@@ -182,13 +187,18 @@ export function Shell() {
   }, []);
 
   const refresh = useCallback(() => {
-    api
-      .books()
-      .then((b) => {
+    // last visit's shelf at once, then the server's
+    swr(
+      "books",
+      api.books,
+      (b) => {
         rememberCategories(b);
         setBooks(b);
-        setOnline(true);
-      })
+      },
+      () => {},
+    );
+    fresh("books", api.books)
+      .then(() => setOnline(true))
       .catch(() => {
         setOnline(false);
         setBooks((x) => x ?? []);
@@ -315,7 +325,9 @@ export function Shell() {
         <NowPlayingBar />
         <NotedChip />
         <Panel open={settings} onClose={() => setSettings(false)} kicker="settings · saved on this device and your profile" title="Make it yours" width="min(480px, 100vw)">
-          <SettingsSheet onClose={() => setSettings(false)} />
+          <Suspense fallback={null}>
+            <SettingsSheet onClose={() => setSettings(false)} />
+          </Suspense>
           <button
             onClick={() => {
               resetGuidance();
@@ -328,7 +340,7 @@ export function Shell() {
           </button>
         </Panel>
         {/* the chat composer sits where the voice button floats */}
-        {!pathname.startsWith("/chats") && <VoiceAgent />}
+        <Suspense fallback={null}>{!pathname.startsWith("/chats") && <VoiceAgent />}</Suspense>
         <AnimatePresence>
           {!onboard && !calm && pathname === "/" && <Spotlight id="home" steps={HOME_TOUR} delay={2200} />}
           {!onboard && !calm && <WhatsNew />}
@@ -336,7 +348,9 @@ export function Shell() {
           {onboard && (
             <motion.div role="dialog" aria-modal="true" aria-label="Welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-room/95 p-6 backdrop-blur-xl">
               <div className="w-full max-w-xl">
-                <Onboarding onDone={() => { local.set("onboarded", true); setOnboard(false); }} />
+                <Suspense fallback={null}>
+                  <Onboarding onDone={() => { local.set("onboarded", true); setOnboard(false); }} />
+                </Suspense>
               </div>
             </motion.div>
           )}

@@ -17,6 +17,7 @@ BOOK = "private, max-age=60"  # book text can be corrected, so briefly; then an 
 PUBLIC = "public, max-age=3600, stale-while-revalidate=86400"
 VARY = "Authorization, X-User"
 MIN_BYTES = 1024
+MAX_BYTES = 1 << 20  # past this it is audio in base64: not worth the processor time
 
 
 def tagged(request: Request, data, cache: str, headers: dict | None = None) -> Response:
@@ -55,7 +56,7 @@ class Gzip:
                 return await send(message)
             headers = MutableHeaders(scope=start)
             body = message.get("body", b"")
-            if (zipped and not message.get("more_body") and len(body) >= MIN_BYTES
+            if (zipped and not message.get("more_body") and MIN_BYTES <= len(body) <= MAX_BYTES
                     and headers.get("content-type", "").startswith("application/json")
                     and "content-encoding" not in headers):
                 body = gzip.compress(body, compresslevel=5)

@@ -1,7 +1,9 @@
 /* Service worker (PRD 9.1 PWA): offline commute pack (G8), cliffhanger push (G4), offline shell.
  * Register from the layout: navigator.serviceWorker.register("/sw.js")  (see components/blocks/you/hooks.ts).
  */
-const SHELL = "shell-v3";
+const SHELL = "shell-v4";
+const ASSETS = "assets-v1"; // hashed build files: a name never changes its contents
+const ASSETS_MAX = 250;
 const PACK_PREFIX = "commute-";
 
 self.addEventListener("install", (event) => {
@@ -13,7 +15,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("shell-") && k !== SHELL).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith("shell-") && k !== SHELL) || (k.startsWith("assets-") && k !== ASSETS)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -45,27 +47,48 @@ self.addEventListener("message", (event) => {
   if (msg.type === "drop-pack" && msg.cache) event.waitUntil(caches.delete(msg.cache));
 });
 
+async function asset(req) {
+  const cache = await caches.open(ASSETS);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req);
+  // a missing file comes back as the app's page: never keep that under a script's name
+  if (res.ok && !(res.headers.get("content-type") || "").includes("text/html")) {
+    await cache.put(req.url, res.clone());
+    const keys = await cache.keys();
+    for (const old of keys.slice(0, Math.max(0, keys.length - ASSETS_MAX))) await cache.delete(old);
+  }
+  return res;
+}
+
+async function keepShell(res) {
+  if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) await (await caches.open(SHELL)).put("/", res);
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-  // Commute pack: cache first (works on the metro).
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.startsWith("/assets/")) return event.respondWith(asset(req));
+  if (url.origin === self.location.origin && req.mode === "navigate") {
+    // the kept shell at once, and the newest one fetched for next time
+    const newer = fetch("/", { cache: "no-cache" }).then(async (res) => {
+      await keepShell(res.clone());
+      return res;
+    });
+    event.waitUntil(newer.catch(() => {}));
+    return event.respondWith(caches.open(SHELL).then(async (c) => (await c.match("/")) || newer));
+  }
+  // Commute pack: cache first (works on the metro). Nothing else here is ever kept.
   event.respondWith(
     (async () => {
       const keys = await caches.keys();
       for (const k of keys) {
         if (!k.startsWith(PACK_PREFIX)) continue;
-        const hit = await (await caches.open(k)).match(req.url);
+        const hit = await (await caches.open(k)).match(req.url, { ignoreVary: true });
         if (hit) return hit;
       }
-      try {
-        return await fetch(req);
-      } catch (e) {
-        if (req.mode === "navigate") {
-          const shell = await caches.match("/");
-          if (shell) return shell;
-        }
-        throw e;
-      }
+      return fetch(req);
     })(),
   );
 });

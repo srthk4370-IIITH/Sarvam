@@ -1,6 +1,7 @@
 /** Firebase sign-in (Google, or email and password). Sign-in comes first, with one exception: the
  *  judge demo ("Try it without an account"), a read-only six-hour reader kept in sessionStorage. */
 import { API } from "@/lib/api";
+import { clearCache } from "@/lib/cache";
 import { clearMediaToken, setAuthTokenProvider } from "@/lib/api-you";
 import { reconnect } from "@/lib/api-social";
 import type { Auth, User } from "firebase/auth";
@@ -157,6 +158,7 @@ export async function checkVerified(): Promise<boolean> {
  *  so a key added later is cleared by default. */
 const DEVICE_KEYS = /^bb:(mode|atmosphere|reading-prefs|moments-prefs|narration-speed|translationView|register|registerRoman|codeswitch|pace|sleep-minutes|wordTiming|install-asked|ui-lang|tour:|tips-seen|seenNew|saathi-intro-seen|cover:)/;
 export function forgetReader() {
+  clearCache();
   try {
     Object.keys(localStorage)
       .filter((k) => (k.startsWith("bb:") && !DEVICE_KEYS.test(k)) || k === "reader_city")

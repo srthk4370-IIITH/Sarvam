@@ -1,3 +1,4 @@
+import { put, stored } from "@/lib/cache";
 import { demoSession } from "@/social/auth";
 import { AnimatePresence, motion } from "motion/react";
 import { Languages, Lock, Mic, MoreHorizontal, Pause, Play } from "lucide-react";
@@ -49,23 +50,32 @@ export const quote25 = (t: string) => {
 };
 
 /** Loading with a visible error; keeps the old data while reloading. */
-export function useFetch<T>(fn: () => Promise<T>, deps: unknown[]) {
+export function useFetch<T>(fn: () => Promise<T>, deps: unknown[], key?: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const seq = useRef(0);
+  const keyRef = useRef(key);
+  keyRef.current = key;
   const reload = useCallback(() => {
     const n = ++seq.current;
+    const key = keyRef.current;
     setError("");
     fnRef
       .current()
-      .then((d) => n === seq.current && setData(d))
+      .then((d) => {
+        if (key) void put(key, d);
+        if (n === seq.current) setData(d);
+      })
       .catch((e) => n === seq.current && setError(socialError(e)));
   }, []);
   useEffect(() => {
     setData(null);
     reload();
+    // what it showed last time, while it asks again
+    const n = seq.current;
+    if (key) void stored<T>(key).then((v) => v !== undefined && n === seq.current && setData((now) => now ?? v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return { data, setData, error, reload };

@@ -17,7 +17,7 @@ export default function ChatsPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const { me } = useMe();
-  const data = useFetch(() => social.chats(), []);
+  const data = useFetch(() => social.chats(), [], "chats");
   const [params] = useSearchParams();
   const tab = params.get("tab") === "friends" ? "friends" : "chats";
   const [club, setClub] = useState(false);

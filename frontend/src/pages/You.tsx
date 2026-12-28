@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { swr } from "@/lib/cache";
 import { Link, useLocation, useNavigate } from "react-router";
 import Constellation from "@/features/you/Constellation";
 import { Skel } from "@/brain/Skel";
@@ -33,8 +34,12 @@ function ReadingLife() {
   const [s, setS] = useState<Stats | null>(null);
   const [streak, setStreak] = useState<Streak | null>(null);
   useEffect(() => {
-    youApi.stats().then(setS).catch(() => {});
-    youApi.streak().then(setStreak).catch(() => {});
+    const a = swr("stats", youApi.stats, setS);
+    const b = swr("streak", youApi.streak, setStreak);
+    return () => {
+      a();
+      b();
+    };
   }, []);
   const days = streak?.opt_in ? streak.current : 0;
   return (
