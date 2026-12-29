@@ -415,3 +415,8 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request: a populated, presentation-ready demo with features highlighted one by one, and a less generic script.
 - **Result:** works locally. The seed was checked through the API (streak 12, friend, pending request, chat, memory). All 15 presenter steps were stepped through at 1280×800 with the ring on the right element. With `--warm`, the Charlotte question is answered from page 2 and "Does Elizabeth marry Mr. Darcy?" is pinned. tsc, lint (warnings only) and build pass. Not run on the live site: the seeded data is local, so present from the laptop.
 - **Next:** one rehearsal with sound; Saarthak to review `sid/final` for main.
+## 2026-12-29 IST | Sid | Generic presentation script removed from sid/final
+- **Did:** removed `PRESENTATION.md`; the new Chapter VI script lives on `sid/demo` with the seeded account it depends on. Streak line "if you want to" dropped (earlier commit).
+- **Why:** user found the script too generic.
+- **Result:** docs only.
+- **Next:** nothing.
