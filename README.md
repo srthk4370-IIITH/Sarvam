@@ -64,8 +64,8 @@ Twelve rules every feature follows, among them: *the reader steers*; *guide, don
 
 | | Email | Password |
 | --- | --- | --- |
-| **Existing account** (has books, a streak, memory, friends) | `demo@exmaple.com` | `demo@demo` |
-| **New account** (fresh, to see first-run and onboarding) | `test@exmaple.com` | `test@test` |
+| **Existing account** (has books, a streak, memory, friends) | `demo@example.com` | `demo@demo` |
+| **New account** (fresh, to see first-run and onboarding) | `test@example.com` | `test@test` |
 
 > These are throwaway accounts for judges. Please don't store anything private in them.
 
