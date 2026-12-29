@@ -19,3 +19,6 @@
 - **No-account start:** on the sign-in screen, tap a cover under **Try a book**. Three books open without an account: Pride and Prejudice, Franklin's Autobiography and Gitanjali. You can read, listen, ask 10 questions, translate a page, and use Historical background, Old words and What to read. Nothing about the visitor is kept on the server; the place in the book moves to the account on sign-in. Open each book once on the live site first, so the first pages are quick.
 - **Ask in Hindi while reading English:** "मिसेज़ बेनेट नेदरफ़ील्ड को लेकर इतनी उत्साहित क्यों हैं?" The answer comes back in Hindi, from the same pages, read aloud in a Hindi voice (Translate, sarvam-105b, Bulbul).
 - **The wall, shown:** while it thinks, Ask says "Reading only up to Chapter I, page 1. Nothing past it." and lists the pages. "Does Elizabeth marry Darcy?" is pinned, not answered.
+
+## Presenting live (`sid/demo` only)
+Run `backend/scripts/seed_presentation.py --warm`, open `http://localhost:3000/?present`, and follow `PRESENTATION.md`. The presenter card walks 15 features from Chapter VI of Pride and Prejudice.

@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { createRoot } from "react-dom/client";
 import { Link, RouterProvider, createBrowserRouter } from "react-router";
+import { Presenter } from "@/present/Presenter";
 import "@fontsource/eb-garamond/400.css";
 import "@fontsource/eb-garamond/400-italic.css";
 import "@fontsource/eb-garamond/500.css";
@@ -124,6 +125,8 @@ createRoot(document.getElementById("root")!).render(
         <I18nProvider>
           <A11yRoot>
             <RouterProvider router={router} />
+            {/* demo branch only: ?present walks the room feature by feature */}
+            {!demo && <Presenter navigate={(to) => void router.navigate(to)} path={() => router.state.location.pathname} />}
             <ErrorBoundary fallback={null}>
               {!demo && <HandleHost />}
             </ErrorBoundary>

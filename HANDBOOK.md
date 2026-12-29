@@ -406,3 +406,12 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request for the final presentation.
 - **Result:** keys and labels checked against main's code; not rehearsed on the live site.
 - **Next:** rehearse once on the live site with the scripted questions so their answers are cached.
+
+## 2026-12-29 IST | Sid | Presentation demo branch: seeded account, presenter guide, new script (sid/demo)
+- **Did:** `sid/demo` = `sid/final` plus three things for the live presentation, nothing else changed:
+  - `backend/scripts/seed_presentation.py` fills the signed-in local account through the app's own routes. It adds Pride and Prejudice at Chapter VI and Meditations started, a 12-day streak, 3 pins (one about the ending), a sealed prediction, an Elizabeth/Darcy forecast, kept words, a journal line, memory notes and reader-model events. Two sample readers: Meera, a friend who shared a line and messaged you, and Arjun, with a request waiting. It also adds the sample community posts. It backs up first (`--restore`), refuses to double-seed (`--force`), and `--warm` caches Chapter VI cast audio and the script's questions.
+  - `frontend/src/present/Presenter.tsx` adds 15 features, one at a time. `?present` turns it on. `]` and `[` move between features, `\` runs a step's action and Shift+P hides the card. Each step opens the right screen and rings the feature without blocking clicks. The card shows what the feature is and the line to say. `?present` also clears a saved place older than Chapter VI and marks first-visit tours seen.
+  - `PRESENTATION.md`: a new script tied to Chapter VI (Charlotte's advice about Jane), the presenter keys, setup, "can it…?" answers and recovery steps.
+- **Why:** user request: a populated, presentation-ready demo with features highlighted one by one, and a less generic script.
+- **Result:** works locally. The seed was checked through the API (streak 12, friend, pending request, chat, memory). All 15 presenter steps were stepped through at 1280×800 with the ring on the right element. With `--warm`, the Charlotte question is answered from page 2 and "Does Elizabeth marry Mr. Darcy?" is pinned. tsc, lint (warnings only) and build pass. Not run on the live site: the seeded data is local, so present from the laptop.
+- **Next:** one rehearsal with sound; Saarthak to review `sid/final` for main.

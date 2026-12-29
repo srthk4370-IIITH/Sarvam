@@ -1,155 +1,174 @@
-# Presentation script: The Reading Room (laptop)
+# The Reading Room: presentation script (laptop, ~7 minutes)
 
-About 6 minutes of demo plus Q&A. Everything here is on `main`, so it works on the live site.
+This runs from the `sid/demo` branch on your laptop, using a seeded account.
 
-- **Each step:** **Do** is what you click, **Say** is what you say out loud, **If it fails** is what to do instead.
-- **Book:** Pride and Prejudice, which is at Chapter II on the demo account.
+- **What the account has:** Pride and Prejudice open at Chapter VI, page 2. That's where Charlotte tells Lizzy that Jane should show Bingley *more* affection than she feels.
+- **The presenter guide:** open the site with `?present` and a small card in the bottom-left walks the room one feature at a time. It rings the feature on screen and shows your line.
+- **How to drive it:**
+  - **]** (or Shift+→) goes to the next feature, **[** goes back.
+  - **\\** does the step's action for you: press Listen, open Ask, and so on.
+  - **Shift+P** hides or shows the card.
+
+The ring never blocks a click, so you can always do the thing by hand instead.
 
 ---
 
-## Before you present (10 minutes before)
+## Setup (do this 30 minutes before; takes 5)
 
-1. **Chrome:** open https://the-reading-room-336.pages.dev in a fresh window and close every other tab. Zoom to 110% (`Cmd +`) so people at the back can read.
-2. **Account:** sign in with the account you'll demo. Don't sign in live on stage.
-3. **Warm it up:**
-   - Open Pride and Prejudice once.
-   - Press **L** once and let it play two seconds.
-   - Ask each scripted question below once.
-   - Answers and audio are cached on the server, so the live run comes back instantly.
-4. **Sound:** click once inside the page so Chrome allows audio. Laptop volume at about 70%. Turn on Do Not Disturb.
-5. **Popups:** if a "texted you" popup or a tour is showing, close it now. You can bring one back on purpose in step 6.
-6. **Backup:** keep a screen recording of this exact run open in another window. If the network dies, switch to it and keep talking.
+1. **Start the backend:**
+   ```
+   cd backend && ~/.local/bin/uv run uvicorn app.main:app --port 8000
+   ```
+2. **Start the frontend:**
+   ```
+   cd frontend && npx -y pnpm@9 dev
+   ```
+3. **Sign in:** open http://localhost:3000 in Chrome and sign in with the account you'll present from.
+4. **Seed the account and warm it** (one time):
+   ```
+   cd backend && ~/.local/bin/uv run python scripts/seed_presentation.py --warm
+   ```
+   - **What it adds:** 12 days of reading, three pinned questions, a sealed prediction and a forecast. Also kept words, a journal line, memory notes, a friend (Meera) who shared a line and messaged you, a waiting friend request (Arjun), and sample community posts.
+   - **What `--warm` does:** caches the Chapter VI audio and the three questions below, so nothing is slow live.
+   - **Undo:** `--restore data/seed_backups/<time>` puts the account back.
+5. **Rehearse once:**
+   - Open **http://localhost:3000/?present** and step through all 15 with **]**.
+   - On step 4, let the book open. That also sets the scene Today will name.
+6. **Before you go on:**
+   - Reload `?present` (it starts again at feature 1).
+   - Click once inside the page so Chrome allows audio, and set the volume to about 70%.
+   - Turn on Do Not Disturb, close other tabs, and zoom Chrome to 110%.
 
 ---
 
 ## The script
 
-### 0. Hook (0:00–0:30)
-**Do:** start on **Today**.
+The numbers in brackets match the presenter card.
 
-**Say:** "Most of us start more books than we finish. You put a book down for a week, come back, and you've forgotten who anyone is. The Reading Room fixes that. It's a reading room for any book, in your language. It remembers the story with you, and it never spoils what you haven't read. Everything you'll see runs on Sarvam."
+### Opening (before feature 1, ~20 s)
+> "Pride and Prejudice has thirteen named people by Chapter VI. If you put it down for a week, you come back to 'who is Charlotte again, and why does she care about Jane?' That's where most of us quietly stop. We built a reading room that remembers the story *with* you, talks in the book's own voices, and never tells you what you haven't read. Every model in it is Sarvam's."
 
-### 1. Today: the book waits for you (0:30–1:00)
-**Do:** point at "You left Pride and Prejudice in a drawing room, with Mr. Bennet, Mrs. Bennet, Kitty." Click **15 min**, then **Step back in**.
+### [1] Today remembers the story
+**Do:** nothing. The card rings "You left Pride and Prejudice in…".
 
-**Say:** "It doesn't just show a progress bar. It remembers *where* you were in the story, and who was in the room. I've got 15 minutes, so it tells me that's about 11 pages, enough to finish the next chapter."
+> "This is my home screen. It doesn't just show a percentage. It says where I left the *story*, and who was in the room."
 
-### 2. The room sets itself (1:00–1:30)
-**Do:** let the reader open. Pause for a second on the light and the music.
+### [2] A session that fits your time
+**Do:** press **\\**. It picks 15 min.
 
-**Say:** "The book sets the room. Sarvam-105b reads the scene, and the light and the score follow it. A drawing room in the evening looks and sounds like one."
+> "I've got fifteen minutes on the metro, so it tells me how many pages that is and where a good place to stop is."
 
-**If it fails:** carry on. The text is the point; the atmosphere is extra.
+### [3] The book reaches out
+**Do:** press **\\**. The bell opens. Point at Arjun's request and Meera's line.
 
-### 3. Listen: a full cast (1:30–2:15)
-**Do:** press **L** (or click **Listen**). Let it run for about 10 seconds, through one line of Mrs. Bennet and one of Mr. Bennet. Press **L** again to stop.
+> "My friend Meera is two chapters ahead. She sent me one line from the ball, and nothing past where I am. Arjun wants to read with me. Characters can text me too, in character, when I've been away."
 
-**Say:** "Press L and the book is read by a cast. Every character has their own Bulbul voice: Mrs. Bennet sounds like Mrs. Bennet, and Mr. Bennet is dry. The passage lights up as it's read, and the page turns by itself."
+Press **Esc** to close the bell.
 
-**If it fails:** say "audio is still warming up" and move on to step 4.
+### [4] The room sets itself (Chapter VI opens)
+**Do:** press **]**. The book opens at Chapter VI, page 2. Pause for a beat.
 
-### 4. Tap a name: who is this again? (2:15–2:40)
-**Do:** tap a coloured name in the text, for example **Mr. Bingley**. Show the card, then close it.
+> "Chapter VI. Charlotte is giving Lizzy advice about Jane. Sarvam-105b read this scene, so the light and the score in the room are written for this page."
 
-**Say:** "This is the 'who is this again?' problem. Tap any name and you get who they are *so far*. Only what you've read, nothing from later chapters."
+### [5] Listen: a full cast
+**Do:** press **\\**. Let it play for ~8 seconds, through Charlotte, then press **L** to stop.
 
-### 5. Ask, behind the spoiler wall (2:40–3:30)
-**Do:** press **A** and type `Why is Mrs. Bennet so excited about Netherfield?`. Show the answer and the page it cites.
+> "Charlotte and Lizzy each have their own Bulbul voice, picked from who they are in the book. The line lights up as it's read, and at the end the page turns by itself."
 
-**Then:** press **A** again and type `Does Elizabeth marry Mr. Darcy?`
+### [6] Who is this again?
+**Do:** press **\\**. It taps the ringed name, "Eliza". Show the card, then close it.
 
-**Say:**
-- "Ask anything. The answer comes only from the pages I've read, with the lines it came from."
-- (Second question) "And this is the wall. I haven't met Darcy yet, so it won't tell me. It doesn't make things up and it doesn't leak. It keeps the question, and the book tells me when the story answers it."
+> "Everyone has had this moment. Tap the name, and you get who she is *so far*. Nothing from later chapters."
 
-**If it fails:** use step 6 to show the spoiler wall instead: characters keep secrets too.
-
-### 6. Talk to a character, or call them (3:30–4:20)
-**Do:** press **T** and pick **Mr. Bennet**. Type `What do you really think of your wife's plans?`. Let him answer in his voice.
-
-**Then:** type `Who will Jane marry?`
-
-**Option:** click **Call Mr. Bennet**, hold Space, ask one short question out loud, and let go.
-
-**Say:** "Characters step into the margin and talk back in their own voice. They only know what I've read. If I ask about the future, he plays dumb, in character. I can even call him: Saaras hears me, Sarvam-105b answers as him, and Bulbul speaks."
-
-### 7. Saathi: just say it (4:20–4:50)
-**Do:** hold **Space**, say *"Read this page slowly in Hindi"*, and let go.
-
-**Say:** "Saathi is a voice agent for the whole app. I don't need to find a button. Hold Space, say what I want, and it does the steps for me. Here that's translate, slow down and read aloud, in Hindi."
-
-**If it fails:** type `/` and type the same sentence. That works without the mic.
-
-### 8. Hold a line (4:50–5:10)
-**Do:** select a sentence on the page. Show the menu: **Ask about this**, **Hear it in Hindi**, **I'm lost here**, **Keep**, **Make a prediction here**. Click **I'm lost here**.
-
-**Say:** "Any line is a starting point. If I'm lost, it catches me up on just this bit. If I have a hunch, I seal a prediction, and it opens itself when the story gets there."
-
-### 9. Story map (5:10–5:40)
-**Do:** press **B**. Hover the web of people, then click one thread.
-
-**Say:** "This is everything so far: the people, how they're tied together, and the open questions. Each thread is tied to the line that raised it. Nothing from later chapters is on the map."
-
-### 10. You: it remembers, and shows its working (5:40–6:10)
+### [7] Ask, behind the spoiler wall
 **Do:**
-- Go to **You** and show the constellation of books, people and questions.
-- Click **What the room remembers**.
-- Scroll to **How it reads you**.
+- Press **\\** and type: `Why does Charlotte think Jane should show Bingley more affection?`
+- Wait for the answer, and point at the line it quotes.
+- Then press **A** and type: `Does Elizabeth marry Mr. Darcy?`
 
-**Say:** "Your reading life, as a sky. And here's what the room remembers about you: you can see it, change it or erase it. It adapts how it shows the book, never what the book says, and it tells you why it changed something."
+> "Ask anything, and the answer comes only from the pages I've read, quoting this page.
+>
+> Now the question everyone wants answered. I haven't got there, so it doesn't answer. It pins the question to my desk, and the book tells me when the story answers it."
 
-### 11. Close (6:10–6:30)
-**Do:** go to **Community** and show a book's room ("nothing from pages you haven't reached").
+### [8] Talk to a character
+**Do:** press **\\**. Talk opens with Charlotte, who is in this scene. Type: `Why should Jane show more than she feels?` Let her answer aloud.
 
-**Say:** "Reading is better with people, so every book has a room. It stays spoiler-safe, because it only shows you posts from pages you've reached. That's The Reading Room: it makes you want to come back, catches you up when you do, and never spoils the ending. Built entirely on Sarvam: Sarvam-105b, Bulbul, Saaras, Sarvam Translate and Sarvam Vision. Thank you."
+**Optional:** click **Call Charlotte**, hold **Space**, say *"Do you think Jane will marry Bingley?"* and let go.
+
+> "Characters step out of the page. Charlotte answers as Charlotte, in her voice, and she only knows Chapter VI. Ask her how it ends and she doesn't know, because I don't yet."
+
+### [9] Any line is a starting point
+**Do:** select the sentence *"Remember, Eliza, that he does not know Jane's disposition as you do."* Show the menu, then click **I'm lost here**.
+
+> "Any line opens a menu: ask about it, hear it in Hindi, keep it, seal a prediction here. 'I'm lost here' catches me up on just this bit."
+
+### [10] Tools for this book
+**Do:** press **\\**. Point at **Hot seat**, **Relationship weather**, **Book club** and **Pinned questions**.
+
+> "The tools fit the book. A novel gets hot seat, where you ask two characters the same thing, and relationship weather. I've already forecast a storm between Elizabeth and Darcy in there. A textbook gets study tools instead."
+
+Close Tools.
+
+### [11] Saathi: just say it
+**Do:** hold **Space** and say *"Read this page slowly in Hindi"*. Let go.
+
+> "Saathi is one voice agent for the whole app. I say what I want; Saaras hears it, Sarvam-105b plans the steps, and Bulbul reads it in Hindi, slowly."
+
+**If the mic fails:** press `/`, type the same sentence and press Enter.
+
+### [12] The story map
+**Do:** press **]**. Point at the counts: 13 people, 35 bonds, 9 places, 6 open questions. Scroll to one thread.
+
+> "This is everything I've read, as a map: thirteen people, how they're tied together, and six questions still open. Each one is tied to the line that raised it. Nothing past my page is on it."
+
+### [13] Your reading life
+**Do:** press **]**. Point at the two books and the 12-day streak.
+
+> "Two books, everyone I've met in them, and a twelve-day streak. Reading also earns skip days, so a missed day doesn't break it."
+
+### [14] What the room remembers
+**Do:** press **]**. Point at "on the metro, evenings", then the **Delete** buttons.
+
+> "This is everything it knows about me. It changes how the book is shown to me, never what the book says. I can edit or delete any of it, and it never keeps notes about health, religion, caste, politics or money."
+
+### [15] Read with people, spoiler-safe
+**Do:** press **]**. Open the Pride and Prejudice room.
+
+> "Every book has a room, and readers talk chapter by chapter. Posts from chapters I haven't reached stay sealed."
+
+### Close (~20 s)
+> "So: it remembers where you are in the story, catches you up when you come back, lets you talk to the people in it, and never spoils what's next. It's built entirely on Sarvam: Sarvam-105b, Bulbul, Saaras, Sarvam Translate and Sarvam Vision. Thank you."
+
+Press **Shift+P** to hide the card for questions.
 
 ---
 
-## Explore list (if you have spare time, or a judge asks "can it…?")
+## If a judge asks "can it…?"
 
-| Show | How | One line to say |
+| Question | Show it | Say |
 | --- | --- | --- |
-| Your own book | Library → **Add a book** → an EPUB, PDF or a photo of a page | "Any book, even a photo of a printed page. Sarvam Vision reads it." |
-| Classics shelf | Library → **The room's shelf** | "Free classics, ready to read, with the story map pre-built." |
-| What to read next | Library → "Here for something specific? Ask what to read" | "Ask for a book by mood or need." |
-| Chapter tools | **Tools** → For this chapter: **Hot seat**, **Relationship weather**, **People you've met**, **Book club**, **This sitting** | "Tools change with the book and the chapter." |
-| Genre tools | **Tools** → **More for this book** | "A textbook gets study tools, a novel gets story tools." |
-| Seal a prediction | press **E** | "It opens itself when the story gets there." |
-| Change a voice | **Tools** → **Settings** → voices | "Don't like a character's voice? Swap it." |
-| Read in Hindi | select a line → **Hear it in Hindi** | "Read in English, hear it in Hindi." |
-| Theme | header moon icon: Night, Cream page or Sepia | "Night, paper or sepia." |
-| Quiet room | press **M** | "Turn the room's sound off." |
-| Streak | header **Keep a streak** | "Streaks are opt-in. Reading earns skip days." |
-| Notifications | the bell | "Friends, replies and characters, all in one place." |
-| Phone | open the site on a phone | "Same room, bottom tabs, built for one thumb." |
+| …read my own book? | Library → **Add a book** → a photo of a printed page | "Sarvam Vision reads the scan. Any book becomes a reading room." |
+| …work in my language? | Settings → reading language → हिन्दी, then Listen | "Translate, then Bulbul reads it in Hindi." |
+| …help me study? | Open Meditations → Tools | "Non-fiction gets takeaways, a rulebook and experiments instead of characters." |
+| …guess the ending? | **E** (seal a prediction) | "It opens itself when the story gets there." |
+| …work on a phone? | Narrow the window | "Bottom tabs, built for one thumb." |
 
-**Keyboard cheats:**
-- **A** Ask, **L** Listen, **T** Talk, **E** Prediction, **B** Story map, **M** Sound.
-- **← →** turn pages. Hold **Space** for Saathi. **/** opens the command line.
+## Short answers to likely questions
 
----
-
-## Likely judge questions
-
-- **"How do you stop spoilers?"**
-  - Every answer is built only from text up to your current position. The model never sees later pages.
-  - A second check catches leaks before you see the answer.
-  - Questions about the future get pinned instead of answered.
-- **"Is it making things up?"** Answers cite the lines they came from. If the pages you've read don't say, it says so.
-- **"Which Sarvam models, and why each?"**
-  - Sarvam-105b: scenes, answers, characters, the agent.
-  - Bulbul v4: the cast and narration.
-  - Saaras v4: your voice.
-  - Sarvam Translate: other languages.
-  - Sarvam Vision: scanned pages.
-- **"What does it cost to run?"** Results are cached per page and book, so a second reader of the same page costs almost nothing.
-- **"Why would someone come back?"** Today remembers where you were in the *story*, plans a session to fit your time, and catches you up after a break.
-
----
+- **Spoilers:** answers are built only from text up to your current page, so later text is never sent. A second check catches leaks, and questions about the future get pinned instead.
+- **Making things up:** answers quote the lines they came from. If your pages don't say, it says so.
+- **Why each Sarvam model:**
+  - **Sarvam-105b:** scenes, answers, characters and the agent.
+  - **Bulbul v4:** the cast.
+  - **Saaras v4:** your voice.
+  - **Translate:** other languages.
+  - **Vision:** scanned pages.
+- **Cost:** answers and audio are cached per page, so the second reader of a page costs almost nothing.
 
 ## If something breaks live
 
-- **Slow answer:** say "it's reading the pages up to here" and keep talking. Don't click again.
-- **No sound:** click inside the page once (Chrome blocks audio until you do), then check the volume.
-- **The mic doesn't work:** press `/` and type the same thing.
-- **The site is down:** switch to the backup recording and narrate over it with this script.
+- **Slow answer:** say "it's reading only up to my page" and keep talking. Don't click again.
+- **No sound:** click inside the page once, then check the volume.
+- **The mic doesn't work:** press `/` and type it.
+- **The ring is in the wrong place:** do the step by hand; the card still has your line.
+- **Something else breaks:** press **Shift+P** and carry on without the card.
