@@ -400,3 +400,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request: improve the mobile UI of the final submission, on a branch first.
 - **Result:** works: checked at 375px (Today, Library, Community, You, streak popover, reader, Ask) and at 640px and 1280px (desktop unchanged); no horizontal overflow on any route; tsc, lint (only old warnings) and build pass. Not checked on a real phone.
 - **Next:** Saarthak to check, then merge to main and deploy.
+
+## 2026-12-29 IST | Sid | Laptop presentation script
+- **Did:** `PRESENTATION.md`: a 6-minute laptop script (do / say / if it fails) over main's features, a pre-show checklist, an explore list, keyboard cheats, likely judge questions.
+- **Why:** user request for the final presentation.
+- **Result:** keys and labels checked against main's code; not rehearsed on the live site.
+- **Next:** rehearse once on the live site with the scripted questions so their answers are cached.
