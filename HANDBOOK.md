@@ -406,3 +406,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request for the final presentation.
 - **Result:** keys and labels checked against main's code; not rehearsed on the live site.
 - **Next:** rehearse once on the live site with the scripted questions so their answers are cached.
+
+## 2026-12-29 IST | Sid | Generic presentation script removed from sid/final
+- **Did:** removed `PRESENTATION.md`; the new Chapter VI script lives on `sid/demo` with the seeded account it depends on. Streak line "if you want to" dropped (earlier commit).
+- **Why:** user found the script too generic.
+- **Result:** docs only.
+- **Next:** nothing.
