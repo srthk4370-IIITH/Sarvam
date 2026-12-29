@@ -43,7 +43,7 @@ function StreakDetail({ s, set }: { s: Streak; set: (s: Streak) => void }) {
       <Kicker>Daily reading</Kicker>
       {!s.opt_in ? (
         <>
-          <p className="font-serif text-lg text-ivory-2">{t("streak.pitch", "Count the days you read, if you want to. Reading also earns skip days that cover the days you can't.")}</p>
+          <p className="font-serif text-lg text-ivory-2">{t("streak.pitch", "Count the days you read. Reading also earns skip days that cover the days you can't.")}</p>
           <Button tone="wax" disabled={busy} onClick={() => void toggle(true)}>{t("streak.keep", "Keep a streak")}</Button>
         </>
       ) : (
