@@ -44,9 +44,9 @@ function ReadingLife() {
   const days = streak?.opt_in ? streak.current : 0;
   return (
     <section>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <h1 className="font-serif text-4xl text-ivory">{t("you.title", "Your reading life")}</h1>
-        <span className="flex items-center gap-4">
+        <span className="flex items-center gap-4 py-1">
           <Link to="/you/memory" className="text-sm text-ivory-2 underline hover:text-ivory">{t("you.memory", "What the room remembers")}</Link>
         </span>
       </div>

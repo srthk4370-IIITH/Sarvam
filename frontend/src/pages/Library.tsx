@@ -3,7 +3,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, 
 import { CategoryChip, type Genre } from "@/ui/Category";
 import { BooksForYou, FindABook } from "@/catalogue/BooksForYou";
 import { FindByNeed } from "@/guide/Guide";
-import { ArrowRight, ChevronLeft, ChevronRight, Upload } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Search, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { errorText, type BookSummary } from "@/lib/api";
@@ -61,6 +61,8 @@ export function Library() {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<"mine" | "room" | null>(null);
   const [already, setAlready] = useState<{ id: string; title: string } | null>(null);
+  // phones: finding a new book folds away, so your shelf is the first thing under your thumb
+  const [finding, setFinding] = useState(false);
 
   useEffect(() => {
     return swr("classics", youApi.classics, setClassics);
@@ -139,9 +141,15 @@ export function Library() {
         ))}
       </div>
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
-        <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t("library.search", "Search by title or author")} aria-label={t("library.search", "Search by title or author")} className="mt-4 w-full max-w-sm rounded-full border border-line-2 bg-room-2/70 px-4 py-2 text-sm text-ivory" />
-        <FindByNeed className="mt-6" />
-        <FindABook shelf={all} />
+        {/* a filter only helps once there is a shelf to filter */}
+        <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder={t("library.search", "Search by title or author")} aria-label={t("library.search", "Search by title or author")} className={cx("mt-4 w-full max-w-sm rounded-full border border-line-2 bg-room-2/70 px-4 py-2.5 text-sm text-ivory sm:py-2", !q && (tab === "mine" ? own : all).length < 5 && "max-sm:hidden")} />
+        <button type="button" aria-expanded={finding} onClick={() => setFinding((f) => !f)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-line-2 px-4 text-sm text-ivory-2 sm:hidden">
+          <Search size={14} aria-hidden /> {finding ? t("library.find_close", "Hide book search") : t("library.find_open", "Find a new book")}
+        </button>
+        <div className={cx(!finding && "max-sm:hidden")}>
+          <FindByNeed className="mt-6" />
+          <FindABook shelf={all} />
+        </div>
       </div>
       {already && (
         <div role="status" className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center gap-3 px-6 text-sm text-ivory-2 sm:px-10">

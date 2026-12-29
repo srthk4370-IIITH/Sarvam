@@ -3,6 +3,7 @@
 > **Rough ideas, not final.** A first pass at how we could build this. I'll keep exploring, adding and changing things as we go.
 
 ## Working on now
+- `sid/mobile` (branched from main 041cefa): phone UI pass on the final submission. Ready for Saarthak to check, then merge.
 - `sid/ui`: judge-readiness pass done (no-account demo, security, credit caps, spoiler-wall tests, e2e). Waiting for Saarthak to check before anything goes to main.
 - `sid/ui` is now main + my changes (3D Today for everyone, cross-device resume, survey fixes). Saarthak: keep off main until you've checked it.
 - `sid/ui`: the "Living Book" UI pass on top of Saarthak's reader (see `frontend/LIVING_BOOK_UI.md`). Waiting for Saarthak's review.
@@ -10,6 +11,7 @@
 - `UX_PLAN.md`: every UX issue + fix (phone, onboarding, trust, navigation), 6 new features, the simplest interface. Next: build P0 (items 1–17) on `sid/ui`.
 
 ## Done
+- 2026-12-29: phone pass on main's build (`sid/mobile`): one-line header, shelf first in Library, unwrapped buttons, Ask menu fits a phone.
 - 2026-12-28: Judge-readiness on `sid/ui`: private uploads, voice-circle membership, async routes off the event loop, Sarvam budget, no-account demo, Ask sources-first + answer cache, Hindi questions answered in Hindi, spoiler-wall test (89 routes) + live red team (48 probes), Playwright judge journey (desktop + phone), README judge section + model map.
 - 2026-12-26: Read the repo and `team/saarthak.md`. Wrote the proposal below.
 - 2026-12-28: `UX_PLAN.md`: five-reader phone walk of the live site + research on Duolingo, Spotify, Kindle/Audible, Wattpad, Fable; 50 numbered fixes and features.

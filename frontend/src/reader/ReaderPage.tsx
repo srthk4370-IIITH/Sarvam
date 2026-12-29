@@ -1468,9 +1468,10 @@ function same(a: string, b: string) {
 /** A moment that lives inside the page (PRD 7.13 IM1): a quiet card between the lines, never over them. */
 function InPage({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   return (
-    <motion.aside initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={softSpring} className="relative my-8 rounded-2xl border border-line-2 bg-white/[0.025] p-5 font-sans [[data-mode=light]_&]:bg-black/[0.03]">
+    <motion.aside initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={softSpring} className="relative my-8 rounded-2xl border border-line-2 bg-white/[0.025] p-5 pt-9 font-sans sm:pt-5 [[data-mode=light]_&]:bg-black/[0.03]">
       {onClose && (
-        <button onClick={onClose} className="absolute top-3 right-4 text-xs text-ivory-3 hover:text-ivory">
+        // phones: a real tap target that sits above the card's content instead of under it
+        <button onClick={onClose} className="absolute top-1 right-2 min-h-9 px-2 text-xs text-ivory-3 hover:text-ivory sm:top-3 sm:right-4 sm:min-h-0 sm:px-0">
           Later
         </button>
       )}

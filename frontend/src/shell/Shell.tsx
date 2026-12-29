@@ -257,7 +257,7 @@ export function Shell() {
       <ScrollRestoration />
       <Room />
       <div className="relative flex min-h-dvh flex-col">
-        <header ref={header} className={cx("sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 border-b px-3 py-4 transition-colors sm:px-10 lg:flex-nowrap", scrolled ? "border-line bg-room/85 backdrop-blur-xl" : "border-transparent")}>
+        <header ref={header} className={cx("sticky top-0 z-30 flex flex-nowrap items-center justify-between gap-x-2 gap-y-2 border-b px-3 py-2.5 transition-colors sm:px-10 sm:py-4 md:flex-wrap lg:flex-nowrap", scrolled ? "border-line bg-room/85 backdrop-blur-xl" : "border-transparent")}>
           <NavLink to="/" aria-label="The Reading Room, home" className="group flex items-center gap-2.5">
             <motion.span
               className="h-2.5 w-2.5 rounded-full bg-maroon-2 shadow-[0_0_14px_rgba(var(--glow),0.8)]"
@@ -284,7 +284,7 @@ export function Shell() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             <span className="flex justify-end sm:min-w-[9.5rem]">
               <StreakChip />
             </span>
@@ -292,7 +292,7 @@ export function Shell() {
               <span className={cx("h-1.5 w-1.5 rounded-full", online ? "bg-emerald-400/80" : online === false ? "bg-maroon-3" : "bg-ivory-3")} />
               {online === false ? t("shell.offline", "can't reach the companion") : books ? (own ? t("shell.on_shelf", "{n} on your shelf").replace("{n}", String(own)) : t("shell.in_room", "{n} in the room").replace("{n}", String(books.length))) : slow ? t("shell.thinking", "Still thinking...") : t("shell.waking", "waking")}
             </Link>
-            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
+            <motion.button whileTap={{ rotate: 90, scale: 0.9 }} onClick={toggle} aria-label={`Theme: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[NEXT_MODE[mode]]}`} title={`Theme: ${MODE_LABEL[mode]}`} className="rounded-full p-2 max-sm:hidden text-ivory-3 transition hover:bg-white/5 hover:text-ivory">
               <ModeIcon mode={mode} />
             </motion.button>
             <button onClick={() => setSettings(true)} aria-label="Settings" className="rounded-full p-2 text-ivory-3 transition hover:bg-white/5 hover:text-ivory">

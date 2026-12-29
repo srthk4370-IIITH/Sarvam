@@ -78,9 +78,12 @@ export function CommandLine({
                   className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left", sel === i && !q.trim() ? "bg-white/[0.06]" : "hover:bg-white/[0.04]")}
                 >
                   <span className="text-ivory-2">{c.icon}</span>
-                  <span className="flex-1 text-sm text-ivory">{c.label}</span>
-                  {c.hint && <span className="readout">{c.hint}</span>}
-                  {c.keys && <kbd className="readout rounded border border-line-2 px-1.5">{c.keys}</kbd>}
+                  {/* phones: the hint drops under the label and the keyboard key goes, since there is no keyboard */}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="flex-1 text-sm text-ivory">{c.label}</span>
+                    {c.hint && <span className="readout truncate max-sm:text-[10px]">{c.hint}</span>}
+                  </span>
+                  {c.keys && <kbd className="readout rounded border border-line-2 px-1.5 max-sm:hidden">{c.keys}</kbd>}
                 </motion.button>
               ))}
             </div>

@@ -394,3 +394,9 @@ Append-only log. Newest entries at the bottom. Never edit old entries; correct t
 - **Why:** user request; PRD change log 29 Dec.
 - **Result:** partly checked: typecheck, build, 280 backend tests, live health and new routes answer. Not clicked through in a browser, no real push received.
 - **Next:** two-account click-through on laptop and phone; confirm one nudge arrives.
+
+## 2026-12-29 IST | Sid | Phone UI pass on main (branch sid/mobile)
+- **Did:** on a 375px screen: header fits one line (short streak chip "STREAK"/"n DAYS", theme toggle moved to Settings only on phones; streak popover spans the screen), so every page gains ~50px. Library shows your shelf first; "Find a new book" opens the ask-what-to-read box and catalogue search, and the shelf filter shows only once there are 5+ books. Community's buttons no longer wrap ("Profile" on phones). You's title and memory link wrap cleanly. Reader's welcome-back card: "Later" no longer sits under the Adapted pill and is a bigger target. Ask menu: hints drop under each label and keyboard keys are hidden on phones. Files: `shell/Shell.tsx`, `features/you/StreakChip.tsx`, `pages/Library.tsx`, `pages/You.tsx`, `social/Community.tsx`, `reader/ReaderPage.tsx`, `reader/CommandLine.tsx`.
+- **Why:** user request: improve the mobile UI of the final submission, on a branch first.
+- **Result:** works: checked at 375px (Today, Library, Community, You, streak popover, reader, Ask) and at 640px and 1280px (desktop unchanged); no horizontal overflow on any route; tsc, lint (only old warnings) and build pass. Not checked on a real phone.
+- **Next:** Saarthak to check, then merge to main and deploy.

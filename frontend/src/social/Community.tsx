@@ -45,11 +45,11 @@ export default function CommunityPage() {
         readout="COMMUNITY · NOTHING FROM PAGES YOU HAVEN'T REACHED"
         title="Who else is in your book"
         aside={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 [&_button]:whitespace-nowrap">
             <SpoilerButton />
             <Button onClick={() => setFinding(true)}>Find readers</Button>
             <Link to="/u/me">
-              <Button>Your profile</Button>
+              <Button><span className="sm:hidden">Profile</span><span className="max-sm:hidden">Your profile</span></Button>
             </Link>
           </div>
         }

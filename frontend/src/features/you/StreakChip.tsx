@@ -106,12 +106,14 @@ export function StreakChip() {
     <div ref={box} className="relative inline-block">
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cx("readout inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5", s.opt_in && s.today_done ? "border-maroon-3/50 bg-maroon/10 text-maroon-3" : "border-line-2 hover:text-ivory")}>
         <Flame size={12} />
-        {!s.opt_in ? t("streak.chip_keep", "KEEP A STREAK") : s.current > 0 ? t("streak.chip_days", "{n}-DAY STREAK").replace("{n}", String(s.current)) : t("streak.chip_start", "STREAK STARTS TODAY")}
+        {/* phones get the short form so the header stays one line */}
+        <span className="max-sm:hidden">{!s.opt_in ? t("streak.chip_keep", "KEEP A STREAK") : s.current > 0 ? t("streak.chip_days", "{n}-DAY STREAK").replace("{n}", String(s.current)) : t("streak.chip_start", "STREAK STARTS TODAY")}</span>
+        <span className="sm:hidden">{!s.opt_in ? t("streak.chip_short", "STREAK") : s.current > 0 ? t("streak.chip_days_short", "{n} DAYS").replace("{n}", String(s.current)) : t("streak.chip_today", "DAY 1")}</span>
         {s.opt_in && s.freezes > 0 && <><Snowflake size={10} />{s.freezes}</>}
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div role="dialog" aria-label="Daily streak" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={spring} className="absolute left-0 z-30 mt-2 w-72 rounded-2xl border border-line-2 bg-room-2 p-4 shadow-2xl">
+          <motion.div role="dialog" aria-label="Daily streak" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={spring} className="absolute left-0 z-30 mt-2 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:mt-0 max-sm:w-auto rounded-2xl border border-line-2 bg-room-2 p-4 shadow-2xl">
             <StreakDetail s={s} set={setData} />
           </motion.div>
         )}
